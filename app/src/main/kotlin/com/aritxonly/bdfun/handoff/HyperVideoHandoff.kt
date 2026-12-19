@@ -106,8 +106,7 @@ private object Api37VideoHandoff {
             putLong(VideoHandoffKeys.EXTRA_POSITION_MS, payload.positionMs.coerceAtLeast(0L))
             putString(VideoHandoffKeys.EXTRA_TITLE, payload.title.trim())
         }
-        val component = (context as? Activity)?.componentName
-            ?: ComponentName(context, VideoActivity::class.java)
+        val component = ComponentName(context, VideoActivity::class.java)
         return HandoffActivityData.Builder(component)
             .setExtras(extras)
             .setFallbackUri(Uri.parse(payload.buildBiliHandoffFallbackUri()))
