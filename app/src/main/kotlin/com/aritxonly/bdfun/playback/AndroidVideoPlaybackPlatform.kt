@@ -19,8 +19,10 @@ internal class AndroidVideoPlaybackPlatform(
 ) : VideoPlaybackPlatform, PlaybackController by controller {
     override val userAgent = BiliBackend.UA
     override val videoOutputTarget = controller.videoOutputTarget
+    override val videoFrameRate = controller.videoFrameRate
     override fun createOutput(context: Context) = Media3VideoOutput(context, controller, decoderMode)
     override fun setVideoEnabled(enabled: Boolean) = controller.setVideoEnabled(enabled)
+    override fun setTunneledPlayback(enabled: Boolean) = controller.setTunneledPlaybackEnabled(enabled)
     override fun createMediaSession(
         context: Context, title: String, artist: String, artworkUrl: String?, shareUrl: String,
         onQueueSelected: (Int) -> Unit,

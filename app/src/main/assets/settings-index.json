@@ -457,14 +457,17 @@
                 "value": 1
               },
               {
-                "title": "软件解码",
-                "value": 2
-              },
-              {
                 "title": "硬件解码（禁回退）",
                 "value": 3
               }
             ]
+          },
+          {
+            "pref_name": "tunneled_playback",
+            "type": "switch",
+            "title": "硬解隧道播放",
+            "subtitle": "音视频交由硬件合成通道直通同步，降低 4K/HDR 功耗；倍速或响度均衡开启时自动回退",
+            "default": true
           },
           {
             "pref_name": "codec_preference",
@@ -702,8 +705,10 @@
           {
             "pref_name": "dm_low_refresh",
             "type": "switch",
-            "title": "降低弹幕刷新率",
-            "default": true
+            "inverted": true,
+            "title": "120Hz 自适应高刷弹幕",
+            "subtitle": "跟随屏幕刷新率渲染弹幕；关闭时限制 60 帧并在全屏静止时按视频真实帧率落档",
+            "default": false
           },
           {
             "pref_name": "video_interaction",

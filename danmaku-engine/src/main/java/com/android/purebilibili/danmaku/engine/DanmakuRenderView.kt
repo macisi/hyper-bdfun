@@ -32,13 +32,19 @@ class DanmakuRenderView @JvmOverloads constructor(
         rendererView.controller.executeCommand(CMD_SET_TOUCHABLE, param = touchable)
     }
 
-    /** 限制弹幕渲染帧率；fps <= 0 表示跟随屏幕刷新率。 */
+    /** 限制弹幕渲染帧率；fps <= 0 表示跟随屏幕刷新率（120Hz 自适应）。 */
     fun setMaxFrameRate(fps: Int) {
         rendererView.setMaxFrameRate(fps)
     }
 
+    /** 当前配置的最大帧率上限；0 表示跟随屏幕刷新率（120Hz 自适应）。 */
+    val maxFrameRate: Int get() = rendererView.maxFrameRate
+
     /** 已实际绘制的帧数；调试页用它算真实帧率。 */
     val renderedFrameCount: Long get() = rendererView.renderedFrameCount
+
+    internal val isNativeFrameRateHighActive: Boolean
+        get() = rendererView.isNativeFrameRateHighActive
 
     fun releaseRenderer() {
         engine.close()

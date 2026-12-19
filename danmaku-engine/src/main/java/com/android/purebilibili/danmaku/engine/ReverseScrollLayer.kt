@@ -178,9 +178,9 @@ private class ReverseScrollLine(
     override fun typesetting(playTime: Long, isPlaying: Boolean, configChanged: Boolean): Int {
         if (isPlaying) {
             mDrawingItems.forEach { item ->
-                val elapsedMs = itemElapsedTimeMs(item)
+                val elapsedMs = itemElapsedTimeMsFloat(item)
                 item.x += itemSpeed(item) * elapsedMs
-                item.showDuration += elapsedMs
+                item.showDuration += elapsedMs.toLong()
             }
             val iterator = mDrawingItems.iterator()
             while (iterator.hasNext()) {

@@ -86,8 +86,9 @@ class JsonSettingsIndexCodecTest {
         // 2026-11-29：首页大卡自动播放 + 自动播放清晰度两项，总数 82。
         // 同日随后移除「信息流帧率」一项，总数 81。
         // 2026-11-30：默认清晰度一项拆成无线/移动两项（+1），总数 82。
-        // 主分支已有 94 项；Stage 1 移除 design_style 与 interface_style 后为 92 项。
-        assertEquals(92, index.settings.size)
+        // 主分支已有 94 项；Stage 1 移除 design_style 与 interface_style 后为 92 项；
+        // Stage 2 新增硬解隧道播放（tunneled_playback）后为 93 项。
+        assertEquals(93, index.settings.size)
         assertFalse(index.settings.containsKey("show_comment_count"))
         assertFalse(index.settings.containsKey("design_style"))
         assertFalse(index.settings.containsKey("interface_style"))
@@ -96,5 +97,10 @@ class JsonSettingsIndexCodecTest {
         assertEquals("视频推荐理由显示", reasonDisplay.title)
         assertEquals("switch", index.settings.getValue("adaptive_buffering").type)
         assertEquals(SettingValue.Flag(true), index.settings.getValue("adaptive_buffering").default)
+        assertEquals(SettingValue.Flag(true), index.settings.getValue("tunneled_playback").default)
+        val dmHighRefresh = index.settings.getValue("dm_low_refresh")
+        assertEquals(SettingValue.Flag(false), dmHighRefresh.default)
+        assertTrue(dmHighRefresh.inverted)
+        assertFalse(index.settings.getValue("decoder_mode").options.any { it.value == SettingValue.Number(2) })
     }
 }

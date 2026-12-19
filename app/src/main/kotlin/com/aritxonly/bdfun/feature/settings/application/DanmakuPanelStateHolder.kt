@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.feature.settings.application
 
+import com.aritxonly.bdfun.core.domain.DEFAULT_DANMAKU_LOW_REFRESH
 import com.aritxonly.bdfun.core.domain.DanmakuSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +35,7 @@ internal fun resetDanmakuDefaults(settings: DanmakuSettings) {
     settings.danmakuArea = 1f
     settings.danmakuOpacity = 1f
     settings.danmakuStroke = 1.5f
-    settings.danmakuLowRefresh = true
+    settings.danmakuLowRefresh = DEFAULT_DANMAKU_LOW_REFRESH
     settings.danmakuDedupe = false
     settings.danmakuSubtitleGuard = false
     settings.danmakuPortraitGuard = false

@@ -46,10 +46,9 @@ private fun IndexedDropdown(entry: Setting, value: SettingValue, runtime: Settin
     val ui = remember(entry.prefName) { SettingsAppearancePresentationStateHolder() }
     LaunchedEffect(value, entry.options) { ui.pendingDark = null }
     val description = if (entry.prefName == "decoder_mode") when ((value as? SettingValue.Number)?.value) {
-        1 -> "优先硬件解码，失败时自动回退"
-        2 -> "只使用软件解码，兼容性优先"
-        3 -> "只使用硬件解码，失败时不回退"
-        else -> "自动选择，优先硬件解码"
+        1 -> "优先首选硬件解码器，失败时自动切换备用硬解器"
+        3 -> "锁定首选硬件解码器，失败时不回退"
+        else -> "自动选择最优硬件解码器（零拷贝直通）"
     } else entry.subtitle.orEmpty()
     val original = controller.index.settings.getValue(entry.prefName)
     val filtered = entry.options != original.options

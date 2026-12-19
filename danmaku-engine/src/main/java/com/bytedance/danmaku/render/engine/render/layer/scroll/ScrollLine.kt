@@ -55,9 +55,9 @@ class ScrollLine(controller: DanmakuController,
         if (isPlaying) {
             // move drawing items if is playing
             mDrawingItems.forEach { item ->
-                val elapsedMs = itemElapsedTimeMs(item)
+                val elapsedMs = itemElapsedTimeMsFloat(item)
                 item.x -= getItemSpeed(item) * elapsedMs
-                item.showDuration += elapsedMs
+                item.showDuration += elapsedMs.toLong()
             }
             // remove items that already out of screen
             val iterator = mDrawingItems.iterator()

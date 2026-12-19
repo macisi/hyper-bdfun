@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
+import android.os.SystemClock
 import com.bytedance.danmaku.render.engine.DanmakuView
 import com.bytedance.danmaku.render.engine.control.DanmakuCommand
 import com.bytedance.danmaku.render.engine.control.ICommandMonitor
@@ -28,7 +29,9 @@ import java.time.Duration
 class DanmakuTrailingActionTest {
     @Test
     fun trailingButtonReservesWidthAndDispatchesWithoutPausingTheItem() {
-        val view = DanmakuView(RuntimeEnvironment.getApplication())
+        val view = DanmakuView(RuntimeEnvironment.getApplication()).apply {
+            controller.nanoTimeProvider = SystemClock::elapsedRealtimeNanos
+        }
         val engine = ByteDanceDanmakuEngine(view)
         try {
             val config = DanmakuRenderConfig(textSizePx = 20f, lineHeightPx = 40f, lineCount = 1)

@@ -18,12 +18,14 @@ package com.bytedance.danmaku.render.engine
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Choreographer
 import android.util.AttributeSet
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
+import androidx.annotation.RequiresApi
 import com.bytedance.danmaku.render.engine.control.DanmakuController
 
 /**
@@ -31,9 +33,11 @@ import com.bytedance.danmaku.render.engine.control.DanmakuController
  * The view danmaku will be drawn on.
  */
 @Suppress("unused")
-class DanmakuView @JvmOverloads constructor(context: Context,
-                                            attrs: AttributeSet? = null,
-                                            defStyleAttr: Int = 0) : View(context, attrs, defStyleAttr) {
+class DanmakuView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0,
+) : View(context, attrs, defStyleAttr) {
 
     @Suppress("MemberVisibilityCanBePrivate")
     val controller: DanmakuController = DanmakuController(this)
@@ -42,6 +46,10 @@ class DanmakuView @JvmOverloads constructor(context: Context,
     private var framePending = false
     private var needsFrame = false
     private var wakeAtMs = 0L
+    private var lastVsyncTimeNs = 0L
+    private var viewVoteHighActive = false
+    internal val isNativeFrameRateHighActive: Boolean
+        get() = viewVoteHighActive
     private val wakeFrame = Runnable {
         wakeAtMs = 0L
         enqueueFrame()
@@ -52,8 +60,13 @@ class DanmakuView @JvmOverloads constructor(context: Context,
             if (cadence.shouldRender(timeNs)) {
                 needsFrame = false
                 cadence.onFrame(timeNs)
+                lastVsyncTimeNs = timeNs
                 invalidate()
-            } else enqueueFrame()
+            } else {
+                enqueueFrame()
+            }
+        } else {
+            syncNativeFrameRateVote(active = false)
         }
     }
 
@@ -65,9 +78,18 @@ class DanmakuView @JvmOverloads constructor(context: Context,
     var renderedFrameCount: Long = 0L
         private set
 
-    /** 限制最大帧率；fps <= 0 表示不限制（跟随屏幕刷新率）。 */
+    /** 当前最大帧率上限；0 表示跟随屏幕刷新率（120Hz 自适应）。 */
+    val maxFrameRate: Int
+        get() = cadence.maxFrameRate
+
+    /** 限制最大帧率；fps <= 0 表示不限制（跟随屏幕刷新率 / 120Hz 自适应）。 */
     fun setMaxFrameRate(fps: Int) {
+        val previous = cadence.maxFrameRate
         cadence.setMaxFrameRate(fps)
+        syncNativeFrameRateVote(active = framePending || needsFrame)
+        if (fps != previous && (fps <= 0 || (previous > 0 && fps > previous)) && canRender()) {
+            requestRenderFrame()
+        }
     }
 
     internal fun requestRenderFrame(delayMs: Long = 0L) {
@@ -101,15 +123,32 @@ class DanmakuView @JvmOverloads constructor(context: Context,
         framePending = false
         wakeAtMs = 0L
         needsFrame = false
+        lastVsyncTimeNs = 0L
         cadence.reset()
+        syncNativeFrameRateVote(active = false)
     }
 
     private fun canRender() = isAttachedToWindow && isShown && windowVisibility == VISIBLE
 
     private fun enqueueFrame() {
-        if (!canRender() || framePending) return
+        if (!canRender()) return
+        syncNativeFrameRateVote(active = true)
+        if (framePending) return
         framePending = true
         Choreographer.getInstance().postFrameCallback(renderFrame)
+    }
+
+    /**
+     * 仅在活跃播放、开启 120Hz 自适应高刷弹幕（maxFrameRate == 0）且持续调度渲染帧时向 LTPO 投 HIGH 票；
+     * 暂停、空窗休眠等待或关闭高刷弹幕时撤回为 NO_PREFERENCE，绝不在全屏 24/30fps 视频静止观看时把面板拉回 60Hz。
+     */
+    private fun syncNativeFrameRateVote(active: Boolean) {
+        val wantHigh = active && controller.isPlaying && cadence.maxFrameRate <= 0 && canRender()
+        if (wantHigh == viewVoteHighActive) return
+        viewVoteHighActive = wantHigh
+        if (Build.VERSION.SDK_INT >= 35) {
+            DanmakuViewFrameRateApi35.applyCategory(this, wantHigh)
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -147,8 +186,13 @@ class DanmakuView @JvmOverloads constructor(context: Context,
 
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
-        controller.draw(this, canvas)
+        val frameTimeNs = lastVsyncTimeNs.takeIf { it > 0L } ?: System.nanoTime()
+        lastVsyncTimeNs = 0L
+        controller.draw(this, canvas, frameTimeNs)
         renderedFrameCount++
+        if (!framePending) {
+            syncNativeFrameRateVote(active = false)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -158,5 +202,19 @@ class DanmakuView @JvmOverloads constructor(context: Context,
         }
         return super.onTouchEvent(event)
     }
+}
 
+@RequiresApi(35)
+private object DanmakuViewFrameRateApi35 {
+    fun applyCategory(view: View, highRefresh: Boolean) {
+        runCatching {
+            view.setRequestedFrameRate(
+                if (highRefresh) {
+                    View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+                } else {
+                    View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE
+                },
+            )
+        }
+    }
 }
