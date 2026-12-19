@@ -13,6 +13,11 @@ internal fun rememberPlayerExitHooks(): PlayerExitHooks {
     return remember(context, page) {
         PlayerExitHooks({ settings.resumePlayback }, { settings.continueAfterVideoExit },
             background::shouldHandOff,
-            { background.adopt(it, context) }, background::cancelHandOff)
+            { playback ->
+                (playback as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
+                    ?.setVideoEnabled(false)
+                background.adopt(playback, context)
+            },
+            background::cancelHandOff)
     }
 }

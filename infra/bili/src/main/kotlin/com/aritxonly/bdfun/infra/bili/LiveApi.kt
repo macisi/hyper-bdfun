@@ -147,23 +147,34 @@ internal suspend fun BiliApiContext.liveDanmuInfo(roomId: Long): Pair<String, Li
     mapLiveDanmuInfo(signed())
 }
 
+internal fun buildLivePlayUrlParams(
+    roomId: Long,
+    qn: Int = 10000,
+    audioOnly: Boolean = false,
+): Map<String, String> = buildMap {
+    put("room_id", roomId.toString())
+    put("protocol", "0,1")
+    put("format", "0,1,2")
+    put("codec", "0,1")
+    put("qn", qn.toString())
+    put("platform", "web")
+    put("ptype", "8")
+    put("dolby", "5")
+    put("panorama", "1")
+    put("web_location", "444.8")
+    if (audioOnly) put("only_audio", "1")
+}
+
 /**
  * 直播流地址。先按 web 端参数要一遍；失败时再带 WBI 签名重试一次。
  */
-internal suspend fun BiliApiContext.livePlayUrl(roomId: Long, qn: Int = 10000): String? = withContext(Dispatchers.IO) {
+internal suspend fun BiliApiContext.livePlayUrl(
+    roomId: Long,
+    qn: Int = 10000,
+    audioOnly: Boolean = false,
+): String? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
-    val params = mapOf(
-        "room_id" to roomId.toString(),
-        "protocol" to "0,1",
-        "format" to "0,1,2",
-        "codec" to "0,1",
-        "qn" to qn.toString(),
-        "platform" to "web",
-        "ptype" to "8",
-        "dolby" to "5",
-        "panorama" to "1",
-        "web_location" to "444.8",
-    )
+    val params = buildLivePlayUrlParams(roomId, qn, audioOnly)
     fun pick(json: JSONObject?): String? = json?.let(::parseLivePlayUrl)
     val plain = runCatching {
         rawRequest(

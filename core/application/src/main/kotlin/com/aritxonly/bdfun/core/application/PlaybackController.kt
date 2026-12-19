@@ -29,6 +29,7 @@ data class PlaybackSource(
     /** 非 null 时用本地 MPD 播放：换档只改轨道选择，不重建播放源，音频不会断。 */
     val dash: PlaybackDashSource? = null,
     val videoTarget: PlaybackVideoTarget? = null,
+    val audioOnly: Boolean = false,
 )
 
 /** 前台、后台和系统媒体控件共享传输控制，不暴露 Media3 或 Android 类型。 */

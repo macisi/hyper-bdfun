@@ -16,6 +16,8 @@ internal data class LiveRoomContent(
     val roomEmotes: Map<String, String>,
     val isPlaying: Boolean,
     val danmakuEnabled: Boolean,
+    val audioOnly: Boolean = false,
+    val audioOnlyFallbackActive: Boolean = false,
 )
 
 internal data class LiveRoomActions(
@@ -27,6 +29,7 @@ internal data class LiveRoomActions(
     val onToggleDanmaku: () -> Unit,
     val onToggleFullscreen: () -> Unit,
     val onReload: () -> Unit,
+    val onToggleAudioOnly: (Boolean) -> Unit = {},
 )
 
 internal class LiveRoomUiStateHolder {
@@ -57,6 +60,8 @@ internal class LiveRoomRender(
     val roomEmotes get() = content.roomEmotes
     val isPlaying get() = content.isPlaying
     val danmakuEnabled get() = content.danmakuEnabled
+    val audioOnly get() = content.audioOnly
+    val audioOnlyFallbackActive get() = content.audioOnlyFallbackActive
     val onSend get() = actions.onSend
     val onLike get() = actions.onLike
     val onBack get() = actions.onBack
@@ -65,6 +70,7 @@ internal class LiveRoomRender(
     val onToggleDanmaku get() = actions.onToggleDanmaku
     val onToggleFullscreen get() = actions.onToggleFullscreen
     val onReload get() = actions.onReload
+    val onToggleAudioOnly get() = actions.onToggleAudioOnly
     var following: Boolean
         get() = follow.following
         set(value) { follow.following = value }

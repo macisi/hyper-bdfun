@@ -103,6 +103,12 @@ class Media3LivePlayback(
         player.release()
     }
 
+    override fun setVideoEnabled(enabled: Boolean) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, !enabled)
+            .build()
+    }
+
     override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) {
         val metadata = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)

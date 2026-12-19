@@ -25,5 +25,11 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
             rememberPlayerRenderPorts(playback, media, presentation, actions, ui)
         },
         queue = dependencies.queue.state,
+        initialAudioOnly = {
+            com.aritxonly.bdfun.core.domain.resolveInitialVideoAudioOnly(
+                settings.defaultAudioOnlyMode,
+                com.aritxonly.bdfun.AppGraph.networkSource.isCellular(),
+            )
+        },
     )
 }

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,6 +129,98 @@ internal fun FollowButton(
             text = if (following) "已关注" else "关注",
             color = if (following) Color.White.copy(alpha = 0.8f) else Color.White,
             fontSize = if (compact) 12.sp else 14.4.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+internal fun LiveRoomRender.LiveVideoStageContent(
+    fullscreen: Boolean,
+    onChromeToggleFullscreen: () -> Unit,
+    onChromeBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        if (player != null) {
+            LivePlayerSurface(player, Modifier.fillMaxSize())
+        } else {
+            LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
+        }
+        if (audioOnly) {
+            LiveAudioOnlyBackdrop(room, Modifier.fillMaxSize())
+        }
+        LiveDanmakuOverlay(
+            messages = messages,
+            playing = isPlaying,
+            enabled = danmakuEnabled,
+            fullscreen = fullscreen,
+            roomEmotes = roomEmotes,
+            modifier = Modifier.fillMaxSize(),
+        )
+        LivePlayerChrome(
+            content = LiveChromeContent(
+                fullscreen, isPlaying, danmakuEnabled,
+                qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度",
+                room.title, settingsOpen,
+            ),
+            actions = LiveChromeActions(
+                onTogglePlay, onReload, onToggleDanmaku, onOpenSettings,
+                onOpenDanmakuSettings, onChromeToggleFullscreen, onChromeBack,
+            ),
+        )
+        if (audioOnly) {
+            LiveAudioOnlyCapsule(
+                onRestoreVideo = { onToggleAudioOnly(false) },
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LiveAudioOnlyBackdrop(room: LiveRoomInfo, modifier: Modifier = Modifier) {
+    val coverUrl = room.cover.ifBlank { room.face }
+    Box(modifier.background(Color.Black)) {
+        if (coverUrl.isNotBlank()) {
+            AsyncImage(
+                model = coverUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.56f)))
+    }
+}
+
+@Composable
+internal fun LiveAudioOnlyCapsule(
+    onRestoreVideo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(Capsule())
+            .background(Color(0xFF1B1C22).copy(alpha = 0.88f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onRestoreVideo,
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(BrandPink),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "仅播声音省流中 · 点此恢复画面",
+            color = Color.White,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
     }

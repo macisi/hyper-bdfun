@@ -19,6 +19,7 @@ fun VideoPlayerEntry(
     val ui = remember(halfMoreOpen) {
         VideoPlayerUiStateHolder(
             ports.defaultSpeed(), ports.autoPlayNext(), ports.loopMode(), presentation.fullscreen, halfMoreOpen,
+            initialAudioOnly = ports.initialAudioOnly(),
         )
     }
     val slot = LocalPortraitSlot.current

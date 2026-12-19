@@ -22,29 +22,10 @@ internal fun LiveRoomRender.LandscapeLiveLayout(
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        if (player != null) {
-            LivePlayerSurface(player, Modifier.fillMaxSize())
-        } else {
-            LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
-        }
-        LiveDanmakuOverlay(
-            messages = messages,
-            playing = isPlaying,
-            enabled = danmakuEnabled,
+        LiveVideoStageContent(
             fullscreen = true,
-            roomEmotes = roomEmotes,
-            modifier = Modifier.fillMaxSize(),
-        )
-        LivePlayerChrome(
-            content = LiveChromeContent(
-                true, isPlaying, danmakuEnabled,
-                qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度",
-                room.title, settingsOpen,
-            ),
-            actions = LiveChromeActions(
-                onTogglePlay, onReload, onToggleDanmaku, onOpenSettings, onOpenDanmakuSettings,
-                onToggleFullscreen, onToggleFullscreen,
-            ),
+            onChromeToggleFullscreen = onToggleFullscreen,
+            onChromeBack = onToggleFullscreen,
         )
         // 横屏就是全屏播放：底部不再挂输入框和点赞，避免盖在画面上。
     }

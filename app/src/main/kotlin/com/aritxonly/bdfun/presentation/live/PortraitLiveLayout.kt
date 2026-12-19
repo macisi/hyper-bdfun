@@ -89,31 +89,18 @@ internal fun LiveRoomRender.PortraitLiveLayout() {
 
 @Composable
 internal fun LiveRoomRender.PortraitLivePlayer() {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(Color.Black),
-            ) {
-                if (player != null) {
-                    LivePlayerSurface(player, Modifier.fillMaxSize())
-                } else {
-                    LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
-                }
-                LiveDanmakuOverlay(
-                    messages = messages,
-                    playing = isPlaying,
-                    enabled = danmakuEnabled,
-                    fullscreen = false,
-                    roomEmotes = roomEmotes,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                LivePlayerChrome(
-                    content = LiveChromeContent(false, isPlaying, danmakuEnabled, qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度", room.title, settingsOpen),
-                    actions = LiveChromeActions(onTogglePlay, onReload, onToggleDanmaku, onOpenSettings, onOpenDanmakuSettings, onToggleFullscreen, onBack),
-                )
-            }
-
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .background(Color.Black),
+    ) {
+        LiveVideoStageContent(
+            fullscreen = false,
+            onChromeToggleFullscreen = onToggleFullscreen,
+            onChromeBack = onBack,
+        )
+    }
 }
 
 @Composable

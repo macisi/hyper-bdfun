@@ -91,6 +91,8 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
         { repository.playback.decoderMode = (it as SettingValue.Number).value }),
     "tunneled_playback" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.tunneledPlayback) },
         { repository.playback.tunneledPlayback = (it as SettingValue.Flag).value }),
+    "default_audio_only_mode" to IndexedSettingBinding({ SettingValue.Number(repository.playback.defaultAudioOnlyMode) },
+        { repository.playback.defaultAudioOnlyMode = (it as SettingValue.Number).value }),
     "codec_preference" to IndexedSettingBinding({ SettingValue.Text(repository.playback.codecPreference) },
         { repository.playback.codecPreference = (it as SettingValue.Text).value }),
     "cdn_service" to IndexedSettingBinding({ SettingValue.Text(repository.playback.cdnService) },

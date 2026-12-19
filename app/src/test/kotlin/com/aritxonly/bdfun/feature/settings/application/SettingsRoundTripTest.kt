@@ -136,6 +136,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("fontScale", 1f, 1.2f, { it.fontScale }, { s, v -> s.fontScale = v }),
             SettingCase("decoderMode", 0, 1, { it.decoderMode }, { s, v -> s.decoderMode = v }),
             SettingCase("tunneledPlayback", true, false, { it.tunneledPlayback }, { s, v -> s.tunneledPlayback = v }),
+            SettingCase("defaultAudioOnlyMode", 0, 2, { it.defaultAudioOnlyMode }, { s, v -> s.defaultAudioOnlyMode = v }),
             SettingCase("codecPreference", "auto", "avc", { it.codecPreference }, { s, v -> s.codecPreference = v }),
             SettingCase("cdnService", "base", "auto", { it.cdnService }, { s, v -> s.cdnService = v }),
             )

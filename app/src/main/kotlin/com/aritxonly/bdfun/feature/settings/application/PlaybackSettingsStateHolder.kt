@@ -6,6 +6,7 @@ import com.aritxonly.bdfun.core.model.settings.*
 
 private const val ADAPTIVE_BUFFERING_KEY = "adaptive_buffering_v2"
 private const val TUNNELED_PLAYBACK_KEY = "tunneled_playback"
+private const val DEFAULT_AUDIO_ONLY_MODE_KEY = "default_audio_only_mode"
 
 internal fun normalizeHardwareDecoderMode(mode: Int): Int = when (mode) {
     2 -> 1
@@ -49,6 +50,10 @@ internal class PlaybackSettingsStateHolder(
     private val tunneledPlaybackState = stateCell(
         "tunneledPlaybackState",
         prefs.getBoolean(TUNNELED_PLAYBACK_KEY, DEFAULT_TUNNELED_PLAYBACK),
+    )
+    private val defaultAudioOnlyModeState = stateCell(
+        "defaultAudioOnlyModeState",
+        prefs.getInt(DEFAULT_AUDIO_ONLY_MODE_KEY, DEFAULT_AUDIO_ONLY_MODE).coerceIn(0, 2),
     )
     private val codecPreferenceState = stateCell(
         "codecPreferenceState",
@@ -351,6 +356,13 @@ internal class PlaybackSettingsStateHolder(
         set(value) {
             tunneledPlaybackState.value = value
             prefs.edit().putBoolean(TUNNELED_PLAYBACK_KEY, value).apply()
+        }
+
+    override var defaultAudioOnlyMode: Int
+        get() = defaultAudioOnlyModeState.value.coerceIn(0, 2)
+        set(value) {
+            defaultAudioOnlyModeState.value = value.coerceIn(0, 2)
+            prefs.edit().putInt(DEFAULT_AUDIO_ONLY_MODE_KEY, defaultAudioOnlyModeState.value).apply()
         }
 
     override var codecPreference: String

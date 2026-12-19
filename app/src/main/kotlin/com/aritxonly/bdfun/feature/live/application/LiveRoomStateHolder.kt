@@ -4,6 +4,7 @@ import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.common.messageOr
 import com.aritxonly.bdfun.core.domain.LiveDanmakuConnection
 import com.aritxonly.bdfun.core.domain.LivePlayback
+import com.aritxonly.bdfun.core.domain.resolveLiveFallbackQuality
 import com.aritxonly.bdfun.core.model.live.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ internal data class LiveRoomContentState(
 internal data class LiveTransportState(
     val url: String? = null, val error: String? = null, val quality: Int = 10000,
     val playing: Boolean = true, val danmakuEnabled: Boolean = true, val reloadTick: Int = 0,
+    val audioOnly: Boolean = false, val audioOnlyFallbackActive: Boolean = false,
 )
 internal data class LiveRoomState(
     val content: LiveRoomContentState = LiveRoomContentState(), val playback: LiveTransportState = LiveTransportState(),
@@ -45,6 +47,8 @@ internal class LiveRoomStateHolder(
     private val ownScope = CoroutineScope(scope.coroutineContext + job)
     private var closed = false
     private var lastLocalEcho: Pair<String, Long>? = null
+    private var audioOnlyJob: Job? = null
+    private var lastStartedByHolderUrl: String? = null
     val displayRoom get() = mutable.value.content.room ?: fallback.copy(roomId = requestedRoomId)
 
     suspend fun loadRoom() {
@@ -120,6 +124,14 @@ internal class LiveRoomStateHolder(
         }
     }
 
+    fun startPlaybackIfNotPrepared(url: String) {
+        if (lastStartedByHolderUrl == url) {
+            lastStartedByHolderUrl = null
+            return
+        }
+        startPlayback(url)
+    }
+
     fun startPlayback(url: String) {
         if (closed) return
         try { playback.prepare(url); mutable.update { it.copy(playback = it.playback.copy(playing = true)) } }
@@ -131,15 +143,83 @@ internal class LiveRoomStateHolder(
         if (closed) return
         mutable.update { it.copy(playback = it.playback.copy(error = null)) }
         ownScope.launch {
-            val url = read { access.livePlayUrl(mutable.value.content.roomId, quality) }
+            val prevUrl = mutable.value.playback.url
+            val audioOnly = mutable.value.playback.audioOnly
+            val url = read { access.livePlayUrl(mutable.value.content.roomId, quality, audioOnly) }
             if (url == null) {
                 mutable.update { it.copy(playback = it.playback.copy(error = "直播重载失败，请稍后再试")) }
                 return@launch
             }
+            if (url != prevUrl) lastStartedByHolderUrl = url
             mutable.update { it.copy(playback = it.playback.copy(quality = quality, url = url)) }
             startPlayback(url)
             mutable.update { it.copy(messages = emptyList(), danmakuConnected = false,
                 playback = it.playback.copy(playing = true, reloadTick = it.playback.reloadTick + 1)) }
+        }
+    }
+
+    fun toggleAudioOnly(enabled: Boolean) {
+        if (closed) return
+        audioOnlyJob?.cancel()
+        val roomId = mutable.value.content.roomId
+        if (roomId <= 0) {
+            playback.setVideoEnabled(!enabled)
+            mutable.update { it.copy(playback = it.playback.copy(audioOnly = enabled, audioOnlyFallbackActive = false, error = null)) }
+            return
+        }
+        if (enabled) {
+            mutable.update { it.copy(playback = it.playback.copy(audioOnly = true, audioOnlyFallbackActive = false, error = null)) }
+            audioOnlyJob = ownScope.launch { enableAudioOnly(roomId) }
+        } else {
+            playback.setVideoEnabled(true)
+            mutable.update { it.copy(playback = it.playback.copy(audioOnly = false, audioOnlyFallbackActive = false, error = null)) }
+            audioOnlyJob = ownScope.launch { disableAudioOnly(roomId) }
+        }
+    }
+
+    private suspend fun enableAudioOnly(roomId: Long) {
+        val currentQuality = mutable.value.playback.quality
+        val prevUrl = mutable.value.playback.url
+        val audioUrl = read { access.livePlayUrl(roomId, currentQuality, audioOnly = true) }?.takeIf { it.isNotBlank() }
+        if (!mutable.value.playback.audioOnly) return
+        if (audioUrl != null && audioUrl != prevUrl) {
+            playback.setVideoEnabled(false)
+            lastStartedByHolderUrl = audioUrl
+            mutable.update { it.copy(playback = it.playback.copy(url = audioUrl, audioOnlyFallbackActive = false, error = null)) }
+            startPlayback(audioUrl)
+            return
+        }
+        val fallbackQn = resolveLiveFallbackQuality(mutable.value.content.qualities)
+        val fallbackUrl = if (fallbackQn != null && fallbackQn != currentQuality) {
+            read { access.livePlayUrl(roomId, fallbackQn, audioOnly = false) }?.takeIf { it.isNotBlank() }
+        } else null
+        if (!mutable.value.playback.audioOnly) return
+        val nextUrl = fallbackUrl ?: audioUrl
+        playback.setVideoEnabled(false)
+        mutable.update {
+            it.copy(
+                playback = it.playback.copy(
+                    url = nextUrl ?: it.playback.url,
+                    audioOnlyFallbackActive = true,
+                    error = if (nextUrl == null && prevUrl == null) "直播仅播声音切换失败，请稍后再试" else null,
+                ),
+            )
+        }
+        if (nextUrl != null && nextUrl != prevUrl) {
+            lastStartedByHolderUrl = nextUrl
+            startPlayback(nextUrl)
+        }
+    }
+
+    private suspend fun disableAudioOnly(roomId: Long) {
+        val currentQuality = mutable.value.playback.quality
+        val prevUrl = mutable.value.playback.url
+        val restoredUrl = read { access.livePlayUrl(roomId, currentQuality, audioOnly = false) }?.takeIf { it.isNotBlank() }
+        if (mutable.value.playback.audioOnly) return
+        if (restoredUrl != null) {
+            if (restoredUrl != prevUrl) lastStartedByHolderUrl = restoredUrl
+            mutable.update { it.copy(playback = it.playback.copy(url = restoredUrl, audioOnlyFallbackActive = false, error = null)) }
+            if (restoredUrl != prevUrl) startPlayback(restoredUrl)
         }
     }
 
