@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoPage
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.modal.SheetHeight
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -146,7 +146,7 @@ internal fun VideoPagesSheet(
     androidx.compose.runtime.LaunchedEffect(show, currentIndex) {
         if (show && pages.isNotEmpty()) listState.scrollToItem(currentIndex.coerceIn(0, pages.lastIndex))
     }
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,

@@ -1,5 +1,7 @@
 package com.aritxonly.bdfun.ui
 
+import android.view.Gravity
+import android.view.WindowManager
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,18 +19,26 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.domain.danmakuTimestampMs
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
+import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
+import com.aritxonly.bdfun.design.findHostActivity
+import com.aritxonly.bdfun.design.rememberHyperModalBlurActive
 import com.aritxonly.teakui.icons.AppGlyph
 import kotlin.math.roundToInt
 
@@ -37,14 +47,39 @@ internal fun DanmakuActionPopup(
     position: Offset, liked: Boolean, count: Long, item: DanmakuItem, onDismiss: () -> Unit,
     onLike: () -> Unit, onCopy: () -> Unit, onReport: (() -> Unit)?, onMore: (DanmakuMenuAction) -> Unit,
 ) {
-    val positioner = remember(position) { DanmakuPopupPosition(position) }
     val likeLabel = if (liked) "取消点赞" else "点赞弹幕"
     var expanded by remember(item.id, position) { mutableStateOf(false) }
     var moreAnchor by remember(position) { mutableStateOf<Rect?>(null) }
-    Popup(positioner, onDismissRequest = { if (!expanded) onDismiss() },
-        properties = PopupProperties(focusable = true)) {
+    val blurCandidate = rememberHyperModalBlurActive()
+    val pillTint = Color.Black.copy(alpha = if (blurCandidate) 0.56f else 0.72f).toArgb()
+    val containerPx = LocalWindowInfo.current.containerSize
+    val hostWindow = LocalContext.current.findHostActivity()?.window
+
+    Dialog(
+        onDismissRequest = { if (!expanded) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = true,
+            dismissOnBackPress = true,
+        ),
+    ) {
+        var pillSize by remember { mutableStateOf(IntSize.Zero) }
+        val blurActive = ApplyHyperDialogWindowBlur(
+            backgroundBlurRadius = 20.dp,
+            blurBehindRadius = 0.dp,
+            cornerRadius = 999.dp,
+            windowTintArgb = pillTint,
+            dimAmount = 0f,
+        )
+        val view = LocalView.current
+        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+        BindDanmakuPopupWindowPlacement(dialogWindow, hostWindow, containerPx, pillSize, position)
         Row(
-            Modifier.danmakuPopupSurface(CircleShape).padding(horizontal = 3.dp),
+            Modifier
+                .onSizeChanged { pillSize = it }
+                .danmakuPopupSurface(CircleShape, blurActive)
+                .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DanmakuCapsuleButton("$likeLabel，$count 个赞", onLike) {
@@ -60,7 +95,10 @@ internal fun DanmakuActionPopup(
                 modifier = Modifier.onGloballyPositioned { coordinates ->
                     val screen = coordinates.positionOnScreen()
                     if (screen.isSpecified) {
-                        moreAnchor = Rect(screen, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                        val hostLoc = IntArray(2)
+                        hostWindow?.decorView?.getLocationOnScreen(hostLoc)
+                        val inHost = Offset(screen.x - hostLoc[0], screen.y - hostLoc[1])
+                        moreAnchor = Rect(inHost, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
                     }
                 }) {
                 AppGlyph(teakIcons.More, Color.White, size = 15.dp)
@@ -118,16 +156,46 @@ private fun DanmakuMoreDropdown(
     }
 }
 
-private fun Modifier.danmakuPopupSurface(shape: Shape): Modifier =
-    clip(shape).background(Color.Black.copy(alpha = 0.68f)).border(0.5.dp, Color.White.copy(alpha = 0.22f), shape)
+private fun Modifier.danmakuPopupSurface(shape: Shape, blurActive: Boolean): Modifier =
+    clip(shape)
+        .then(if (blurActive) Modifier else Modifier.background(Color.Black.copy(alpha = 0.68f)))
+        .border(0.5.dp, Color.White.copy(alpha = 0.22f), shape)
 
-private class DanmakuPopupPosition(private val point: Offset) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection,
-        popupContentSize: IntSize): IntOffset {
-        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-        val below = point.y.roundToInt()
-        val y = if (below <= maxY) below else below - popupContentSize.height
-        return IntOffset((point.x.roundToInt() - popupContentSize.width / 2).coerceIn(0, maxX), y.coerceIn(0, maxY))
+@Composable
+private fun BindDanmakuPopupWindowPlacement(
+    dialogWindow: android.view.Window?,
+    hostWindow: android.view.Window?,
+    containerPx: IntSize,
+    pillSize: IntSize,
+    position: Offset,
+) {
+    LaunchedEffect(dialogWindow) {
+        dialogWindow?.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+    LaunchedEffect(dialogWindow, hostWindow, containerPx, pillSize, position) {
+        val win = dialogWindow ?: return@LaunchedEffect
+        val maxX = (containerPx.width - pillSize.width).coerceAtLeast(0)
+        val maxY = (containerPx.height - pillSize.height).coerceAtLeast(0)
+        val below = position.y.roundToInt()
+        val y = (if (below <= maxY) below else below - pillSize.height).coerceIn(0, maxY)
+        val x = (position.x.roundToInt() - pillSize.width / 2).coerceIn(0, maxX)
+        val hostLoc = IntArray(2)
+        hostWindow?.decorView?.getLocationOnScreen(hostLoc)
+        val lp = win.attributes
+        val targetGravity = Gravity.TOP or Gravity.START
+        val targetX = hostLoc[0] + x
+        val targetY = hostLoc[1] + y
+        val targetAlpha = if (pillSize != IntSize.Zero) 1f else 0f
+        val targetFlags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (lp.gravity != targetGravity || lp.x != targetX || lp.y != targetY ||
+            lp.alpha != targetAlpha || lp.flags != targetFlags
+        ) {
+            lp.gravity = targetGravity
+            lp.x = targetX
+            lp.y = targetY
+            lp.alpha = targetAlpha
+            lp.flags = targetFlags
+            win.attributes = lp
+        }
     }
 }

@@ -15,7 +15,7 @@ import com.aritxonly.bdfun.ui.DetailBarAction
 import com.aritxonly.bdfun.ui.TeakIcon
 import com.aritxonly.bdfun.ui.formatCount
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 
 @Composable
 internal fun FeedDetailActionBar(snapshot: FeedDetailUiState, actions: FeedDetailActions, onComment: () -> Unit) {
@@ -45,7 +45,7 @@ internal fun FeedDetailActionBar(snapshot: FeedDetailUiState, actions: FeedDetai
 @Composable
 private fun FeedRepostSheet(show: Boolean, busy: Boolean, onDismiss: () -> Unit, onSend: (String) -> Unit) {
     var message by rememberSaveable { mutableStateOf("") }
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = show,
         title = "转发动态",
         onDismissRequest = onDismiss,

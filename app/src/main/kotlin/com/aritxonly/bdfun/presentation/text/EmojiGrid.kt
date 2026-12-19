@@ -27,11 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.aritxonly.bdfun.core.application.*
+import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
+import com.aritxonly.bdfun.design.rememberHyperModalBlurActive
+import com.aritxonly.bdfun.design.resolveHyperWindowTintArgb
 
 @Composable
 internal fun EmojiGlassPanel(layout: EmojiGridLayout, spring: Float, onPick: (String) -> Unit,
@@ -119,9 +123,23 @@ internal class EmojiPreviewStateHolder { var visible by mutableStateOf(false) }
 
 @Composable
 private fun EmojiPreview(item: EmojiCell, onDismiss: () -> Unit) {
+    val surfaceColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainer
+    val isDark = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val blurCandidate = rememberHyperModalBlurActive()
+    val tintArgb = resolveHyperWindowTintArgb(surfaceColor, blurCandidate, isDark, lightAlpha = 0.80f, darkAlpha = 0.74f)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainer,
-            RoundedCornerShape(24.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val blurActive = ApplyHyperDialogWindowBlur(
+            backgroundBlurRadius = 28.dp,
+            blurBehindRadius = 14.dp,
+            cornerRadius = 24.dp,
+            windowTintArgb = tintArgb,
+        )
+        val containerModifier = if (blurActive) {
+            Modifier.padding(24.dp)
+        } else {
+            Modifier.background(surfaceColor, RoundedCornerShape(24.dp)).padding(24.dp)
+        }
+        Column(containerModifier, horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(model = item.url, imageLoader = emoteImageLoader(), contentDescription = item.pick,
                 modifier = Modifier.size(180.dp * EmoteDisplayScale), contentScale = ContentScale.Fit)
             Text(item.pick, color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainer)

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,6 +53,7 @@ internal fun SearchResultList(
                 }
         }
     }
+    val videoKeys = remember(content.results) { stableVideoKeys(content.results, "r") }
     TeakScrollContainer(listState, Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         columns = if (wide) BoundedVideoGridCells(280.dp, 420.dp) else GridCells.Fixed(1),
@@ -72,7 +74,7 @@ internal fun SearchResultList(
         when (page) {
             0 -> {
                 popularSearchUserItems(content.popularUsers, onOpenUser, onOpenVideo)
-                searchVideoResultItems(content, pageColors, onOpenVideo)
+                searchVideoResultItems(content, pageColors, onOpenVideo, precomputedKeys = videoKeys)
                 searchVideoPageFooter(content, pageColors)
             }
             1 -> searchPgcResultItems(content.pgc.bangumi, content, pageColors, "番剧")

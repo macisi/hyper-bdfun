@@ -1,10 +1,10 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,12 +24,14 @@ internal fun MessageNotificationDropdown(type: Int) {
     val owner = AppGraph.session.identity
     val controller = remember(owner, type) { AppGraph.messageToolsStateHolder(MessageTool.Settings(type)) }
     val scope = rememberMessageTaskScope(controller, controller::close)
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val menu = LocalPageChromeState.current.moreMenu
     LaunchedEffect(controller, menu.isOpen) { if (menu.isOpen) controller.load() }
     TeakMorphMenuHost(menu) {
-        val available = state.settings.filter { it.choices.isNotEmpty() || it.enabled != null }
+        val available = remember(state.settings) {
+            state.settings.filter { it.choices.isNotEmpty() || it.enabled != null }
+        }
         when {
             state.error != null -> TeakMenuItem(
                 text = "${state.error} · 重试",

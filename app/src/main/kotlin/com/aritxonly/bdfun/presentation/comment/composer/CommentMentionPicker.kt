@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.user.SearchUser
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -41,9 +41,10 @@ internal fun CommentMentionPicker(
         }
         loading = false
     }
-    AlertDialog(
+    HyperAlertDialog(
+        show = true,
         onDismissRequest = onDismiss,
-        title = { Text("选择要 @ 的用户") },
+        miuixTitle = "选择要 @ 的用户",
         text = {
             Column(Modifier.teakDismissKeyboardOnBlank()) {
                 OutlinedTextField(value = query, onValueChange = { query = it },

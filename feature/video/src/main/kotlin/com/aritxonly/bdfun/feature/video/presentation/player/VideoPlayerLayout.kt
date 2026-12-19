@@ -1,6 +1,9 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -10,7 +13,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -171,6 +177,7 @@ private fun BindPlayerOverlayBackHandling(ui: VideoPlayerUiStateHolder, fullscre
     var fsLocked by ui.fsLocked
     var fsPanel by ui.fsPanel
     var fsInputOpen by ui.fsInputOpen
+    val backScope = rememberCoroutineScope()
     // 控件隐藏时画质/倍速面板一起收回（之前画质面板会一直挂着）
     LaunchedEffect(controlsVisible) {
         if (!controlsVisible) {
@@ -178,17 +185,36 @@ private fun BindPlayerOverlayBackHandling(ui: VideoPlayerUiStateHolder, fullscre
             speedMenu = false
         }
     }
+    LaunchedEffect(fsPanel) {
+        if (fsPanel != FullscreenPanel.None) ui.fsPanelBackProgress.floatValue = 0f
+    }
 
     BackHandler(enabled = fullscreen && fsLocked) {
         // 锁屏时返回键只解锁，不退出全屏。
         fsLocked = false
     }
 
-    BackHandler(enabled = fullscreen && (fsPanel != FullscreenPanel.None || fsInputOpen)) {
-        if (fsInputOpen) {
-            fsInputOpen = false
-        } else {
-            fsPanel = FullscreenPanel.None
+    PredictiveBackHandler(enabled = fullscreen && (fsPanel != FullscreenPanel.None || fsInputOpen)) { events ->
+        try {
+            events.collect { event ->
+                if (!fsInputOpen) ui.fsPanelBackProgress.floatValue = event.progress.coerceIn(0f, 1f)
+            }
+            if (fsInputOpen) {
+                fsInputOpen = false
+            } else {
+                fsPanel = FullscreenPanel.None
+            }
+        } catch (cancelled: CancellationException) {
+            backScope.launch {
+                val start = ui.fsPanelBackProgress.floatValue
+                if (start > 0f) {
+                    animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
+                        ui.fsPanelBackProgress.floatValue = v
+                    }
+                    ui.fsPanelBackProgress.floatValue = 0f
+                }
+            }
+            throw cancelled
         }
     }
 

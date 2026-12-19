@@ -1,12 +1,13 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import com.aritxonly.bdfun.core.application.RecommendationOptimizer
 import com.aritxonly.teakui.settings.*
 
 @Composable
 internal fun SettingsRecommendationRow(entry: com.aritxonly.bdfun.core.model.settings.Setting, optimizer: RecommendationOptimizer, notify: (String) -> Unit) {
-    val mode by optimizer.state.collectAsState()
+    val mode by optimizer.state.collectAsStateWithLifecycle()
     when (entry.prefName) {
         "recommendation_toggle" -> TeakSettingsSwitchRow(
             title = entry.title,

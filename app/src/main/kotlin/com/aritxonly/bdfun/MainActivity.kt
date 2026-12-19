@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,7 +9,6 @@ import android.os.Bundle
 import com.aritxonly.bdfun.input.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.aritxonly.bdfun.core.domain.update.UpdateRelease
 import com.aritxonly.bdfun.presentation.update.StartupUpdateDialog
@@ -101,7 +101,7 @@ class MainActivity : BdFunActivity() {
                 androidx.compose.foundation.layout.Box {
                     BdFunApp(settings = settings) {
                         com.aritxonly.teakui.navigation.TeakMorphMenuOverlay(morphMenu)
-                        val release by startupUpdate.collectAsState()
+                        val release by startupUpdate.collectAsStateWithLifecycle()
                         StartupUpdateDialog(
                             release = release,
                             onDismiss = { startupUpdate.value = null },

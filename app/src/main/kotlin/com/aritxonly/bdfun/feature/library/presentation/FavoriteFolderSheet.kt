@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.aritxonly.teakui.settings.TeakCheckbox
@@ -67,7 +67,7 @@ internal fun FavoriteFolderSheet(
     SideEffect { holder.update(show, state) }
     val displayed = if (show) state else holder.displayed
     val busy = displayed.pendingFolderId != null
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = show, title = displayed.title, onDismissRequest = onDismiss, allowDismiss = !busy,
         maxBodyHeight = maxBodyHeight,
         startAction = {

@@ -11,7 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.message.application.*
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -44,7 +44,7 @@ internal fun MessageKeywordContent(state: MessageToolsUiState, controller: Messa
             }
         }
     }
-    TeakActionSheet(ui.delete != null, onDismiss = { if (!state.busy) ui.delete = null }, title = "删除屏蔽词") {
+    HyperActionSheet(ui.delete != null, onDismiss = { if (!state.busy) ui.delete = null }, title = "删除屏蔽词") {
         ActionSheetRow("确认删除「${ui.delete.orEmpty()}」", !state.busy) {
             val keyword = ui.delete ?: return@ActionSheetRow
             scope.launch { controller.deleteKeyword(keyword)?.let(context::showToast); ui.delete = null }

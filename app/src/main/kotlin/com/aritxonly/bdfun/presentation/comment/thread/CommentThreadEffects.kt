@@ -1,8 +1,13 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
 import com.aritxonly.bdfun.core.model.comment.CommentItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun CommentThreadEffects(
@@ -18,13 +23,7 @@ internal fun CommentThreadEffects(
     val focusRpid = viewport.focusRpid
     // 返回键：输入框打开时先交给页面 composer 处理（它注册得更早、优先级更低），
     // 只有没在回复时才由这里关闭展开页。
-    val page = LocalVideoPageState.current
-    androidx.activity.compose.BackHandler(
-        enabled = !page.replyEditing && page.replyTarget.name == null,
-    ) {
-        runtime.transient.consumedFocusRpid = 0L
-        navigation.onDismiss()
-    }
+    BindCommentThreadPredictiveBack(runtime, input.visible, navigation)
 
     LaunchedEffect(runtime.controller, listState, commentOid, commentType, comment.rpid, allReplies.size, end, loading) {
         snapshotFlow {
@@ -80,5 +79,38 @@ internal fun CommentThreadEffects(
 
     LaunchedEffect(input.visible, comment.rpid) {
         if (input.visible && focusRpid <= 0L) listState.scrollToItem(0)
+    }
+}
+
+@Composable
+private fun BindCommentThreadPredictiveBack(
+    runtime: CommentThreadRuntime,
+    visible: Boolean,
+    navigation: CommentThreadNavigation,
+) {
+    val page = LocalVideoPageState.current
+    val backScope = rememberCoroutineScope()
+    LaunchedEffect(visible) {
+        if (visible) runtime.transient.backProgress = 0f
+    }
+    PredictiveBackHandler(
+        enabled = visible && !page.replyEditing && page.replyTarget.name == null,
+    ) { events ->
+        try {
+            events.collect { runtime.transient.backProgress = it.progress.coerceIn(0f, 1f) }
+            runtime.transient.consumedFocusRpid = 0L
+            navigation.onDismiss()
+        } catch (cancelled: CancellationException) {
+            backScope.launch {
+                val start = runtime.transient.backProgress
+                if (start > 0f) {
+                    animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
+                        runtime.transient.backProgress = v
+                    }
+                    runtime.transient.backProgress = 0f
+                }
+            }
+            throw cancelled
+        }
     }
 }

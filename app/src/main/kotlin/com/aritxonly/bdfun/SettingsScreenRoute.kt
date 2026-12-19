@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.navigateToOnboarding
 import com.aritxonly.bdfun.navigateToLiveRoom
 import com.aritxonly.bdfun.navigateToHelp
@@ -10,7 +11,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -84,7 +84,7 @@ private fun recommendationSettingsExtensions(
     optimizer: com.aritxonly.bdfun.core.application.RecommendationOptimizer,
     notify: (String) -> Unit,
 ): Map<String, @Composable (com.aritxonly.bdfun.core.model.settings.Setting) -> Unit> {
-    val state = optimizer.state.collectAsState()
+    val state = optimizer.state.collectAsStateWithLifecycle()
     val hasError by remember(state) { derivedStateOf { state.value.error != null } }
     return remember(optimizer, hasError, notify) {
         // 空的错误项不能占用末行位置，否则上一行会多出分隔线。

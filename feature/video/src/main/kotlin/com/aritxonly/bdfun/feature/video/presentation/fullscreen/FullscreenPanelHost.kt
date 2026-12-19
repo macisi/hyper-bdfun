@@ -53,6 +53,7 @@ internal fun FullscreenPanelHost(
                 .fillMaxSize()
                 .clickable(interactionSource = null, indication = null, onClick = onClose),
         )
+        val panelBack = LocalFullscreenPanelBackProgress.current
         Column(
             modifier = Modifier
                 .align(if (portrait) Alignment.BottomCenter else Alignment.CenterEnd)
@@ -60,9 +61,13 @@ internal fun FullscreenPanelHost(
                     else Modifier.width(panelWidth).fillMaxHeight())
                 .graphicsLayer {
                     val progress = reveal()
-                    alpha = progress
-                    if (portrait) translationY = (1f - progress) * 30.dp.toPx()
-                    else translationX = (1f - progress) * 30.dp.toPx()
+                    val back = panelBack().coerceIn(0f, 1f)
+                    alpha = progress * (1f - 0.35f * back)
+                    val scale = 1f - 0.04f * back
+                    scaleX = scale
+                    scaleY = scale
+                    if (portrait) translationY = (1f - progress) * 30.dp.toPx() + back * 48.dp.toPx()
+                    else translationX = (1f - progress) * 30.dp.toPx() + back * 72.dp.toPx()
                 }
                 .teakVideoOverlaySurface(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 .clickable(interactionSource = null, indication = null) {}

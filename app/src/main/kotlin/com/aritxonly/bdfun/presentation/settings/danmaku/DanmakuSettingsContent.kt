@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +14,6 @@ import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.application.*
-import androidx.compose.runtime.collectAsState
 
 internal class DanmakuPanelRuntime(
     val settings: SettingsBindings, val controller: DanmakuPanelStateHolder,
@@ -28,7 +28,7 @@ fun DanmakuSettingsContent(fullscreen: Boolean, onInteract: () -> Unit,
 ) {
     val settings = LocalSettingsBindings.current
     val controller = remember(settings) { DanmakuPanelStateHolder(settings.repository.danmaku) }
-    val ui by controller.state.collectAsState()
+    val ui by controller.state.collectAsStateWithLifecycle()
     val runtime = DanmakuPanelRuntime(settings, controller, ui, fullscreen, onInteract, danmakuItems, liveMode)
     Column(modifier = modifier.fillMaxWidth()) {
         DanmakuPanelSliders(runtime)

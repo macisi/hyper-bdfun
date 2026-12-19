@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +21,7 @@ internal class SpaceDynamicSearchUiState {
 @Composable
 internal fun ColumnScope.SpaceDynamicSearchResults(runtime: SpaceScreenRuntime, query: String) {
     val controller = runtime.controller.tools.dynamics
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val ui = remember(controller) { SpaceDynamicSearchUiState() }
     val context = LocalContext.current
     // 动态搜索结果是独立游标，点赞走同一套 state holder；这里复用空间页的动作做提示。

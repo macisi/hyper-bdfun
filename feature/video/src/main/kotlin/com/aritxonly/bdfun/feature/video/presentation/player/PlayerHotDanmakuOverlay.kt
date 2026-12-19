@@ -5,10 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.DanmakuVote
 import com.aritxonly.bdfun.core.domain.fittingHotDanmakuIndices
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.teakui.icons.AppGlyph
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
@@ -44,7 +45,7 @@ internal fun BoxScope.PlayerHotDanmakuOverlay(
 ) {
     val hit = ui.danmakuHit
     if (!picture.hotDanmakuEnabled || !danmakuVisible || ui.fsAudioOnly.value) return
-    val votes by hit.votes.collectAsState()
+    val votes by hit.votes.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val strokePx = with(density) { picture.hotDanmakuStrokeDp.dp.toPx() }
     val textStyle = hotStyle(DANMAKU_TEXT_SIZE_SP * picture.hotDanmakuTextScale * 1.1f, strokePx)
@@ -94,8 +95,12 @@ internal fun BoxScope.PlayerHotDanmakuOverlay(
         }
     }
     pending?.let { message ->
-        AlertDialog(onDismissRequest = { if (!sending) pending = null }, title = { Text("发一条同款弹幕") },
-            text = { Text(message) }, confirmButton = {
+        HyperAlertDialog(
+            show = true,
+            onDismissRequest = { if (!sending) pending = null },
+            miuixTitle = "发一条同款弹幕",
+            miuixSummary = message,
+            confirmButton = {
                 TextButton(enabled = !sending, onClick = {
                     val sender = hit.sendSame ?: return@TextButton
                     sending = true
@@ -104,7 +109,9 @@ internal fun BoxScope.PlayerHotDanmakuOverlay(
                         finally { sending = false }
                     }
                 }) { Text("发送") }
-            }, dismissButton = { TextButton(enabled = !sending, onClick = { pending = null }) { Text("取消") } })
+            },
+            dismissButton = { TextButton(enabled = !sending, onClick = { pending = null }) { Text("取消") } },
+        )
     }
 }
 

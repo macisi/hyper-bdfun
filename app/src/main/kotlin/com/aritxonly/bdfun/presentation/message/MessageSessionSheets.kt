@@ -3,8 +3,8 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.TeakMenuItem
 
-import com.aritxonly.teakui.modal.TeakActionSheet
-import com.aritxonly.teakui.modal.AlertDialog
+import com.aritxonly.bdfun.design.HyperActionSheet
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.teakui.modal.TextButton
 
 import androidx.compose.foundation.layout.padding
@@ -15,6 +15,7 @@ import com.aritxonly.bdfun.feature.message.application.MessageSessionsUiState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ internal fun MessageSessionSheets(
     val loading = snapshot.loading
     val busy = snapshot.busy
     MessageInboxDropdown(snapshot, menu, showContactsFallback, onRefresh)
-    AlertDialog(
+    HyperAlertDialog(
         show = menu.confirmRead,
         onDismissRequest = { if (!busy) menu.confirmRead = false },
         miuixTitle = "一键已读",
@@ -51,7 +52,7 @@ internal fun MessageSessionSheets(
             }
         },
     )
-    TeakActionSheet(menu.confirmClear, onDismiss = { if (!busy) menu.confirmClear = false }, title = "清空列表") {
+    HyperActionSheet(menu.confirmClear, onDismiss = { if (!busy) menu.confirmClear = false }, title = "清空列表") {
         Text("清空后所有消息将被删除，无法恢复。", Modifier.padding(18.dp), color = colors.onBackgroundVariant)
         ActionSheetRow("确认清空", !busy && !loading, teakIcons.Delete) { onClearList() }
     }
@@ -102,7 +103,7 @@ private fun MessagePrivateSessionMenu(
             }
         }
     }
-    AlertDialog(
+    HyperAlertDialog(
         show = menu.confirmDelete && target != null,
         onDismissRequest = { if (enabled) { menu.confirmDelete = false; dismiss() } },
         miuixTitle = "删除会话？",
@@ -168,8 +169,10 @@ private fun MessageInboxMenuContent(
             dismiss { navigate(Route.MessageTools("contacts")) }
         })
     }
-    val entries = (snapshot.menu + snapshot.outside).distinctBy { Triple(it.type, it.title, it.url) }
-        .filterNot { it.type == 8 }
+    val entries = remember(snapshot.menu, snapshot.outside) {
+        (snapshot.menu + snapshot.outside).distinctBy { Triple(it.type, it.title, it.url) }
+            .filterNot { it.type == 8 }
+    }
     entries.forEach { item ->
         TeakMenuItem(
             text = item.title,

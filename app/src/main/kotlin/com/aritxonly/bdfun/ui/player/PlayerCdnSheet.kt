@@ -1,18 +1,18 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -29,12 +29,12 @@ internal fun PlayerCdnSheet(
     cdn: com.aritxonly.bdfun.feature.settings.application.CdnSettingsStateHolder,
     maxBodyHeight: androidx.compose.ui.unit.Dp = 480.dp,
 ) {
-    val state by cdn.state.collectAsState()
+    val state by cdn.state.collectAsStateWithLifecycle()
     val settings = LocalVideoPageState.current.settings
     val scope = rememberCoroutineScope()
     // 只有用户点开 CDN 设置才测速；1 小时内有结果会直接复用缓存，不重复下载样本。
     LaunchedEffect(visible) { if (visible) cdn.probe() }
-    TeakActionSheet(
+    HyperActionSheet(
         visible = visible,
         onDismiss = onDismiss,
         title = "CDN 设置",

@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.data.Quality
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 
 @Composable
 internal fun PlayerInlineMore(
@@ -117,7 +117,7 @@ private fun PlayerMoreSecondarySheets(
     onCachePick: (Quality, Boolean) -> Unit,
 ) {
     // 面板用的是主题化表面，弹幕设置这套原本的白色配色要换成主题色，否则浅色下看不见。
-    TeakActionSheet(
+    HyperActionSheet(
         visible = sheets.danmakuOpen,
         onDismiss = sheets.onDanmakuDismiss,
         title = "弹幕设置",
@@ -163,7 +163,7 @@ private fun CacheQualitySheet(
     onDismiss: () -> Unit,
     onPick: (Quality, Boolean) -> Unit,
 ) {
-    TeakActionSheet(
+    HyperActionSheet(
         visible = visible,
         onDismiss = onDismiss,
         maxBodyHeight = maxBodyHeight,

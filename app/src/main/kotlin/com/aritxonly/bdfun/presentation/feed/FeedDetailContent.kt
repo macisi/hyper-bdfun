@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.ui.ActivityDiscOptions
 import com.aritxonly.bdfun.ui.ActivityPageOptions
 import com.aritxonly.bdfun.ui.ActivityPageSlots
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -40,7 +40,7 @@ internal fun FeedDetailContent(
     val context = LocalContext.current
     val runtime = rememberFeedDetailRuntime(dynamic)
     val controller = runtime.controller
-    val snapshot by key(controller) { controller.state.collectAsState() }
+    val snapshot by key(controller) { controller.state.collectAsStateWithLifecycle() }
     LaunchedEffect(controller) { controller.load() }
     LaunchedEffect(controller, snapshot.detail.mid, snapshot.detail.ipLocation) { controller.loadIpLocation() }
     val actions = remember(runtime, context) { FeedDetailActions(controller, runtime.scope, context) }

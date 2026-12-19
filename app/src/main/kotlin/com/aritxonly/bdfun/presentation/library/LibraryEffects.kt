@@ -1,18 +1,18 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.aritxonly.bdfun.feature.library.application.*
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun LibraryEffects(runtime: LibraryRuntime) {
-    val interaction by androidx.compose.runtime.key(runtime.interaction) { runtime.interaction.state.collectAsState() }
+    val interaction by androidx.compose.runtime.key(runtime.interaction) { runtime.interaction.state.collectAsStateWithLifecycle() }
     val chrome = runtime.chrome
     val ui = runtime.presentation
     LaunchedEffect(runtime.interaction, runtime.pager.currentPage) { runtime.interaction.pageChanged() }

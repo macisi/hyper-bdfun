@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,14 +10,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
-import androidx.compose.runtime.collectAsState
 
 @Composable
 internal fun SettingsScreen(settings: SettingsBindings, navigation: SettingsNavigation, dependencies: SettingsDependencies, loggedIn: Boolean, indexed: com.aritxonly.bdfun.feature.settings.application.IndexedSettingsStateHolder,
     extensions: Map<String, @Composable (com.aritxonly.bdfun.core.model.settings.Setting) -> Unit> = emptyMap()) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val cdn = remember(dependencies) { dependencies.createCdn() }
-    val cdnState by cdn.state.collectAsState()
+    val cdnState by cdn.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.DisposableEffect(cdn) { onDispose { cdn.close() } }
     LaunchedEffect(cdn) { cdn.load() }
     val pickWallpaper = rememberSettingsWallpaperPicker(settings)

@@ -1,9 +1,9 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -16,7 +16,7 @@ internal fun MessageDetailScreen(kind: MessageFeedKind, onBack: () -> Unit, init
     val owner = AppGraph.session.identity
     val controller = remember(owner, kind) { AppGraph.messageFeedStateHolder(kind) }
     val scope = rememberMessageTaskScope(controller) { controller.close() }
-    val snapshot by androidx.compose.runtime.key(controller) { controller.state.collectAsState() }
+    val snapshot by androidx.compose.runtime.key(controller) { controller.state.collectAsStateWithLifecycle() }
     val listState = rememberLazyListState()
     val ui = remember(kind, initialTab) { MessageFeedPresentationStateHolder().apply { tab = initialTab } }
     val menu = remember(controller) { MessageFeedMenuStateHolder() }

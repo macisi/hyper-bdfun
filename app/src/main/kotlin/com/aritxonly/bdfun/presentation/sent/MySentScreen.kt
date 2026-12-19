@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.teakContainerShape
 import com.aritxonly.teakui.theme.TeakUiStyle
 
@@ -18,12 +19,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.sent.application.*
-import androidx.compose.runtime.collectAsState
 
 @Composable
 internal fun MySentScreen(controller: SentHistoryStateHolder, onOpenVideo: (VideoItem) -> Unit) {
     val context = LocalContext.current
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val shown = state.shown
     val listState = rememberLazyListState()
     TrackTeakPageScroll(listState)

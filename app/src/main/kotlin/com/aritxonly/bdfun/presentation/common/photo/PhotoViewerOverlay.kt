@@ -82,7 +82,7 @@ internal fun PhotoViewerOverlay(
         // 底色随进度淡入、拖动时同步变透明；在绘制阶段读取，入场动画不重组整层。
         Box(Modifier.fillMaxSize().drawBehind {
             val progress = view.progress.value.coerceIn(0f, 1f)
-            val dismiss = photoDismissProgress(view.dragY, view.size.height.toFloat())
+            val dismiss = view.dismissProgress
             drawRect(Color.Black.copy(alpha = (progress * (1f - dismiss)).coerceIn(0f, 1f)))
         })
         PhotoViewerPager(request, view, primary, onDismiss, onPageChanged) { url, offset ->

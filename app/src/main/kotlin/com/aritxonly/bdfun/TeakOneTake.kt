@@ -8,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -18,6 +19,7 @@ import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import java.lang.reflect.Method
+import kotlin.math.roundToInt
 
 /** 优先使用厂商卡片转场，不支持时使用系统默认动画。 */
 object TeakOneTake {
@@ -96,39 +98,32 @@ object TeakOneTake {
     }
 
     private fun openWith(
-        context: Context,
-        anchor: Rect?,
-        radiusPx: Float,
-        foregroundColor: Int,
-        fallback: () -> Unit,
-        onLaunched: () -> Unit = {},
-        nativeReturnIntent: ((Intent) -> Intent)? = null,
-        intentFor: (Activity) -> Intent,
+        context: Context, anchor: Rect?, radiusPx: Float, foregroundColor: Int, fallback: () -> Unit,
+        onLaunched: () -> Unit = {}, nativeReturnIntent: ((Intent) -> Intent)? = null, intentFor: (Activity) -> Intent,
     ) {
-        val activity = findActivity(context)
-        if (activity == null) {
-            fail("拿不到 Activity（${context.javaClass.simpleName}）", fallback)
-            return
-        }
+        val activity = findActivity(context) ?: return fail("拿不到 Activity（${context.javaClass.simpleName}）", fallback)
         val decor = activity.window?.decorView
-        if (decor == null || decor.width <= 0 || decor.height <= 0) {
-            fail("拿不到窗口", fallback)
-            return
-        }
-        if (anchor == null || anchor.width() <= 0 || anchor.height() <= 0) {
-            fail("卡片位置还没算出来", fallback)
-            return
-        }
+        if (decor == null || decor.width <= 0 || decor.height <= 0 || !decor.isAttachedToWindow) return fail("拿不到窗口", fallback)
+        if (anchor == null || anchor.width() <= 0 || anchor.height() <= 0) return fail("卡片位置还没算出来", fallback)
+        val vendorActivity = activity as? VendorTransitionActivity
+        vendorActivity?.syncOneTakeWindowBackground()
+        val effectiveBgColor = resolveOneTakeForegroundColor(
+            foregroundColor,
+            vendorActivity?.oneTakeWindowBackgroundColor() ?: (decor.background as? ColorDrawable)?.color ?: 0,
+        )
         // Compose 卡片没有独立的原生 View，用同一次 PixelCopy 的像素和坐标描述它。
         captureByPixelCopy(activity, decor, anchor) { card ->
-            if (card == null) {
-                fail("截图失败", fallback)
+            if (card == null) return@captureByPixelCopy fail("截图失败", fallback)
+            if (activity.isFinishing || activity.isDestroyed) {
+                card.bitmap.recycle()
                 return@captureByPixelCopy
             }
+            vendorActivity?.syncOneTakeWindowBackground()
             val intent = intentFor(activity)
             val method = resolveMethod()
             val prepared = nativeReturnIntent?.invoke(intent) ?: intent
             val openPublic = {
+                card.bitmap.recycle()
                 try {
                     activity.startActivity(intent)
                     onLaunched()
@@ -137,12 +132,9 @@ object TeakOneTake {
                 }
             }
             val afterNativeLaunch = if (nativeReturnIntent != null) ({}) else onLaunched
-            val xiaomi = method?.let { privateOptions(it, decor, card.screenBounds, radiusPx, foregroundColor, card.bitmap) }
-            if (xiaomi != null) {
-                launch(activity, intent, xiaomi, card.screenBounds, openPublic, prepared, onLaunched = afterNativeLaunch)
-            } else {
-                openPublic()
-            }
+            val xiaomi = method?.let { privateOptions(it, decor, card.screenBounds, radiusPx, effectiveBgColor, card.bitmap) }
+            if (xiaomi != null) launch(activity, intent, xiaomi, card.screenBounds, openPublic, prepared, afterNativeLaunch)
+            else openPublic()
         }
     }
 
@@ -178,13 +170,14 @@ object TeakOneTake {
         thumb: Bitmap,
     ): ActivityOptions? {
         try {
+            val resolvedRadius = resolveOneTakeRadiusPx(radiusPx, anchor.width(), anchor.height())
             val handler = Handler(Looper.getMainLooper())
             val opts = m.invoke(
                 null,
                 decor,                          // 只用来取包名
                 thumb,                          // 起飞用的截图
                 anchor.left, anchor.top,        // 屏幕坐标
-                radiusPx.toInt(),               // 圆角
+                resolvedRadius,                 // 圆角
                 foregroundColor,                // 对应官方配置的 bgColor
                 1.0f,                           // 按下缩放：1.0 = 不做缩放
                 handler,
@@ -196,7 +189,8 @@ object TeakOneTake {
             }
             trace(
                 "path=private requestedType=$ANIM_SCALED_THUMB " +
-                    "returnedType=${opts.toBundle().getInt("android:activity.animType", -1)}")
+                    "returnedType=${opts.toBundle().getInt("android:activity.animType", -1)} " +
+                    "radiusPx=$resolvedRadius bgColor=$foregroundColor")
             return opts
         } catch (t: Throwable) {
             Log.w(TAG, "创建小米转场失败", t)
@@ -206,44 +200,78 @@ object TeakOneTake {
 
     internal data class CapturedCard(val bitmap: Bitmap, val screenBounds: Rect)
 
-    internal fun captureByPixelCopy(
-        activity: Activity,
-        decor: View,
-        anchor: Rect,
-        onDone: (CapturedCard?) -> Unit,
-    ) {
-        val location = IntArray(2)
-        decor.getLocationOnScreen(location)
-        val visible = Rect(location[0], location[1], location[0] + decor.width, location[1] + decor.height)
-        if (!visible.intersect(anchor)) {
-            onDone(null)
+    internal data class OneTakeRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+        val width: Int get() = (right - left).coerceAtLeast(0)
+        val height: Int get() = (bottom - top).coerceAtLeast(0)
+    }
+
+    internal data class OneTakeCaptureBounds(val screenBounds: OneTakeRect, val windowSrc: OneTakeRect)
+
+    internal fun resolveOneTakeRadiusPx(radiusPx: Float, widthPx: Int, heightPx: Int): Int {
+        if (!radiusPx.isFinite() || radiusPx <= 0f || widthPx <= 0 || heightPx <= 0) return 0
+        return radiusPx.roundToInt().coerceIn(0, minOf(widthPx, heightPx) / 2)
+    }
+
+    internal fun resolveOneTakeForegroundColor(requestedColor: Int, activityWindowColor: Int): Int =
+        if (requestedColor != 0) requestedColor else activityWindowColor
+
+    internal fun computeOneTakeCaptureBounds(
+        decorScreenX: Int, decorScreenY: Int, decorWidth: Int, decorHeight: Int,
+        decorWindowX: Int, decorWindowY: Int, anchor: OneTakeRect,
+    ): OneTakeCaptureBounds? {
+        if (decorWidth <= 0 || decorHeight <= 0 || anchor.width <= 0 || anchor.height <= 0) return null
+        val left = maxOf(decorScreenX, anchor.left)
+        val top = maxOf(decorScreenY, anchor.top)
+        val right = minOf(decorScreenX + decorWidth, anchor.right)
+        val bottom = minOf(decorScreenY + decorHeight, anchor.bottom)
+        if (left >= right || top >= bottom) return null
+        val visible = OneTakeRect(left, top, right, bottom)
+        val dx = decorWindowX - decorScreenX
+        val dy = decorWindowY - decorScreenY
+        return OneTakeCaptureBounds(visible, OneTakeRect(left + dx, top + dy, right + dx, bottom + dy))
+    }
+
+    internal fun captureByPixelCopy(activity: Activity, decor: View, anchor: Rect, onDone: (CapturedCard?) -> Unit) {
+        if (!decor.isAttachedToWindow || activity.isFinishing || activity.isDestroyed) return onDone(null)
+        if (!decor.isLaidOut || decor.isLayoutRequested) {
+            decor.postOnAnimation {
+                if (decor.isAttachedToWindow && !activity.isFinishing && !activity.isDestroyed) {
+                    captureByPixelCopyNow(activity, decor, anchor, onDone)
+                } else onDone(null)
+            }
             return
         }
-        val src = Rect(visible).apply { offset(-location[0], -location[1]) }
-        decor.getLocationInWindow(location)
-        src.offset(location[0], location[1])
+        captureByPixelCopyNow(activity, decor, anchor, onDone)
+    }
+
+    private fun captureByPixelCopyNow(activity: Activity, decor: View, anchor: Rect, onDone: (CapturedCard?) -> Unit) {
+        val screenLoc = IntArray(2)
+        val windowLoc = IntArray(2)
+        decor.getLocationOnScreen(screenLoc)
+        decor.getLocationInWindow(windowLoc)
+        val resolved = computeOneTakeCaptureBounds(
+            screenLoc[0], screenLoc[1], decor.width, decor.height, windowLoc[0], windowLoc[1],
+            OneTakeRect(anchor.left, anchor.top, anchor.right, anchor.bottom),
+        ) ?: return onDone(null)
+        val visible = Rect(resolved.screenBounds.left, resolved.screenBounds.top, resolved.screenBounds.right, resolved.screenBounds.bottom)
+        val src = Rect(resolved.windowSrc.left, resolved.windowSrc.top, resolved.windowSrc.right, resolved.windowSrc.bottom)
         val bitmap = try {
             Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)
         } catch (t: Throwable) {
-            onDone(null)
-            return
+            return onDone(null)
         }
         try {
-            PixelCopy.request(
-                activity.window,
-                Rect(src),
-                bitmap,
-                { result ->
-                    if (result == PixelCopy.SUCCESS) {
-                        onDone(CapturedCard(bitmap, visible))
-                    } else {
-                        Log.w(TAG, "PixelCopy 失败 result=$result")
-                        onDone(null)
-                    }
-                },
-                Handler(Looper.getMainLooper()),
-            )
+            PixelCopy.request(activity.window, src, bitmap, { result ->
+                if (result == PixelCopy.SUCCESS && !activity.isFinishing && !activity.isDestroyed) {
+                    onDone(CapturedCard(bitmap, visible))
+                } else {
+                    bitmap.recycle()
+                    if (result != PixelCopy.SUCCESS) Log.w(TAG, "PixelCopy 失败 result=$result")
+                    onDone(null)
+                }
+            }, Handler(Looper.getMainLooper()))
         } catch (t: Throwable) {
+            bitmap.recycle()
             Log.w(TAG, "PixelCopy 抛错", t)
             onDone(null)
         }

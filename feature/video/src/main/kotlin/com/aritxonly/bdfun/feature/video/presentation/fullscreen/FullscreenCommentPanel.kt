@@ -39,6 +39,7 @@ internal fun FullscreenCommentPanel(
                 .fillMaxSize()
                 .clickable(interactionSource = null, indication = null, onClick = onClose),
         )
+        val panelBack = LocalFullscreenPanelBackProgress.current
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -46,8 +47,12 @@ internal fun FullscreenCommentPanel(
                 .fillMaxHeight()
                 .graphicsLayer {
                     val progress = reveal()
-                    alpha = progress
-                    translationX = (1f - progress) * 30.dp.toPx()
+                    val back = panelBack().coerceIn(0f, 1f)
+                    alpha = progress * (1f - 0.35f * back)
+                    val scale = 1f - 0.04f * back
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = (1f - progress) * 30.dp.toPx() + back * 72.dp.toPx()
                 }
                 .teakVideoOverlaySurface(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 // 空白处的点击不能穿透到底下的画面，否则点列表边缘会顺手收起面板。

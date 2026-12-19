@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.platform.LocalDensity
@@ -8,7 +9,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,7 +35,7 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
     val ui = remember { DanmakuLayerPresentationStateHolder() }
     val options = currentDanmakuLayerOptions(fullscreen)
     val page = LocalVideoPageState.current
-    val moderation = page.danmakuModeration?.state?.collectAsState()?.value ?: DanmakuModerationState()
+    val moderation = page.danmakuModeration?.state?.collectAsStateWithLifecycle()?.value ?: DanmakuModerationState()
     val ownerHash = remember(page.danmakuOwnerMid) {
         com.aritxonly.bdfun.core.domain.danmakuUserHash(page.danmakuOwnerMid).ifEmpty { null }
     }
@@ -43,7 +43,7 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
     val matcher = remember(moderation.rules) { DanmakuRuleMatcher(moderation.rules) }
     // 分段弹幕：详情只带回前两段，播放推进到新的一段时由这里补齐当前段前后。
     val feed = page.danmakuFeed
-    val feedRevision = if (feed != null) feed.revision.collectAsState().value else 0L
+    val feedRevision = if (feed != null) feed.revision.collectAsStateWithLifecycle().value else 0L
     val cid = page.cid
     // 切集时 page.cid 先变、items 还是上一集的列表；只认归属一致的数据，
     // 否则旧列表会被 seed 进新 cid 的分段缓存并在新视频上继续渲染。

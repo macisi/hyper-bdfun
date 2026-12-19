@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.aritxonly.bdfun.R
+import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
 import kotlinx.coroutines.delay
 import com.aritxonly.teakui.settings.TeakCheckbox
 import top.yukonga.miuix.kmp.basic.Icon
@@ -78,15 +78,8 @@ internal fun CoinPayOverlay(
             dismissOnClickOutside = false,
         ),
     ) {
-        val view = LocalView.current
-        SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window
-            window?.setDimAmount(0f)
-            window?.setBackgroundDrawable(
-                android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT),
-            )
-        }
-        CoinPayContent(balance, alreadyCoined, allowTwoCoins, onDismiss, onConfirm)
+        val blurActive = ApplyHyperDialogWindowBlur(blurBehindRadius = 28.dp, dimAmount = 0f)
+        CoinPayContent(balance, alreadyCoined, allowTwoCoins, blurActive, onDismiss, onConfirm)
     }
 }
 
@@ -101,6 +94,7 @@ private fun CoinPayContent(
     balance: Double?,
     alreadyCoined: Boolean,
     allowTwoCoins: Boolean,
+    blurActive: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (count: Int, alsoLike: Boolean) -> Unit,
 ) {
@@ -149,6 +143,7 @@ private fun CoinPayContent(
             }
         },
         onToggleLike = { if (!paying) alsoLike = !alsoLike },
+        blurActive = blurActive,
         onDismiss = onDismiss,
     )
 }
@@ -174,6 +169,7 @@ private fun CoinPayLayout(
     onSwitch: (Int) -> Unit,
     onPay: () -> Unit,
     onToggleLike: () -> Unit,
+    blurActive: Boolean,
     onDismiss: () -> Unit,
 ) {
     val selected = state.selected
@@ -181,8 +177,7 @@ private fun CoinPayLayout(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            // 黑色遮罩 60%，比原来的 50% 更能压住背景。
-            .background(Color(0x99000000))
+            .background(if (blurActive) Color(0x6E000000) else Color(0x99000000))
             // 遮罩本身也接收点击：点空白处关闭（与 PiliPlus 一致），控件内部点击会先消费事件。
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

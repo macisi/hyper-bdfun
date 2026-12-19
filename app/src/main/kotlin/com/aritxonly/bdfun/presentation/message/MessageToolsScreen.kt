@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.theme.TeakUiStyle
 
 import androidx.compose.foundation.clickable
@@ -40,7 +41,7 @@ internal fun MessageToolsScreen(route: Route.MessageTools, onBack: () -> Unit) {
     } }
     val controller = remember(owner, tool) { AppGraph.messageToolsStateHolder(tool) }
     val scope = rememberMessageTaskScope(controller, controller::close)
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val title = when (tool) { is MessageTool.Likes -> "点赞详情"; is MessageTool.Chat -> "聊天设置"; MessageTool.Keywords -> "消息屏蔽词"; else -> state.title.ifBlank { "消息设置" } }
     val list = rememberLazyListState()
     val context = LocalContext.current

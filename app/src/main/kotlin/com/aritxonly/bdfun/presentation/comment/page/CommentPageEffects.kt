@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -39,7 +40,7 @@ internal fun CommentPageEffects(runtime: CommentPageRuntime, layout: CommentScre
 
 @Composable
 private fun CommentPaginationEffect(runtime: CommentPageRuntime) {
-    val state by key(runtime.list) { runtime.list.state.collectAsState() }
+    val state by key(runtime.list) { runtime.list.state.collectAsStateWithLifecycle() }
     val listState = runtime.listState
     // 键里不再带 items.size/end：否则每翻一页都会重启 snapshotFlow，
     // 首帧还会重复触发一次加载判断；最新页码/结束态由 shouldLoadMore 在读时判断。

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
@@ -36,7 +37,7 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     val playback = remember { AppGraph.createLivePlayback(context) }
     val connection = remember { AppGraph.liveDanmakuConnection(scope) }
     val controller = remember { AppGraph.liveRoomState(requestedRoomId, scope, connection, playback) }
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     var pendingLikes by remember(controller) { mutableIntStateOf(0) }
     var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     DisposableEffect(controller) { onDispose { controller.close() } }

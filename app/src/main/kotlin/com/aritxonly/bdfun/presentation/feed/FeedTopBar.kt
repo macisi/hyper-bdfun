@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,8 +40,9 @@ fun FeedTopBar(
                 .statusBarsPadding()
                 .padding(vertical = 8.dp),
         ) {
+            val options = remember(tabs) { tabs.map { it.title } }
             TeakSegmentedBar(
-                options = tabs.map { it.title },
+                options = options,
                 selected = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
                 itemWidth = 64.dp,
                 position = position,

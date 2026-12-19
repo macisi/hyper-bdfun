@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +33,7 @@ fun DanmakuInputBar(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val page = LocalVideoPageState.current
     val viewer = com.aritxonly.bdfun.AppGraph.session.value
     val ui = remember { FullscreenDanmakuComposerStateHolder() }
-    val state by ui.state.collectAsState()
+    val state by ui.state.collectAsStateWithLifecycle()
     val requester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current

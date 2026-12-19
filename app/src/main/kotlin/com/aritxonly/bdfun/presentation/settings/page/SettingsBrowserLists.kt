@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.theme.TeakUiStyle
 
 import androidx.compose.foundation.background
@@ -115,7 +116,7 @@ internal fun SettingsCategoryContent(session: SettingsBrowserSession, values: Ma
 
 @Composable
 private fun MineSectionOrder(runtime: SettingsPageRuntime, showSentHistory: Boolean) {
-    val layout by runtime.mineLayout.state.collectAsState()
+    val layout by runtime.mineLayout.state.collectAsStateWithLifecycle()
     val visible = layout.visibleSections(showSentHistory)
     TeakSettingsGroupCard(title = "板块顺序") {
         layout.order.forEachIndexed { index, section ->

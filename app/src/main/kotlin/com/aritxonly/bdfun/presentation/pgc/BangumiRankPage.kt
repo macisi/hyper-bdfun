@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.presentation.pgc
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,7 +102,7 @@ private fun RankSectionBlock(
     endPadding: Dp,
 ) {
     // 必须在这里 collect：直接读 state.value 只拿到一次性快照，加载完成不会重组。
-    val ui by holder.state.collectAsState()
+    val ui by holder.state.collectAsStateWithLifecycle()
     val section = ui.sections.getOrNull(index) ?: fallback
     LaunchedEffect(index, section.loaded) { holder.ensureSection(index) }
     Column(Modifier.fillMaxWidth()) {

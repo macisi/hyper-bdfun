@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.theme.TeakUiStyle
 
 import androidx.compose.foundation.clickable
@@ -32,7 +33,7 @@ internal fun MessageContactsScreen(initialGroup: Int, onBack: () -> Unit) {
     val owner = AppGraph.session.identity
     val controller = remember(owner, ui.group, ui.query) { AppGraph.messageToolsStateHolder(MessageTool.Contacts(ui.group, ui.query)) }
     val scope = rememberMessageTaskScope(controller, controller::close)
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val list = key(controller) { rememberLazyListState() }
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current

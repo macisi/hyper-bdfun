@@ -1,8 +1,8 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
@@ -94,7 +94,7 @@ internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
 /** 把系统网络/电量投影成顶栏徽标；状态没变时不会触发重组。 */
 @Composable
 private fun FullscreenDeviceStatusSlot(flow: kotlinx.coroutines.flow.Flow<AndroidDeviceStatus>): FullscreenDeviceStatus {
-    val status by flow.collectAsState(initial = AndroidDeviceStatus())
+    val status by flow.collectAsStateWithLifecycle(initialValue = AndroidDeviceStatus())
     return FullscreenDeviceStatus(
         network = when {
             status.wifi -> FullscreenNetwork.WiFi

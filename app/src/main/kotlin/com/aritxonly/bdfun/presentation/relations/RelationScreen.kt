@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import androidx.compose.foundation.background
@@ -35,7 +36,7 @@ private fun RelationPageContent(controller: RelationFeedStateHolder, order: Rela
     val scope = remember(controller, parentScope) {
         kotlinx.coroutines.CoroutineScope(parentScope.coroutineContext + kotlinx.coroutines.SupervisorJob(parentScope.coroutineContext[kotlinx.coroutines.Job]))
     }
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     var refreshing by remember(controller) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val title = if (fans) "粉丝" else "关注"

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,8 +25,8 @@ internal fun UpdateScreenRoute() {
     val controller = remember { UpdateStateHolder(GithubUpdateRepository(),
         AppVersion(BuildConfig.VERSION_NAME.removeSuffix("-debug"), BuildConfig.VERSION_CODE)) }
     val downloader = remember { UpdateDownloader(context.applicationContext) }
-    val state by controller.state.collectAsState()
-    val download by downloader.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
+    val download by downloader.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val downloadLatest = { controller.state.value.release?.let { downloader.start(it.version.name, it.apk) }; Unit }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

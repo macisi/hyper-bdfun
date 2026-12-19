@@ -19,6 +19,7 @@ import com.aritxonly.teakui.theme.LocalTeakContentColors
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.CommentThreadContent(render: CommentThreadRender) {
     val progress = render.layout.progress
+    val back = render.transient.backProgress.coerceIn(0f, 1f)
     val fullscreen = LocalFullscreenCommentPanel.current
     // 全屏播放器的面板本身提供材质，楼中楼只绘制内容及与其匹配的边缘渐变。
     val background = if (fullscreen) Color.Transparent else LocalTeakContentColors.current.background
@@ -28,8 +29,13 @@ internal fun androidx.compose.foundation.layout.BoxScope.CommentThreadContent(re
             .fillMaxSize()
             .graphicsLayer {
                 val t = progress.coerceIn(0f, 1f)
-                translationY = (1f - t) * if (fullscreen) 12.dp.toPx() else size.height
-                if (fullscreen) alpha = ((t - 0.44f) / 0.56f).coerceIn(0f, 1f)
+                val slide = (1f - t) * if (fullscreen) 12.dp.toPx() else size.height
+                translationY = slide + back * if (fullscreen) 24.dp.toPx() else size.height * 0.22f
+                val s = 1f - 0.04f * back
+                scaleX = s
+                scaleY = s
+                val baseAlpha = if (fullscreen) ((t - 0.44f) / 0.56f).coerceIn(0f, 1f) else 1f
+                alpha = baseAlpha * (1f - 0.22f * back)
             }
             .clipToBounds()
             .background(background),

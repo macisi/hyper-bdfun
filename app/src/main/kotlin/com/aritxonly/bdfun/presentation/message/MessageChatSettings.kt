@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.ChatPreferenceAction
 import com.aritxonly.bdfun.feature.message.application.*
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -57,7 +57,7 @@ internal fun MessageChatSettings(mid: Long, state: MessageToolsUiState, controll
             }
         }
     }
-    TeakActionSheet(ui.confirmation != null, onDismiss = { if (!state.busy) ui.confirmation = null }, title = "确认设置") {
+    HyperActionSheet(ui.confirmation != null, onDismiss = { if (!state.busy) ui.confirmation = null }, title = "确认设置") {
         Text(if (ui.confirmation == ChatPreferenceAction.Block) "拉黑将解除关注和合集订阅，禁止该用户与你互动或查看你的空间。"
             else "关闭后不再收到该账号的图文与稿件推送，通知类消息不受影响。", color = colors.onBackgroundVariant)
         ActionSheetRow("确认", !state.busy) {

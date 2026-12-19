@@ -33,5 +33,9 @@ kotlin {
 
 dependencies {
     implementation(libs.adaptive.teakui)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core)
+    implementation(libs.compose.material3)
+    implementation(libs.miuix.ui)
     testImplementation(libs.junit)
 }

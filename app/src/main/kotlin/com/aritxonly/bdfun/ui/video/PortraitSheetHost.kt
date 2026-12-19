@@ -1,6 +1,9 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +50,18 @@ internal fun PortraitSheetHost(
     val mode = LocalPortraitMode.current
     val tab = if (mode?.active == true && !presentation.pictureInPicture) mode.detailTab else null
     val height by animateFloatAsState(if (tab != null) SheetFraction else 0f, tween(245), label = "portraitSheet")
+    val sheetBack = remember { Animatable(0f) }
+    val backScope = rememberCoroutineScope()
+    LaunchedEffect(tab) { if (tab != null) sheetBack.snapTo(0f) }
+    PredictiveBackHandler(enabled = mode != null && tab != null) { events ->
+        try {
+            events.collect { sheetBack.snapTo(it.progress.coerceIn(0f, 1f)) }
+            mode?.detailTab = null
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            backScope.launch { sheetBack.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+            throw cancelled
+        }
+    }
     Box(Modifier.fillMaxSize().then(if (height > 0f) Modifier.background(Color.Black) else Modifier)) {
         CompositionLocalProvider(LocalPortraitSheetHeight provides height, content = body)
         if (mode != null && (tab != null || height > 0f)) {
@@ -54,15 +69,24 @@ internal fun PortraitSheetHost(
             val background = com.aritxonly.teakui.theme.LocalTeakContentColors.current.background
             val listBackdrop = rememberLayerBackdrop { drawRect(background); drawContent() }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(SheetFraction)
-                .graphicsLayer { translationY = size.height * (1f - height / SheetFraction) }
+                .graphicsLayer {
+                    val p = sheetBack.value
+                    val s = 1f - 0.04f * p
+                    scaleX = s
+                    scaleY = s
+                    translationY = size.height * (1f - height / SheetFraction + 0.25f * p)
+                    alpha = 1f - 0.25f * p
+                }
                 .clip(TopContinuousCornerShape(22.dp))
                 .background(background)) {
                 PortraitSheetContent(content, presentation, mode, pager, listBackdrop)
             }
             if (pager.currentPage != 0 || pager.currentPageOffsetFraction > 0f) CompositionLocalProvider(LocalTeakBackdrop provides listBackdrop) {
                 Box(Modifier.matchParentSize().graphicsLayer {
+                    val p = sheetBack.value
                     translationX = size.width * (1f - pager.currentPage - pager.currentPageOffsetFraction)
-                    translationY = size.height * (SheetFraction - height)
+                    translationY = size.height * (SheetFraction - height + 0.25f * p)
+                    alpha = 1f - 0.25f * p
                 }) { PortraitCommentOverlay() }
             }
         }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -16,8 +17,8 @@ import com.aritxonly.bdfun.feature.settings.application.*
 
 @Composable
 internal fun SettingsBrowser(controller: IndexedSettingsStateHolder, runtime: SettingsPageRuntime, loggedIn: Boolean, browser: SettingsBrowserStateHolder) {
-    val navigation by browser.state.collectAsState()
-    val settings by controller.state.collectAsState()
+    val navigation by browser.state.collectAsStateWithLifecycle()
+    val settings by controller.state.collectAsStateWithLifecycle()
     val (categories, footers) = remember(controller.index, settings.values, settings.exposure, loggedIn, runtime.extensions.keys) {
         visibleSettingsIndex(controller.index, settings.values, loggedIn, BuildConfig.DEBUG, runtime.extensions.keys, settings.exposure)
             .partition { it.layout != "root_footer" }

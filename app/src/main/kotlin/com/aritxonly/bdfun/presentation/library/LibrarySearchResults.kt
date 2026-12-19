@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -35,6 +36,7 @@ internal fun LibrarySearchResults(
     val loading = content.loading
     val error = content.error
     val gridState = rememberLazyGridState()
+    val videoKeys = remember(results) { stableVideoKeys(results, "library-search-") }
     // 内容滚到搜索栏下面时，搜索栏的渐进模糊才出现。
     TrackTeakPageScroll(gridState)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -59,6 +61,7 @@ internal fun LibrarySearchResults(
                 videos = results,
                 historyEntries = content.historyEntries,
                 keyPrefix = "library-search-",
+                precomputedKeys = videoKeys,
                 onOpenVideo = actions.onOpenVideo,
             )
             error?.let { message ->

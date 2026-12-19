@@ -3,6 +3,7 @@ package com.aritxonly.bdfun
 import com.aritxonly.bdfun.navigateToMessages
 import com.aritxonly.bdfun.navigateToLogin
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.HomeTopBar
@@ -22,7 +23,10 @@ internal fun MainHomeBarContent(
     val context = androidx.compose.ui.platform.LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val ui = shell.ui
-    val channels = com.aritxonly.bdfun.core.domain.HomeChannelPolicy.ordered(settings.homeChannels, settings.homeChannelOrder)
+    val channels = remember(settings.homeChannels, settings.homeChannelOrder) {
+        com.aritxonly.bdfun.core.domain.HomeChannelPolicy.ordered(settings.homeChannels, settings.homeChannelOrder)
+    }
+    val channelOptions = remember(channels) { channels.map { it.title } }
     val channelIndex = channels.indexOfFirst { it.ordinal == ui.homeSection }.coerceAtLeast(0)
     val input = shell.searchInput(bottomSearch)
     val session = shell.feeds.session
@@ -31,7 +35,7 @@ internal fun MainHomeBarContent(
     val searchChrome = shell.chrome.search
     val haptics = rememberTeakHaptics()
     val tabs = if (bottomSearch) null else HomeTopBarTabs(
-        options = channels.map { it.title },
+        options = channelOptions,
         selected = channelIndex,
         position = ui.homeSectionPosition,
         onSelect = { haptics.tabSwitch(); ui.homeSection = channels[it].ordinal },

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
@@ -14,7 +15,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
-import androidx.compose.runtime.collectAsState
 
 @Composable
 internal fun BackgroundPlayDisc(settings: SettingsBindings, dependencies: DiscDependencies,
@@ -55,7 +55,7 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
         val snapshot = dependencies.playback.state.value
         DiscPlaybackState(snapshot.cover, snapshot.playback.playing)
     }
-    val session by projection.collectAsState(initial)
+    val session by projection.collectAsStateWithLifecycle(initialValue = initial)
     val coverPx = with(density) { (size * DISC_COVER_FRACTION).roundToPx() }
     val geometry = remember(density) { density.discGestureGeometry() }
     return remember(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session, onOpenFallback) {

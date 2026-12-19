@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.chrome.TeakRootLayerPage
 import com.aritxonly.teakui.chrome.TeakPageSourceBox
 import com.aritxonly.teakui.chrome.teakPageCapture
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,7 +52,7 @@ internal fun LibrarySearchPage(
     windowAlpha: Float, maskAlpha: Float, contentAlpha: Float, rise: Float,
 ) {
     val controller = remember { LibrarySearchStateHolder() }
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val events = LibrarySearchEvents(controller, actions)
     val colors = MiuixTheme.colorScheme
     val pageAlpha = windowAlpha.coerceIn(0f, 1f)

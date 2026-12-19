@@ -13,6 +13,7 @@ internal class CommentThreadPresentationStateHolder {
     /** 高亮序号；同一条回复再次定位/发送时也要重新闪灰。 */
     var flashSeq by mutableIntStateOf(0)
     var consumedFocusRpid by mutableLongStateOf(0L)
+    var backProgress by mutableFloatStateOf(0f)
 }
 
 internal class CommentThreadMountStateHolder { var mounted by mutableStateOf(false) }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,7 +61,7 @@ internal fun CommentScreen(
 private fun CommentPageList(
     runtime: CommentPageRuntime, layout: CommentScreenLayout, header: CommentScreenHeader?, showCommentCount: Boolean,
 ) {
-    val state by key(runtime.list) { runtime.list.state.collectAsState() }
+    val state by key(runtime.list) { runtime.list.state.collectAsStateWithLifecycle() }
     val ui = runtime.ui
     var showRefresh by remember { mutableStateOf(false) }
     // 播放器页面才提供 seek 端口；动态详情等没有播放器时不标时间点。

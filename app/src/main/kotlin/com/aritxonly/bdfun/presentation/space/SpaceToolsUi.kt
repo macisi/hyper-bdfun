@@ -3,15 +3,15 @@ package com.aritxonly.bdfun
 import com.aritxonly.bdfun.openInAppWebPage
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Text
-import com.aritxonly.teakui.modal.AlertDialog
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.teakui.modal.TextButton
 import com.aritxonly.teakui.navigation.TeakMorphMenuHost
 import kotlinx.coroutines.launch
@@ -32,7 +32,7 @@ private val SpaceDangerRed = Color(0xFFE5484D)
 internal fun SpaceToolsMenu(runtime: SpaceScreenRuntime, chrome: SpaceChromeState) {
     val ui = chrome.tools
     val controller = runtime.controller.tools
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val content = runtime.content
     val context = LocalContext.current
     val panel = com.aritxonly.bdfun.ui.rememberSharePanel()
@@ -70,10 +70,10 @@ internal fun SpaceToolsDialogs(
 ) {
     val ui = chrome.tools
     val controller = runtime.controller.tools
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val content = runtime.content
     val scope = runtime.scope
-    AlertDialog(
+    HyperAlertDialog(
         show = ui.confirmBlock,
         onDismissRequest = { if (!state.blockBusy) ui.confirmBlock = false },
         miuixTitle = if (content.loggedIn) "拉黑此用户？" else "请先登录",

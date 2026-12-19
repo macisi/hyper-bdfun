@@ -15,13 +15,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
-import com.aritxonly.teakui.modal.TeakOverlaySheet
+import com.aritxonly.bdfun.design.HyperOverlaySheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun TermsSheet(show: Boolean, onDismiss: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    TeakOverlaySheet(
+    HyperOverlaySheet(
         visible = show,
         modifier = Modifier.fillMaxHeight(0.85f),
         title = "使用条款",

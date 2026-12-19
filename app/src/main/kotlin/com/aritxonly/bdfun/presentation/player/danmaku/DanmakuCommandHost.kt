@@ -53,7 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import com.aritxonly.teakui.TeakDialogActions
-import com.aritxonly.teakui.modal.TeakWindowDialog
+import com.aritxonly.bdfun.design.HyperWindowDialog
 import kotlin.math.roundToInt
 
 /**
@@ -321,7 +321,7 @@ internal fun CommandLinkDialog(
     onDismiss: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    TeakWindowDialog(show = true, title = "打开关联视频", summary = target.text, onDismissRequest = onDismiss) {
+    HyperWindowDialog(show = true, title = "打开关联视频", summary = target.text, onDismissRequest = onDismiss) {
         TeakDialogActions(horizontalSpacing = 8.dp, dismiss = { slot ->
             MiuixButton(onClick = onDismiss, modifier = slot) {
                 Text("取消")

@@ -72,7 +72,6 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
     videos: List<com.aritxonly.bdfun.data.VideoItem>,
     keyPrefix: String,
     onOpenVideo: (com.aritxonly.bdfun.data.VideoItem) -> Unit,
-    onLongPressVideo: ((com.aritxonly.bdfun.data.VideoItem) -> Unit)? = null,
     /** 长按/省略号统一传入窗口坐标，菜单锚定在卡片上。 */
     onVideoMenu: ((com.aritxonly.bdfun.data.VideoItem, androidx.compose.ui.geometry.Rect) -> Unit)? = null,
     selectedIds: Set<String>? = null,
@@ -91,11 +90,12 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
     /** 删除爆炸的宿主；非空时这一行会登记自己的位置，被删掉时在卡片原位置炸粒子。 */
     particleState: com.aritxonly.teakui.motion.TeakParticleBurstState? = null,
     historyEntries: Map<Pair<String, Long>, HistoryItem> = emptyMap(),
+    precomputedKeys: List<String>? = null,
 ) {
     // 搜索/热门接口会返回重复 bvid（同一稿件多个入口），只用 bvid 当 key 会直接崩 LazyGrid。
     // 但不能把 index 写进 key：删掉一项后后面所有 key 都会变，懒网格会当成整页换数据，
     // 既没有补位动画，删除粒子也会把后面的项全部误判成「被删」。
-    val stableKeys = stableVideoKeys(videos, keyPrefix)
+    val stableKeys = precomputedKeys ?: stableVideoKeys(videos, keyPrefix)
     itemsIndexed(items = videos, key = { index, _ -> stableKeys[index] }) { _, video ->
         val animateRemoval = if (particleState != null) Modifier.animateItem() else Modifier
         val oneTake = rememberOneTakeAnchor()
@@ -156,7 +156,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
                 history = history?.historyProgress(),
                 viewedAt = history?.viewedAt ?: 0L,
             ),
-            onLongClick = onLongPressVideo?.let { longPress -> { longPress(video) } },
+            onLongClick = null,
             onLongPressRect = if (morph != null && pointMenuState != null) {
                 { rect -> morph(video, pointMenuState, androidx.compose.ui.geometry.Offset(rect.left, rect.top)) }
             } else onVideoMenu?.let { menu -> { rect -> menu(video, rect) } },
@@ -217,6 +217,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultFoot
 internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchVideoResultItems(
     content: com.aritxonly.bdfun.feature.search.application.SearchUiState,
     pageColors: top.yukonga.miuix.kmp.theme.Colors, onOpenVideo: (VideoItem) -> Unit,
+    precomputedKeys: List<String>? = null,
 ) {
     val results = content.results
     val loading = content.loading
@@ -225,7 +226,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchVideoResu
     if (loading && results.isEmpty()) {
         videoResultSkeleton(keyPrefix = "search-skeleton")
     }
-    videoResultRows(results, "r", onOpenVideo)
+    videoResultRows(results, "r", onOpenVideo, precomputedKeys = precomputedKeys)
     if (loadedOnce && !loading && results.isEmpty() && error == null) {
         item(key = "empty-videos", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
             Text(
@@ -378,7 +379,7 @@ private fun SearchPgcRow(item: SearchPgcItem) {
 }
 
 /** 稳定 key：同一 bvid 的多次出现用出现序号区分，删除中间项时后面的 key 不变。 */
-private fun stableVideoKeys(videos: List<VideoItem>, keyPrefix: String): List<String> {
+internal fun stableVideoKeys(videos: List<VideoItem>, keyPrefix: String): List<String> {
     val seen = HashMap<String, Int>()
     return videos.map { video ->
         val occurrence = seen.getOrDefault(video.bvid, 0)

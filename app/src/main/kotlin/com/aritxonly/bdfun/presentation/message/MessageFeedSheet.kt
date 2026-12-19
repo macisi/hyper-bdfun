@@ -5,8 +5,8 @@ import com.aritxonly.teakui.TeakMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.bdfun.feature.message.application.MessageFeedUiState
-import com.aritxonly.teakui.modal.AlertDialog
 import com.aritxonly.teakui.modal.TextButton
 
 @Composable
@@ -40,7 +40,7 @@ internal fun MessageFeedSheet(
             menu.confirmDelete = true
         })
     }
-    AlertDialog(
+    HyperAlertDialog(
         show = menu.confirmDelete && target != null,
         onDismissRequest = {
             if (!snapshot.busy) {

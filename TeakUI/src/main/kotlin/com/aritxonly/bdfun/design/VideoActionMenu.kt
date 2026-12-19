@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.design
 
-import com.aritxonly.teakui.modal.TeakAnchoredGlassMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -27,7 +26,7 @@ fun TeakVideoActionMenu(
     onDismiss: () -> Unit,
     items: List<TeakVideoMenuItem>,
 ) {
-    TeakAnchoredGlassMenu(
+    HyperAnchoredGlassMenu(
         visible = visible,
         onDismiss = onDismiss,
         anchorInWindow = anchorInWindow,

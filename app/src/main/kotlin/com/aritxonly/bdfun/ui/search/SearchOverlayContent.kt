@@ -1,9 +1,9 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +51,7 @@ internal fun SearchOverlayContent(
         // 编辑态（长按记录进入）跟着搜索首页一起存活：切到结果页不落盘、退回首页仍在编辑中。
         // 但真删完了要能立刻看到，所以提交后同步刷新 ui.history。
         val historyEdit = remember { SearchHistoryEditStateHolder() }
-        val editState by historyEdit.state.collectAsState()
+        val editState by historyEdit.state.collectAsStateWithLifecycle()
         LaunchedEffect(editState.editing) {
             // 退出编辑态（保存/取消）时草稿作废，界面回到落盘的那份列表。
             if (!editState.editing) ui.history = settings.searchHistory

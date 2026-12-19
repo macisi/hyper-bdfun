@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,8 +57,9 @@ private fun IndexedDropdown(entry: Setting, value: SettingValue, runtime: Settin
     val closedValue = if (selected == -1) {
         original.options.getOrNull(indexedOptionIndex(original, value, fallback = -1))?.title
     } else null
+    val optionTitles = remember(entry.options) { entry.options.map { it.title } }
     TeakSettingsDropdownRow(title = entry.title, description = description,
-        options = entry.options.map { it.title },
+        options = optionTitles,
         selected = selected,
         closedValue = closedValue,
         onSelected = { index ->
@@ -87,7 +89,7 @@ private fun CdnIndexedDropdown(entry: Setting, runtime: SettingsPageRuntime) {
 
 @Composable
 private fun MineIndexedSwitch(entry: Setting, runtime: SettingsPageRuntime) {
-    val layout by runtime.mineLayout.state.collectAsState()
+    val layout by runtime.mineLayout.state.collectAsStateWithLifecycle()
     val checked = when (entry.prefName) {
         "history" -> layout.history
         "favorites" -> layout.favorites

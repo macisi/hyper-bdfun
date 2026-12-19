@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -107,7 +106,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
     val request = view.displayed
     val morphActive = request != null && view.morphParams != null && (!view.settled || view.morphCovering)
     if (request != null) {
-        BackHandler { state.close() }
+        BindPhotoViewerPredictiveBack(view, state::close)
         if (!view.settled) {
             Box(Modifier.fillMaxSize().pointerInput(state) {
                 detectTapGestures { if (!view.closing) state.close() }
@@ -305,6 +304,7 @@ internal class PhotoViewerTransitionState {
     var pageIndex by mutableIntStateOf(0)
     val progress = mutableFloatStateOf(0f)
     var dragY by mutableFloatStateOf(0f)
+    var backProgress by mutableFloatStateOf(0f)
     var zoom by mutableFloatStateOf(1f)
     var informationVisible by mutableStateOf(true)
     var footerExpandedOnOpen by mutableStateOf(true)
@@ -319,11 +319,12 @@ internal class PhotoViewerTransitionState {
     var morphCovering by mutableStateOf(false)
 
     val dismissProgress: Float
-        get() = photoDismissProgress(dragY, size.height.toFloat())
+        get() = maxOf(photoDismissProgress(dragY, size.height.toFloat()), backProgress)
 
     /** 打开/关闭一次结束后复位手势态，避免下一次打开沿用上次的位移和缩放。 */
     fun resetTransient() {
         dragY = 0f
+        backProgress = 0f
         zoom = 1f
         informationVisible = footerExpandedOnOpen
         menuVisible = false

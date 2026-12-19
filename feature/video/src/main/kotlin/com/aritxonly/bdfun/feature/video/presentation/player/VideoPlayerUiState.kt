@@ -33,6 +33,7 @@ class VideoPlayerUiStateHolder(
     val speedMenu = mutableStateOf(false)
     val qualityMenu = mutableStateOf(false)
     val fsPanel = mutableStateOf(FullscreenPanel.None)
+    val fsPanelBackProgress = mutableFloatStateOf(0f)
     val fsPanelTransitionVisible = mutableStateOf(false)
     val fsInputOpen = mutableStateOf(false)
     val fsLocked = mutableStateOf(false)

@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
 import com.aritxonly.bdfun.design.TeakVideoActionMenu
 import com.aritxonly.bdfun.design.TeakVideoMenuItem
@@ -20,10 +21,13 @@ internal fun VideoActionMenu(
     onDismiss: () -> Unit,
     items: List<VideoMenuItem>,
 ) {
+    val mapped = remember(items) {
+        items.map { TeakVideoMenuItem(it.label, it.enabled, it.danger, it.onClick) }
+    }
     TeakVideoActionMenu(
         visible = visible,
         anchorInWindow = anchor,
         onDismiss = onDismiss,
-        items = items.map { TeakVideoMenuItem(it.label, it.enabled, it.danger, it.onClick) },
+        items = mapped,
     )
 }

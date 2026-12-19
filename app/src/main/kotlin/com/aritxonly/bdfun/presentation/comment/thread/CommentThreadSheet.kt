@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -39,7 +40,7 @@ internal fun CommentThreadSheet(
         runtime.threadController = thread.controller
         onDispose { if (runtime.threadController === thread.controller) runtime.threadController = null }
     }
-    val state by key(thread.controller) { thread.controller.state.collectAsState() }
+    val state by key(thread.controller) { thread.controller.state.collectAsStateWithLifecycle() }
     val page = LocalVideoPageState.current
     val navBottom = rememberNavigationBarBottom()
     // 只有输入法真的占了高度才算「键盘弹起」：部分 ROM/模拟器会报 isImeVisible=true 但 inset 为 0，

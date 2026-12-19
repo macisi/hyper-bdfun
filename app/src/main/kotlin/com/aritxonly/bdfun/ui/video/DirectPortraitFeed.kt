@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -27,7 +28,7 @@ internal fun rememberDirectPortraitFeed(browsing: VideoBrowsingStateHolder, sett
     val feed = remember(browsing) {
         PortraitFeedStateHolder(source).apply { browsing.state.value.current?.video?.let(::start) }
     }
-    val items by feed.items.collectAsState()
+    val items by feed.items.collectAsStateWithLifecycle()
     if (items.isEmpty()) {
         var failed by remember { mutableStateOf(false) }
         if (!failed) LaunchedEffect(feed) { failed = !feed.append() }

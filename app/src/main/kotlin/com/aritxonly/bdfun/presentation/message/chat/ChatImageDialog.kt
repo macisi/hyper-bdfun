@@ -10,9 +10,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
 import com.aritxonly.bdfun.ui.rememberImageRequest
 
 internal val LocalChatImageOpen = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -29,9 +31,15 @@ internal fun ChatImageDialog(url: String?, onDismiss: () -> Unit) {
         ui.scale = (ui.scale * zoom).coerceIn(1f, 4f)
         ui.offset = if (ui.scale > 1f) ui.offset + pan else Offset.Zero
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val blurActive = ApplyHyperDialogWindowBlur(blurBehindRadius = 24.dp, dimAmount = 0f)
         AsyncImage(rememberImageRequest(url), "私信图片，可双指缩放", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().background(Color.Black).transformable(transform)
+            modifier = Modifier.fillMaxSize()
+                .background(if (blurActive) Color(0xCC000000) else Color.Black)
+                .transformable(transform)
                 .graphicsLayer { scaleX = ui.scale; scaleY = ui.scale; translationX = ui.offset.x; translationY = ui.offset.y })
     }
 }

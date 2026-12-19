@@ -1,6 +1,6 @@
 package com.aritxonly.bdfun
 
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -35,7 +35,7 @@ internal fun rememberSpaceScreenRuntime(
     }
     val isSelf = session?.mid == mid
     val loggedIn = session != null
-    val snapshot by controller.state.collectAsState()
+    val snapshot by controller.state.collectAsStateWithLifecycle()
     // 头图解码和亮度属于视图状态，不进入纯应用层。
     val banner = remember(mid) { SpaceBannerStateHolder() }
 

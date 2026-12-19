@@ -21,8 +21,8 @@ import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.core.domain.DanmakuReportReason
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
+import com.aritxonly.bdfun.design.HyperWindowDialog
 import com.aritxonly.teakui.TeakDialogActions
-import com.aritxonly.teakui.modal.TeakWindowDialog
 
 @Composable
 internal fun DanmakuReportDialog(
@@ -41,7 +41,7 @@ internal fun DanmakuReportDialog(
             screenHeightDp = configuration.screenHeightDp,
         )
     }
-    TeakWindowDialog(
+    HyperWindowDialog(
         show = true,
         title = "举报弹幕",
         summary = null,
@@ -179,7 +179,7 @@ internal fun DanmakuFollowSendDialog(text: String?, onDismiss: () -> Unit, send:
     val content = text ?: return
     val scope = rememberCoroutineScope()
     var busy by remember(content) { mutableStateOf(false) }
-    TeakWindowDialog(show = true, title = "发送同款弹幕", summary = content, onDismissRequest = { if (!busy) onDismiss() }) {
+    HyperWindowDialog(show = true, title = "发送同款弹幕", summary = content, onDismissRequest = { if (!busy) onDismiss() }) {
         TeakDialogActions(horizontalSpacing = 6.dp, dismiss = { slot ->
             TeakSlotButton(onClick = onDismiss, enabled = !busy, modifier = slot) { Text("取消") }
         }, confirm = { slot ->

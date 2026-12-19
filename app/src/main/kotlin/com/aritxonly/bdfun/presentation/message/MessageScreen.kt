@@ -1,10 +1,10 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +27,7 @@ fun MessageScreen(
     val owner = AppGraph.session.identity
     val controller = remember(owner, loggedIn, pageType) { AppGraph.messageSessionsStateHolder(pageType) }
     val scope = rememberMessageTaskScope(controller) { controller.close() }
-    val snapshot by androidx.compose.runtime.key(controller) { controller.state.collectAsState() }
+    val snapshot by androidx.compose.runtime.key(controller) { controller.state.collectAsStateWithLifecycle() }
     val listState = rememberLazyListState()
     val ui = remember { MessageSessionsPresentationStateHolder(chrome.readAllRequest) }
     val menu = remember(controller) { MessageSessionMenuStateHolder() }
