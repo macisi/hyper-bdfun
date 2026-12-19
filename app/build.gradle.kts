@@ -164,6 +164,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:common"))
     testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.robolectric)
     implementation(project(":core:model"))
     implementation(project(":TeakUI"))
     implementation(libs.adaptive.teakui)
@@ -200,3 +201,5 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.zxing.core)
 }
+
+apply(from = rootProject.file("gradle/robolectric-tests.gradle.kts"))

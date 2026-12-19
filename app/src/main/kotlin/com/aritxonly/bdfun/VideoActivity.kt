@@ -264,6 +264,21 @@ open class VideoActivity : VendorTransitionActivity() {
         super.onStop()
     }
 
+    @androidx.annotation.RequiresApi(37)
+    override fun onHandoffActivityDataRequested(
+        requestInfo: android.app.HandoffActivityDataRequestInfo,
+    ): android.app.HandoffActivityData? {
+        val current = browsing.stateHolder.state.value.current?.video
+        val payload = com.aritxonly.bdfun.core.domain.VideoHandoffPayload(
+            bvid = VideoPageBus.currentBvid.ifBlank { current?.bvid.orEmpty() },
+            aid = VideoPageBus.aid.takeIf { it > 0L } ?: current?.aid ?: 0L,
+            cid = VideoPageBus.cid.takeIf { it > 0L } ?: current?.cid ?: 0L,
+            positionMs = VideoPageBus.danmakuProgressMs.coerceAtLeast(0L),
+            title = current?.title.orEmpty(),
+        )
+        return com.aritxonly.bdfun.handoff.buildVideoHandoffActivityData(this, payload)
+    }
+
     override fun onDestroy() {
         if (isFinishing) discardTransitionParents()
         AppGraph.pictureInPicturePages.exit(this)
@@ -304,6 +319,7 @@ open class VideoActivity : VendorTransitionActivity() {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.aritxonly.bdfun.handoff.enableVideoActivityHandoff(this)
         multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
             browsing.stateHolder.restore(it.snapshot)
@@ -330,7 +346,10 @@ open class VideoActivity : VendorTransitionActivity() {
         }
         val isLoggedIn = AppGraph.loginStatus::isLoggedIn
         val settings = AppGraph.settings
-        val route = readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video
+        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
+            intent,
+            readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
+        )
         val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
         val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
         if (this !is PortraitFeedActivity && route?.snapshot == null && requestedBvid.isNullOrBlank() && requestedAid <= 0L) {
