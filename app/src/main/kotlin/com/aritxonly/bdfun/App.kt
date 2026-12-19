@@ -1,8 +1,10 @@
 package com.aritxonly.bdfun
 
+import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.os.Bundle
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,18 +17,28 @@ import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.di.trimAppImageMemory
 import com.aritxonly.bdfun.infra.bili.trimBiliMemoryCaches
 import com.aritxonly.bdfun.infra.bili.warmupBiliNetworkAsync
+import com.aritxonly.bdfun.infra.playback.restoreStrategyLoadControlMemory
 import com.aritxonly.bdfun.infra.playback.trimStrategyLoadControlMemory
 
 /**
  * 进程级生命周期入口：
  * - 启动时异步热身 B 站核心域名 DNS（不阻塞主线程）；
  * - 响应 Android 17 内存上限 & HyperOS 4 后台留存内存精算，统一收紧图片/弹幕位图、
- *   播放器非活跃预加载缓冲与分段弹幕缓存。
+ *   播放器非活跃预加载缓冲与分段弹幕缓存；回到前台时恢复播放器缓冲预算。
  */
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         warmupBiliNetworkAsync()
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = restoreStrategyLoadControlMemory()
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
     }
 
     override fun onTrimMemory(level: Int) {

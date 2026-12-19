@@ -59,8 +59,10 @@ internal class StrategyLoadControl(
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         prepared = true
+        val wasActive = activePlayback
         activePlayback = parameters.playWhenReady
-        if (parameters.playWhenReady) {
+        if (!wasActive && parameters.playWhenReady && trimmedBudgetBytes == 0) {
+            // 非活跃预加载被压到 0 后真正起播时解除 0 封锁；已在播期间收紧的上限须等待显式恢复前台。
             trimmedBudgetBytes = null
         }
         val bytes = allocator.totalBytesAllocated
@@ -96,9 +98,10 @@ internal class StrategyLoadControl(
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         val speed = parameters.playbackSpeed.coerceAtLeast(0.1f)
         val bufferedWallMs = parameters.bufferedDurationUs / 1_000 / speed
+        val effectiveLimit = trimmedBudgetBytes?.let { minOf(byteLimit, it) } ?: byteLimit
         // 达到字节预算也须允许播放，避免高码率下永远等不到时间门槛。
         return bufferedWallMs >= (if (parameters.rebuffering) 3_000 else 1_000) ||
-            allocator.totalBytesAllocated >= byteLimit
+            allocator.totalBytesAllocated >= effectiveLimit
     }
 
     /**
@@ -133,6 +136,14 @@ internal class StrategyLoadControl(
         return target
     }
 
+    /** 回到前台时恢复完整缓冲上限。 */
+    fun restoreMemoryBudget() {
+        trimmedBudgetBytes = null
+        val limit = byteLimit
+        currentTargetBufferBytes = limit
+        pool.setTargetBufferSize(limit)
+    }
+
     companion object {
         private const val MIB = 1024 * 1024
         private const val HIDDEN_ACTIVE_CAP_BYTES = 48 * MIB
@@ -162,6 +173,14 @@ internal class StrategyLoadControl(
             active.forEach { it.trimMemory(level) }
         }
 
+        internal fun restoreAll() {
+            val active = synchronized(instances) {
+                instances.removeAll { it.get() == null }
+                instances.mapNotNull { it.get() }
+            }
+            active.forEach { it.restoreMemoryBudget() }
+        }
+
         internal fun trackedCountForTest(): Int = synchronized(instances) {
             instances.removeAll { it.get() == null }
             instances.size
@@ -176,4 +195,9 @@ internal class StrategyLoadControl(
 /** 供 app 进程级 `onTrimMemory` 触发播放器缓冲修剪。 */
 fun trimStrategyLoadControlMemory(level: Int) {
     StrategyLoadControl.trimAll(level)
+}
+
+/** 供 app 回到前台时恢复播放器缓冲预算上限。 */
+fun restoreStrategyLoadControlMemory() {
+    StrategyLoadControl.restoreAll()
 }

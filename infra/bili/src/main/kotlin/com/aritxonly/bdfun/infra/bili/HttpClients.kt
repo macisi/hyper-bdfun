@@ -49,6 +49,9 @@ object HttpClients {
         .build()
 
     internal fun evictIdleConnections() {
-        base.connectionPool.evictAll()
+        // onTrimMemory 在主线程回调，evictAll() 会同步关闭 socket / 发送 TLS close_notify，必须投递后台线程。
+        base.dispatcher.executorService.execute {
+            runCatching { base.connectionPool.evictAll() }
+        }
     }
 }

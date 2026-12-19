@@ -107,7 +107,7 @@ class StrategyLoadControlTest {
         assertEquals(0, control.currentTargetBufferBytes)
     }
 
-    @Test fun activePlaybackRetainsLeanBudgetOnUiHiddenAndRestoresOnResume() {
+    @Test fun activePlaybackRetainsLeanBudgetOnUiHiddenAndRestoresOnForeground() {
         val pool = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         val control = StrategyLoadControl(session(false), pool = pool)
         control.onPrepared(PlayerId.UNSET)
@@ -115,12 +115,22 @@ class StrategyLoadControlTest {
         val initialLimit = control.currentTargetBufferBytes
 
         trimStrategyLoadControlMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
-        assertTrue(control.currentTargetBufferBytes in 1 until initialLimit)
+        val hiddenBudget = control.currentTargetBufferBytes
+        assertTrue(hiddenBudget in 1 until initialLimit)
+
+        // 后台播放期间 playWhenReady 持续为 true，下一次 shouldContinueLoading 不得冲掉收紧后的上限。
+        control.shouldContinueLoading(loadParameters(playWhenReady = true, bufferedMs = 1_000L))
+        assertEquals(hiddenBudget, control.currentTargetBufferBytes)
 
         trimStrategyLoadControlMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
-        assertTrue(control.currentTargetBufferBytes in 1..16 * 1024 * 1024)
+        val criticalBudget = control.currentTargetBufferBytes
+        assertTrue(criticalBudget in 1..16 * 1024 * 1024)
+        control.shouldContinueLoading(loadParameters(playWhenReady = true, bufferedMs = 1_000L))
+        assertEquals(criticalBudget, control.currentTargetBufferBytes)
 
-        // 恢复前台播放后，预算恢复正常值。
+        // 显式回到前台恢复后，预算才恢复正常值。
+        restoreStrategyLoadControlMemory()
+        assertEquals(initialLimit, control.currentTargetBufferBytes)
         control.shouldContinueLoading(loadParameters(playWhenReady = true, bufferedMs = 1_000L))
         assertEquals(initialLimit, control.currentTargetBufferBytes)
     }
