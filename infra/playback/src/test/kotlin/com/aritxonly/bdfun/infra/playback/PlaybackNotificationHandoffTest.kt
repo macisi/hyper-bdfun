@@ -39,6 +39,43 @@ class PlaybackNotificationHandoffTest {
         verifyHandoff(startBeforePageRelease = false)
     }
 
+    @Test fun mediaSessionServiceExposesSharedSessionAndRoutesTransportCommands() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        val events = mutableListOf<String>()
+        val handler = object : SessionTransportHandler {
+            override fun onPlay() { events += "play" }
+            override fun onPause() { events += "pause" }
+            override fun onSeekTo(positionMs: Long) { events += "seek:$positionMs" }
+            override fun onSeekBy(deltaMs: Long) { events += "seekBy:$deltaMs" }
+            override fun onSkipToNext() { events += "next" }
+            override fun onSkipToPrevious() { events += "prev" }
+            override fun onSelectQueueItem(index: Int) { events += "queue:$index" }
+            override fun onStop() { events += "stop" }
+        }
+        try {
+            val shared = PlaybackNotificationArbiter.session(context)
+            assertTrue(shared in service.get().sessions)
+            val player = PlaybackNotificationArbiter.player(context)
+            player.setTransportHandler(handler)
+            player.play()
+            player.pause()
+            player.seekTo(12_000L)
+            player.seekForward()
+            player.seekToNextMediaItem()
+            player.seekToPreviousMediaItem()
+            player.stop()
+            assertEquals(
+                listOf("play", "pause", "seek:12000", "seekBy:10000", "next", "prev", "stop"),
+                events,
+            )
+        } finally {
+            PlaybackNotificationArbiter.player(context).setTransportHandler(null)
+            PlaybackNotificationArbiter.stopService(context)
+            service.destroy()
+        }
+    }
+
     private fun verifyHandoff(startBeforePageRelease: Boolean) {
         ShadowBuild.setManufacturer("Xiaomi")
         val context = RuntimeEnvironment.getApplication()

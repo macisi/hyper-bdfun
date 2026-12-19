@@ -1,23 +1,43 @@
 package com.aritxonly.bdfun.infra.playback
 
-import android.support.v4.media.session.PlaybackStateCompat
-import com.aritxonly.bdfun.core.application.*
+import androidx.media3.common.Player
+import com.aritxonly.bdfun.core.application.PlaybackFailure
+import com.aritxonly.bdfun.core.application.PlaybackPhase
+import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaSessionPlaybackStateTest {
     @Test fun bufferingKeepsIntentButUserPauseWins() {
         val buffering = PlaybackSnapshot(phase = PlaybackPhase.Buffering, playWhenReady = true)
-        assertEquals(PlaybackStateCompat.STATE_BUFFERING, mediaSessionPlaybackState(buffering))
-        assertEquals(PlaybackStateCompat.STATE_PAUSED,
-            mediaSessionPlaybackState(buffering.copy(playWhenReady = false)))
+        val activeBuffering = mediaSessionPlaybackState(buffering)
+        assertEquals(Player.STATE_BUFFERING, activeBuffering.playbackState)
+        assertTrue(activeBuffering.playWhenReady)
+        assertFalse(activeBuffering.isPlaying)
+
+        val pausedBuffering = mediaSessionPlaybackState(buffering.copy(playWhenReady = false))
+        assertEquals(Player.STATE_BUFFERING, pausedBuffering.playbackState)
+        assertFalse(pausedBuffering.playWhenReady)
+        assertFalse(pausedBuffering.isPlaying)
     }
+
     @Test fun endedErrorAndPlayingRemainDistinct() {
-        assertEquals(PlaybackStateCompat.STATE_STOPPED,
-            mediaSessionPlaybackState(PlaybackSnapshot(phase = PlaybackPhase.Ended, playWhenReady = true)))
-        assertEquals(PlaybackStateCompat.STATE_ERROR,
-            mediaSessionPlaybackState(PlaybackSnapshot(error = PlaybackFailure("network", null))))
-        assertEquals(PlaybackStateCompat.STATE_PLAYING,
-            mediaSessionPlaybackState(PlaybackSnapshot(playing = true, playWhenReady = true)))
+        val ended = mediaSessionPlaybackState(PlaybackSnapshot(phase = PlaybackPhase.Ended, playWhenReady = true))
+        assertEquals(Player.STATE_ENDED, ended.playbackState)
+        assertFalse(ended.isPlaying)
+
+        val failed = mediaSessionPlaybackState(PlaybackSnapshot(error = PlaybackFailure("network", null)))
+        assertEquals(Player.STATE_IDLE, failed.playbackState)
+        assertEquals("network", failed.errorCode)
+        assertFalse(failed.playWhenReady)
+
+        val playing = mediaSessionPlaybackState(PlaybackSnapshot(phase = PlaybackPhase.Ready, playing = true, playWhenReady = true))
+        assertEquals(Player.STATE_READY, playing.playbackState)
+        assertTrue(playing.playWhenReady)
+        assertTrue(playing.isPlaying)
+        assertNull(playing.errorCode)
     }
 }

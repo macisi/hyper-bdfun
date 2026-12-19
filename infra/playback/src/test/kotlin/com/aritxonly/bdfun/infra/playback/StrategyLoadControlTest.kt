@@ -1,17 +1,37 @@
 package com.aritxonly.bdfun.infra.playback
 
+import android.content.ComponentCallbacks2
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import com.aritxonly.bdfun.core.domain.buffering.BufferHistoryStore
 import com.aritxonly.bdfun.core.domain.buffering.BufferSession
 import com.aritxonly.bdfun.core.domain.buffering.WatchHistory
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
 class StrategyLoadControlTest {
+    @Before
+    fun setUp() {
+        StrategyLoadControl.clearRegistryForTest()
+    }
+
     private fun session(enabled: Boolean): BufferSession {
         val store = object : BufferHistoryStore {
             override fun read(account: String) = WatchHistory()
@@ -19,6 +39,20 @@ class StrategyLoadControlTest {
         }
         return BufferSession(store).also { it.configure("test", enabled) }
     }
+
+    private fun loadParameters(playWhenReady: Boolean, bufferedMs: Long = 10_000L): LoadControl.Parameters =
+        LoadControl.Parameters(
+            PlayerId.UNSET,
+            Timeline.EMPTY,
+            MediaSource.MediaPeriodId(Any()),
+            bufferedMs * 1_000L,
+            bufferedMs * 1_000L,
+            1f,
+            playWhenReady,
+            false,
+            0L,
+            0L,
+        )
 
     @Test fun highDemandIsBoundedByHeapAndPressure() {
         val mib = 1024 * 1024
@@ -54,5 +88,47 @@ class StrategyLoadControlTest {
 
     @Test fun adaptiveModeConstructsRealMedia3LoadControl() {
         assertNotNull(StrategyLoadControl(session(true)).allocator)
+    }
+
+    @Test fun inactivePreloadBuffersShrinkToZeroOnUiHiddenAndRejectNewPreload() {
+        val pool = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        val control = StrategyLoadControl(session(false), pool = pool)
+        control.onPrepared(PlayerId.UNSET)
+        // 模拟预加载分配并归还块：收缩前保留缓冲上限。
+        assertFalse(control.shouldContinueLoading(loadParameters(playWhenReady = false, bufferedMs = 180_000L)))
+        val preloaded = pool.allocate()
+        pool.release(preloaded)
+
+        trimStrategyLoadControlMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+
+        assertEquals(0, control.currentTargetBufferBytes)
+        // 即使后台只剩少量已缓冲，被修剪后的非活跃预加载也不会重新放大预算。
+        assertFalse(control.shouldContinueLoading(loadParameters(playWhenReady = false, bufferedMs = 1_000L)))
+        assertEquals(0, control.currentTargetBufferBytes)
+    }
+
+    @Test fun activePlaybackRetainsLeanBudgetOnUiHiddenAndRestoresOnResume() {
+        val pool = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        val control = StrategyLoadControl(session(false), pool = pool)
+        control.onPrepared(PlayerId.UNSET)
+        control.shouldContinueLoading(loadParameters(playWhenReady = true, bufferedMs = 1_000L))
+        val initialLimit = control.currentTargetBufferBytes
+
+        trimStrategyLoadControlMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        assertTrue(control.currentTargetBufferBytes in 1 until initialLimit)
+
+        trimStrategyLoadControlMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+        assertTrue(control.currentTargetBufferBytes in 1..16 * 1024 * 1024)
+
+        // 恢复前台播放后，预算恢复正常值。
+        control.shouldContinueLoading(loadParameters(playWhenReady = true, bufferedMs = 1_000L))
+        assertEquals(initialLimit, control.currentTargetBufferBytes)
+    }
+
+    @Test fun releasedLoadControlIsRemovedFromTrimRegistry() {
+        val control = StrategyLoadControl(session(false))
+        assertEquals(1, StrategyLoadControl.trackedCountForTest())
+        control.onReleased(PlayerId.UNSET)
+        assertEquals(0, StrategyLoadControl.trackedCountForTest())
     }
 }

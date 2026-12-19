@@ -1,5 +1,8 @@
 package com.aritxonly.bdfun
 
+import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.Context
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,6 +12,49 @@ import com.aritxonly.teakui.theme.TeakUiStyle
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.TeakUITheme
 import com.aritxonly.bdfun.data.SettingsStore
+import com.aritxonly.bdfun.di.trimAppImageMemory
+import com.aritxonly.bdfun.infra.bili.trimBiliMemoryCaches
+import com.aritxonly.bdfun.infra.bili.warmupBiliNetworkAsync
+import com.aritxonly.bdfun.infra.playback.trimStrategyLoadControlMemory
+
+/**
+ * 进程级生命周期入口：
+ * - 启动时异步热身 B 站核心域名 DNS（不阻塞主线程）；
+ * - 响应 Android 17 内存上限 & HyperOS 4 后台留存内存精算，统一收紧图片/弹幕位图、
+ *   播放器非活跃预加载缓冲与分段弹幕缓存。
+ */
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        warmupBiliNetworkAsync()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        dispatchAppTrimMemory(
+            level = level,
+            onTrimImage = { trimAppImageMemory(this, it) },
+        )
+    }
+}
+
+@Suppress("DEPRECATION")
+internal fun shouldTrimAppMemory(level: Int): Boolean =
+    level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+        level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+        level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+
+internal fun dispatchAppTrimMemory(
+    level: Int,
+    onTrimImage: (Int) -> Unit,
+    onTrimPlayerBuffer: (Int) -> Unit = ::trimStrategyLoadControlMemory,
+    onTrimBiliCaches: (Int) -> Unit = ::trimBiliMemoryCaches,
+) {
+    if (!shouldTrimAppMemory(level)) return
+    onTrimImage(level)
+    onTrimPlayerBuffer(level)
+    onTrimBiliCaches(level)
+}
 
 internal val BdFunContainerRadius = 16.dp
 

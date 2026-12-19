@@ -23,8 +23,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     // 本地 MPD（多档视频 + 单音轨）播放：换档只改轨道选择，音频不断。
     implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.session)
     implementation(libs.media3.ui)
-    implementation(libs.androidx.media)
     implementation(libs.androidx.core)
     implementation(libs.coil.core)
     // 新模块也按 app 的已解析版本约束旧 media-compat 的传递依赖，不重新引入旧 AndroidX。

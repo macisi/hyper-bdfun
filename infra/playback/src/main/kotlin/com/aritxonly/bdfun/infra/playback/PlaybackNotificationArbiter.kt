@@ -3,27 +3,40 @@ package com.aritxonly.bdfun.infra.playback
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.support.v4.media.session.MediaSessionCompat
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.media3.session.MediaSession
 import java.lang.ref.WeakReference
 
-/** 主线程上管理通知所有者。页面交给保活服务时，系统继续看到同一条通知和同一个会话。 */
+/** 主线程上管理通知所有者。页面交给保活服务时，系统继续看到同一条通知和同一个 Media3 会话。 */
 internal object PlaybackNotificationArbiter {
     const val CHANNEL_ID = "teak_playback"
     const val NOTIFICATION_ID = 4201
 
     private val pages = mutableListOf<WeakReference<MediaPlaybackSession>>()
     val pageSession: MediaPlaybackSession? get() = pages.lastOrNull()?.get()
-    private var session: MediaSessionCompat? = null
-    private var artwork: Pair<String, android.graphics.Bitmap>? = null
+    private var playerAdapter: SessionPlayerAdapter? = null
+    private var session: MediaSession? = null
+    private var artwork: Pair<String, Bitmap>? = null
     private var startPending = false
     private var service: PlaybackForegroundService? = null
 
-    fun session(context: Context): MediaSessionCompat =
-        session ?: MediaSessionCompat(context.applicationContext, "TeakBili").also { session = it }
+    fun player(context: Context): SessionPlayerAdapter =
+        playerAdapter ?: SessionPlayerAdapter(Looper.getMainLooper()).also { playerAdapter = it }
+
+    fun session(context: Context): MediaSession =
+        session ?: run {
+            val app = context.applicationContext
+            val builder = MediaSession.Builder(app, player(app)).setId("TeakBili")
+            TeakMediaNotificationProvider.launchPendingIntent(app)?.let(builder::setSessionActivity)
+            builder.build().also { session = it }
+        }
+
+    fun currentMetadata(): SessionMediaMetadata = playerAdapter?.currentMetadataSnapshot() ?: SessionMediaMetadata()
 
     fun artworkFor(url: String?) = artwork?.takeIf { it.first == url }?.second
 
-    fun rememberArtwork(url: String, bitmap: android.graphics.Bitmap) {
+    fun rememberArtwork(url: String, bitmap: Bitmap) {
         artwork = url to bitmap
     }
 
@@ -54,7 +67,7 @@ internal object PlaybackNotificationArbiter {
             next != null -> next.takeControl()
             service != null -> service?.onPageReleased()
             else -> {
-                session?.setCallback(null)
+                playerAdapter?.setTransportHandler(null)
                 releaseIfUnused(context)
             }
         }
@@ -88,10 +101,14 @@ internal object PlaybackNotificationArbiter {
 
     private fun releaseIfUnused(context: Context) {
         if (pageSession != null || service != null || startPending) return
-        val current = session ?: return
+        val currentSession = session
+        val currentPlayer = playerAdapter
         session = null
+        playerAdapter = null
         artwork = null
-        current.release()
+        currentPlayer?.setTransportHandler(null)
+        currentSession?.release()
+        currentPlayer?.release()
         notificationManager(context).cancel(NOTIFICATION_ID)
     }
 }

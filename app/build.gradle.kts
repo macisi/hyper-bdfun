@@ -188,7 +188,6 @@ dependencies {
     implementation(libs.androidx.window)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel)
-    implementation(libs.androidx.media)
     implementation(libs.coroutines.android)
 
     implementation(libs.okhttp)
@@ -196,6 +195,7 @@ dependencies {
     implementation(libs.coil.gif)
 
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
     implementation(libs.media3.ui)
     implementation(libs.zxing.core)
 }

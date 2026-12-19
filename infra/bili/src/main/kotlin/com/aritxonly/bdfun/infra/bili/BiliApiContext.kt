@@ -190,6 +190,33 @@ internal class BiliApiContext(
      * 来回拖动进度条时不会重复下载同一段。
      */
     internal val danmakuSegmentCache = DanmakuSegmentCache()
+
+    init {
+        BiliMemoryCaches.register(this)
+    }
+
+    internal fun trimCaches(maxDanmakuSegments: Int, maxMetaEntries: Int, clearFailures: Boolean) {
+        danmakuSegmentCache.trimToSize(maxDanmakuSegments)
+        synchronized(videoStatCache) { trimLruMap(videoStatCache, maxMetaEntries) }
+        synchronized(videoDimensionCache) {
+            trimLruMap(videoDimensionCache, maxMetaEntries)
+            if (clearFailures) videoDimensionFailedAt.clear()
+        }
+        synchronized(messageVideoCache) { trimLruMap(messageVideoCache, maxMetaEntries.coerceAtMost(64)) }
+    }
+}
+
+private fun trimLruMap(map: MutableMap<*, *>, maxEntries: Int) {
+    val limit = maxEntries.coerceAtLeast(0)
+    if (limit == 0) {
+        map.clear()
+        return
+    }
+    val iterator = map.entries.iterator()
+    while (map.size > limit && iterator.hasNext()) {
+        iterator.next()
+        iterator.remove()
+    }
 }
 
 /** cid+段号 的分段弹幕 LRU。 */
@@ -204,6 +231,16 @@ internal class DanmakuSegmentCache : LinkedHashMap<Pair<Long, Int>, List<Danmaku
     @Synchronized
     fun put(cid: Long, index: Int, items: List<DanmakuItem>) {
         this[cid to index] = items
+    }
+
+    @Synchronized
+    fun trimToSize(maxEntries: Int) {
+        trimLruMap(this, maxEntries)
+    }
+
+    @Synchronized
+    fun clearAll() {
+        clear()
     }
 }
 

@@ -4,6 +4,7 @@ import com.aritxonly.bdfun.core.domain.rollout.RemoteSettingsCodec
 import com.aritxonly.bdfun.core.domain.rollout.RemoteSettingsConfig
 import com.aritxonly.bdfun.core.domain.rollout.RemoteSettingsDocument
 import com.aritxonly.bdfun.core.domain.rollout.RemoteSettingsSource
+import com.aritxonly.bdfun.infra.bili.HttpClients
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ class RepositorySettingsSource internal constructor(
 ) : RemoteSettingsSource {
     constructor(githubUrl: String, giteeUrl: String, codec: RemoteSettingsCodec) : this(
         githubUrl, giteeUrl, codec,
-        OkHttpClient.Builder()
+        HttpClients.base.newBuilder()
             .followRedirects(false)
             .cookieJar(CookieJar.NO_COOKIES)
             .callTimeout(8, TimeUnit.SECONDS)

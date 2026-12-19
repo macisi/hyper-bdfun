@@ -1,20 +1,16 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.aritxonly.bdfun.infra.playback
 
+import android.app.Notification
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
-
-import android.app.Notification
-import android.app.PendingIntent
-import android.app.Service
-import android.content.Intent
-import android.graphics.Bitmap
-import android.os.IBinder
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaSessionCompat
-import android.support.v4.media.session.PlaybackStateCompat
-import androidx.core.app.NotificationCompat
-import androidx.media.app.NotificationCompat.MediaStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,10 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 后台播放保活：只负责前台通知和进程存活，真正的 ExoPlayer 仍由 [playback] 持有。
- * 这样退出视频页后系统还能正常播一镜到底收尾动画，声音也不会断。
+ * 后台播放保活：继承 Media3 [MediaSessionService] 以满足 Android 17 后台音频规范，
+ * 只负责前台通知和进程存活，真正的 ExoPlayer 仍由 [playback] 持有。
  */
-abstract class PlaybackForegroundService : Service() {
+abstract class PlaybackForegroundService : MediaSessionService() {
     protected abstract val playback: BackgroundDiscPlayback
 
     companion object {
@@ -39,7 +35,11 @@ abstract class PlaybackForegroundService : Service() {
     }
 
     private data class NotificationContent(
-        val title: String, val artist: String, val url: String, val playing: Boolean, val art: Bitmap?,
+        val title: String,
+        val artist: String,
+        val url: String,
+        val playing: Boolean,
+        val art: Bitmap?,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -47,11 +47,10 @@ abstract class PlaybackForegroundService : Service() {
     private var foreground = false
     private var boundToBackground = false
     private var lastContent: NotificationContent? = null
-    private var metadataDuration = 0L
     private var artUrl: String? = null
     private var artBitmap: Bitmap? = null
 
-    private val callback = object : MediaSessionCompat.Callback() {
+    private val transportHandler = object : SessionTransportHandler {
         override fun onPlay() {
             // 播完后 playWhenReady 仍是 true，只看它会漏掉「点播放重播」。
             val tick = playback.playbackSnapshot
@@ -64,20 +63,25 @@ abstract class PlaybackForegroundService : Service() {
             if (playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) playback.togglePlayPause()
         }
 
-        override fun onSkipToNext() {
-            playback.next()
-        }
-
-        override fun onSkipToPrevious() {
-            playback.previous()
-        }
-
-        override fun onStop() {
-            playback.exit()
-        }
+        override fun onSeekTo(positionMs: Long) = Unit
+        override fun onSeekBy(deltaMs: Long) = Unit
+        override fun onSkipToNext() = playback.next()
+        override fun onSkipToPrevious() = playback.previous()
+        override fun onSelectQueueItem(index: Int) = Unit
+        override fun onStop() = playback.exit()
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        setMediaNotificationProvider(TeakMediaNotificationProvider(this, javaClass))
+        addSession(PlaybackNotificationArbiter.session(this))
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        PlaybackNotificationArbiter.session(this)
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         PlaybackNotificationArbiter.attachService(this)
         when (intent?.action) {
             ACTION_TOGGLE -> playback.togglePlayPause()
@@ -113,11 +117,24 @@ abstract class PlaybackForegroundService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (!foreground || PlaybackNotificationArbiter.pageSession != null || !playback.state.value.detached) {
+            return
+        }
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!foreground || !playback.state.value.detached || !playback.playing) {
+            super.onTaskRemoved(rootIntent)
+        }
+    }
+
     internal fun onPageReleased() {
         if (playback.state.value.detached) {
             refreshBackgroundNotification()
         } else {
-            PlaybackNotificationArbiter.session(this).setCallback(null)
+            PlaybackNotificationArbiter.player(this).setTransportHandler(null)
         }
     }
 
@@ -163,8 +180,6 @@ abstract class PlaybackForegroundService : Service() {
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
     /** 前后台均提交完整原图，由系统媒体面板决定显示形状。 */
     private fun ensureArtwork(url: String) {
         if (url == artUrl) return
@@ -183,8 +198,8 @@ abstract class PlaybackForegroundService : Service() {
                     )
                 }
             }.getOrNull()
-            val bitmap = ((result as? coil.request.SuccessResult)?.drawable
-                as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@launch
+            val bitmap = ((result as? coil.request.SuccessResult)?.drawable as? BitmapDrawable)
+                ?.bitmap ?: return@launch
             if (artUrl != url) return@launch
             artBitmap = bitmap
             if (PlaybackNotificationArbiter.pageSession == null && playback.cover == url) {
@@ -215,104 +230,39 @@ abstract class PlaybackForegroundService : Service() {
 
     private fun bindBackgroundControls() {
         if (boundToBackground) return
-        val session = PlaybackNotificationArbiter.session(this)
-        session.setCallback(callback)
-        session.setQueue(null)
-        session.setQueueTitle(null)
+        val player = PlaybackNotificationArbiter.player(this)
+        player.setTransportHandler(transportHandler)
+        player.updateQueue(emptyList(), 0)
         boundToBackground = true
     }
 
-    private fun buildNotification(content: NotificationContent): Notification {
-        val openIntent = packageManager.getLaunchIntentForPackage(packageName)?.let {
-            PendingIntent.getActivity(
-                this,
-                0,
-                it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-        val playing = content.playing
-        val action = { name: String, code: Int ->
-            PendingIntent.getService(
-                this,
-                code,
-                Intent(this, javaClass).setAction(name),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        val builder = NotificationCompat.Builder(this, PlaybackNotificationArbiter.CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(content.title)
-            .setContentText(content.artist)
-            .setLargeIcon(content.art)
-            .setContentIntent(openIntent)
-            .setDeleteIntent(action(ACTION_STOP, 13))
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setOngoing(playing)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(
-                android.R.drawable.ic_media_previous,
-                "上一集",
-                action(ACTION_PREV, 10),
-            )
-            .addAction(
-                if (playing) {
-                    android.R.drawable.ic_media_pause
-                } else {
-                    android.R.drawable.ic_media_play
-                },
-                if (playing) "暂停" else "播放",
-                action(ACTION_TOGGLE, 11),
-            )
-            .addAction(
-                android.R.drawable.ic_media_next,
-                "下一集",
-                action(ACTION_NEXT, 12),
-            )
-            .setStyle(
-                MediaStyle()
-                    .setMediaSession(PlaybackNotificationArbiter.session(this).sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2),
-            )
-        xiaomiMediaIslandExtras(content.title, content.artist, content.url)?.let(builder::addExtras)
-        return builder.build()
-    }
+    private fun buildNotification(content: NotificationContent): Notification =
+        TeakMediaNotificationProvider.buildBackgroundNotification(
+            context = this,
+            serviceClass = javaClass,
+            session = PlaybackNotificationArbiter.session(this),
+            meta = SessionMediaMetadata(
+                title = content.title,
+                artist = content.artist,
+                shareUrl = content.url,
+                artwork = content.art,
+                durationMs = playback.durationMs,
+            ),
+            playing = content.playing,
+        )
 
     private fun updateNotificationSession(content: NotificationContent, snapshot: PlaybackSnapshot) {
-        val session = PlaybackNotificationArbiter.session(this)
-        val previous = lastContent
-        if (previous?.title != content.title || previous.artist != content.artist ||
-            previous.art != content.art || metadataDuration != snapshot.durationMs
-        ) {
-            metadataDuration = snapshot.durationMs
-            val metadata = MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, content.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, content.artist)
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, snapshot.durationMs)
-            content.art?.let {
-                metadata.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
-                metadata.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, it)
-                metadata.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, it)
-            }
-            session.setMetadata(metadata.build())
-        }
-        lastContent = content
-        session.setPlaybackState(
-            PlaybackStateCompat.Builder()
-                .setActions(
-                    PlaybackStateCompat.ACTION_PLAY or
-                        PlaybackStateCompat.ACTION_PAUSE or
-                        PlaybackStateCompat.ACTION_PLAY_PAUSE or
-                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
-                        PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
-                        PlaybackStateCompat.ACTION_SEEK_TO or
-                        PlaybackStateCompat.ACTION_STOP,
-                )
-                .setState(mediaSessionPlaybackState(snapshot), snapshot.positionMs, snapshot.speed)
-                .build(),
+        val player = PlaybackNotificationArbiter.player(this)
+        player.updateMediaMetadata(
+            SessionMediaMetadata(
+                title = content.title,
+                artist = content.artist,
+                shareUrl = content.url,
+                artwork = content.art,
+                durationMs = snapshot.durationMs,
+            ),
         )
-        session.isActive = true
+        player.updatePlayback(snapshot)
+        lastContent = content
     }
 }

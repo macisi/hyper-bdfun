@@ -3,16 +3,16 @@ package com.aritxonly.bdfun.infra.bili.update
 import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.update.*
+import com.aritxonly.bdfun.infra.bili.HttpClients
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 class GithubUpdateRepository : UpdateRepository {
-    private val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
+    private val client = HttpClients.base.newBuilder().callTimeout(25, TimeUnit.SECONDS).build()
     override suspend fun releases(): Outcome<List<UpdateRelease>> = withContext(Dispatchers.IO) {
         try {
             val releases = mutableListOf<UpdateRelease>()
