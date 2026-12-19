@@ -17,6 +17,7 @@ import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.di.trimAppImageMemory
 import com.aritxonly.bdfun.infra.bili.trimBiliMemoryCaches
 import com.aritxonly.bdfun.infra.bili.warmupBiliNetworkAsync
+import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.playback.restoreStrategyLoadControlMemory
 import com.aritxonly.bdfun.infra.playback.trimStrategyLoadControlMemory
 
@@ -61,11 +62,13 @@ internal fun dispatchAppTrimMemory(
     onTrimImage: (Int) -> Unit,
     onTrimPlayerBuffer: (Int) -> Unit = ::trimStrategyLoadControlMemory,
     onTrimBiliCaches: (Int) -> Unit = ::trimBiliMemoryCaches,
+    onTrimPreload: (Int) -> Unit = HyperMediaPreloadManager::trimMemory,
 ) {
     if (!shouldTrimAppMemory(level)) return
     onTrimImage(level)
     onTrimPlayerBuffer(level)
     onTrimBiliCaches(level)
+    onTrimPreload(level)
 }
 
 internal val BdFunContainerRadius = 16.dp

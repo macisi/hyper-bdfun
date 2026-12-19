@@ -10,7 +10,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
@@ -37,12 +36,14 @@ internal fun buildMedia3DataSourceFactory(
     transferListener: TransferListener,
     source: PlaybackSource,
 ): DataSource.Factory {
-    val http = DefaultHttpDataSource.Factory()
-        .setTransferListener(transferListener)
-        .setConnectTimeoutMs(5_000)
-        .setReadTimeoutMs(10_000)
-        .setUserAgent(source.userAgent)
-        .setDefaultRequestProperties(source.headers)
+    val http = HyperHttpEngineFactory.createFactory(
+        context = appContext,
+        userAgent = source.userAgent,
+        headers = source.headers,
+        connectTimeoutMs = 5_000,
+        readTimeoutMs = 10_000,
+        transferListener = transferListener,
+    )
     return PlaybackReplayCache.wrap(
         appContext,
         AlternateDataSource.Factory(

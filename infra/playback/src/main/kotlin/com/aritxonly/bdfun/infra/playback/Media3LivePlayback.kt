@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -32,18 +31,18 @@ class Media3LivePlayback(
 ) : LivePlayback {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val httpDataSource = DefaultHttpDataSource.Factory()
-        .setUserAgent(LIVE_UA)
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(15_000)
-        .setDefaultRequestProperties(
-            buildMap {
-                put("Referer", "https://live.bilibili.com/")
-                put("Origin", "https://live.bilibili.com")
-                if (cookie.isNotBlank()) put("Cookie", cookie)
-            },
-        )
+    private val httpDataSource = HyperHttpEngineFactory.createFactory(
+        context = appContext,
+        userAgent = LIVE_UA,
+        headers = buildMap {
+            put("Referer", "https://live.bilibili.com/")
+            put("Origin", "https://live.bilibili.com")
+            if (cookie.isNotBlank()) put("Cookie", cookie)
+        },
+        connectTimeoutMs = 15_000,
+        readTimeoutMs = 15_000,
+        allowCrossProtocolRedirects = true,
+    )
 
     private val player = ExoPlayer.Builder(appContext)
         .setMediaSourceFactory(

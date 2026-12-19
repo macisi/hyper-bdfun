@@ -5,7 +5,6 @@ import android.view.TextureView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -23,6 +22,7 @@ class Media3InlinePlaybackController(
     private val userAgent: String,
     private val headers: Map<String, String>,
 ) : InlinePlaybackController {
+    private val appContext = context.applicationContext ?: context
     private val player = ExoPlayer.Builder(context).build().apply {
         volume = if (muted) 0f else 1f
         repeatMode = Player.REPEAT_MODE_ONE
@@ -51,7 +51,11 @@ class Media3InlinePlaybackController(
 
     override fun prepare(media: InlineVideoMedia) {
         if (released) return
-        val dataSource = DefaultHttpDataSource.Factory().setUserAgent(userAgent).setDefaultRequestProperties(headers)
+        val dataSource = HyperHttpEngineFactory.createFactory(
+            context = appContext,
+            userAgent = userAgent,
+            headers = headers,
+        )
         val videoSource: MediaSource = ProgressiveMediaSource.Factory(dataSource)
             .createMediaSource(MediaItem.fromUri(media.videoUrl))
         val audioUrl = media.audioUrl

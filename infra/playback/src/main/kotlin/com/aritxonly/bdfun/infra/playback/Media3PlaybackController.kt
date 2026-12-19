@@ -110,6 +110,7 @@ class Media3PlaybackController(
     }
 
     init {
+        HyperMediaPreloadManager.init(appContext)
         syncTunnelingMode()
         player.addListener(observer)
         diagnostics?.let(player::addAnalyticsListener)
@@ -230,7 +231,7 @@ class Media3PlaybackController(
         buffering.begin(source.mediaKey ?: source.videoUrl)
         val data = buildMedia3DataSourceFactory(appContext, network, transferCounter, source)
         val dash = source.dash
-        val media = buildMedia3Source(source, data)
+        val media = HyperMediaPreloadManager.consumeOrBuildMediaSource(continued.mediaKey, source, data, player.playbackLooper, recovering)
         mutableState.value = mutableState.value.copy(error = null)
         mediaKey = continued.mediaKey
         renderedFirstFrame = false

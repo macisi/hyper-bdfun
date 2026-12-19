@@ -1,24 +1,34 @@
 package com.aritxonly.bdfun.di
 
 import android.content.Context
+import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.domain.VideoStreamRequest
+import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.infra.bili.BiliBackend
+import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.playback.PortraitPrefixCache
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** 仅保留下两条的短期结果。正式播放一次性取走，重试仍走正常请求。 */
 internal class PortraitPreloader(
     private val context: Context?, private val api: BiliBackend,
     private val automatic: com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector,
 ) {
+    init {
+        context?.let(HyperMediaPreloadManager::init)
+    }
+
     val feed = com.aritxonly.bdfun.infra.bili.BiliPortraitFeedRepository(api)
 
     fun repository() = com.aritxonly.bdfun.infra.bili.BiliVideoRepository(
@@ -80,7 +90,14 @@ internal class PortraitPreloader(
                 }
                 result
             }
-            warmMedia(entry.info, quality, bytes, waitForBuffer)
+            warmMedia(
+                info = entry.info,
+                quality = quality,
+                bytes = bytes,
+                waitForBuffer = waitForBuffer,
+                bvid = entry.request.detail.bvid,
+                cid = entry.request.cid,
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -88,17 +105,51 @@ internal class PortraitPreloader(
         }
     }
 
-    suspend fun warmMedia(info: PlayInfo, quality: Int, bytes: Int, waitForBuffer: suspend () -> Unit) {
+    suspend fun warmMedia(
+        info: PlayInfo,
+        quality: Int,
+        bytes: Int,
+        waitForBuffer: suspend () -> Unit,
+        bvid: String? = null,
+        cid: Long = 0L,
+    ) {
         val app = context ?: return
         try {
-            val selected = if (quality == 0) automatic.select(info.qualities) else info.qualities.firstOrNull { it.id == quality }
+            val selected = if (quality == 0) {
+                automatic.select(info.qualities)
+            } else {
+                info.qualities.firstOrNull { it.id == quality } ?: info.qualities.firstOrNull()
+            }
             val url = selected?.videoUrl
                 ?: info.qualities.firstOrNull()?.videoUrl ?: info.fallbackUrl ?: return
             waitForBuffer()
-            coroutineScope {
-                val audio = info.audioUrl
-                if (audio != null) launch { PortraitPrefixCache.warm(app, audio, minOf(bytes / 4, 96 * 1024), BiliBackend.APP_UA) }
-                PortraitPrefixCache.warm(app, url, bytes, BiliBackend.APP_UA)
+            val preloadedByManager = if (!bvid.isNullOrBlank() && cid > 0L) {
+                resolvePlaybackSourceUrls(selected, info, false, false)?.let { urls ->
+                    val mediaKey = "$bvid:$cid"
+                    val preloadSource = PlaybackSource(
+                        videoUrl = urls.videoUrl,
+                        audioUrl = urls.audioUrl,
+                        mediaKey = mediaKey,
+                        headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
+                        userAgent = BiliBackend.UA,
+                        autoPlay = false,
+                        castUrl = info.fallbackUrl,
+                        dash = buildPlaybackDashSource(info, selected?.id ?: 0),
+                    )
+                    withContext(Dispatchers.Main.immediate) {
+                        HyperMediaPreloadManager.preload(app, mediaKey, preloadSource)
+                    }
+                    true
+                } ?: false
+            } else {
+                false
+            }
+            if (!preloadedByManager) {
+                coroutineScope {
+                    val audio = info.audioUrl
+                    if (audio != null) launch { PortraitPrefixCache.warm(app, audio, minOf(bytes / 4, 96 * 1024), BiliBackend.APP_UA) }
+                    PortraitPrefixCache.warm(app, url, bytes, BiliBackend.APP_UA)
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
