@@ -99,6 +99,7 @@ interface PlaybackSettings {
     var sponsorSkipMode: Int
     var bluetoothLatencyMs: Int
     var decoderMode: Int
+    var tunneledPlayback: Boolean
     var codecPreference: String
     var cdnService: String
 }
@@ -132,6 +133,11 @@ interface DanmakuSettings {
     /** 视频互动（弹幕投票/评分/关注等指令卡片）：关闭后播放器不再显示这些浮层。 */
     var videoInteraction: Boolean
 }
+
+/** 120Hz 自适应高刷弹幕开关（与 [DanmakuSettings.danmakuLowRefresh] 语义互反）。 */
+var DanmakuSettings.danmakuHighRefresh: Boolean
+    get() = !danmakuLowRefresh
+    set(value) { danmakuLowRefresh = !value }
 
 interface MessageSettings {
     var showIpLocation: Boolean

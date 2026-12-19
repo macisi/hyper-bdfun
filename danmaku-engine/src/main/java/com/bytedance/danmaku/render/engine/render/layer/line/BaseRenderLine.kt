@@ -45,6 +45,7 @@ abstract class BaseRenderLine(private val mController: DanmakuController,
 
     protected fun beginItemTiming(item: DrawItem<DanmakuData>) {
         item.lastRenderTimeMs = mController.renderTimeMs
+        item.lastRenderTimeNs = mController.renderTimeNs
     }
 
     /** Update even individually paused items so they never catch up their paused interval. */
@@ -52,7 +53,17 @@ abstract class BaseRenderLine(private val mController: DanmakuController,
         val now = mController.renderTimeMs
         val elapsed = (now - item.lastRenderTimeMs).coerceAtLeast(0L)
         item.lastRenderTimeMs = now
+        item.lastRenderTimeNs = mController.renderTimeNs
         return if (item.isPaused) 0L else elapsed
+    }
+
+    /** 亚毫秒精度帧间隔（ms），避免 120Hz 下 8ms/9ms 整毫秒截断微抖。 */
+    protected fun itemElapsedTimeMsFloat(item: DrawItem<DanmakuData>): Float {
+        val nowNs = mController.renderTimeNs
+        val elapsedNs = (nowNs - item.lastRenderTimeNs).coerceAtLeast(0L)
+        item.lastRenderTimeNs = nowNs
+        item.lastRenderTimeMs = mController.renderTimeMs
+        return if (item.isPaused) 0f else elapsedNs / 1_000_000f
     }
 
     private val mBoundsPaint: Paint by lazy {
@@ -163,6 +174,7 @@ abstract class BaseRenderLine(private val mController: DanmakuController,
         mDrawingItems.forEach { item ->
             if (item.data == data) {
                 item.lastRenderTimeMs = mController.renderTimeMs
+                item.lastRenderTimeNs = mController.renderTimeNs
                 item.isPaused = true
             }
         }
@@ -172,6 +184,7 @@ abstract class BaseRenderLine(private val mController: DanmakuController,
         mDrawingItems.forEach { item ->
             if (item.data == data) {
                 item.lastRenderTimeMs = mController.renderTimeMs
+                item.lastRenderTimeNs = mController.renderTimeNs
                 item.isPaused = false
             }
         }

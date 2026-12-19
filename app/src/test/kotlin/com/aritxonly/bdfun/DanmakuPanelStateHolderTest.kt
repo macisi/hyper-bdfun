@@ -48,13 +48,13 @@ class DanmakuPanelStateHolderTest {
             val r = f.repository
             r.danmakuOn = false; r.danmakuScaleInline = 1.6f; r.danmakuScaleFullscreen = 1.7f
             r.danmakuSpeedPref = 1.8f; r.danmakuArea = 0.5f; r.danmakuOpacity = 0.3f; r.danmakuStroke = 4f
-            r.danmakuLowRefresh = false; r.danmakuDedupe = true; r.danmakuSubtitleGuard = true; r.danmakuPortraitGuard = true
+            r.danmakuLowRefresh = true; r.danmakuDedupe = true; r.danmakuSubtitleGuard = true; r.danmakuPortraitGuard = true
             r.danmakuBlockScroll = true; r.danmakuBlockFixed = true; r.danmakuBlockColor = true
             r.danmakuBlockAdvanced = true; r.danmakuBlockCount = true; r.danmakuKeywordFilter = true; r.danmakuKeywords = setOf("x")
             r.danmakuEnabled = false; r.danmakuScale = 1.4f; r.danmakuSpeed = 1.3f; r.hotDanmakuEnabled = true
             f.holder.toggleKeywords(); f.holder.toggleList(); f.holder.changeKeyword("draft"); f.holder.reset()
             assertEquals(DanmakuPanelUiState(), f.holder.state.value)
-            assertEquals(listOf(true, 1f, 1f, 1f, 1f, 1f, 1.5f, true, false, false, false,
+            assertEquals(listOf(true, 1f, 1f, 1f, 1f, 1f, 1.5f, false, false, false, false,
                 false, false, false, false, false, false, emptySet<String>()),
                 listOf(r.danmakuOn, r.danmakuScaleInline, r.danmakuScaleFullscreen, r.danmakuSpeedPref, r.danmakuArea,
                     r.danmakuOpacity, r.danmakuStroke, r.danmakuLowRefresh, r.danmakuDedupe, r.danmakuSubtitleGuard,

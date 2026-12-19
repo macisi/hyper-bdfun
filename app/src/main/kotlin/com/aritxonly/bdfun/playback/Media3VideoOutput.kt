@@ -5,9 +5,16 @@ package com.aritxonly.bdfun.playback
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.view.LayoutInflater
-import android.view.TextureView
+import android.view.PixelCopy
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -16,16 +23,41 @@ import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.Media3VideoHandoffOutput
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 internal class Media3VideoOutput(
     context: Context,
     private val controller: Media3PlaybackController,
-    /** 0 自动 / 1 优先硬解 / 2 只用软解 / 3 只硬解；软解的输出缓冲不带 dataspace。 */
+    /** 保留构造签名兼容；HyperOS 4 专版已全路径锁定硬件解码 + 零拷贝 SurfaceView。 */
+    @Suppress("unused")
     private val decoderMode: Int = 0,
+    private val surfaceFrameRateApplier: (Surface, Float, Boolean) -> Unit = ::applyVideoSurfaceFrameRate,
 ) : VideoOutput, Media3VideoHandoffOutput {
     override val view = FrameLayout(context)
     private var visible: PlayerView? = null
     private var visibleMode = PlaybackVideoOutputMode.Standard
+    private var trackedHolder: SurfaceHolder? = null
+    private var requestedSurfaceHz = 0f
+    private var requestedFixedSource = false
+    private var appliedSurface: Surface? = null
+    private var appliedHz = Float.NaN
+    private var appliedFixed = false
+
+    private val holderCallback = object : SurfaceHolder.Callback {
+        override fun surfaceCreated(holder: SurfaceHolder) {
+            appliedSurface = null
+            syncSurfaceFrameRate()
+        }
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            syncSurfaceFrameRate()
+        }
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            appliedSurface = null
+            appliedHz = Float.NaN
+        }
+    }
 
     override var resizeMode: Int = 0
         set(value) {
@@ -41,34 +73,42 @@ internal class Media3VideoOutput(
         if (visible?.player === player && visibleMode == mode) return
         remove(visible)
         visibleMode = mode
-        visible = newView(player, mode).also { view.addView(it, size()) }
+        visible = newSurfacePlayerView(player, mode).also {
+            view.addView(it, size())
+            bindSurfaceHolder(it)
+        }
+    }
+
+    override fun updateSurfaceFrameRate(frameRateHz: Float, fixedSource: Boolean) {
+        val normalizedHz = if (frameRateHz.isFinite() && frameRateHz > 0f) frameRateHz else 0f
+        val effectiveFixed = fixedSource && normalizedHz > 0f
+        requestedSurfaceHz = normalizedHz
+        requestedFixedSource = effectiveFixed
+        syncSurfaceFrameRate()
     }
 
     override fun captureThirdSize(): Bitmap? {
-        val texture = visible?.videoSurfaceView as? TextureView ?: return null
-        if (texture.width <= 0 || texture.height <= 0) return null
-        val width = (texture.width / 3).coerceAtLeast(1)
-        val height = (texture.height / 3).coerceAtLeast(1)
-        return runCatching { texture.getBitmap(width, height) }.getOrNull()
+        if (visibleMode == PlaybackVideoOutputMode.DolbyVision) return null
+        val surfaceView = visible?.videoSurfaceView as? SurfaceView ?: return null
+        if (surfaceView.width <= 0 || surfaceView.height <= 0) return null
+        if (!surfaceView.holder.surface.isValid) return null
+        val width = (surfaceView.width / 3).coerceAtLeast(1)
+        val height = (surfaceView.height / 3).coerceAtLeast(1)
+        return copySurfaceBitmap(surfaceView, width, height)
     }
 
     override fun release() {
+        requestedSurfaceHz = 0f
+        requestedFixedSource = false
         controller.detachVideoOutput(this)
         remove(visible)
         visible = null
     }
 
-    private fun newView(player: Player, mode: PlaybackVideoOutputMode): PlayerView {
-        // 统一走 SurfaceView：颜色交给硬件合成器按 dataspace 转换，和 PiliPlus/系统播放器一致。
-        // 原实现在普通画质用 TextureView（为了纹理变换/抓帧），但 GL 采样不做色彩空间转换
-        // （limited 不展开、BT.601/709 不换算），实测饱和度 0.364（PiliPlus 0.461）、
-        // 黑位抬升、整体发白过曝，见 issue #248。
-        // 例外：「只用软件解码」时 c2.android 的 YUV buffer 不带 dataspace，
-        // SurfaceView 的合成器会把它当错格式处理（绿屏），这条路径保留纹理表面。
-        val layout = if (decoderMode == 2 && mode != PlaybackVideoOutputMode.DolbyVision) {
-            R.layout.teak_player_view
-        } else R.layout.teak_player_view_surface
-        return (LayoutInflater.from(view.context).inflate(layout, view, false) as PlayerView).apply {
+    private fun newSurfacePlayerView(player: Player, mode: PlaybackVideoOutputMode): PlayerView {
+        // 全路径锁定零拷贝 SurfaceView：由 SurfaceFlinger 硬件合成器按原片 dataspace 直通转换色彩与 HDR。
+        return (LayoutInflater.from(view.context)
+            .inflate(R.layout.teak_player_view_surface, view, false) as PlayerView).apply {
             keepScreenOn = false
             setKeepContentOnPlayerReset(true)
             useController = false
@@ -79,8 +119,37 @@ internal class Media3VideoOutput(
         }
     }
 
+    private fun bindSurfaceHolder(playerView: PlayerView) {
+        val holder = (playerView.videoSurfaceView as? SurfaceView)?.holder ?: return
+        trackedHolder = holder
+        holder.addCallback(holderCallback)
+        syncSurfaceFrameRate()
+    }
+
+    private fun syncSurfaceFrameRate() {
+        val surface = trackedHolder?.surface ?: return
+        if (!surface.isValid) return
+        if (appliedSurface === surface && appliedHz == requestedSurfaceHz && appliedFixed == requestedFixedSource) {
+            return
+        }
+        appliedSurface = surface
+        appliedHz = requestedSurfaceHz
+        appliedFixed = requestedFixedSource
+        surfaceFrameRateApplier(surface, requestedSurfaceHz, requestedFixedSource)
+    }
+
     private fun remove(playerView: PlayerView?) {
         if (playerView == null) return
+        trackedHolder?.let { holder ->
+            holder.removeCallback(holderCallback)
+            val surface = holder.surface
+            if (surface != null && surface.isValid && appliedHz > 0f) {
+                surfaceFrameRateApplier(surface, 0f, false)
+            }
+        }
+        trackedHolder = null
+        appliedSurface = null
+        appliedHz = Float.NaN
         playerView.player = null
         view.removeView(playerView)
     }
@@ -95,3 +164,69 @@ internal class Media3VideoOutput(
         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
     }
 }
+
+internal fun applyVideoSurfaceFrameRate(surface: Surface, frameRateHz: Float, fixedSource: Boolean) {
+    if (!surface.isValid) return
+    runCatching {
+        if (frameRateHz > 0f && fixedSource) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SurfaceFrameRateApi31.setFixedSourceSeamless(surface, frameRateHz)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            SurfaceFrameRateApi34.clear(surface)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SurfaceFrameRateApi31.clearFallback(surface)
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.S)
+private object SurfaceFrameRateApi31 {
+    fun setFixedSourceSeamless(surface: Surface, frameRateHz: Float) {
+        surface.setFrameRate(
+            frameRateHz,
+            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+        )
+    }
+
+    fun clearFallback(surface: Surface) {
+        surface.setFrameRate(
+            0f,
+            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+        )
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private object SurfaceFrameRateApi34 {
+    fun clear(surface: Surface) {
+        surface.clearFrameRate()
+    }
+}
+
+private val pixelCopyHandler: Handler by lazy {
+    HandlerThread("teak-surface-copy").apply { isDaemon = true; start() }.let { Handler(it.looper) }
+}
+
+private fun copySurfaceBitmap(surfaceView: SurfaceView, width: Int, height: Int): Bitmap? = runCatching {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val status = AtomicInteger(PixelCopy.ERROR_UNKNOWN)
+    val latch = CountDownLatch(1)
+    PixelCopy.request(
+        surfaceView,
+        bitmap,
+        { code ->
+            status.set(code)
+            latch.countDown()
+        },
+        pixelCopyHandler,
+    )
+    if (latch.await(45L, TimeUnit.MILLISECONDS) && status.get() == PixelCopy.SUCCESS) {
+        bitmap
+    } else {
+        bitmap.recycle()
+        null
+    }
+}.getOrNull()

@@ -68,7 +68,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("danmakuSpeedPref", 1f, 1.2f, { it.danmakuSpeedPref }, { s, v -> s.danmakuSpeedPref = v }),
             SettingCase("danmakuOpacity", 1f, 0.7f, { it.danmakuOpacity }, { s, v -> s.danmakuOpacity = v }),
             SettingCase("danmakuStroke", 1.5f, 2f, { it.danmakuStroke }, { s, v -> s.danmakuStroke = v }),
-            SettingCase("danmakuLowRefresh", true, false, { it.danmakuLowRefresh }, { s, v -> s.danmakuLowRefresh = v }),
+            SettingCase("danmakuLowRefresh", false, true, { it.danmakuLowRefresh }, { s, v -> s.danmakuLowRefresh = v }),
             SettingCase("danmakuPortraitGuard", false, true, { it.danmakuPortraitGuard }, { s, v -> s.danmakuPortraitGuard = v }),
             SettingCase("danmakuDedupe", false, true, { it.danmakuDedupe }, { s, v -> s.danmakuDedupe = v }),
             SettingCase("danmakuSubtitleGuard", false, true, { it.danmakuSubtitleGuard }, { s, v -> s.danmakuSubtitleGuard = v }),
@@ -135,6 +135,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("commentAiBlockReplyMode", 0, 1, { it.commentAiBlockReplyMode }, { s, v -> s.commentAiBlockReplyMode = v }),
             SettingCase("fontScale", 1f, 1.2f, { it.fontScale }, { s, v -> s.fontScale = v }),
             SettingCase("decoderMode", 0, 1, { it.decoderMode }, { s, v -> s.decoderMode = v }),
+            SettingCase("tunneledPlayback", true, false, { it.tunneledPlayback }, { s, v -> s.tunneledPlayback = v }),
             SettingCase("codecPreference", "auto", "avc", { it.codecPreference }, { s, v -> s.codecPreference = v }),
             SettingCase("cdnService", "base", "auto", { it.cdnService }, { s, v -> s.cdnService = v }),
             )

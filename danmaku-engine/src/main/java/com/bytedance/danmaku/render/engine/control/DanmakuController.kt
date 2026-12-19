@@ -53,6 +53,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
     private var mIsPlaying = false
     private val renderClock = RenderClock()
     internal val renderTimeMs: Long get() = renderClock.timeMs
+    internal val renderTimeNs: Long get() = renderClock.timeNs
     private var mIsTouchable = true
 
     init {
@@ -71,7 +72,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
             return
         }
         mIsPlaying = true
-        renderClock.resume(SystemClock.uptimeMillis())
+        renderClock.resumeNs(SystemClock.elapsedRealtimeNanos())
         mDataManager.onPlay(playTime)
         mDanmakuView.postInvalidateCompat()
     }
@@ -80,7 +81,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
      * Pause Danmakus and keep them on the screen
      */
     fun pause() {
-        renderClock.pause(SystemClock.uptimeMillis())
+        renderClock.pauseNs(SystemClock.elapsedRealtimeNanos())
         mIsPlaying = false
         mDataManager.onPause()
         mDanmakuView.cancelDanmakuFrames()
@@ -274,10 +275,14 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
         mDanmakuView.postInvalidateCompat()
     }
 
-    internal fun draw(view: View, canvas: Canvas) {
+    internal fun draw(
+        view: View,
+        canvas: Canvas,
+        frameTimeNs: Long = SystemClock.elapsedRealtimeNanos(),
+    ) {
         val playTime = mDataManager.queryPlayTime()
         if (mIsPlaying) {
-            renderClock.advance(SystemClock.uptimeMillis())
+            renderClock.advanceNs(frameTimeNs)
             val t0 = System.nanoTime()
             val newItems = mDataManager.queryDanmaku()
             val t1 = System.nanoTime()

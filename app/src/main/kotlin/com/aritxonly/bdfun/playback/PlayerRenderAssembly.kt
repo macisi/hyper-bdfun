@@ -2,13 +2,22 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.BrandPink
-import com.aritxonly.bdfun.ui.TeakIcon
 import com.aritxonly.bdfun.cast.CastDialog
 import com.aritxonly.bdfun.cast.CastRequestState
+import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
+import com.aritxonly.bdfun.core.domain.SettingsRepository
+import com.aritxonly.bdfun.core.domain.decideHdrWindow
+import com.aritxonly.bdfun.core.domain.parseVideoFrameRate
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 /** 平台动作/资源按原页面装配；各getter与slot保留原条件分支中的读取时机。 */
@@ -20,51 +29,38 @@ internal fun rememberPlayerRenderPorts(
     val context = LocalContext.current
     val page = LocalVideoPageState.current
     val settings = page.settings
-    // 全屏播放 60 / 全屏操作 120；半屏不锁，避免评论列表被压到 60。
-    BindPlayerWindowRefreshRate(playback, ui, presentation.fullscreen)
-    val viewer = com.aritxonly.bdfun.AppGraph.session.value
-    // 全屏 chrome 与互动弹幕共用同一份头像 slot，关注弹幕直接复用它。
+    val hdrDanmakuScale = bindPlayerDisplayAndPlaybackPolicies(
+        playback = playback,
+        media = media,
+        fullscreen = presentation.fullscreen,
+        ui = ui,
+        settings = settings,
+    )
+    val viewer = AppGraph.session.value
     val fullscreenChrome = rememberFullscreenChromeAssembly()
     val fsActions = VideoFullscreenActionBindings(
         context, playback, presentation.fullscreenInfo, actions, ui, page,
         onCast = rememberCastRequest(media, presentation.fullscreenInfo.currentCid, ui),
         dolbyVision = {
-            playback.videoOutputTarget.value?.mode == com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode.DolbyVision
+            playback.videoOutputTarget.value?.mode == PlaybackVideoOutputMode.DolbyVision
         },
     ).create()
-    // 全屏/半屏共用 onCast 写请求状态，这里统一挂一个投屏面板，避免复制第二份入口。
     val castUrl = CastRequestState.url
-    // 半屏时投屏面板从播放器下边界开始，避免盖住正在看的画面；全屏仍用原高度。
-    val castMaxHeight = rememberVideoSheetMaxHeight(
-        playerBottomPx = if (presentation.fullscreen) 0f else page.playerBottomPx,
-        fullscreen = presentation.fullscreen,
-    )
-    CastDialog(visible = castUrl != null, url = castUrl,
-        onDismiss = CastRequestState::clear, maxBodyHeight = castMaxHeight)
-    // CDN 选择器按页面持有：装配层创建、离开页面关闭；展示层只拿实例，不直接查全局容器。
-    val cdnSettings = androidx.compose.runtime.remember {
-        com.aritxonly.bdfun.AppGraph.settingsCdnStateHolder()
-    }
-    androidx.compose.runtime.DisposableEffect(cdnSettings) {
-        onDispose { cdnSettings.close() }
-    }
+    val castMaxHeight = rememberVideoSheetMaxHeight(if (presentation.fullscreen) 0f else page.playerBottomPx, presentation.fullscreen)
+    CastDialog(visible = castUrl != null, url = castUrl, onDismiss = CastRequestState::clear, maxBodyHeight = castMaxHeight)
+    val cdnSettings = remember { AppGraph.settingsCdnStateHolder() }
+    DisposableEffect(cdnSettings) { onDispose { cdnSettings.close() } }
+    val effectiveDanmakuOpacity = (settings.danmakuOpacity * hdrDanmakuScale).coerceIn(0.15f, 1f)
     return PlayerRenderPorts(
         page = page,
         gestures = PlayerGestureOptions({ settings.gestureBrightnessVolume }, { settings.boostDefaultSpeed },
-            { settings.gestureCenterFullscreen }, { settings.gestureBoostSwipe },
-            { settings.vibrationEnabled }),
+            { settings.gestureCenterFullscreen }, { settings.gestureBoostSwipe }, { settings.vibrationEnabled }),
         fullscreenActions = fsActions,
-        picture = VideoPictureSettings(
-            settings.progressBarMode,
-            settings.hotDanmakuEnabled,
-            BrandPink,
-            settings.danmakuStroke,
+        picture = VideoPictureSettings(settings.progressBarMode, settings.hotDanmakuEnabled, BrandPink, settings.danmakuStroke,
             hotDanmakuTextScale = if (presentation.fullscreen) settings.danmakuScaleFullscreen else settings.danmakuScaleInline,
-            danmakuOpacity = settings.danmakuOpacity,
-            playIcon = TeakIcon.PlayerPlay,
-            chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible,
-        ),
-        surface = rememberPlayerSurfaceSlots(),
+            danmakuOpacity = effectiveDanmakuOpacity, playIcon = TeakIcon.PlayerPlay,
+            chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible),
+        surface = rememberPlayerSurfaceSlots(hdrDanmakuScale),
         feedback = playerFeedbackSlots(playback, media.bvid, presentation.fullscreenInfo.currentCid) {
             settings.showFullscreenRecommendations
         },
@@ -96,6 +92,44 @@ internal fun rememberPlayerRenderPorts(
 }
 
 @Composable
+private fun bindPlayerDisplayAndPlaybackPolicies(
+    playback: VideoPlaybackPlatform,
+    media: VideoMediaInput,
+    fullscreen: Boolean,
+    ui: VideoPlayerUiStateHolder,
+    settings: SettingsRepository,
+): Float {
+    val tunneledPlayback = settings.tunneledPlayback
+    LaunchedEffect(playback, tunneledPlayback) {
+        playback.setTunneledPlayback(tunneledPlayback)
+    }
+    val outputTarget by playback.videoOutputTarget.collectAsStateWithLifecycle()
+    val outputMode = outputTarget?.mode ?: PlaybackVideoOutputMode.Standard
+    val danmakuActive = settings.danmakuOn && !ui.fsAudioOnly.value && media.danmaku.isNotEmpty()
+    val highRefreshDanmaku = danmakuActive && !settings.danmakuLowRefresh
+    val fallbackVideoFps = remember(media.quality?.frameRate) {
+        parseVideoFrameRate(media.quality?.frameRate)
+    }
+    BindPlayerWindowRefreshRate(
+        playback = playback,
+        ui = ui,
+        fullscreen = fullscreen,
+        highRefreshDanmaku = highRefreshDanmaku,
+        fallbackVideoFps = fallbackVideoFps,
+    )
+    BindPlayerWindowHdrHeadroom(
+        outputMode = outputMode,
+        ui = ui,
+        fullscreen = fullscreen,
+    )
+    return decideHdrWindow(
+        isHdr = outputMode == PlaybackVideoOutputMode.Hdr,
+        isDolbyVision = outputMode == PlaybackVideoOutputMode.DolbyVision,
+        fullscreen = fullscreen,
+    ).danmakuAlphaScale
+}
+
+@Composable
 private fun BoxScope.PlayerCommandOverlays(
     playback: VideoPlaybackPlatform,
     aid: Long,
@@ -123,7 +157,7 @@ private fun playerFeedbackSlots(
     showFullscreenRecommendations: () -> Boolean,
 ) = PlayerFeedbackSlots(
     buffering = { modifier ->
-        if (com.aritxonly.bdfun.ui.LocalPortraitMode.current?.active == true) {
+        if (LocalPortraitMode.current?.active == true) {
             com.aritxonly.teakui.chrome.TeakLoadingIndicator(modifier = modifier, label = "正在加载…")
         } else TvBuffering(modifier = modifier, tvSize = 26.4.dp, transferredBytes = { playback.transferredBytes })
     },

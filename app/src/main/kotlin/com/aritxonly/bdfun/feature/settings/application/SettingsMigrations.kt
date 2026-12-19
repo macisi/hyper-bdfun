@@ -39,18 +39,24 @@ internal fun migrateSettings0(prefs: SettingsPreferences) {
         if (!prefs.contains("dynamic_auto_play")) {
             prefs.edit().putBoolean("dynamic_auto_play", true).apply()
         }
-        // preview-3.9：解码器改为 4 档硬解模式，旧 7 档数值一次性映射过来。
+        // preview-3.9：解码器改为硬解模式，旧 7 档数值一次性映射过来；软件解码（2/3/5）统一收敛至硬解（1）。
         if (!prefs.getBoolean("decoder_mode_v2", false)) {
             val mapped = when (prefs.getInt("decoder_mode", 0)) {
-                2 -> 1 // 旧「仅硬件」
-                3, 5 -> 2 // 旧「仅软件」「软件优先」
-                6 -> 3 // 旧「禁回退」
-                else -> 0 // 自动 / 默认 / 硬件优先
+                2, 3, 5 -> 1
+                6 -> 3
+                else -> 0
             }
             prefs.edit()
                 .putInt("decoder_mode", mapped)
                 .putBoolean("decoder_mode_v2", true)
                 .apply()
+        }
+        // HyperOS 4 专版：一次性将旧版软解档位(2)收敛为硬解(1)，并默认开启 120Hz 高刷弹幕（dm_low_refresh=false）。
+        if (!prefs.getBoolean("hyperos4_media_v1", false)) {
+            val editor = prefs.edit().putBoolean("hyperos4_media_v1", true)
+            if (prefs.getInt("decoder_mode", 0) == 2) editor.putInt("decoder_mode", 1)
+            if (prefs.contains("dm_low_refresh")) editor.putBoolean("dm_low_refresh", false)
+            editor.apply()
         }
         // preview-3.10.0：把旧版本遗留的「首页使用 Web 推荐」迁回 App 推荐一次。
         if (!prefs.getBoolean("recommend_app_v2", false)) {

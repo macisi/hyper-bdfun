@@ -1,57 +1,56 @@
 package com.aritxonly.bdfun.infra.playback
 
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import com.aritxonly.bdfun.core.application.reducePlaybackSnapshot
 import android.content.Context
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
-import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.aritxonly.bdfun.core.application.*
-import kotlinx.coroutines.*
+import com.aritxonly.bdfun.core.domain.DEFAULT_TUNNELED_PLAYBACK
+import com.aritxonly.bdfun.core.domain.buffering.BufferSession
 import com.aritxonly.bdfun.core.domain.playbackNetworkRetryDelay
 import com.aritxonly.bdfun.core.domain.playbackRestartPositionMs
+import com.aritxonly.bdfun.core.domain.resolveTunneledPlaybackEnabled
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 
-/** 淇濈暀鍘熻В鐮併€侀煶棰戠劍鐐癸紱鎵€鏈変紶杈撳懡浠ゅ彧钀藉埌杩欎竴閫傞厤鍣ㄣ€?*/
+/** 保留原解码、音频焦点；支持纯硬解隧道播放（Tunneled Playback）与真实视频轨帧率输出。 */
 @OptIn(UnstableApi::class)
 class Media3PlaybackController(
     context: Context,
     decoderMode: Int,
-    private val buffering: com.aritxonly.bdfun.core.domain.buffering.BufferSession,
+    private val buffering: BufferSession,
     private val bufferOptions: () -> Pair<String, Boolean>,
-    loudnessEq: Boolean,
+    private val loudnessEq: Boolean,
     diagnosticLog: ((String) -> Unit)? = null,
+    tunneledPlayback: Boolean = DEFAULT_TUNNELED_PLAYBACK,
 ) : PlaybackController {
-    private val receivedBytes = java.util.concurrent.atomic.AtomicLong()
+    private val receivedBytes = AtomicLong()
     override val transferredBytes: Long get() = receivedBytes.get()
-    private val transferCounter = object : androidx.media3.datasource.TransferListener {
-        override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
-        override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
-        override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-            if (isNetwork) receivedBytes.addAndGet(bytesTransferred.toLong())
-        }
-        override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
-    }
+    private val transferCounter = Media3TransferByteCounter(receivedBytes)
     private val appContext = context.applicationContext
     private val network = PlaybackNetworkMonitor(appContext, diagnosticLog)
-    val player: ExoPlayer = buildPlayer(appContext, decoderMode, buffering, loudnessEq, diagnosticLog, network)
+    private val built = buildPlayerWithTrackSelector(appContext, decoderMode, buffering, loudnessEq, diagnosticLog, network)
+    val player: ExoPlayer = built.player
+    internal val trackSelector = built.trackSelector
     private val diagnostics = diagnosticLog?.let { PlaybackDiagnostics(appContext, it) }
     private val mutableState = MutableStateFlow(PlaybackSnapshot())
     override val state = mutableState.asStateFlow()
+    private val mutableVideoFrameRate = MutableStateFlow(0f)
+    /** 当前选中视频轨的真实帧率（`Format.frameRate`）；未知时为 `0f`。 */
+    val videoFrameRate: StateFlow<Float> = mutableVideoFrameRate.asStateFlow()
     override val currentMediaUrl: String?
         get() = lastSource?.let { it.castUrl?.takeIf(String::isNotBlank) ?: it.videoUrl }
             ?.takeIf { it.isNotBlank() }
@@ -65,15 +64,17 @@ class Media3PlaybackController(
     val videoOutputTarget = videoHandoff.target
     private var retryJob: Job? = null
     private var mediaKey: String? = null
+    private var tunneledSetting = tunneledPlayback
+    private var tunnelingFallbackDone = false
 
-    // ---- DASH 鑷€傚簲婧?----
-    // 鍚屼竴鍐呭鐨勬崲妗ｅ彧鏀硅建閬撻€夋嫨锛涜繖浜涘瓧娈佃褰曞綋鍓嶆挱鏀惧櫒閲岃鐨勬槸鍝唤 MPD銆?
+    val tunneledPlaybackActive: Boolean
+        get() = trackSelector.parameters.tunnelingEnabled
+
     private var dashMediaKey: String? = null
     private var dashManifestSignature: String? = null
     private var dashTracks: List<PlaybackDashTrack> = emptyList()
     private var dashQuality = 0
     private var pendingDashQuality: Int? = null
-    /** DASH 棣栧抚鍓嶅け璐ユ椂鍙洖閫€涓€娆℃笎杩涙祦锛岄伩鍏嶅潖 MPD 鎶婇〉闈㈠崱姝汇€?*/
     private var dashFallbackDone = false
     private var renderedFirstFrame = false
     private var dashWatchdogJob: Job? = null
@@ -82,7 +83,12 @@ class Media3PlaybackController(
         override fun onRenderedFirstFrame() {
             renderedFirstFrame = true
             dashWatchdogJob?.cancel()
+            refreshVideoFrameRate()
             listeners.forEach { it.onRenderedFirstFrame() }
+        }
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            refreshVideoFrameRate()
+            refresh()
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             refresh()
@@ -90,31 +96,67 @@ class Media3PlaybackController(
             listeners.forEach { it.onPlayingChanged(isPlaying) }
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
+            refreshVideoFrameRate()
             refresh()
             listeners.forEach { it.onPhaseChanged(mutableState.value.phase) }
         }
         override fun onTracksChanged(tracks: Tracks) {
-            // 杞ㄩ亾琛ㄥ垰灏辩华鏃惰ˉ涓€娆℃寕璧风殑鎹㈡。锛涙崲妗ｆ湰韬笉浼氬啀閲嶅缓 MediaSource銆?
             pendingDashQuality?.let { quality -> applyDashVideoQuality(quality) }
+            refreshVideoFrameRate()
         }
-        override fun onPlayerError(error: PlaybackException) {
-            buffering.invalidate()
-            val failure = PlaybackFailure(error.errorCodeName, error.message)
-            mutableState.value = mutableState.value.copy(error = failure)
-            // 鏈湴 MPD 鐨勫吋瀹规€у洜璁惧鑰屽紓锛氶甯у墠澶辫触鍏堥€€鍥炴笎杩涙祦锛屽埆璁╂暣椤电洿鎺ユ姤閿欍€?
-            val source = lastSource
-            if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) {
-                dashFallbackDone = true
-                clearDash()
-                prepareSource(source.copy(dash = null), recovering = true)
-                return
-            }
-            if (!retryNetworkFailure(failure)) listeners.forEach { it.onError(failure) }
-        }
+        override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
+
     init {
+        syncTunnelingMode()
         player.addListener(observer)
         diagnostics?.let(player::addAnalyticsListener)
+    }
+
+    fun setTunneledPlaybackEnabled(enabled: Boolean) {
+        if (released || tunneledSetting == enabled) return
+        tunneledSetting = enabled
+        if (enabled) tunnelingFallbackDone = false
+        syncTunnelingMode()
+    }
+
+    private fun syncTunnelingMode(speed: Float = player.playbackParameters.speed) {
+        if (released) return
+        val effective = resolveTunneledPlaybackEnabled(
+            settingEnabled = tunneledSetting,
+            loudnessEq = loudnessEq,
+            speed = speed,
+            videoEnabled = videoHandoff.primaryVideoEnabled,
+            fallbackTriggered = tunnelingFallbackDone,
+        )
+        applyMedia3TunnelingParameters(trackSelector, effective)
+    }
+
+    private fun refreshVideoFrameRate() {
+        if (released) return
+        val fps = resolveMedia3VideoFrameRate(player.videoFormat, player.currentTracks, dashQuality)
+        if (fps != mutableVideoFrameRate.value) mutableVideoFrameRate.value = fps
+    }
+
+    private fun handlePlayerError(error: PlaybackException) {
+        buffering.invalidate()
+        val source = lastSource
+        // 首帧前硬解隧道初始化异常时自动关闭隧道重起，确保所有机型与片源兼容。
+        if (!renderedFirstFrame && !tunnelingFallbackDone && tunneledPlaybackActive && source != null) {
+            tunnelingFallbackDone = true
+            syncTunnelingMode()
+            prepareSource(source, recovering = true)
+            return
+        }
+        val failure = PlaybackFailure(error.errorCodeName, error.message)
+        mutableState.value = mutableState.value.copy(error = failure)
+        if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) {
+            dashFallbackDone = true
+            clearDash()
+            prepareSource(source.copy(dash = null), recovering = true)
+            return
+        }
+        if (!retryNetworkFailure(failure)) listeners.forEach { it.onError(failure) }
     }
 
     override fun currentPositionMs(): Long = if (released) 0L else player.currentPosition
@@ -123,6 +165,7 @@ class Media3PlaybackController(
         if (released) return mutableState.value
         network.update(player)
         diagnostics?.sample(player)
+        refreshVideoFrameRate()
         val phase = when (player.playbackState) {
             Player.STATE_BUFFERING -> PlaybackPhase.Buffering
             Player.STATE_READY -> PlaybackPhase.Ready
@@ -131,10 +174,9 @@ class Media3PlaybackController(
         }
         val (owner, enabled) = bufferOptions()
         buffering.configure(owner, enabled)
-        buffering.sample(android.os.SystemClock.elapsedRealtime(), player.isPlaying,
+        buffering.sample(SystemClock.elapsedRealtime(), player.isPlaying,
             phase == PlaybackPhase.Buffering, phase == PlaybackPhase.Ended)
         val videoSize = videoHandoff.videoSize
-        // 鍊兼病鍙樺氨涓嶉噸鏂板彂甯冿細鏆傚仠/缂撳啿鏃?refresher 浠嶅彲瀹夊叏璋冪敤锛屼絾涓嶄細鏃犳剰涔夊湴鎯婂姩瑙傚療鑰呫€?
         val next = reducePlaybackSnapshot(mutableState.value,
             phase, player.isPlaying, player.playWhenReady, player.currentPosition,
             player.bufferedPosition, player.duration, player.playbackParameters.speed,
@@ -147,27 +189,17 @@ class Media3PlaybackController(
         if (released) return
         videoHandoff.showPrimary(source.videoTarget)
         val dash = source.dash
-        // 鍚屼竴瑙嗛/鍒?P 鍙崲鐢昏川锛氱洿鎺ユ敼杞ㄩ亾閫夋嫨锛屾挱鏀句綅缃拰闊抽杞ㄩ兘涓嶅姩銆?
-        if (dash != null && canSwitchDashInPlace(source)) {
-            if (selectDashQuality(dash.videoQualityId)) {
-                lastSource = source
-                refresh()
-                return
-            }
+        if (dash != null && canSwitchDashInPlace(source) && selectDashQuality(dash.videoQualityId)) {
+            lastSource = source
+            refresh()
+            return
         }
         prepareSource(source, recovering = false)
     }
 
     override fun selectVideoQuality(qualityId: Int): Boolean {
         if (released || dashMediaKey == null || dashMediaKey != mediaKey) return false
-        if (dashTracks.none { it.id == qualityId }) return false
-        if (player.currentTracks.groups.isEmpty()) {
-            // 杞ㄩ亾杩樻病灏辩华锛氬厛鎸傝捣锛宱nTracksChanged 閲岃ˉ涓婏紝涓嶉噸寤烘挱鏀炬簮銆?
-            pendingDashQuality = qualityId
-            dashQuality = qualityId
-            return true
-        }
-        return applyDashVideoQuality(qualityId)
+        return selectDashQuality(qualityId)
     }
 
     private fun canSwitchDashInPlace(source: PlaybackSource): Boolean {
@@ -184,16 +216,18 @@ class Media3PlaybackController(
             retryJob?.cancel()
             retryCount = 0
             dashFallbackDone = false
+            tunnelingFallbackDone = false
+            mutableVideoFrameRate.value = 0f
         }
         lastSource = source
         val continued = continuePlaybackSource(mediaKey, source, refresh())
+        val targetSpeed = continued.speed.coerceAtLeast(0.1f)
+        syncTunnelingMode(speed = targetSpeed)
         buffering.begin(source.mediaKey ?: source.videoUrl)
-        val data = dataSource(source)
+        val data = buildMedia3DataSourceFactory(appContext, network, transferCounter, source)
         val dash = source.dash
-        val media = (dash?.let { createDashMediaSource(it, data) })
-            ?: createProgressiveMediaSource(source, data)
+        val media = buildMedia3Source(source, data)
         mutableState.value = mutableState.value.copy(error = null)
-        // 璧峰浣嶇疆闅忓獟浣撴簮涓€娆℃彁浜わ紝閬垮厤 prepare 鍚庡啀 seek 鐭殏鍙戝竷闆惰繘搴︺€?
         mediaKey = continued.mediaKey
         renderedFirstFrame = false
         if (dash != null && media is DashMediaSource) {
@@ -202,7 +236,7 @@ class Media3PlaybackController(
             dashTracks = dash.videoTracks
             dashQuality = dash.videoQualityId
             pendingDashQuality = dash.videoQualityId
-            constrainInitialVideo(dash)
+            constrainInitialDashVideo(player, dash)
             armDashWatchdog()
         } else {
             clearDash()
@@ -210,52 +244,23 @@ class Media3PlaybackController(
         player.setMediaSource(media, continued.resumePositionMs.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = continued.autoPlay
-        // 涓?BiliPai 涓€鑷达細鏄惧紡缁?pitch=1.0锛岄伩鍏嶆煇浜涜澶?Sonic 缁勫悎鎶婇煶楂樺甫鍋忋€?
-        player.playbackParameters = PlaybackParameters(continued.speed.coerceAtLeast(0.1f), 1f)
+        player.playbackParameters = PlaybackParameters(targetSpeed, 1f)
         refresh()
     }
 
-    private fun dataSource(source: PlaybackSource): androidx.media3.datasource.DataSource.Factory {
-        val http = DefaultHttpDataSource.Factory()
-            .setTransferListener(transferCounter)
-            .setConnectTimeoutMs(5_000).setReadTimeoutMs(10_000)
-            .setUserAgent(source.userAgent).setDefaultRequestProperties(source.headers)
-        return PlaybackReplayCache.wrap(appContext, AlternateDataSource.Factory(
-            network.forSource(source.audioUrl), DefaultDataSource.Factory(appContext, http),
-        ))
-    }
     fun attachVideoOutput(output: Media3VideoHandoffOutput) {
         if (!released) videoHandoff.attach(output)
     }
+
     fun detachVideoOutput(output: Media3VideoHandoffOutput) = videoHandoff.detach(output)
+
     fun setVideoEnabled(enabled: Boolean) {
-        if (!released) videoHandoff.setEnabled(enabled)
+        if (!released) {
+            videoHandoff.setEnabled(enabled)
+            syncTunnelingMode()
+        }
     }
 
-    private fun createProgressiveMediaSource(source: PlaybackSource, data: androidx.media3.datasource.DataSource.Factory): MediaSource {
-        val video: MediaSource = ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(source.videoUrl))
-        val audioUrl = source.audioUrl
-        return if (audioUrl.isNullOrBlank()) video else MergingMediaSource(video,
-            ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(audioUrl)))
-    }
-
-    /** 棣栧抚鍓嶆妸鍙€夊垎杈ㄧ巼鍘嬪埌鐩爣妗ｄ綅锛氬惁鍒?ExoPlayer 鍙兘鍏堟寜鏈€楂樼爜鐜囪捣鎾啀琚?override 鍒囦笅鏉ャ€?*/
-    private fun constrainInitialVideo(dash: PlaybackDashSource) {
-        val track = dash.videoTracks.firstOrNull { it.id == dash.videoQualityId } ?: return
-        if (track.width <= 0 || track.height <= 0) return
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setMaxVideoSize(track.width, track.height)
-            .apply {
-                if (track.bandwidth > 0) {
-                    setMaxVideoBitrate(track.bandwidth.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                }
-            }
-            .build()
-    }
-    /**
-     * MPD 鑳藉嚭澹颁絾瑙嗛杞ㄤ竴鐩翠笉鍑哄抚鏃?ExoPlayer 涓嶄細鎶ラ敊锛氶甯у墠瓒呮椂涔熼€€鍥炰竴娆℃笎杩涙祦锛?
-     * 瀹佸彲鍥炲埌鏃х殑鎹㈡簮鏂瑰紡锛屼篃涓嶈璁╃敤鎴峰鐫€涓€鍧楅粦灞忋€?
-     */
     private fun armDashWatchdog() {
         dashWatchdogJob?.cancel()
         val revision = sourceRevision
@@ -274,25 +279,17 @@ class Media3PlaybackController(
             prepareSource(source.copy(dash = null), recovering = true)
         }
     }
-    /** 鍦ㄥ綋鍓?TrackGroup 閲屾壘鍒扮洰鏍囨。浣嶅苟閿佸畾锛涢煶棰戠粍涓嶇銆?*/
+
     private fun applyDashVideoQuality(qualityId: Int): Boolean {
-        val track = dashTracks.firstOrNull { it.id == qualityId } ?: return false
-        val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO } ?: return false
-        val index = (0 until group.length).indexOfFirst { i ->
-            val format = group.getTrackFormat(i)
-            format.id == qualityId.toString() ||
-                (format.width == track.width && format.height == track.height &&
-                    (track.bandwidth <= 0 || format.bitrate.toLong() == track.bandwidth))
+        if (!applyDashVideoQualityOverride(player, dashTracks, qualityId, videoHandoff.primaryVideoEnabled)) {
+            return false
         }
-        if (index < 0) return false
         pendingDashQuality = null
         dashQuality = qualityId
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !videoHandoff.primaryVideoEnabled)
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
-            .build()
+        refreshVideoFrameRate()
         return true
     }
+
     private fun selectDashQuality(qualityId: Int): Boolean {
         if (dashTracks.none { it.id == qualityId }) return false
         if (player.currentTracks.groups.isEmpty()) {
@@ -302,6 +299,7 @@ class Media3PlaybackController(
         }
         return applyDashVideoQuality(qualityId)
     }
+
     private fun clearDash() {
         dashWatchdogJob?.cancel()
         dashWatchdogJob = null
@@ -324,63 +322,56 @@ class Media3PlaybackController(
             val current = refresh()
             val source = lastSource ?: return@launch
             if (retryCount <= 1) {
-                // 绗竴娆￠噸璇曞彧鍦ㄥ悓涓€濯掍綋婧愬唴鎭㈠锛氬凡缁忕紦鍐茬殑鐗囨鍜岃В鐮佸櫒閮界暀鐫€锛?
-                // 缃戠粶鎶栦竴涓嬩笉鐢ㄦ暣鏉￠噸鎼紝鎭㈠鏇村揩銆?
                 player.seekTo(current.positionMs)
                 player.playWhenReady = current.playWhenReady
                 player.prepare()
                 refresh()
             } else {
-                // 鍐嶄笉琛屾墠鎹竴娆℃柊鍦板潃閲嶆惌锛堝拰鍘熸潵涓€鑷达級銆?
                 prepareSource(source.copy(resumePositionMs = current.positionMs,
                     autoPlay = current.playWhenReady, speed = current.speed), recovering = true)
             }
         }
         return true
     }
+
     override fun play() {
         if (released) return
-        // ExoPlayer 鍋滃湪 Ended 鏃?playWhenReady 浠嶆槸 true锛屽崟鍙?play() 鏄┖鎿嶄綔锛?
-        // 蹇呴』鍏堝洖鍒拌捣鐐癸紝鐢ㄦ埛鐐规挱鏀炬墠鐪熺殑鑳介噸鐪嬶紙鎷栬繘搴︽潯鑳介噸鎾氨鏄繖涓師鍥狅級銆?
         playbackRestartPositionMs(player.playbackState == Player.STATE_ENDED)?.let {
             player.seekTo(it)
-            // seek 涔嬪悗鍒?Ready 涔嬮棿 phase 浠嶆槸 Ended锛屻€屾挱鏀惧畬鎴愩€嶄細澶氭寕涓€浼氬効锛岃繖閲岀洿鎺ユ敹鎺夈€?
             mutableState.value = mutableState.value.copy(ended = false)
         }
         player.play()
         refresh()
     }
+
     override fun pause() { if (!released) { player.pause(); refresh() } }
-    override fun seekTo(positionMs: Long) {
-        if (!released) {
-            player.seekTo(positionMs)
-            refresh()
-        }
-    }
+    override fun seekTo(positionMs: Long) { if (!released) { player.seekTo(positionMs); refresh() } }
+
     override fun seekToAndPlay(positionMs: Long) {
         if (released) return
-        val target = positionMs.coerceAtLeast(0L)
-        // 先 seek 再 play：seek 让 ExoPlayer 离开 Ended，play() 里的「回到起点重看」分支就不会命中；
-        // 结束后每次点击时间点都被拉回 0 的问题也一起没了。
-        player.seekTo(target)
+        player.seekTo(positionMs.coerceAtLeast(0L))
         mutableState.value = mutableState.value.copy(ended = false)
         player.playWhenReady = true
         player.play()
         refresh()
     }
+
     override fun setSpeed(speed: Float) {
         if (!released) {
-            player.playbackParameters = PlaybackParameters(speed.coerceAtLeast(0.1f), 1f)
+            val clamped = speed.coerceAtLeast(0.1f)
+            syncTunnelingMode(speed = clamped)
+            player.playbackParameters = PlaybackParameters(clamped, 1f)
             refresh()
         }
     }
+
     override fun acknowledgeEnd() { mutableState.value = mutableState.value.copy(ended = false) }
     override fun addListener(listener: PlaybackController.Listener) { listeners.addIfAbsent(listener) }
     override fun removeListener(listener: PlaybackController.Listener) { listeners.remove(listener) }
+
     override fun release() {
-        // 鍚庡彴閫€鍑哄叆鍙ｅ彲鑳戒粠娓呯悊鎵ц鍣ㄨ皟鐢紝Media3 浠嶉』鍦?applicationLooper 閲婃斁銆?
-        if (android.os.Looper.myLooper() != player.applicationLooper) {
-            android.os.Handler(player.applicationLooper).post { release() }
+        if (Looper.myLooper() != player.applicationLooper) {
+            Handler(player.applicationLooper).post { release() }
             return
         }
         if (released) return
@@ -393,7 +384,7 @@ class Media3PlaybackController(
         listeners.clear()
         player.release()
         clearDash()
+        mutableVideoFrameRate.value = 0f
         mutableState.value = mutableState.value.copy(playing = false, playWhenReady = false, phase = PlaybackPhase.Idle)
     }
 }
-

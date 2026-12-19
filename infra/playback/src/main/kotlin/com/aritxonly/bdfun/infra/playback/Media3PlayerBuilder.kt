@@ -1,27 +1,60 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import com.aritxonly.bdfun.core.domain.buffering.BufferSession
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.aritxonly.bdfun.core.domain.buffering.BufferSession
+
+internal data class BuiltMedia3Player(
+    val player: ExoPlayer,
+    val trackSelector: DefaultTrackSelector,
+)
 
 /**
- * 按硬解模式构建 ExoPlayer：
- * 0 自动 / 1 硬件解码（失败回退软解）/ 2 软件解码 / 3 硬件解码（禁止回退）。
- *
- * 倍速走自研 WSOLA（[TeakAudioRenderersFactory] → [TempoAudioProcessorChain]），
- * 不再用 ExoPlayer 默认链里的 Sonic：Sonic 只吃 PCM16、2x 以上金属感明显，
- * 而且每次改速都会 flush 重建。
- *
- * 不要打开 AudioTrack playback params：部分机型在改倍速后音轨时间戳恢复得比画面慢，
- * 长按加速松手会短暂音画不同步。
- *
- * 响度均衡仍是音频处理器链里的软件 AGC（[LoudnessNormalizationAudioProcessor]），
- * 挂在变速之前；不再用平台 LoudnessEnhancer。
+ * 构建纯硬解零拷贝 ExoPlayer：
+ * - 视频解码全路径锁定硬件解码器（剔除 `c2.android.*` 软解，避免零拷贝 `SurfaceView` 缺失 dataspace 绿屏）；
+ * - 关停 ExoPlayer 内置盲目改帧率（`VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF`），统一交由播放器 VRR 控制器
+ *   协同半屏评论 120Hz、全屏高刷弹幕、触控瞬时 120Hz 与全屏静止 LTPO `FIXED_SOURCE` 切帧；
+ * - 挂载显式 [DefaultTrackSelector]，支持持久化硬解隧道播放（Tunneled Playback）动态启停。
  */
+internal fun buildPlayerWithTrackSelector(
+    context: Context,
+    decoderMode: Int,
+    buffering: BufferSession,
+    loudnessEq: Boolean,
+    diagnosticLog: ((String) -> Unit)?,
+    network: PlaybackNetworkMonitor,
+): BuiltMedia3Player {
+    val renderers = TeakAudioRenderersFactory(context, loudnessEq)
+        .setEnableAudioTrackPlaybackParams(false)
+        .configureVideoDecoder(decoderMode)
+    val trackSelector = DefaultTrackSelector(context)
+    val loadControl = StrategyLoadControl(buffering, diagnosticLog, network)
+    val player = ExoPlayer.Builder(context, renderers)
+        .setTrackSelector(trackSelector)
+        .setLoadControl(loadControl)
+        .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true,
+        )
+        .build()
+    return BuiltMedia3Player(player = player, trackSelector = trackSelector)
+}
+
 internal fun buildPlayer(
     context: Context,
     decoderMode: Int,
@@ -29,54 +62,38 @@ internal fun buildPlayer(
     loudnessEq: Boolean,
     diagnosticLog: ((String) -> Unit)?,
     network: PlaybackNetworkMonitor,
-): ExoPlayer {
-    val renderers = TeakAudioRenderersFactory(context, loudnessEq)
-        .setEnableAudioTrackPlaybackParams(false)
-        .configureVideoDecoder(decoderMode)
-    val loadControl = StrategyLoadControl(buffering, diagnosticLog, network)
-    return ExoPlayer.Builder(context, renderers)
-        .setLoadControl(loadControl)
-        // 前台服务不保证锁屏后 CPU/Wi-Fi 持续工作；由播放器随播放状态管理锁。
-        .setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
-        // 让 ExoPlayer 自己申请音频焦点：相关推荐新开播放器时，旧播放器会因失焦自动暂停，
-        // 转场慢的机型也不会两路声音同时出。
-        .setAudioAttributes(
-            androidx.media3.common.AudioAttributes.Builder()
-                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
-                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
-                .build(),
-            true,
-        )
-        .build()
-}
+): ExoPlayer = buildPlayerWithTrackSelector(
+    context = context,
+    decoderMode = decoderMode,
+    buffering = buffering,
+    loudnessEq = loudnessEq,
+    diagnosticLog = diagnosticLog,
+    network = network,
+).player
 
 internal fun videoRendererFactory(context: Context, decoderMode: Int) =
     DefaultRenderersFactory(context).configureVideoDecoder(decoderMode)
 
 private fun DefaultRenderersFactory.configureVideoDecoder(mode: Int): DefaultRenderersFactory {
+    // 非「禁回退」模式允许在同机型多个硬解器之间回退，但视频轨严禁落入无 dataspace 的软件解码器。
     setEnableDecoderFallback(mode != 3)
-    if (mode in 1..3) setMediaCodecSelector(TeakCodecSelector(mode))
+    setMediaCodecSelector(TeakHardwareVideoCodecSelector(mode))
     return this
 }
 
-private class TeakCodecSelector(private val mode: Int) : MediaCodecSelector {
+internal class TeakHardwareVideoCodecSelector(
+    private val mode: Int,
+    private val lookup: (String, Boolean, Boolean) -> List<MediaCodecInfo> = MediaCodecUtil::getDecoderInfos,
+) : MediaCodecSelector {
     override fun getDecoderInfos(
         mimeType: String,
         requiresSecureDecoder: Boolean,
         requiresTunnelingDecoder: Boolean,
     ): List<MediaCodecInfo> {
-        val all = MediaCodecUtil.getDecoderInfos(
-            mimeType,
-            requiresSecureDecoder,
-            requiresTunnelingDecoder,
-        )
-        return when (mode) {
-            // 硬件解码：硬解排在前面，硬解初始化失败时由 ExoPlayer 回退到列表里的软解。
-            1 -> all.filter { !it.softwareOnly } + all.filter { it.softwareOnly }
-            2 -> all.filter { it.softwareOnly }
-            // 硬件解码（禁止回退）：列表里只留硬解，buildPlayer 同时关掉 fallback。
-            3 -> all.filter { !it.softwareOnly }
-            else -> all
-        }
+        val all = lookup(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+        if (!MimeTypes.isVideo(mimeType)) return all
+        val hardware = all.filter { !it.softwareOnly }
+        // 真机 arm64 全路径锁定硬解；无硬解器的纯 JVM/Robolectric 测试环境保留安全兜底（mode=3 严格返回空）。
+        return if (hardware.isNotEmpty() || mode == 3) hardware else all
     }
 }

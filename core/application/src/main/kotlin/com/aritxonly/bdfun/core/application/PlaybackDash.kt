@@ -108,8 +108,13 @@ internal fun String.toDashFrameRate(): String? {
     if (value.isEmpty()) return null
     val parts = value.split('/')
     if (parts.size == 2 && parts.all { it.toIntOrNull() != null && it.toInt() > 0 }) return value
-    val single = value.toIntOrNull() ?: return null
-    return single.takeIf { it > 0 }?.toString()
+    val single = value.toIntOrNull()
+    if (single != null) return single.takeIf { it > 0 }?.toString()
+    // B 站 DASH 常返回 "23.986" / "29.970" / "59.940" 等小数字符串；
+    // DASH XML 规范要求整数或 num/den 有理数，转为千分比分数既符合规范又能让 Media3 读出真实帧率。
+    val decimal = value.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+    val scaled = kotlin.math.round(decimal * 1000.0).toLong()
+    return if (scaled > 0L) "$scaled/1000" else null
 }
 
 internal fun Long.toIsoDuration(): String {

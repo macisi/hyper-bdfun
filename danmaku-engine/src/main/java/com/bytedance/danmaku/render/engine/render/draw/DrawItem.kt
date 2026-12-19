@@ -61,6 +61,7 @@ abstract class DrawItem<T: DanmakuData> {
 
     /** Baseline on the controller's pause-aware render clock; set when entering a line. */
     internal var lastRenderTimeMs: Long = 0L
+    internal var lastRenderTimeNs: Long = 0L
 
     /**
      * If paused, [showDuration] will not increase.
@@ -130,6 +131,8 @@ abstract class DrawItem<T: DanmakuData> {
         layerZIndex = 0
         showTime = 0L
         showDuration = 0L
+        lastRenderTimeMs = 0L
+        lastRenderTimeNs = 0L
         isPaused = false
     }
 

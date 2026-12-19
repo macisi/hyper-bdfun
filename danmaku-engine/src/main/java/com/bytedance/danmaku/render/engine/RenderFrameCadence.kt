@@ -12,19 +12,25 @@ package com.bytedance.danmaku.render.engine
 internal class RenderFrameCadence {
     private var lastFrameNs: Long? = null
 
+    /** 当前配置的最大帧率上限；0 表示跟随屏幕刷新率（120Hz 自适应）。 */
+    var maxFrameRate: Int = 0
+        private set
+
     /** 最小渲染间隔；0 表示不限制（跟屏幕刷新率）。 */
     private var minIntervalNs: Long = 0L
 
     /** 允许的时间戳误差；只用来吸收 vsync 取整，不改变目标帧率。 */
     private var toleranceNs: Long = 0L
 
-    /** 限制最大帧率；fps <= 0 表示不限制（跟随屏幕刷新率）。 */
+    /** 限制最大帧率；fps <= 0 表示不限制（跟随屏幕刷新率 / 120Hz 自适应）。 */
     fun setMaxFrameRate(fps: Int) {
         if (fps <= 0) {
+            maxFrameRate = 0
             minIntervalNs = 0L
             toleranceNs = 0L
             return
         }
+        maxFrameRate = fps
         val interval = 1_000_000_000L / fps
         minIntervalNs = interval
         toleranceNs = interval / 50

@@ -58,12 +58,13 @@ class PlaybackDashTest {
 
     @Test fun unknownQualityOrDecimalFrameRateIsHandledWithoutBreakingTheManifest() {
         assertNull(buildPlaybackDashSource(playInfo(), qualityId = 32))
-        // 小数帧率写进 MPD 会让解析失败：应该整段省略，而不是原样写。
+        // 小数帧率不能原样写成非法浮点数，应转为 DASH 规范支持的 num/den 有理数供 Media3 读取。
         val dash = buildPlaybackDashSource(
             playInfo(qualities = listOf(quality(80).copy(frameRate = "23.986"), quality(64))),
             qualityId = 80,
         )!!
         assertFalse(dash.manifest.contains("frameRate=\"23.986\""))
+        assertTrue(dash.manifest.contains("frameRate=\"23986/1000\""))
         assertTrue(dash.manifest.contains("<Representation id=\"64\""))
     }
 }

@@ -1,15 +1,18 @@
 package com.bytedance.danmaku.render.engine
 
+import com.bytedance.danmaku.render.engine.render.RenderClock
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RenderFrameCadenceTest {
     @Test
     fun `native refresh cadence has no skipped vsyncs on 60 90 120 and 144Hz`() {
         listOf(60, 90, 120, 144).forEach { hz ->
             val cadence = RenderFrameCadence()
+            assertEquals(0, cadence.maxFrameRate)
             var rendered = 0
             repeat(hz * 10) { tick ->
                 val time = tick * 1_000_000_000L / hz
@@ -43,10 +46,6 @@ class RenderFrameCadenceTest {
         assertEquals(600, simulate(hz = 240, fps = 60, seconds = 10), "240Hz")
     }
 
-    /**
-     * 90/144Hz 凑不出整 60：只能整 vsync 取 45/48。关键是「匀速且不超过 60」，
-     * 不能像旧实现那样因为门限取整退化成 40 帧、也不能放过 2 个 vsync 变成 72 帧。
-     */
     @Test
     fun `sixty fps cap never exceeds target on other panels`() {
         val at90 = simulate(hz = 90, fps = 60, seconds = 10)
@@ -56,7 +55,6 @@ class RenderFrameCadenceTest {
         assertTrue(at90 <= 600 && at144 <= 600)
     }
 
-    /** vsync 时间戳带 ±60us 抖动时，120Hz 的 60 帧不能被抖掉一帧。 */
     @Test
     fun `jittered vsync timestamps keep the 120Hz sixty cadence`() {
         val cadence = RenderFrameCadence()
@@ -73,24 +71,56 @@ class RenderFrameCadenceTest {
         assertEquals(600, rendered)
     }
 
-    /** 播放中途打开限帧：下一帧不能立刻放行，要等满一个周期。 */
     @Test
     fun `enabling the cap mid playback does not let a frame through early`() {
         val cadence = RenderFrameCadence()
         cadence.onFrame(1_000_000_000L)
         cadence.setMaxFrameRate(60)
+        assertEquals(60, cadence.maxFrameRate)
         assertFalse(cadence.shouldRender(1_008_333_333L))
         assertTrue(cadence.shouldRender(1_016_666_666L))
     }
 
-    /** 关闭限帧后恢复跟屏幕刷新率，不残留门限。 */
     @Test
-    fun `disabling the cap restores native cadence`() {
+    fun `disabling the cap restores native 120Hz adaptive cadence`() {
         val cadence = RenderFrameCadence()
         cadence.setMaxFrameRate(60)
         cadence.onFrame(1_000_000_000L)
         cadence.setMaxFrameRate(0)
+        assertEquals(0, cadence.maxFrameRate)
         assertTrue(cadence.shouldRender(1_008_333_333L))
+    }
+
+    @Test
+    fun `ltpo dynamic vsync transitions between 24Hz 60Hz and 120Hz stay seamless`() {
+        val cadence = RenderFrameCadence()
+        cadence.setMaxFrameRate(0)
+        var timeNs = 0L
+        var rendered = 0
+        listOf(24 to 24, 120 to 120, 60 to 60, 24 to 24).forEach { (hz, ticks) ->
+            val stepNs = 1_000_000_000L / hz
+            repeat(ticks) {
+                timeNs += stepNs
+                assertTrue(cadence.shouldRender(timeNs))
+                cadence.onFrame(timeNs)
+                rendered++
+            }
+        }
+        assertEquals(24 + 120 + 60 + 24, rendered)
+    }
+
+    @Test
+    fun `nanosecond render clock preserves sub millisecond 120Hz frame intervals`() {
+        val clock = RenderClock()
+        val vsyncStepNs = 8_333_333L
+        clock.resumeNs(1_000_000_000L)
+        repeat(120) { index ->
+            val prevNs = clock.timeNs
+            clock.advanceNs(1_000_000_000L + (index + 1) * vsyncStepNs)
+            val deltaMs = (clock.timeNs - prevNs) / 1_000_000f
+            assertTrue(abs(deltaMs - 8.333333f) < 0.001f, "deltaMs=$deltaMs")
+        }
+        assertEquals(999L, clock.timeMs)
     }
 
     private fun simulate(hz: Int, fps: Int, seconds: Int): Int {
