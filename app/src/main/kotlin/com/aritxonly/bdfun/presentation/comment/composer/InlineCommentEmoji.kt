@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,7 +26,7 @@ internal fun InlineCommentEmoji(onPick: (String) -> Unit, modifier: Modifier = M
     val dependencies = LocalRichTextDependencies.current
     val scope = rememberCoroutineScope()
     val controller = remember(dependencies, scope) { dependencies.createEmojiPanel(scope) }
-    val emotes by controller.state.collectAsState()
+    val emotes by controller.state.collectAsStateWithLifecycle()
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { controller.load() }
     val packages = remember(emotes) { emotes.groupBy { it.packageId } }

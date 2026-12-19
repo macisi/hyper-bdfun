@@ -1,8 +1,9 @@
 package com.aritxonly.bdfun.ui
 
 import android.graphics.Rect
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -91,7 +92,18 @@ internal fun VideoBrowsingStack(
     onSelect: (VideoItem, Rect?) -> Unit,
 ) {
     val backdrop = LocalTeakBackdrop.current
-    BackHandler(enabled = visible, onBack = onDismiss)
+    val scope = rememberCoroutineScope()
+    val backProgress = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(visible) { if (visible) backProgress.snapTo(0f) }
+    PredictiveBackHandler(enabled = visible) { events ->
+        try {
+            events.collect { backProgress.snapTo(it.progress.coerceIn(0f, 1f)) }
+            onDismiss()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+            throw cancelled
+        }
+    }
     val entrance = updateTransition(visible, label = "视频堆叠")
     val spread = entrance.animateFloat(
         transitionSpec = {
@@ -100,7 +112,15 @@ internal fun VideoBrowsingStack(
         },
         label = "卡片展开",
     ) { if (it) 1f else 0f }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val p = backProgress.value
+        if (p > 0f) {
+            val scale = 1f - 0.06f * p
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - 0.35f * p
+        }
+    }) {
         entrance.AnimatedVisibility(
             visible = { it },
             enter = fadeIn(tween(200, easing = StackEntranceEasing)),

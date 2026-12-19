@@ -1,0 +1,57 @@
+package com.aritxonly.bdfun
+
+import com.aritxonly.bdfun.TeakOneTake.OneTakeRect
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TeakOneTakeTest {
+
+    @Test
+    fun `resolveOneTakeRadiusPx rounds and clamps to half shorter edge`() {
+        assertEquals(0, TeakOneTake.resolveOneTakeRadiusPx(Float.NaN, 200, 120))
+        assertEquals(0, TeakOneTake.resolveOneTakeRadiusPx(-12f, 200, 120))
+        assertEquals(0, TeakOneTake.resolveOneTakeRadiusPx(16f, 0, 120))
+        assertEquals(15, TeakOneTake.resolveOneTakeRadiusPx(14.7f, 200, 120))
+        assertEquals(60, TeakOneTake.resolveOneTakeRadiusPx(120f, 200, 120))
+    }
+
+    @Test
+    fun `resolveOneTakeForegroundColor prefers non-zero explicit color and falls back to window color`() {
+        assertEquals(0xFF112233.toInt(), TeakOneTake.resolveOneTakeForegroundColor(0xFF112233.toInt(), 0xFFEEEEEE.toInt()))
+        assertEquals(0xFFEEEEEE.toInt(), TeakOneTake.resolveOneTakeForegroundColor(0, 0xFFEEEEEE.toInt()))
+        assertEquals(0, TeakOneTake.resolveOneTakeForegroundColor(0, 0))
+    }
+
+    @Test
+    fun `computeOneTakeCaptureBounds clips to decor screen bounds and converts to window space`() {
+        val result = TeakOneTake.computeOneTakeCaptureBounds(
+            decorScreenX = 100,
+            decorScreenY = 200,
+            decorWidth = 1000,
+            decorHeight = 2000,
+            decorWindowX = 0,
+            decorWindowY = 0,
+            anchor = OneTakeRect(50, 300, 500, 620),
+        )
+        assertNotNull(result)
+        assertEquals(OneTakeRect(100, 300, 500, 620), result!!.screenBounds)
+        assertEquals(OneTakeRect(0, 100, 400, 420), result.windowSrc)
+    }
+
+    @Test
+    fun `computeOneTakeCaptureBounds returns null when card is outside decor window`() {
+        assertNull(
+            TeakOneTake.computeOneTakeCaptureBounds(
+                decorScreenX = 0,
+                decorScreenY = 0,
+                decorWidth = 1080,
+                decorHeight = 2400,
+                decorWindowX = 0,
+                decorWindowY = 0,
+                anchor = OneTakeRect(1080, 100, 1400, 300),
+            ),
+        )
+    }
+}

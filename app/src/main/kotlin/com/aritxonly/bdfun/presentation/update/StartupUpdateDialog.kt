@@ -3,12 +3,12 @@ package com.aritxonly.bdfun.presentation.update
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.aritxonly.bdfun.core.domain.update.UpdateRelease
-import com.aritxonly.teakui.modal.AlertDialog
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.teakui.modal.TextButton
 
 @Composable
 internal fun StartupUpdateDialog(release: UpdateRelease?, onDismiss: () -> Unit, onOpenUpdate: () -> Unit) {
-    AlertDialog(
+    HyperAlertDialog(
         show = release != null,
         miuixTitle = release?.let { "发现新版本 ${it.version.name}" },
         miuixSummary = "已有新版本可下载，是否查看更新日志？",

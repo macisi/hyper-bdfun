@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -81,7 +82,7 @@ private fun BindDanmakuSelection(layout: DanmakuClickLayout, view: DanmakuRender
     page: VideoPagePresentationState, hit: PlayerDanmakuHit, cid: Long) {
     val selection = layout.selection ?: return
     val item = selection.item
-    val votes by hit.votes.collectAsState()
+    val votes by hit.votes.collectAsStateWithLifecycle()
     val vote = votes[item.id]
     val context = view.context
     val dismiss = { layout.clear(view) }

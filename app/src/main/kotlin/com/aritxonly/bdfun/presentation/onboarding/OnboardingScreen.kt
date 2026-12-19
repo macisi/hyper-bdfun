@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,7 +13,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,7 +22,7 @@ import com.aritxonly.teakui.TeakOverlayHost
 @Composable
 fun OnboardingScreen(onAccept: () -> Unit, onExit: () -> Unit) {
     val controller = rememberOnboardingController()
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val actions = OnboardingActions(controller, onAccept)
     BackHandler { if (controller.back()) onExit() }
     TeakOverlayHost(Color.Transparent) {

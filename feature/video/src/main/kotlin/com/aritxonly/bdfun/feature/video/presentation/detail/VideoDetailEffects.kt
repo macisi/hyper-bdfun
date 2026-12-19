@@ -33,12 +33,12 @@ fun BindVideoDetailEffects(
         }
     }
     val portrait = LocalPortraitMode.current
-    BackHandler {
+    // 非全屏、非竖屏详情弹窗的根页面返回交给 VideoActivityContent 的 PredictiveBackHandler，保留跟手缩放/位移退场。
+    BackHandler(enabled = fullscreen || portrait?.detailTab != null) {
         when {
             portrait?.detailTab != null -> portrait.detailTab = null
             fullscreen && portrait?.directExit != null -> portrait.directExit?.invoke()
             fullscreen -> fullscreen = false
-            else -> actions.leaveVideo()
         }
     }
     LoadInitialVideo(request.video, request.defaultQuality, request.epId, request.seasonId, controllers, ui, load)

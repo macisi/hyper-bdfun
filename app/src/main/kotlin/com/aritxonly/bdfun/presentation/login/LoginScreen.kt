@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.aritxonly.bdfun.core.model.user.UserProfile
 import kotlinx.coroutines.launch
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import com.aritxonly.bdfun.feature.login.application.QrLoginStateHolder
 
@@ -31,7 +31,7 @@ internal fun LoginScreen(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     // 二维码编码 + 480×480 像素遍历放到后台，别卡登录页首帧。
     var bitmap by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Bitmap?>(null) }
     androidx.compose.runtime.LaunchedEffect(state.displayQr) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,8 @@ fun FullscreenPlayerChrome(
         }
     }
 }
+
+internal val LocalFullscreenPanelBackProgress = compositionLocalOf<() -> Float> { { 0f } }
 
 
 class FullscreenScrubActions(

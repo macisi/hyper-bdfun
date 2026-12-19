@@ -24,6 +24,11 @@ abstract class VendorTransitionActivity : BdFunActivity() {
         syncOneTakeWindowBackground()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) syncOneTakeWindowBackground()
+    }
+
     internal fun usesDarkPageTheme(): Boolean = when (AppGraph.settings.darkMode) {
         1 -> false
         2 -> true

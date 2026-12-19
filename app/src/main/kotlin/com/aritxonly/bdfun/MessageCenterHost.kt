@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -31,7 +32,7 @@ internal fun MessageCenterHost(onBack: () -> Unit) {
     val owner = AppGraph.session.identity
     key(owner) {
         val navigation = rememberSaveable(saver = messageCenterSaver()) { MessageCenterStateHolder() }
-        val entries by navigation.entries.collectAsState()
+        val entries by navigation.entries.collectAsStateWithLifecycle()
         val currentBack by rememberUpdatedState(onBack)
         val back = { if (!navigation.back()) currentBack() }
         val master = remember(navigation) {

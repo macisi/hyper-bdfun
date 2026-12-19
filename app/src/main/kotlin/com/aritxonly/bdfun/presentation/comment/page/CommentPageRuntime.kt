@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -105,7 +106,7 @@ internal fun rememberCommentPageRuntime(request: CommentScreenRequest): CommentP
     val parent = rememberCoroutineScope()
     val dependencies = LocalVideoPageState.current.dependencies.comments
     val owner = dependencies.session.identity
-    val generation by dependencies.likeGeneration.collectAsState()
+    val generation by dependencies.likeGeneration.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val list = remember(owner, generation, page, request.bvid, request.commentOid, request.commentType) { dependencies.controllers.list(request.query()) }
     val actions = remember(owner, generation, page, request.bvid, request.commentOid, request.commentType) { dependencies.controllers.actions(request.query()) }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -7,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.LibraryScreenRoute
@@ -74,8 +74,8 @@ internal fun LibraryPageShell(
                 if (overlayVisible) {
                     val runtime = searchHost.runtime
                     if (runtime != null) {
-                        val data by runtime.data.state.collectAsState()
-                        val interaction by runtime.interaction.state.collectAsState()
+                        val data by runtime.data.state.collectAsStateWithLifecycle()
+                        val interaction by runtime.interaction.state.collectAsStateWithLifecycle()
                         LibrarySearchOverlay(
                             runtime, data, interaction,
                             windowAlpha = search.windowAlpha,

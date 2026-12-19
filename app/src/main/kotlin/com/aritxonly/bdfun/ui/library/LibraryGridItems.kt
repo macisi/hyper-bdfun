@@ -16,6 +16,8 @@ internal fun LazyGridScope.libraryModeGridItems(
     historyCategory: HistoryCategory, rows: List<VideoItem>,
     queueRows: List<VideoItem>, itemModifier: Modifier,
     particle: com.aritxonly.teakui.motion.TeakParticleBurstState? = null,
+    precomputedKeys: List<String>? = null,
+    precomputedHistoryEntries: Map<Pair<String, Long>, com.aritxonly.bdfun.core.model.library.HistoryItem>? = null,
 ) {
     val emptyFirstLoad = content.loading && rows.isEmpty()
     if (emptyFirstLoad) {
@@ -23,8 +25,10 @@ internal fun LazyGridScope.libraryModeGridItems(
     }
     videoResultRows(
         videos = rows,
-        historyEntries = if (layout.mode == 1) content.historyEntries.associateBy { it.bvid to it.cid } else emptyMap(),
+        historyEntries = precomputedHistoryEntries
+            ?: if (layout.mode == 1) content.historyEntries.associateBy { it.bvid to it.cid } else emptyMap(),
         keyPrefix = "library-${layout.mode}-",
+        precomputedKeys = precomputedKeys,
         // 队列必须在点击时、跳转前就准备好：一镜到底会由系统动画自己起 VideoActivity，
         // onOpenVideo 只是动画失败时的兜底，正常路径根本不执行，写在那里等于没准备。
         onBeforeOpen = { video ->

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,7 +40,7 @@ import top.yukonga.miuix.kmp.basic.Text
 internal fun SpaceSearchOverlay(runtime: SpaceScreenRuntime, chrome: SpaceChromeState) {
     val ui = chrome.tools
     val controller = runtime.controller.tools
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val focusRequested = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val returnQuery = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val (submit, goBack) = spaceSearchActions(runtime, chrome, returnQuery, focusRequested)

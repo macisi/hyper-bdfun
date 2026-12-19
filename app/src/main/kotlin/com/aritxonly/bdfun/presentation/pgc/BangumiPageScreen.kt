@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.presentation.pgc
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -48,7 +48,7 @@ internal fun BangumiPage(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val gridState = state.gridState
     // 排行榜内嵌在追番下面；数据在 AppContainer，页面只做投影。
-    val rankUi by rankState.state.collectAsState()
+    val rankUi by rankState.state.collectAsStateWithLifecycle()
     LaunchedEffect(rankState) { rankState.ensureLoaded() }
     // 不在页面里自动 scrollToItem(0)：网格状态是单例，保留离开时的位置；
     // 首屏/榜单/追番晚到都不再抢用户的滚动位置。

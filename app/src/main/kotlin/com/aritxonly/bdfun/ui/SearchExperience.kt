@@ -1,6 +1,6 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +29,7 @@ internal fun SearchOverlay(
     wideResultsBar: (@Composable (@Composable () -> Unit) -> Unit)? = null,
 ) {
     val controller = remember { controllerFactory() }
-    val content by controller.state.collectAsState()
+    val content by controller.state.collectAsStateWithLifecycle()
     val ui = remember { SearchPresentationStateHolder(settings.searchHistory) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(Unit) { controller.loadHotKeywords(settings.showHotSearch) }

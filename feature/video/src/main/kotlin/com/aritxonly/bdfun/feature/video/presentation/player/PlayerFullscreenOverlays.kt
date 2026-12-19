@@ -88,40 +88,33 @@ internal fun PlayerFullscreenOverlay(
         if (chrome.chapterProgressAlwaysVisible && fullscreenInfo.chapters.isNotEmpty()) {
             PlayerChapterProgressOverlay(ui, fullscreenInfo, positionMs, durationMs, portrait, chromeVisible, fsActions.onSeek)
         }
-        FullscreenPlayerChrome(
-            info = fullscreenInfo,
-            playback = fullscreenPlaybackProjection(media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story),
-            actions = fsActions,
-            panel = fsPanel,
-            onPanelChanged = { fsPanel = it },
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(10f)
-                .offset(x = if (chromeVisible && !fsInputOpen) 0.dp else 10_000.dp)
-                .graphicsLayer {
-                    // 旧控件和推荐遮罩共用进度，避免先撤掉旧遮罩再显示推荐。
-                    val remaining = recommendationChromeOpacity(ui.recommendationDrawer.fraction)
-                    alpha = if (fsInputOpen) 0f else controlsAlpha * remaining
+        androidx.compose.runtime.CompositionLocalProvider(LocalFullscreenPanelBackProgress provides { ui.fsPanelBackProgress.floatValue }) {
+            FullscreenPlayerChrome(
+                info = fullscreenInfo,
+                playback = fullscreenPlaybackProjection(media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story),
+                actions = fsActions,
+                panel = fsPanel,
+                onPanelChanged = { fsPanel = it },
+                modifier = Modifier.fillMaxSize().zIndex(10f)
+                    .offset(x = if (chromeVisible && !fsInputOpen) 0.dp else 10_000.dp)
+                    .graphicsLayer {
+                        val remaining = recommendationChromeOpacity(ui.recommendationDrawer.fraction)
+                        alpha = if (fsInputOpen) 0f else controlsAlpha * remaining
+                    },
+                scrubOnly = fsScrubbing,
+                scrub = FullscreenScrubActions({ fsScrubbing = true }, { fsScrubbing = false; fsSeekLook = 0f },
+                    { fsSeekLook = it }, { fsBarPreviewMs = it }),
+                appearance = chrome.appearance,
+                slots = chrome.slots,
+                portrait = portrait,
+                onPanelHidden = {
+                    ui.fsPanelBackProgress.floatValue = 0f
+                    ui.fsPanelTransitionVisible.value = false
+                    controlsVisible = false
+                    PlayerUiState.controlsVisible = false
                 },
-            scrubOnly = fsScrubbing,
-            scrub = FullscreenScrubActions(
-            onScrubStart = { fsScrubbing = true },
-            onScrubEnd = {
-                fsScrubbing = false
-                fsSeekLook = 0f
-            },
-            onScrubLook = { fsSeekLook = it },
-            onScrubPreview = { fsBarPreviewMs = it },
-            ),
-            appearance = chrome.appearance,
-            slots = chrome.slots,
-            portrait = portrait,
-            onPanelHidden = {
-                ui.fsPanelTransitionVisible.value = false
-                controlsVisible = false
-                PlayerUiState.controlsVisible = false
-            },
-        )
+            )
+        }
     }
 
 }

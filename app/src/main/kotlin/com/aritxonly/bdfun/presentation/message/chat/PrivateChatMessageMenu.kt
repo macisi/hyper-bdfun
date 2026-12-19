@@ -9,7 +9,7 @@ import com.aritxonly.bdfun.core.model.message.ChatMessage
 import com.aritxonly.bdfun.feature.message.application.PrivateChatStateHolder
 import com.aritxonly.bdfun.ui.ActionSheetRow
 import com.aritxonly.bdfun.ui.showToast
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -26,8 +26,8 @@ internal class ChatMessageMenuState {
 @Composable
 internal fun PrivateChatMessageMenu(ui: ChatMessageMenuState, controller: PrivateChatStateHolder, scope: CoroutineScope) {
     val context = LocalContext.current
-    TeakActionSheet(ui.selected != null, onDismiss = { if (!ui.busy) { ui.selected = null; ui.report = false } }, title = if (ui.report) "举报消息" else "消息操作") {
-        val message = ui.selected ?: return@TeakActionSheet
+    HyperActionSheet(ui.selected != null, onDismiss = { if (!ui.busy) { ui.selected = null; ui.report = false } }, title = if (ui.report) "举报消息" else "消息操作") {
+        val message = ui.selected ?: return@HyperActionSheet
         if (message.isMine) {
             ActionSheetRow("撤回", !message.withdrawn && !ui.busy) {
                 ui.busy = true

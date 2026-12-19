@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import com.aritxonly.teakui.chrome.isWideFoldTopBar
@@ -7,7 +8,6 @@ import com.aritxonly.teakui.chrome.rememberTeakPageScrollState
 
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -187,7 +187,7 @@ private fun TrackMainShellPages(
 private fun rememberMainMessageBadge(identity: com.aritxonly.bdfun.core.application.SessionIdentity): Int {
     val owner = identity.mid
     val messageBadge = remember(identity) { AppGraph.messageBadgeStateHolder(owner) }
-    val messageBadgeState by messageBadge.state.collectAsState()
+    val messageBadgeState by messageBadge.state.collectAsStateWithLifecycle()
     val unreadMessageCount = messageBadgeState.unreadCount
     val unreadLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(identity, unreadLifecycleOwner) {

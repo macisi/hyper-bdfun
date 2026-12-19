@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.application.videoTextTokens
 import com.aritxonly.bdfun.core.application.displayVideoTextToken
 import androidx.compose.runtime.*
@@ -14,9 +15,9 @@ internal fun rememberBiliLinkTitles(text: String): Map<String, ResolvedVideoLink
 internal fun rememberBiliLinkTitles(tokens: List<String>): Map<String, ResolvedVideoLink> {
     if (tokens.isEmpty()) return emptyMap()
     val store = LocalRichTextDependencies.current.titles
-    val generation by store.generation.collectAsState()
+    val generation by store.generation.collectAsStateWithLifecycle()
     val controller = remember(tokens, store, generation) { LinkTitlesStateHolder(tokens, store) }
-    val state by key(controller) { controller.state.collectAsState() }
+    val state by key(controller) { controller.state.collectAsStateWithLifecycle() }
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { controller.load() }
     return state

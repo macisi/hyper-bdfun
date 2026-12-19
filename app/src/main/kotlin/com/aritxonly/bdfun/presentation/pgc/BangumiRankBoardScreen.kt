@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.presentation.pgc
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -53,7 +53,7 @@ internal fun BangumiRankBoardScreen(
     holder: BangumiRankBoardStateHolder,
     onOpenSeason: (Long) -> Unit,
 ) {
-    val ui by holder.state.collectAsState()
+    val ui by holder.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     // 榜单是独立 Activity：登记滚动状态，页面壳的状态栏点击才能回顶。

@@ -25,7 +25,7 @@ import coil.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.LucideIcons
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.modal.SheetHeight
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Switch
@@ -44,7 +44,7 @@ internal fun InlineChaptersSheet(
     LaunchedEffect(show) {
         if (show) chapters.indexOf(active).takeIf { it >= 0 }?.let { listState.scrollToItem(it) }
     }
-    MiuixBottomSheet(show = show, title = "章节", onDismissRequest = onDismiss,
+    HyperWindowBottomSheet(show = show, title = "章节", onDismissRequest = onDismiss,
         sheetHeight = SheetHeight.MEDIUM, maxBodyHeight = maxBodyHeight,
         startAction = {
             Row(verticalAlignment = Alignment.CenterVertically) {

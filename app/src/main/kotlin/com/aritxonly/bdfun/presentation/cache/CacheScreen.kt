@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 internal fun CacheScreen(queue: DownloadQueueStateHolder, batch: CacheBatchState, onOpen: (VideoItem) -> Unit) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
-    val entries by queue.state.collectAsState()
+    val entries by queue.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     BackHandler(enabled = batch.visible) { batch.cancel() }
 
@@ -53,18 +53,22 @@ internal fun CacheScreen(queue: DownloadQueueStateHolder, batch: CacheBatchState
     RegisterScrollTop(list, "cache")
     val particle = rememberTeakParticleBurstState()
     CacheBatchBindings(batch, entries, particle, scope, queue)
+    val cacheKeys = remember(entries) { entries.map { it.id } }
+    val subtitle = remember(entries) {
+        entries.takeIf { it.isNotEmpty() }?.let {
+            "共 ${it.size} 个 · ${formatCacheSize(it.sumOf { entry -> entry.totalBytes })}"
+        }
+    }
     // 只对「删掉了一项」炸：首次加载/整批刷新时只重置基线。
     TeakParticleRemovalSync(
         state = particle,
         generation = null,
-        keys = entries.map { it.id },
+        keys = cacheKeys,
     )
     Box(Modifier.fillMaxSize()) {
         TeakSettingsPage(
             title = "离线缓存",
-            subtitle = entries.takeIf { it.isNotEmpty() }?.let {
-                "共 ${it.size} 个 · ${formatCacheSize(it.sumOf { entry -> entry.totalBytes })}"
-            },
+            subtitle = subtitle,
             listState = list,
         ) {
             items(entries, key = { it.id }) { entry ->

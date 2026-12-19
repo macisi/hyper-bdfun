@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teakui.teakContainerShape
 import com.aritxonly.teakui.theme.TeakUiStyle
 
@@ -31,10 +32,10 @@ internal fun MineScreen(request: MineScreenRequest, navigation: MineNavigation, 
     listState: androidx.compose.foundation.lazy.LazyListState) {
     val controller = remember(dependencies, request.profile?.mid, request.sessionRevision) { dependencies.createData(request.profile) }
     val preview = remember(controller) { dependencies.createPreview(request.profile) }
-    val recent by dependencies.recent.collectAsState()
-    val state by controller.state.collectAsState()
-    val previews by preview.state.collectAsState()
-    val layout by dependencies.layout.state.collectAsState()
+    val recent by dependencies.recent.collectAsStateWithLifecycle()
+    val state by controller.state.collectAsStateWithLifecycle()
+    val previews by preview.state.collectAsStateWithLifecycle()
+    val layout by dependencies.layout.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(controller, preview) { onDispose { controller.close(); preview.close() } }
     LaunchedEffect(controller) { controller.load() }

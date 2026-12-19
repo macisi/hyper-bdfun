@@ -249,8 +249,11 @@ private fun PhotoViewerStage(
                 size = { view.size },
             )
             .graphicsLayer {
-                // 拖动位移随进度衰减：进度归零时正好落在缩略图上，不会带着偏移落地再跳回去。
+                // 拖动位移与预测性返回缩放：退场进度叠加缩略图位移，回到缩略图不跳帧。
                 translationY = view.dragY
+                val backScale = 1f - 0.12f * view.backProgress.coerceIn(0f, 1f)
+                scaleX = backScale
+                scaleY = backScale
             },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }

@@ -6,12 +6,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aritxonly.teakui.modal.TeakAnchoredGlassMenu
+import com.aritxonly.bdfun.design.HyperAnchoredGlassMenu
 
 /**
- * 设置页二级菜单同款的 Miuix 玻璃下拉菜单，可锚定到任意按钮 / 评论位置。
+ * 设置页二级菜单同款的 HyperOS 4 硬件模糊下拉菜单，可锚定到任意按钮 / 评论位置。
  *
- * 窗口、坐标换算与退场保活已统一在 [TeakAnchoredGlassMenu]；这里保留原调用名与参数。
+ * Hyper 主题下走 [HyperAnchoredGlassMenu] 有界 WindowBlur；其他主题由其自动委托回原实现。
  */
 @Composable
 fun TeakGlassMenu(
@@ -24,7 +24,7 @@ fun TeakGlassMenu(
     maxHeight: Dp = 460.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    TeakAnchoredGlassMenu(
+    HyperAnchoredGlassMenu(
         visible = visible,
         onDismiss = onDismiss,
         anchorInWindow = anchorInWindow,

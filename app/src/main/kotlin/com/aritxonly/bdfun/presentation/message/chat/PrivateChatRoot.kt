@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.ui.ActivityPageOptions
 import com.aritxonly.bdfun.ui.ActivityPageSlots
 
@@ -27,7 +28,7 @@ internal fun PrivateChatRoot(session: MessageSession, onBack: (() -> Unit)? = nu
     val context = LocalContext.current
     val runtime = rememberPrivateChatRuntime(session)
     val controller = runtime.controller
-    val content by key(controller) { controller.state.collectAsState() }
+    val content by key(controller) { controller.state.collectAsStateWithLifecycle() }
     val menu = remember(controller) { ChatMessageMenuState() }
     val ui = remember(controller) { PrivateChatPresentationStateHolder() }
     val listState = key(controller) { rememberLazyListState() }

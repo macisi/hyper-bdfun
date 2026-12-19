@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -25,7 +26,7 @@ internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScree
 /** 楼中楼宿主内容；评论页与页面顶层共用同一份，参数派生和原来的实现逐行对应。 */
 @Composable
 internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: State<Float>? = null) {
-    val state by key(runtime.replies) { runtime.replies.state.collectAsState() }
+    val state by key(runtime.replies) { runtime.replies.state.collectAsStateWithLifecycle() }
     val request = runtime.request
     val ui = runtime.ui
     val density = LocalDensity.current

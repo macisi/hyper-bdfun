@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import com.aritxonly.teakui.material.TeakSlotButton
 import com.aritxonly.teakui.TeakMenuItem
 import com.aritxonly.teakui.TeakDialogActions
-import com.aritxonly.teakui.modal.TeakWindowDialog
+import com.aritxonly.bdfun.design.HyperWindowDialog
 
 /** 危险操作统一用和首页「拉黑 UP」相同的红。 */
 private val FeedDangerRed = Color(0xFFE5484D)
@@ -248,7 +248,7 @@ internal fun DynamicReportDialog(
 ) {
     var selected by remember(item.id) { mutableStateOf<DynamicReportReason?>(null) }
     var submitted by remember(item.id) { mutableStateOf(false) }
-    TeakWindowDialog(
+    HyperWindowDialog(
         show = true,
         title = "举报动态",
         summary = item.text.take(48).ifBlank { item.name },

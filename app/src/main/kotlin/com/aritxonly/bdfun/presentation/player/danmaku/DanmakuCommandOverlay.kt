@@ -1,9 +1,9 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,7 +43,7 @@ internal fun BoxScope.DanmakuCommandOverlay(
         DanmakuCommandSession(controller, aid, cid, scope) { context.showToast(it) }
     }
     LaunchedEffect(session) { session.load() }
-    val playbackState = playback.state.collectAsState()
+    val playbackState = playback.state.collectAsStateWithLifecycle()
     val active by remember(session.commands, session.dismissed, playbackState) {
         derivedStateOf {
             activeDanmakuCommand(session.commands, session.dismissed, playbackState.value.positionMs)

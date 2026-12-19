@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.ui.ReconcileVideoPager as ReconcilePager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,9 +32,9 @@ private fun LibraryContent(runtime: LibraryRuntime, searchOverlayHost: LibrarySe
     // 批量操作时保留当前画面，避免每批成功后把下一页补到视口里再播放动画。
     val data by androidx.compose.runtime.key(runtime.data) {
         val rows = remember(runtime.data) { runtime.data.state.filterNot { it.busy } }
-        rows.collectAsState(initial = LibraryUiState())
+        rows.collectAsStateWithLifecycle(initialValue = LibraryUiState())
     }
-    val interaction by androidx.compose.runtime.key(runtime.interaction) { runtime.interaction.state.collectAsState() }
+    val interaction by androidx.compose.runtime.key(runtime.interaction) { runtime.interaction.state.collectAsStateWithLifecycle() }
     val pagerState = runtime.pager
     val progress = remember { derivedStateOf { pagerState.currentPage + pagerState.currentPageOffsetFraction } }
     if (searchOverlayHost != null) {
@@ -84,9 +84,12 @@ internal fun LibraryPagerPage(
             }
         }
     }
+    val modeContent = androidx.compose.runtime.remember(runtime.interaction, data, interaction, mode) {
+        libraryModeContent(runtime.interaction, data, interaction, mode)
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalVideoCardMorphMenu provides morphMenu) {
     LibraryModePage(
-        content = libraryModeContent(runtime.interaction, data, interaction, mode),
+        content = modeContent,
         layout = LibraryModeLayout(mode, runtime.request.title, runtime.request.fixedMode == null,
             mode == runtime.currentMode, progress, runtime.presentation.scrollTopTick,
             removal = data.removalSeq.takeIf { it > 0 }?.let { LibraryRemoval(it, data.removedKeys) }),
@@ -173,17 +176,22 @@ internal fun LibraryTransferSheet(runtime: LibraryRuntime, data: LibraryUiState,
     // 移动 / 复制：与视频页点「收藏」后弹出的收藏夹菜单同一套底部面板。
     val activeTransfer = ui.transferMode
     val sourceId = folders.getOrNull(folderIndex)?.id
-    val targets = folders.filter { it.id != sourceId }
+    val targets = androidx.compose.runtime.remember(folders, sourceId) {
+        folders.filter { it.id != sourceId }
+    }
+    val folderOptions = androidx.compose.runtime.remember(targets) {
+        targets.map { folder ->
+            com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderOption(
+                folder.id, folder.title, folder.count,
+            )
+        }
+    }
     com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheet(
         show = activeTransfer != null,
         state = com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheetUiState(
             title = if (activeTransfer == 1) "移动到收藏夹" else "复制到收藏夹",
             description = "选择目标收藏夹 · 已选择 ${ui.selected.size} 个视频",
-            folders = targets.map { folder ->
-                com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderOption(
-                    folder.id, folder.title, folder.count,
-                )
-            },
+            folders = folderOptions,
             emptyMessage = "没有其他可用的收藏夹",
         ),
         onDismiss = runtime.interaction::dismissTransfer,

@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.comment.CommentItem
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -55,7 +55,7 @@ internal fun CommentCopySheet(item: CommentItem?, onDismiss: () -> Unit) {
             (name.size.height + body.size.height).toDp()
         }
     }
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = item != null,
         title = "自由复制",
         maxBodyHeight = minOf(window.height * .78f, textHeight + 168.dp + rememberNavigationBarBottom()),

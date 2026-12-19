@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.ui.showToast
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -188,7 +188,7 @@ private fun CastSheet(
     onCast: (CastDevice) -> Unit,
     maxBodyHeight: Dp? = null,
 ) {
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = visible,
         title = "投屏",
         onDismissRequest = onDismiss,

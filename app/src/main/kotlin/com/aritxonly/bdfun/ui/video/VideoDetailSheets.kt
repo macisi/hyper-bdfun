@@ -38,15 +38,18 @@ internal fun VideoDetailSheets(
     LaunchedEffect(ui.favSheet.value) {
         if (ui.favSheet.value) stagedFolders = interaction.folderIds
     }
+    val folderOptions = remember(interaction.folders, stagedFolders) {
+        interaction.folders.map { folder ->
+            com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderOption(
+                folder.id, folder.title, folder.count, folder.id in stagedFolders,
+            )
+        }
+    }
     com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheet(
         show = ui.favSheet.value,
         state = com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheetUiState(
             title = "收藏到", description = "勾选收藏夹，点「完成」保存",
-            folders = interaction.folders.map { folder ->
-                com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderOption(
-                    folder.id, folder.title, folder.count, folder.id in stagedFolders,
-                )
-            },
+            folders = folderOptions,
             loading = interaction.favoritesLoading,
             pendingFolderId = if (interaction.busy && ui.favSheet.value) pendingFolderMarker else null,
         ),

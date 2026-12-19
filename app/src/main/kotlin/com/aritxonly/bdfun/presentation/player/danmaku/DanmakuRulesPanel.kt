@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -17,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.core.domain.DanmakuCloudConfig
 import com.aritxonly.bdfun.core.domain.DanmakuCloudRule
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.bdfun.core.domain.DanmakuRuleKind
 
 @Composable
@@ -26,8 +27,8 @@ internal fun DanmakuCloudRulesEntry(onInteract: () -> Unit, maxBodyHeight: andro
     val controller = page.danmakuModeration ?: return
     var open by remember(controller) { mutableStateOf(false) }
     DmActionRow(title = "云端屏蔽规则", onClick = { onInteract(); open = true })
-    MiuixBottomSheet(show = open, title = "云端屏蔽规则", onDismissRequest = { open = false }, maxBodyHeight = maxBodyHeight) { padding ->
-        val state by controller.state.collectAsState()
+    HyperWindowBottomSheet(show = open, title = "云端屏蔽规则", onDismissRequest = { open = false }, maxBodyHeight = maxBodyHeight) { padding ->
+        val state by controller.state.collectAsStateWithLifecycle()
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             DanmakuRulesPanel(
                 state.rules, onBack = { open = false },

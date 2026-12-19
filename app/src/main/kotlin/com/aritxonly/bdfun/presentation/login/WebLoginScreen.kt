@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import android.view.ContextThemeWrapper
 import android.webkit.CookieManager
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -48,7 +48,7 @@ private const val AccountCookieUrl = "https://api.bilibili.com/"
 
 @Composable
 internal fun WebLoginScreen(controller: WebLoginStateHolder, onBack: () -> Unit, onSuccess: (UserProfile) -> Unit) {
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val manager = remember { CookieManager.getInstance() }
     var ready by remember(controller) { mutableStateOf(false) }
     var failed by remember(controller) { mutableStateOf(false) }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.aritxonly.bdfun.AppGraph
@@ -20,7 +21,7 @@ fun InlineVideoPlayer(
     val controller = remember(owner, video.bvid, preferredQuality) {
         AppGraph.inlineVideoStateHolder(video.bvid, preferredQuality)
     }
-    val snapshot by key(controller) { controller.state.collectAsState() }
+    val snapshot by key(controller) { controller.state.collectAsStateWithLifecycle() }
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller, video.bvid) { controller.load() }
     val loaded = snapshot.info ?: return

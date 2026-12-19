@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import com.aritxonly.bdfun.data.LogCollector
@@ -32,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.teakui.material.TeakSlotButton
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.settings.TeakCheckbox
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -66,7 +67,7 @@ private fun ShareOverlay(panel: SharePanel) {
         var closing by remember(content) { mutableStateOf(false) }
         var pendingSystemShare by remember(content) { mutableStateOf(false) }
         val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        MiuixBottomSheet(
+        HyperWindowBottomSheet(
             show = !friends && !closing, title = "分享", maxBodyHeight = 174.dp + inset,
             contentFadeHeight = 0.dp, onDismissRequest = { closing = true },
             onDismissFinished = {
@@ -141,8 +142,8 @@ private fun FriendSheet(owner: Long, content: ShareContent, close: () -> Unit) {
     val chats = remember { AppGraph.messageSessionsStateHolder() }
     val follows = remember { AppGraph.relationFeedStateHolder(owner, false, false) }
     val send = remember { AppGraph.friendShareSender() }
-    val inbox by chats.state.collectAsState()
-    val relations by follows.state.collectAsState()
+    val inbox by chats.state.collectAsStateWithLifecycle()
+    val relations by follows.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var selected by remember { mutableStateOf<Friend?>(null) }
@@ -158,7 +159,7 @@ private fun FriendSheet(owner: Long, content: ShareContent, close: () -> Unit) {
             .filter { it.mid > 0 && it.mid != owner }.distinctBy { it.mid }
     }
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         show = show, title = "分享给好友", maxBodyHeight = 254.dp + inset,
         contentFadeHeight = 0.dp, allowDismiss = !sending,
         onDismissRequest = { show = false }, onDismissFinished = close,

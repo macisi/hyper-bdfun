@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,10 @@ internal fun FeedLiveCard(live: FeedLiveRecommendation) {
         }
         Text(live.title, color = colors.onSurfaceContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
-        Text(listOf(live.areaName, live.watched).filter { it.isNotBlank() }.joinToString(" · "),
+        val metaLine = remember(live.areaName, live.watched) {
+            listOf(live.areaName, live.watched).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+        Text(metaLine,
             color = colors.onSurfaceVariantSummary, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
     }
 }

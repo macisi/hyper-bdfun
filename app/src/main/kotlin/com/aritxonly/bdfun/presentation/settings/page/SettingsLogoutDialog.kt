@@ -2,14 +2,15 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.*
 import androidx.compose.material3.Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.bdfun.feature.settings.application.SettingsBrowserStateHolder
-import com.aritxonly.teakui.modal.AlertDialog
 import com.aritxonly.teakui.modal.TextButton
 
 @Composable
 internal fun SettingsLogoutDialog(browser: SettingsBrowserStateHolder, onLogout: () -> Unit) {
-    val state by browser.state.collectAsState()
-    AlertDialog(show = state.confirmLogout, onDismissRequest = browser::cancelLogout,
+    val state by browser.state.collectAsStateWithLifecycle()
+    HyperAlertDialog(show = state.confirmLogout, onDismissRequest = browser::cancelLogout,
         miuixTitle = "退出登录？", miuixSummary = "确认退出当前账号？",
         confirmButton = {
             TextButton(onClick = {

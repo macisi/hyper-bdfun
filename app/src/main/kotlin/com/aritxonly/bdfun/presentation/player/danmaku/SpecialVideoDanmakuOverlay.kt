@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -32,7 +33,7 @@ internal fun SpecialVideoDanmakuOverlay(
 ) {
     val page = LocalVideoPageState.current
     val controller = page.danmakuModeration ?: return
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     var remote by remember(aid, cid) { mutableStateOf(emptyList<DanmakuItem>()) }
     var program by remember(aid, cid) { mutableStateOf(SpecialDanmakuProgram()) }
     LaunchedEffect(controller, aid, cid, playback) {
@@ -65,7 +66,7 @@ internal fun SpecialVideoDanmakuOverlay(
             SpecialDanmakuProgram(advanced.sortedBy { it.startTimeMs }, bas.sortedBy { it.item.startTimeMs })
         }
     }
-    val playbackState = playback.state.collectAsState()
+    val playbackState = playback.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val taps = remember { BasVideoTargets() }
     DisposableEffect(ui.danmakuHit, taps) {

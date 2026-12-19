@@ -11,9 +11,9 @@ import com.aritxonly.bdfun.core.domain.DanmakuRuleKind
 import com.aritxonly.bdfun.core.domain.danmakuTimestampMs
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import kotlinx.coroutines.launch
+import com.aritxonly.bdfun.design.HyperWindowDialog
 import com.aritxonly.teakui.material.TeakSlotButton
 import com.aritxonly.teakui.TeakDialogActions
-import com.aritxonly.teakui.modal.TeakWindowDialog
 
 @Composable
 internal fun DanmakuSelectionActions(playback: PlaybackController, cid: Long) {
@@ -70,7 +70,7 @@ private fun DanmakuModerationConfirmation(
     val (item, action) = confirmation ?: return
     val scope = rememberCoroutineScope()
     var busy by remember(item, action) { mutableStateOf(false) }
-    TeakWindowDialog(show = true, title = if (action == DanmakuMenuAction.Recall) "撤回这条弹幕？" else "屏蔽这位作者的弹幕？",
+    HyperWindowDialog(show = true, title = if (action == DanmakuMenuAction.Recall) "撤回这条弹幕？" else "屏蔽这位作者的弹幕？",
         onDismissRequest = { if (!busy) onDismiss() }) {
         TeakDialogActions(horizontalSpacing = 8.dp, dismiss = { slot ->
             TeakSlotButton(onClick = onDismiss, enabled = !busy, modifier = slot) { Text("取消") }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.TextureView
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +23,7 @@ internal fun InlineVideoContent(bvid: String, loaded: PlayInfo, muted: Boolean, 
         onController(runtime.controller)
         onDispose { onController(null) }
     }
-    val videoAspect by runtime.controller.aspectRatio.collectAsState()
+    val videoAspect by runtime.controller.aspectRatio.collectAsStateWithLifecycle()
     InlineVideoEffects(loaded, muted, runtime, textureView)
     InlineVideoSurface(textureView, videoAspect, modifier)
 }

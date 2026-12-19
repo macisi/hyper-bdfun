@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -18,14 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.*
 import com.aritxonly.bdfun.core.model.comment.EmoteItem
-import androidx.compose.runtime.collectAsState
 
 @Composable
 internal fun EmojiPanel(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val dependencies = LocalRichTextDependencies.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val controller = remember(dependencies, scope) { dependencies.createEmojiPanel(scope) }
-    val emotes by controller.state.collectAsState()
+    val emotes by controller.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { controller.load() }
     val ui = remember { EmojiPanelPresentationStateHolder() }

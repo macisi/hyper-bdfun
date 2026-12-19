@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,7 +46,7 @@ internal fun PortraitVideoPager(
     mode.showEntry = settings.showPortraitEntry && !settings.portraitModeDisabled
     val dependencies = LocalVideoPageState.current.dependencies
     val feed = directFeed ?: remember { PortraitFeedStateHolder(dependencies.portrait.preloader.feed) }
-    val items by feed.items.collectAsState()
+    val items by feed.items.collectAsStateWithLifecycle()
     var shown by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState { maxOf(1, items.size + if (mode.active && !pip) 1 else 0) }
     val active = mode.active && !pip
@@ -195,7 +196,7 @@ private fun PortraitPage(
             if (!active || item == null) return@Box
             if (!ownsPage) {
                 val pending = mode.prepared[item.bvid]
-                val info = pending?.detail?.state?.collectAsState()?.value?.playInfo
+                val info = pending?.detail?.state?.collectAsStateWithLifecycle()?.value?.playInfo
                 if (pending != null && info != null) {
                     LaunchedEffect(slot, info) {
                         val quality = if (pending.preferredQuality == 0) page.automaticQuality.select(info.qualities)
@@ -204,7 +205,7 @@ private fun PortraitPage(
                     }
                 }
 
-                val previews by dependencies.portrait.preloader.previews.collectAsState()
+                val previews by dependencies.portrait.preloader.previews.collectAsStateWithLifecycle()
                 TeakBareTheme(settings) { _, _ ->
                     val chrome = rememberFullscreenChromeAssembly()
                     PortraitPreview(item, previews[item.bvid], chrome.appearance, chrome.slots,

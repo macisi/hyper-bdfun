@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,7 @@ fun CommentReplyBar(
     val page = LocalVideoPageState.current
     val runtime = rememberCommentComposerRuntime(page)
     val controller = runtime.controller
-    val snapshot by key(controller) { controller.state.collectAsState() }
+    val snapshot by key(controller) { controller.state.collectAsStateWithLifecycle() }
     SideEffect { page.replyAuxiliary = snapshot.showEmoji || snapshot.showMentionPicker }
     DisposableEffect(page) { onDispose { page.replyAuxiliary = false } }
     val presentation = remember(controller) { CommentComposerPresentationStateHolder() }

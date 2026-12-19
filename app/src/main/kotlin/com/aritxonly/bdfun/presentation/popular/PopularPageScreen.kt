@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import com.aritxonly.bdfun.ui.stableVideoKeys
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.AppGraph
@@ -63,6 +64,7 @@ internal fun PopularPage(
     val loadingMore = state.loadingMore
     val end = state.end
     val loadedOnce = state.loadedOnce
+    val videoKeys = remember(videos) { stableVideoKeys(videos, "popular-") }
     PopularPageEffects(state)
 
     androidx.compose.runtime.CompositionLocalProvider(LocalVideoCardMorphMenu provides morphMenu) {
@@ -101,6 +103,7 @@ internal fun PopularPage(
                     videoResultRows(
                         videos, "popular-",
                         onOpenVideo = { navigateToVideo(context, it) },
+                        precomputedKeys = videoKeys,
                     )
                     if (loadedOnce && !loading && videos.isEmpty() && error == null) {
                         item(key = "popular-empty", span = { GridItemSpan(maxLineSpan) }) {

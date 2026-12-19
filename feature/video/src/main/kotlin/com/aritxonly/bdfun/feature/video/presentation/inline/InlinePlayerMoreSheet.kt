@@ -1,6 +1,6 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.teakui.modal.TeakActionSheet
+import com.aritxonly.bdfun.design.HyperActionSheet
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +29,7 @@ fun HalfScreenMoreSheet(
     } else {
         0
     }
-    TeakActionSheet(
+    HyperActionSheet(
         visible = visible,
         onDismiss = onDismiss,
         title = "更多",

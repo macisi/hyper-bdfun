@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
@@ -17,7 +18,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
     val controller = runtime.controller.tools
-    val state by controller.state.collectAsState()
+    val state by controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val list = rememberLazyGridState()
     val latest by rememberUpdatedState(state)
