@@ -10,6 +10,7 @@ data class InlineChromeState(
     val immersiveStatusBar: Boolean,
     val portraitVideo: Boolean = false,
     val chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
+    val sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
 )
 
 data class InlineChromeActions(

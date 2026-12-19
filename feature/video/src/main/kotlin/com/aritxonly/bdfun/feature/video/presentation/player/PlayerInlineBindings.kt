@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
+import com.aritxonly.bdfun.core.model.video.SponsorSegment
+
 @Composable
 internal fun PlayerInlineControls(
     playback: com.aritxonly.bdfun.core.application.PlaybackController,
@@ -23,6 +25,7 @@ internal fun PlayerInlineControls(
     actions: VideoPlayerActions,
     fsActions: FullscreenActions,
     ui: VideoPlayerUiStateHolder, ports: PlayerRenderPorts,
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ) {
     val playing by observed.playing
     val positionMs by observed.positionMs
@@ -77,6 +80,7 @@ internal fun PlayerInlineControls(
                     seekLook = if (controlsVisible) fsSeekLook else 0f,
                     immersiveStatusBar = immersiveStatusBar,
                     chapters = chapters,
+                    sponsorSegments = sponsorSegments,
                 ),
                 actions = inlineChromeActions(playback, observed, actions, fsActions, ui) { chaptersOpen = true },
                 appearance = ports.inlineAppearance(),

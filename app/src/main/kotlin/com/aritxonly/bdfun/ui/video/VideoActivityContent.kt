@@ -23,6 +23,8 @@ import com.aritxonly.bdfun.TeakOneTake
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.appPageBackground
 import com.aritxonly.bdfun.discardTransitionParents
+import com.aritxonly.bdfun.core.domain.isCompactFreeformWindow
+import com.aritxonly.bdfun.core.domain.resolveVideoWindowDisplayMode
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
@@ -35,6 +37,7 @@ internal fun VideoActivityContent(
     isLoggedIn: () -> Boolean, settings: SettingsBindings,
     route: Route.Video?, requestedBvid: String?, requestedAid: Long,
     pipMode: Boolean, host: VideoActivityHostActions, browsing: VideoBrowsingStateHolder,
+    multiWindowMode: Boolean = false,
 ) {
     val page = LocalVideoPageState.current
     val directFeed = rememberDirectPortraitFeed(browsing, settings)
@@ -92,7 +95,7 @@ internal fun VideoActivityContent(
     val scene = VideoActivityScene(video, commentRequest, initialRoute?.epId ?: 0L, initialRoute?.seasonId ?: 0L)
     PortraitVideoPager(video, browsing, pipMode, host.isCellular, settings, isLoggedIn, directFeed, host.onBack) {
         CompositionLocalProvider(LocalVideoDetailListState provides detailList) {
-            VideoBrowsingScene(isLoggedIn, settings, scene, pipMode, host, ui, navigation, session) { item, bounds, dismiss ->
+            VideoBrowsingScene(isLoggedIn, settings, scene, pipMode, host, ui, navigation, session, multiWindowMode) { item, bounds, dismiss ->
                 val next = browsing.snapshotAfterOpen(item, forceAutoPlay = true)
                 when {
                     next == null -> dismiss()
@@ -119,6 +122,7 @@ private fun VideoBrowsingScene(
     isLoggedIn: () -> Boolean, settings: SettingsBindings, scene: VideoActivityScene, pipMode: Boolean,
     host: VideoActivityHostActions, ui: VideoActivityPageStateHolder, navigation: VideoBrowsingPageActions,
     session: VideoBrowsingState,
+    multiWindowMode: Boolean = false,
     onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
 ) {
     val page = LocalVideoPageState.current
@@ -148,13 +152,18 @@ private fun VideoBrowsingScene(
     val contentBackdrop = rememberVideoBrowsingContentBackdrop(settings)
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val freeform = rememberFreeformWindowState(multiWindowMode, pipMode, maxWidth.value, maxHeight.value)
+        val hideDetailChrome = fullscreen || freeform.isFreeformCanvas
         val paneLayout = resolveVideoPaneLayout(maxWidth.value, maxHeight.value, smallestWidthDp)
-        val layout = VideoActivityLayout(paneLayout, statusBarDp, fullscreen, pipMode, alpha, playerTopInset)
+        val layout = VideoActivityLayout(
+            paneLayout, statusBarDp, fullscreen, pipMode,
+            if (freeform.isFreeformCanvas) 0f else alpha, playerTopInset, freeform,
+        )
         androidx.compose.runtime.SideEffect { host.syncSystemBars(layout.splitPanes) }
         CompositionLocalProvider(
             LocalCommentThreadOverlayHost provides commentThreadOverlayHost,
             LocalRelatedVideoTransition provides navigation.playRelatedTransition,
-            LocalOpenVideoStack provides (if (canOpenStack && session.current != null) {
+            LocalOpenVideoStack provides (if (canOpenStack && !freeform.isFreeformCanvas && session.current != null) {
                 { stackVisible = true }
             } else null),
         ) {
@@ -162,31 +171,22 @@ private fun VideoBrowsingScene(
                 settings = settings,
                 onBack = navigation.onBack,
                 options = ActivityPageOptions(backRevealed = false, showBackButton = false,
-                    showTopBar = false, showScrollTop = !fullscreen, customMorphMenuHost = !fullscreen && !pipMode),
+                    showTopBar = false, showScrollTop = !hideDetailChrome, customMorphMenuHost = !hideDetailChrome && !pipMode),
                 disc = ActivityDiscOptions(showBackgroundDisc = false),
                 slots = ActivityPageSlots(
                     bottomShade = false,
                     overlay = { VideoActivityOverlay(layout, ui, pager, scope) },
                     topOverlay = {
-                        VideoBrowsingStack(
+                        VideoBrowsingStackOverlay(
                             visible = stackVisible && canOpenStack,
-                            animateSelection = !fullscreen,
+                            fullscreen = fullscreen,
+                            stackTransitioning = stackTransitioning,
+                            setStackTransitioning = { stackTransitioning = it },
+                            setStackVisible = { stackVisible = it },
                             session = session,
                             largeCards = settings.homeCardStyle == 1,
-                            onDismiss = { if (!stackTransitioning) stackVisible = false },
-                            onRemove = navigation.onRemoveVisit,
-                            onSelect = { item, bounds ->
-                                if (fullscreen) {
-                                    stackVisible = false
-                                    navigation.onOpenRelated(item, true)
-                                } else if (!stackTransitioning) {
-                                    stackTransitioning = true
-                                    onStackSelect(item, bounds) {
-                                        stackVisible = false
-                                        stackTransitioning = false
-                                    }
-                                }
-                            },
+                            navigation = navigation,
+                            onStackSelect = onStackSelect,
                         )
                     },
                 ),
@@ -198,6 +198,62 @@ private fun VideoBrowsingScene(
             }
         }
     }
+}
+
+@Composable
+private fun VideoBrowsingStackOverlay(
+    visible: Boolean,
+    fullscreen: Boolean,
+    stackTransitioning: Boolean,
+    setStackTransitioning: (Boolean) -> Unit,
+    setStackVisible: (Boolean) -> Unit,
+    session: VideoBrowsingState,
+    largeCards: Boolean,
+    navigation: VideoBrowsingPageActions,
+    onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
+) {
+    VideoBrowsingStack(
+        visible = visible,
+        animateSelection = !fullscreen,
+        session = session,
+        largeCards = largeCards,
+        onDismiss = { if (!stackTransitioning) setStackVisible(false) },
+        onRemove = navigation.onRemoveVisit,
+        onSelect = { item, bounds ->
+            if (fullscreen) {
+                setStackVisible(false)
+                navigation.onOpenRelated(item, true)
+            } else if (!stackTransitioning) {
+                setStackTransitioning(true)
+                onStackSelect(item, bounds) {
+                    setStackVisible(false)
+                    setStackTransitioning(false)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun rememberFreeformWindowState(
+    multiWindowMode: Boolean,
+    pipMode: Boolean,
+    widthDp: Float,
+    heightDp: Float,
+): HyperFreeformWindowState {
+    var manualFullPageOverride by remember { mutableStateOf(false) }
+    val compactFreeform = isCompactFreeformWindow(multiWindowMode, widthDp, heightDp)
+    LaunchedEffect(compactFreeform) {
+        if (!compactFreeform) manualFullPageOverride = false
+    }
+    val mode = resolveVideoWindowDisplayMode(
+        isInPictureInPictureMode = pipMode,
+        isInMultiWindowMode = multiWindowMode,
+        widthDp = widthDp,
+        heightDp = heightDp,
+        manualFullPageOverride = manualFullPageOverride,
+    )
+    return HyperFreeformWindowState(mode = mode, onRestoreFullPage = { manualFullPageOverride = true })
 }
 
 @Composable

@@ -32,6 +32,7 @@ open class AndroidBackgroundPlayback(
     // app的Compose投影覆写这两个接缝，保持原读取与同步更新时机。
     protected open val snapshot get() = session.state.value
     protected open fun sync() {}
+    protected open fun onSessionMetadataChanged(detail: VideoDetail?, cid: Long) {}
     val fullscreen get() = snapshot.fullscreen
     override fun updateFullscreen(owner: Any, value: Boolean) { session.setFullscreen(owner, value); sync() }
     val active get() = snapshot.active
@@ -113,6 +114,7 @@ open class AndroidBackgroundPlayback(
         this.detail = detail
         this.currentCid = currentCid
         this.qualityId = qualityId
+        onSessionMetadataChanged(detail, currentCid)
     }
 
     /** 视频页按返回时调用：先标记“要交棒”，随后正常 finish 让系统播一镜到底退出动画。 */
@@ -319,6 +321,7 @@ open class AndroidBackgroundPlayback(
             author = track.detail.ownerName
             cover = track.detail.cover
             video = track.detail.toVideoItem(currentCid)
+            onSessionMetadataChanged(detail, currentCid)
         }
     }
 

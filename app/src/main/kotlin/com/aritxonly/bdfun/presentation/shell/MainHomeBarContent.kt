@@ -34,7 +34,7 @@ internal fun MainHomeBarContent(
         options = channels.map { it.title },
         selected = channelIndex,
         position = ui.homeSectionPosition,
-        onSelect = { haptics.tap(); ui.homeSection = channels[it].ordinal },
+        onSelect = { haptics.tabSwitch(); ui.homeSection = channels[it].ordinal },
     )
     // 搜索框里贴视频链接时直接跳视频；普通关键词才进入搜索结果。
     val submitWord = rememberSearchLinkSubmitter(context) { word ->
@@ -56,13 +56,19 @@ internal fun MainHomeBarContent(
             focusRequested = if (bottomSearch) shell.bottom.searchFocusRequested else ui.searchFocusRequested,
         ),
         actions = HomeTopBarActions(
-            onQueryChange = { input.changeQuery(it) },
+            onQueryChange = {
+                if (it != input.query && it.isNotEmpty()) haptics.searchInput()
+                input.changeQuery(it)
+            },
             onSubmitSearch = {
                 val word = input.query.trim()
                 if (word.isNotEmpty()) submitWord(word)
             },
             onCancelSearch = { shell.searchInput(bottomSearch).goBack() },
-            onClearQuery = { input.changeQuery("") },
+            onClearQuery = {
+                if (input.query.isNotEmpty()) haptics.searchInput()
+                input.changeQuery("")
+            },
             onSearch = {
                 if (!ui.showSearch) haptics.searchTap()
                 searchChrome.reset()

@@ -12,11 +12,16 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoActivityTabs(
 ) {
     val page = LocalVideoPageState.current
     val settings = page.settings
+    val haptics = rememberTeakHaptics()
     VideoPageTabs(layout, { page.playerBottomPx }, pager,
-        onSelect = { scope.launch { pager.animateScrollToPage(it, animationSpec = PageClickSpec) } },
+        onSelect = {
+            haptics.tabSwitch()
+            scope.launch { pager.animateScrollToPage(it, animationSpec = PageClickSpec) }
+        },
         danmakuOn = settings.danmakuOn,
-        onOpenInput = { ui.danmakuInputOpen.value = true },
+        onOpenInput = { haptics.tap(); ui.danmakuInputOpen.value = true },
         onToggleDanmaku = {
+            haptics.tap()
             settings.danmakuOn = !settings.danmakuOn
             page.danmakuOn = settings.danmakuOn
         },

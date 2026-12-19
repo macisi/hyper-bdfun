@@ -5,4 +5,5 @@ import com.aritxonly.bdfun.data.VideoItem
 
 internal class VideoActivityWindowStateHolder {
     val pipMode = mutableStateOf(false)
+    val multiWindowMode = mutableStateOf(false)
 }

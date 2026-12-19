@@ -81,6 +81,7 @@ internal fun VideoActivityBody(
                 fullscreen = pageFullscreen,
                 // 从 Activity 根部读到的状态栏高度，避免页面内部读成 0。
                 statusBarTop = statusBarDp,
+                freeform = layout.freeform,
             ),
             events = com.aritxonly.bdfun.ui.VideoScreenEvents(
                 onOpenComments = {

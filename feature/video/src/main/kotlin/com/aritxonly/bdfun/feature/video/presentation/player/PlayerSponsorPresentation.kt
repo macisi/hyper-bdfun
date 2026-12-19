@@ -16,6 +16,7 @@ data class PlayerSponsorPresentation(
     val prompt: SponsorSegment?,
     val autoSkip: SponsorSegment?,
     val dismiss: (SponsorSegment) -> Unit,
+    val segments: List<SponsorSegment> = emptyList(),
 )
 
 private class PlayerSponsorUiStateHolder {
@@ -34,10 +35,12 @@ fun rememberPlayerSponsor(
     val enabled = action != SponsorSkipAction.Off
     LaunchedEffect(bvid, cid, enabled) { tracking.loadSegments(bvid, cid, enabled) }
     val positionMs by observed.positionMs
+    val segments = if (enabled && state.bvid == bvid && state.cid == cid) state.segments else emptyList()
     val active = tracking.activeSegment(state, bvid, cid, positionMs, dismissed).takeIf { enabled }
     return PlayerSponsorPresentation(
         prompt = active.takeIf { action == SponsorSkipAction.Prompt },
         autoSkip = active.takeIf { action == SponsorSkipAction.Auto },
         dismiss = ui::dismiss,
+        segments = segments,
     )
 }

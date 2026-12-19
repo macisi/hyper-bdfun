@@ -28,6 +28,7 @@ data class VideoScreenPresentation(
     val autoExitFullscreen: Boolean = false,
     /** 当前是否全屏：半屏播放把清晰度压到 720P，全屏后恢复。 */
     val fullscreen: Boolean = false,
+    val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
 )
 
 class VideoScreenEvents(

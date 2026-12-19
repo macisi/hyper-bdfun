@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,18 +34,24 @@ fun VideoPlayerLayout(
     val durationMs by observed.durationMs
     val bufferedMs by observed.bufferedMs
     val storyMode = LocalPortraitMode.current
-    val story = fullscreen && storyMode?.active == true && !presentation.pictureInPicture
+    val freeformCanvas = presentation.freeform.isFreeformCanvas && !presentation.pictureInPicture
+    val story = fullscreen && !freeformCanvas && storyMode?.active == true && !presentation.pictureInPicture
     rememberStoryBoostActions(playback, ui, ports, storyMode, story)
-    if (!story) BindRelatedWait(ui, actions.navigation)
+    if (!story && !freeformCanvas) BindRelatedWait(ui, actions.navigation)
     Box(
         modifier = modifier
             .background(Color.Black)
             .onGloballyPositioned { ui.danmakuHit.coordinates = it }
-            .then(if (story) Modifier else playerInteractionModifier(playback, ui, fullscreen, ports.page, ports.gestures, onToggleFullscreen)),
+            .then(
+                if (story || freeformCanvas) Modifier else playerInteractionModifier(
+                    playback, ui, fullscreen, ports.page, ports.gestures, onToggleFullscreen,
+                    presentation.fullscreenInfo.chapters, sponsor.segments,
+                ),
+            ),
     ) {
         PlayerSurface(
-            playback, media, presentation, ui, danmakuVisible, btLatencyMs,
-            sponsor.prompt,
+            playback, media, presentation, ui, danmakuVisible && !freeformCanvas, btLatencyMs,
+            if (freeformCanvas) null else sponsor.prompt,
             picture = ports.picture,
             slots = ports.surface,
         ) { segment ->
@@ -61,45 +68,77 @@ fun VideoPlayerLayout(
         // 新视频/分 P 首帧未出来时保持黑屏加载，不再先闪一下封面；
         // 换 CDN 和清晰度仍由播放器保留上一帧。
 
-        BindPlayerOverlayBackHandling(ui, fullscreen)
+        BindPlayerOverlayBackHandling(ui, fullscreen && !freeformCanvas)
 
         val fsActions = ports.fullscreenActions
         if (story) {
             val ended by observed.ended
             LaunchedEffect(ended) { if (ended) playback.seekToAndPlay(0L) }
         }
-        if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return@Box
-
-        PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering)
-
-        PlayerZoomResetOverlay(ui, fullscreen)
-
-        androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
-            PlayerFullscreenOverlay(
-                media, presentation, ui, fsActions, playing, positionMs, durationMs, bufferedMs, ports,
+        if (freeformCanvas) {
+            PlayerStatusOverlays(ui, false, ports.picture.playIcon, ports.feedback.buffering)
+            HyperFreeformOverlay(
+                freeform = presentation.freeform,
+                transport = HyperFreeformTransport(playing, positionMs, durationMs, bufferedMs),
+                accentColor = ports.picture.accentColor,
+                playIcon = ports.picture.playIcon,
+                chapters = presentation.fullscreenInfo.chapters,
+                sponsorSegments = sponsor.segments,
+                onPlayPause = fsActions.onPlayPause,
+                onSeek = fsActions.onSeek,
             )
+            return@Box
         }
-
-// 听视频会把视频轨关掉，整屏只剩一块听视频界面，没有能看的画面，锁按钮也没有意义。
-        val audioOnly by ui.fsAudioOnly
-        if (!story && !audioOnly) PlayerLockOverlay(ui, fullscreen, ports.page)
-        PlayerScrubOverlay(ui, fullscreen, positionMs, durationMs, bufferedMs,
-            presentation.fullscreenInfo.chapters, ports.picture.accentColor)
-        if (!audioOnly && !presentation.pictureInPicture) {
-            PlayerSeekFeedback(ui, fullscreen, durationMs, ports.feedback.seekThumbnail)
-        }
-
-        PlayerSubtitleLayer(fullscreenInfo, fullscreen, ui, positionMs)
-
-        PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports)
-        PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
-
-        PlayerDanmakuInputOverlay(fullscreen, danmaku, ui, ports.danmakuComposer)
-
-        ports.inlineMore()
-        if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
-        if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
+        VideoPlayerStandardOverlays(
+            playback, observed, media, presentation, actions, ui,
+            danmakuVisible, sponsor, ports, continuing, story,
+        )
     }
+}
+
+@Composable
+private fun BoxScope.VideoPlayerStandardOverlays(
+    playback: VideoPlaybackPlatform,
+    observed: PlayerObservedStateHolder,
+    media: VideoMediaInput,
+    presentation: VideoPlayerPresentation,
+    actions: VideoPlayerActions,
+    ui: VideoPlayerUiStateHolder,
+    danmakuVisible: Boolean,
+    sponsor: PlayerSponsorPresentation,
+    ports: PlayerRenderPorts,
+    continuing: Boolean,
+    story: Boolean,
+) {
+    val fsActions = ports.fullscreenActions
+    val fullscreen = presentation.fullscreen
+    val playing by observed.playing
+    val positionMs by observed.positionMs
+    val durationMs by observed.durationMs
+    val bufferedMs by observed.bufferedMs
+    if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return
+    PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering)
+    PlayerZoomResetOverlay(ui, fullscreen)
+    androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
+        PlayerFullscreenOverlay(
+            media, presentation, ui, fsActions, playing, positionMs, durationMs, bufferedMs, ports,
+            sponsor.segments,
+        )
+    }
+    val audioOnly by ui.fsAudioOnly
+    if (!story && !audioOnly) PlayerLockOverlay(ui, fullscreen, ports.page)
+    PlayerScrubOverlay(ui, fullscreen, positionMs, durationMs, bufferedMs,
+        presentation.fullscreenInfo.chapters, ports.picture.accentColor, sponsor.segments)
+    if (!audioOnly && !presentation.pictureInPicture) {
+        PlayerSeekFeedback(ui, fullscreen, durationMs, ports.feedback.seekThumbnail)
+    }
+    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs)
+    PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments)
+    PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
+    PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
+    ports.inlineMore()
+    if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
+    if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
 }
 
 /** 给竖屏模式头像页上的播放器挂上长按加速；加速本身只在画面区域生效。 */

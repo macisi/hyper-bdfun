@@ -13,6 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.core.domain.SeekBoundaryTickTracker
+import com.aritxonly.bdfun.core.model.video.SponsorSegment
+import com.aritxonly.bdfun.core.model.video.VideoChapter
 import kotlin.math.roundToInt
 
 @Composable
@@ -22,6 +25,8 @@ internal fun playerInteractionModifier(
     fullscreen: Boolean,
     page: PlayerPageHost, options: PlayerGestureOptions,
     onToggleFullscreen: () -> Unit,
+    chapters: List<VideoChapter> = emptyList(),
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ): Modifier {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -32,9 +37,14 @@ internal fun playerInteractionModifier(
     val input by ui.fsInputOpen
     val audioOnly by ui.fsAudioOnly
     val locked by ui.fsLocked
+    val bindings = remember(playback, ui, page, options, controlTopPx, controlBottomPx, onToggleFullscreen) {
+        VideoPlayerGestureBindings(context, audio, playback, ui, page, options, controlTopPx, controlBottomPx, onToggleFullscreen)
+    }
+    bindings.chapters = chapters
+    bindings.sponsorSegments = sponsorSegments
     return if (panel == FullscreenPanel.None && !input && !audioOnly && !locked) {
         Modifier.playerGestures(
-            VideoPlayerGestureBindings(context, audio, playback, ui, page, options, controlTopPx, controlBottomPx, onToggleFullscreen).create(),
+            bindings.create(),
             options.verticalGesturesEnabled,
             fullscreen,
         )
@@ -53,6 +63,10 @@ private class VideoPlayerGestureBindings(
     private val controlBottomPx: Float,
     private val onToggleFullscreen: () -> Unit,
 ) {
+    var chapters: List<VideoChapter> = emptyList()
+    var sponsorSegments: List<SponsorSegment> = emptyList()
+    private val boundaryTracker = SeekBoundaryTickTracker()
+    private var lastScrubPreviewMs = -1L
     private val activity = context as? Activity
     private val PlayerUiState get() = page
     private val playing get() = playback.state.value.playing
@@ -103,8 +117,10 @@ private class VideoPlayerGestureBindings(
         if (horizontal) {
             fsSeekLook = 0f
             fsScrubbing = true
+            boundaryTracker.reset()
             seekBaseMs = playback.refresh().positionMs
             seekPreviewMs = seekBaseMs
+            lastScrubPreviewMs = seekBaseMs
             controlsVisible = true
             PlayerUiState.controlsVisible = true
             touch()
@@ -138,8 +154,19 @@ private class VideoPlayerGestureBindings(
         val duration = playback.refresh().durationMs.coerceAtLeast(0L)
         if (duration > 0) {
             val delta = fraction * duration * 0.2f
-            seekPreviewMs = (seekBaseMs + delta.toLong())
-                .coerceIn(0L, duration)
+            val nextMs = (seekBaseMs + delta.toLong()).coerceIn(0L, duration)
+            if (options.hapticsEnabled() && boundaryTracker.onScrub(
+                    previousMs = lastScrubPreviewMs,
+                    currentMs = nextMs,
+                    chapters = chapters,
+                    sponsorSegments = sponsorSegments,
+                    nowMs = android.os.SystemClock.elapsedRealtime(),
+                )
+            ) {
+                VideoActionHaptics(context, enabled = true).seekTick()
+            }
+            lastScrubPreviewMs = nextMs
+            seekPreviewMs = nextMs
         }
     }
 

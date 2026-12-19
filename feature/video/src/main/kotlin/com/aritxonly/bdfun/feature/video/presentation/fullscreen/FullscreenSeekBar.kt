@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,11 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.core.model.video.VideoChapter
+import com.aritxonly.teakui.theme.LocalHapticsEnabled
 
 @Composable
 fun FullscreenSeekBar(
@@ -38,9 +43,21 @@ fun FullscreenSeekBar(
     scrub: FullscreenScrubActions = FullscreenScrubActions({}, {}, {}, {}),
     chapters: List<VideoChapter> = emptyList(),
     accentColor: Color = Color(0xFFFB7299),
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ) {
 
     val ui = remember { FullscreenSeekBarUiStateHolder() }
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val haptics = remember(context, hapticsEnabled, view) {
+        VideoActionHaptics(context, hapticsEnabled, view)
+    }
+    SideEffect {
+        ui.chapters = chapters
+        ui.sponsorSegments = sponsorSegments
+        ui.onBoundaryTick = haptics::seekTick
+    }
     val pressed by ui.pressed
     val dragRatio by ui.dragRatio
     val dragLook by ui.dragLook
@@ -72,12 +89,15 @@ private fun Modifier.fullscreenSeekGestures(
             val down = awaitFirstDown(requireUnconsumed = false)
             pressed = true
             dragLook = 0f
+            ui.boundaryTracker.reset()
             scrub.onScrubStart()
             scrub.onScrubLook(0f)
             var lastX = down.position.x
+            var lastScrubMs = -1L
             if (durationMs > 0) {
                 dragRatio = (down.position.x / size.width).coerceIn(0f, 1f)
-                scrub.onScrubPreview((dragRatio * durationMs).toLong())
+                lastScrubMs = (dragRatio * durationMs).toLong()
+                scrub.onScrubPreview(lastScrubMs)
             }
             while (true) {
                 val event = awaitPointerEvent()
@@ -92,7 +112,19 @@ private fun Modifier.fullscreenSeekGestures(
                 lastX = change.position.x
                 if (durationMs > 0) {
                     dragRatio = (change.position.x / size.width).coerceIn(0f, 1f)
-                    scrub.onScrubPreview((dragRatio * durationMs).toLong())
+                    val currentMs = (dragRatio * durationMs).toLong()
+                    if (ui.boundaryTracker.onScrub(
+                            previousMs = lastScrubMs,
+                            currentMs = currentMs,
+                            chapters = ui.chapters,
+                            sponsorSegments = ui.sponsorSegments,
+                            nowMs = android.os.SystemClock.elapsedRealtime(),
+                        )
+                    ) {
+                        ui.onBoundaryTick()
+                    }
+                    lastScrubMs = currentMs
+                    scrub.onScrubPreview(currentMs)
                 }
                 change.consume()
             }

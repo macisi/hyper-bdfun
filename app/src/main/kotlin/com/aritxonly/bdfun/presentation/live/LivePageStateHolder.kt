@@ -23,7 +23,10 @@ import kotlinx.coroutines.coroutineScope
  * 翻页和首页一样走同一个接口：推荐 tab 用 `/index/feed` 的下一页（PiliPlus 同款），
  * 切到分区后才换成 `second/getList`。
  */
-internal class LivePageStateHolder(private val repository: LiveDiscoverRepository) {
+internal class LivePageStateHolder(
+    private val repository: LiveDiscoverRepository,
+    private val onLiveFollowersUpdated: (List<LiveFollower>) -> Unit = {},
+) {
     val gridState = LazyGridState()
     /** 我的关注里正在直播的 UP（和动态页头像行同一数据源）。 */
     var followers by mutableStateOf<List<LiveFollower>>(emptyList())
@@ -136,7 +139,9 @@ internal class LivePageStateHolder(private val repository: LiveDiscoverRepositor
             }
             if (current != token) return
             if (followersResult is Outcome.Success) {
-                followers = followersResult.value.distinctBy { it.roomId }
+                val updated = followersResult.value.distinctBy { it.roomId }
+                followers = updated
+                onLiveFollowersUpdated(updated)
             }
             if (home != null && home.areas.isNotEmpty()) areas = home.areas
             val first = if (selectedKey == 0L) home?.cards else list

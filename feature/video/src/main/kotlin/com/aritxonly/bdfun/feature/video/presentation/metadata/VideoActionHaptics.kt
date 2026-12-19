@@ -1,37 +1,75 @@
 package com.aritxonly.bdfun.ui
 
+import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.HapticFeedbackConstants
+import android.view.View
+import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticPrimitive
+import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperPrimitiveStep
+import com.aritxonly.bdfun.design.HyperVibratorEngine
 
+/**
+ * 视频页交互与进度条刻度线性马达反馈：
+ * - 点赞 / 投币 / 收藏各自独立波形；
+ * - 一键三连长按蓄力递增强度与节拍，完成瞬间 `QUICK_RISE` + `CLICK` + `THUD` 组合重击；
+ * - 进度条拖动越过章节 / 空降助手边界给予机械刻度吸附感。
+ */
 internal class VideoActionHaptics(
-    private val context: android.content.Context,
+    private val context: Context,
     private val enabled: Boolean = true,
+    private val view: View? = null,
 ) {
-    fun defaultVibrator(): android.os.Vibrator? {
-        if (!enabled) return null
-        val vibrator = (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
-            as? android.os.VibratorManager)?.defaultVibrator
-        return vibrator?.takeIf { it.hasVibrator() }
-    }
-    /** 按住期间脉冲式的轻震动，和小水波同一个节奏（170ms 一下）。 */
-    fun pulseVibrate() {
-        val vibrator = defaultVibrator() ?: return
-        runCatching {
-            vibrator.vibrate(
-                android.os.VibrationEffect.createOneShot(
-                    26L,
-                    72,
-                ),
-            )
+    fun defaultVibrator(): Vibrator? =
+        if (!enabled) null else HyperVibratorEngine.defaultVibrator(context)
+
+    fun tap() = play(HapticCue.TAP_LIGHT, HapticFeedbackConstants.KEYBOARD_TAP)
+
+    fun like() = play(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK)
+
+    fun coin() = play(HapticCue.COIN, HapticFeedbackConstants.CONFIRM)
+
+    fun favorite() = play(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM)
+
+    fun seekTick() = play(HapticCue.SEEK_BOUNDARY_TICK, HapticFeedbackConstants.CLOCK_TICK)
+
+    /** 按住三连蓄力期间递增节奏微震。 */
+    fun pulseVibrate(chargeStage: Int = 0) =
+        play(HapticCue.TRIPLE_CHARGE_PULSE, HapticFeedbackConstants.CLOCK_TICK, chargeStage)
+
+    /** 三连触发完成瞬间：QUICK_RISE + CLICK + THUD 组合重击。 */
+    fun strongVibrate() =
+        play(HapticCue.TRIPLE_COMPLETE, HapticFeedbackConstants.LONG_PRESS, cancelExisting = true)
+
+    private fun play(
+        cue: HapticCue,
+        fallbackConstant: Int,
+        chargeStage: Int = 0,
+        cancelExisting: Boolean = false,
+    ) {
+        if (!enabled) return
+        val steps = HapticWaveformPolicy.stepsFor(cue, chargeStage).map { step ->
+            HyperPrimitiveStep(step.primitive.toCompositionId(), step.scale, step.delayMs)
         }
-    }
-    fun strongVibrate() {
-        val vibrator = defaultVibrator() ?: return
-        vibrator.cancel()
-        // 一下大的长震，而不是连续两下
-        vibrator.vibrate(
-            android.os.VibrationEffect.createOneShot(
-                420,
-                255,
-            ),
+        val fallback = HapticWaveformPolicy.fallbackOneShotFor(cue, chargeStage)
+        HyperVibratorEngine.play(
+            context = context,
+            steps = steps,
+            fallbackDurationMs = fallback.durationMs,
+            fallbackAmplitude = fallback.amplitude,
+            cancelExisting = cancelExisting,
+            fallbackView = view,
+            fallbackConstant = fallbackConstant,
         )
+    }
+
+    private fun HapticPrimitive.toCompositionId(): Int = when (this) {
+        HapticPrimitive.TICK -> VibrationEffect.Composition.PRIMITIVE_TICK
+        HapticPrimitive.LOW_TICK -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+        HapticPrimitive.CLICK -> VibrationEffect.Composition.PRIMITIVE_CLICK
+        HapticPrimitive.THUD -> VibrationEffect.Composition.PRIMITIVE_THUD
+        HapticPrimitive.QUICK_RISE -> VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
     }
 }

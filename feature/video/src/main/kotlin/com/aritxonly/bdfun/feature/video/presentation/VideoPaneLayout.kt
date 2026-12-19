@@ -1,7 +1,16 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.ui.unit.Dp
+import com.aritxonly.bdfun.core.domain.VideoWindowDisplayMode
 import com.aritxonly.bdfun.core.domain.isTabletDevice
+
+data class HyperFreeformWindowState(
+    val mode: VideoWindowDisplayMode = VideoWindowDisplayMode.Standard,
+    val onRestoreFullPage: () -> Unit = {},
+) {
+    val isFreeformCanvas: Boolean get() = mode.isFreeformCanvas
+    val isMini: Boolean get() = mode == VideoWindowDisplayMode.FreeformMini
+}
 
 /**
  * Shared geometry for the player, details, and Activity-owned overlays.
@@ -27,6 +36,7 @@ data class VideoActivityLayout(
     val paneLayout: VideoPaneLayout, val statusBarTop: Dp,
     val fullscreen: Boolean, val pictureInPicture: Boolean,
     val overlayAlpha: Float, val playerTopInset: Dp,
+    val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
 ) {
-    val splitPanes get() = paneLayout.isSplit && !fullscreen
+    val splitPanes get() = paneLayout.isSplit && !fullscreen && !freeform.isFreeformCanvas
 }

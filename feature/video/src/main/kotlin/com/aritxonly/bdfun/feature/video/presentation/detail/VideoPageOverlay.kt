@@ -28,7 +28,7 @@ fun androidx.compose.foundation.layout.BoxScope.VideoPageOverlay(
     layout: VideoActivityLayout, ui: VideoActivityPageStateHolder,
     pager: androidx.compose.foundation.pager.PagerState, host: VideoPageOverlayHost, slots: VideoPageOverlaySlots,
 ) {
-    if (layout.pictureInPicture) return
+    if (layout.pictureInPicture || layout.freeform.isFreeformCanvas) return
     val page = host
     LaunchedEffect(layout.fullscreen) {
         if (layout.fullscreen) {

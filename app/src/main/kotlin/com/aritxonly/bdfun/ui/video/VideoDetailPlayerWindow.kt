@@ -39,7 +39,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
             VideoPlayerContent(video, detail, playInfo, activeQuality, danmaku, selectionState,
                 interactionState, metadataState, content.loggedIn, danmakuCid = content.read.danmakuCid),
             VideoPlayerFlags(fullscreen, immersiveStatusBar, pictureInPicture,
-                presentation.autoFullscreen, presentation.autoExitFullscreen),
+                presentation.autoFullscreen, presentation.autoExitFullscreen, presentation.freeform),
         )
         VideoPlayer(
             media = playerAssembly.media,

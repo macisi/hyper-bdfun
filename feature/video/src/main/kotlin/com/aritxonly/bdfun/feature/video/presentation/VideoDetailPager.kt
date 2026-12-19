@@ -35,6 +35,7 @@ data class VideoDetailPaneState(
     val fullscreen: Boolean, val pictureInPicture: Boolean, val splitPanes: Boolean,
     val paneLayout: VideoPaneLayout, val playerBlockHeight: androidx.compose.ui.unit.Dp,
     val statusBarTop: androidx.compose.ui.unit.Dp,
+    val freeformCanvas: Boolean = false,
 )
 val LocalVideoDetailListState = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
 
@@ -51,13 +52,14 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
     val colors = MiuixTheme.colorScheme
     val fullscreen = state.fullscreen
     val pictureInPicture = state.pictureInPicture
+    val freeformCanvas = state.freeformCanvas
     // 展开/收起过程中详情页继续垫在播放器下面，等播放器完全盖住再隐藏；
     // 否则中间会先露出页面背景（竖屏模式是黑底），看起来像闪一下黑屏。
     val fullscreenProgress = com.aritxonly.teakui.chrome.rememberManualProgress(
         if (fullscreen) 1f else 0f, 240f,
     )
     val contentAlpha = when {
-        pictureInPicture -> 0f
+        pictureInPicture || freeformCanvas -> 0f
         fullscreen && fullscreenProgress >= 1f -> 0f
         else -> 1f
     }
@@ -72,7 +74,7 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
         // 把底部已经组合好的「相关推荐」扔掉，退出全屏后又重新淡入一遍。
         val portrait = remember { PortraitPaneStateHolder() }
         val density = LocalDensity.current
-        val freezePortrait = (fullscreen || pictureInPicture) &&
+        val freezePortrait = (fullscreen || pictureInPicture || freeformCanvas) &&
             portrait.size.width > 0 && portrait.size.height > 0
         BoxWithConstraints(
             modifier = Modifier
@@ -93,10 +95,10 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
                     },
                 )
                 .onSizeChanged {
-                    if (!fullscreen && !pictureInPicture) portrait.size = it
+                    if (!fullscreen && !pictureInPicture && !freeformCanvas) portrait.size = it
                 }
                 .graphicsLayer { alpha = contentAlpha }
-                .blockTouches(fullscreen || pictureInPicture),
+                .blockTouches(fullscreen || pictureInPicture || freeformCanvas),
         ) {
             VideoDetailPagerContent(state, pager, collapseConnection, listState, metadata, tail, comments, maxWidth)
         }

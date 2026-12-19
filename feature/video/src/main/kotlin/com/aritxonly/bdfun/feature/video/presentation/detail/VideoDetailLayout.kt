@@ -22,11 +22,12 @@ fun VideoDetailLayout(
     val playing by pageUi.playing
     val colors = MiuixTheme.colorScheme
     val pictureInPicture = presentation.pictureInPicture
+    val freeformCanvas = presentation.freeform.isFreeformCanvas
     val paneLayout = presentation.paneLayout
     val immersiveStatusBar = presentation.immersiveStatusBar
     val statusBarTop = presentation.statusBarTop
     val statusTop = statusBarTop
-    val splitPanes = paneLayout.isSplit && !fullscreen && !pictureInPicture
+    val splitPanes = paneLayout.isSplit && !fullscreen && !pictureInPicture && !freeformCanvas
     val playerBlockHeight = inlineLayout.playerBlockHeight
     val expandedPlayerHeight = inlineLayout.expandedPlayerHeight
     val collapsedPlayerHeight = inlineLayout.collapsedPlayerHeight
@@ -51,21 +52,23 @@ fun VideoDetailLayout(
         ))
         slots.player(this, viewport)
 
-        VideoCollapseOverlay(
-            fullscreen = fullscreen,
-            collapseProgress = if (playing && collapsedPlayerHeight > statusTop + 56.dp) 0f else viewport.collapseProgress,
-            playerBlockHeight = playerBlockHeight,
-            statusTop = statusTop,
-            accentColor = slots.accentColor,
-            playIcon = slots.playIcon,
-            onRestorePlay = {
-                collapseState.restore()
-                if (!playing) slots.togglePlayback()
-            },
-            onBack = slots.onBack,
-            onHome = slots.onHome,
-            onMore = { pageUi.halfMoreOpen.value = true },
-        )
+        if (!freeformCanvas) {
+            VideoCollapseOverlay(
+                fullscreen = fullscreen,
+                collapseProgress = if (playing && collapsedPlayerHeight > statusTop + 56.dp) 0f else viewport.collapseProgress,
+                playerBlockHeight = playerBlockHeight,
+                statusTop = statusTop,
+                accentColor = slots.accentColor,
+                playIcon = slots.playIcon,
+                onRestorePlay = {
+                    collapseState.restore()
+                    if (!playing) slots.togglePlayback()
+                },
+                onBack = slots.onBack,
+                onHome = slots.onHome,
+                onMore = { pageUi.halfMoreOpen.value = true },
+            )
+        }
     }
 
 }

@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -42,7 +44,11 @@ internal fun VideoActionPressDecay(state: VideoActionPressStateHolder, kind: Act
 
 @Composable
 internal fun VideoActionLongPress(state: VideoActionPressStateHolder, onLongPress: (() -> Unit)?) {
-    val haptics = VideoActionHaptics(LocalContext.current, com.aritxonly.teakui.theme.LocalHapticsEnabled.current)
+    val haptics = VideoActionHaptics(
+        LocalContext.current,
+        com.aritxonly.teakui.theme.LocalHapticsEnabled.current,
+        LocalView.current,
+    )
     LaunchedEffect(state.isPressing, onLongPress) {
         if (!state.isPressing) {
             state.rippleHolding = false
@@ -61,17 +67,17 @@ internal fun VideoActionLongPress(state: VideoActionPressStateHolder, onLongPres
         while (state.isPressing && !state.longPressFired) {
             val now = System.nanoTime()
             val elapsed = (now - start) / 1_000_000f
-            // 大震点必须落在小震的同一节拍上：小震在 0/320/640/960ms，
-            // 1280ms 先判完成、不再补小震，于是最后一下小震到大震正好也是 320ms。
             if (elapsed >= 1280f) {
                 state.longPressFired = true
                 state.rippleHolding = false
                 state.rippleBurst += 1
                 haptics.strongVibrate()
                 onLongPress()
-            } else if (now >= nextPulseNs) {
-                nextPulseNs = now + 320_000_000L
-                haptics.pulseVibrate()
+            } else if (elapsed < 1200f && now >= nextPulseNs) {
+                val stage = HapticWaveformPolicy.tripleChargeStage(elapsed)
+                val intervalMs = HapticWaveformPolicy.tripleChargeIntervalMs(elapsed)
+                nextPulseNs = now + intervalMs * 1_000_000L
+                haptics.pulseVibrate(stage)
             }
             delay(16)
         }

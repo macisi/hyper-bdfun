@@ -8,6 +8,9 @@ interface PlayerPageHost {
     fun requestAutoNext()
     var controlsVisible: Boolean
     var orientationLocked: Boolean
+    var audioOnly: Boolean
+        get() = false
+        set(_) {}
     /** 当前播放器的 seek 端口：评论区时间点等页面级入口通过它跳进度。 */
     var seekAction: ((positionMs: Long) -> Unit)?
     fun registerPause(owner: Any?, hook: (Boolean) -> Unit)

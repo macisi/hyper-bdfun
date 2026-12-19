@@ -16,6 +16,7 @@ import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.core.model.cache.CacheStatus
 import com.aritxonly.bdfun.core.model.cache.CachedVideo
 import com.aritxonly.bdfun.CacheActivity
+import com.aritxonly.bdfun.infra.playback.HyperLiveUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,6 +25,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class CacheNotice(val text: String, val percent: Int)
+
+private data class CacheProgressSnapshot(
+    val notice: CacheNotice,
+    val activeCount: Int,
+    val totalCount: Int,
+)
 
 internal fun cacheNotice(items: List<CachedVideo>): CacheNotice? {
     var count = 0
@@ -51,7 +58,12 @@ class CacheService : Service() {
         AppGraph.ensure(applicationContext)
         createChannel()
         val queue = AppGraph.videoCache
-        val initial = cacheNotice(queue.items) ?: CacheNotice("准备中", 0)
+        val initialNotice = cacheNotice(queue.items) ?: CacheNotice("准备中", 0)
+        val initial = CacheProgressSnapshot(
+            notice = initialNotice,
+            activeCount = countActive(queue.items).coerceAtLeast(1),
+            totalCount = queue.items.size.coerceAtLeast(1),
+        )
         val notification = buildNotification(initial)
         runCatching {
             ServiceCompat.startForeground(
@@ -64,14 +76,21 @@ class CacheService : Service() {
         scope.launch {
             var shown = initial
             val manager = getSystemService(NotificationManager::class.java)
-            // StateFlow 合并高频字节进度。队列静止时挂起，整数进度不变时不重建通知。
+            // StateFlow 合并高频字节进度。队列静止时挂起，整数进度与活跃任务数不变时不重建通知。
             queue.state.collect { items ->
-                val next = cacheNotice(items)
-                if (next == null) {
+                val notice = cacheNotice(items)
+                if (notice == null) {
                     stopSelf()
-                } else if (next != shown && manager != null) {
-                    runCatching { manager.notify(NOTIFICATION_ID, buildNotification(next)) }
-                        .onSuccess { shown = next }
+                } else {
+                    val next = CacheProgressSnapshot(
+                        notice = notice,
+                        activeCount = countActive(items).coerceAtLeast(1),
+                        totalCount = items.size.coerceAtLeast(1),
+                    )
+                    if (next != shown && manager != null) {
+                        runCatching { manager.notify(NOTIFICATION_ID, buildNotification(next)) }
+                            .onSuccess { shown = next }
+                    }
                 }
                 delay(1000)
             }
@@ -93,7 +112,10 @@ class CacheService : Service() {
         super.onDestroy()
     }
 
-    private fun buildNotification(notice: CacheNotice): android.app.Notification {
+    private fun countActive(items: List<CachedVideo>): Int =
+        items.count { it.status == CacheStatus.Queued || it.status == CacheStatus.Downloading }
+
+    private fun buildNotification(snapshot: CacheProgressSnapshot): android.app.Notification {
         val intent = Intent(this, CacheActivity::class.java)
         val pending = PendingIntent.getActivity(
             this,
@@ -101,16 +123,17 @@ class CacheService : Service() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("正在缓存视频")
-            .setContentText(notice.text)
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setProgress(100, notice.percent, false)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
+        val spec = HyperLiveUpdates.buildCacheLiveUpdateSpec(
+            channelId = CHANNEL_ID,
+            notificationId = NOTIFICATION_ID,
+            summaryText = snapshot.notice.text,
+            percent = snapshot.notice.percent,
+            activeCount = snapshot.activeCount,
+            totalTasks = snapshot.totalCount,
+            smallIconRes = android.R.drawable.stat_sys_download,
+            contentIntent = pending,
+        )
+        return HyperLiveUpdates.buildNotification(this, spec)
     }
 
     private fun createChannel() {

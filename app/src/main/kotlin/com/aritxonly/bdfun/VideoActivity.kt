@@ -32,6 +32,7 @@ open class VideoActivity : VendorTransitionActivity() {
     private var splitSystemBars = false
     private val windowState = com.aritxonly.bdfun.ui.VideoActivityWindowStateHolder()
     private var pipMode by windowState.pipMode
+    private var multiWindowMode by windowState.multiWindowMode
 
     private fun syncVideoSystemBars(split: Boolean = splitSystemBars) {
         splitSystemBars = split
@@ -189,7 +190,7 @@ open class VideoActivity : VendorTransitionActivity() {
         }
         // 回前台重新读一次系统方向锁（用户可能刚在快捷开关里改过）；之后交给 ContentObserver。
         rotationLockedCached = readSystemRotationLocked()
-        if (!PlayerUiState.fullscreen && !autoLandscapePending()) applyIdleOrientation()
+        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation()
         if (autoRotateAllowed()) {
             startOrientationTracking()
         } else {
@@ -217,6 +218,11 @@ open class VideoActivity : VendorTransitionActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         tryEnterBackgroundPip()
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        multiWindowMode = isInMultiWindowMode
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
@@ -277,14 +283,14 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onFoldPostureChanged() {
-        if (!PlayerUiState.fullscreen && !autoLandscapePending()) applyIdleOrientation()
+        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         // 刚为「转屏进全屏」请求的横屏：Compose 侧会在这一帧把 fullscreen 置上，
         // 不能在这里又用 idle 竖屏把它锁回去（否则转过去立刻弹回，看起来就是"转不动"）。
-        if (!PlayerUiState.fullscreen && !autoLandscapePending()) applyIdleOrientation(newConfig)
+        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation(newConfig)
         if (BuildConfig.DEBUG) {
             android.util.Log.d(
                 "ROTDBG",
@@ -298,6 +304,7 @@ open class VideoActivity : VendorTransitionActivity() {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
             browsing.stateHolder.restore(it.snapshot)
             browsing.transitionParent = it.transitionParent
@@ -359,7 +366,7 @@ open class VideoActivity : VendorTransitionActivity() {
                     openedFromVideoPage = { intent?.getBooleanExtra("fromVideoPage", false) == true },
                     hasWindow = { window != null },
                     isCellular = { AppGraph.networkSource.isCellular() },
-                ), browsing.stateHolder)
+                ), browsing.stateHolder, multiWindowMode = multiWindowMode)
             }
             }
             }

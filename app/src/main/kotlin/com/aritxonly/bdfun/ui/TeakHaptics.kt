@@ -3,36 +3,72 @@ package com.aritxonly.bdfun.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.VibrationEffect
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticPrimitive
+import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperPrimitiveStep
+import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
 
 /**
- * 统一的轻触反馈。
+ * 小米 X 轴线性马达统一轻触与微震反馈。
  *
- * 用系统默认的按键/上下文触感，不再自己写 Vibrator 时长和振幅：
- * 不同设备的振动器强度差异很大，写死的参数在有的机器上会过重。
- * 设置里的「震动」关闭后，这里的所有调用都不再下发。
+ * 全部波形受设置中的 `vibrationEnabled`（[LocalHapticsEnabled]）控制；
+ * 关闭后所有调用均立即静默返回。
  */
 internal class TeakHaptics(private val view: View, private val enabled: Boolean) {
-    fun tap() {
-        if (enabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-    }
+    fun tap() = dispatch(HapticCue.TAP_LIGHT, HapticFeedbackConstants.KEYBOARD_TAP)
 
-    fun searchTap() {
-        if (enabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-    }
+    fun tabSwitch() = dispatch(HapticCue.TAB_SWITCH, HapticFeedbackConstants.CLOCK_TICK)
 
-    fun contextClick() {
-        if (enabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-    }
+    fun searchTap() = dispatch(HapticCue.SEARCH_INPUT, HapticFeedbackConstants.CLOCK_TICK)
 
-    fun longPress() {
-        if (enabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    fun searchInput() = dispatch(HapticCue.SEARCH_INPUT, HapticFeedbackConstants.KEYBOARD_TAP)
+
+    fun contextClick() = dispatch(HapticCue.TAP_LIGHT, HapticFeedbackConstants.CONTEXT_CLICK)
+
+    fun longPress() = dispatch(HapticCue.FAVORITE, HapticFeedbackConstants.LONG_PRESS)
+
+    fun like() = dispatch(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK)
+
+    fun coin() = dispatch(HapticCue.COIN, HapticFeedbackConstants.CONFIRM)
+
+    fun favorite() = dispatch(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM)
+
+    fun pullRefreshThreshold() =
+        dispatch(HapticCue.PULL_REFRESH_THRESHOLD, HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+
+    fun seekTick() = dispatch(HapticCue.SEEK_BOUNDARY_TICK, HapticFeedbackConstants.CLOCK_TICK)
+
+    private fun dispatch(cue: HapticCue, fallbackConstant: Int) {
+        if (!enabled) return
+        val steps = HapticWaveformPolicy.stepsFor(cue).map { step ->
+            HyperPrimitiveStep(step.primitive.toCompositionId(), step.scale, step.delayMs)
+        }
+        val fallback = HapticWaveformPolicy.fallbackOneShotFor(cue)
+        HyperVibratorEngine.play(
+            context = view.context,
+            steps = steps,
+            fallbackDurationMs = fallback.durationMs,
+            fallbackAmplitude = fallback.amplitude,
+            fallbackView = view,
+            fallbackConstant = fallbackConstant,
+        )
     }
+}
+
+private fun HapticPrimitive.toCompositionId(): Int = when (this) {
+    HapticPrimitive.TICK -> VibrationEffect.Composition.PRIMITIVE_TICK
+    HapticPrimitive.LOW_TICK -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+    HapticPrimitive.CLICK -> VibrationEffect.Composition.PRIMITIVE_CLICK
+    HapticPrimitive.THUD -> VibrationEffect.Composition.PRIMITIVE_THUD
+    HapticPrimitive.QUICK_RISE -> VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
 }
 
 @Composable
@@ -45,12 +81,25 @@ internal fun rememberTeakHaptics(): TeakHaptics {
 /** 非 Composable 的路由入口（打开视频等）用：沿 ContextWrapper 找 Activity 的 decorView。 */
 internal fun Context.teakTapHaptic() {
     if (!com.aritxonly.bdfun.AppGraph.settings.vibrationEnabled) return
+    val steps = HapticWaveformPolicy.stepsFor(HapticCue.TAP_LIGHT).map { step ->
+        HyperPrimitiveStep(step.primitive.toCompositionId(), step.scale, step.delayMs)
+    }
+    val fallback = HapticWaveformPolicy.fallbackOneShotFor(HapticCue.TAP_LIGHT)
     var current: Context? = this
+    var decorView: View? = null
     while (current != null) {
         if (current is Activity) {
-            current.window.decorView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            return
+            decorView = current.window?.decorView
+            break
         }
         current = (current as? ContextWrapper)?.baseContext
     }
+    HyperVibratorEngine.play(
+        context = this,
+        steps = steps,
+        fallbackDurationMs = fallback.durationMs,
+        fallbackAmplitude = fallback.amplitude,
+        fallbackView = decorView,
+        fallbackConstant = HapticFeedbackConstants.KEYBOARD_TAP,
+    )
 }
