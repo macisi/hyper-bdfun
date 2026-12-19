@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 internal class PortraitPreloader(
     private val context: Context?, private val api: BiliBackend,
     private val automatic: com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector,
+    private val audioOnlyDefault: () -> Boolean = { false },
 ) {
     init {
         context?.let(HyperMediaPreloadManager::init)
@@ -123,6 +124,7 @@ internal class PortraitPreloader(
             val url = selected?.videoUrl
                 ?: info.qualities.firstOrNull()?.videoUrl ?: info.fallbackUrl ?: return
             waitForBuffer()
+            val audioOnly = audioOnlyDefault()
             val preloadedByManager = if (!bvid.isNullOrBlank() && cid > 0L) {
                 resolvePlaybackSourceUrls(selected, info, false, false)?.let { urls ->
                     val mediaKey = "$bvid:$cid"
@@ -134,7 +136,8 @@ internal class PortraitPreloader(
                         userAgent = BiliBackend.UA,
                         autoPlay = false,
                         castUrl = info.fallbackUrl,
-                        dash = buildPlaybackDashSource(info, selected?.id ?: 0),
+                        dash = if (audioOnly && !urls.audioUrl.isNullOrBlank()) null else buildPlaybackDashSource(info, selected?.id ?: 0),
+                        audioOnly = audioOnly,
                     )
                     withContext(Dispatchers.Main.immediate) {
                         HyperMediaPreloadManager.preload(app, mediaKey, preloadSource)
@@ -148,7 +151,7 @@ internal class PortraitPreloader(
                 coroutineScope {
                     val audio = info.audioUrl
                     if (audio != null) launch { PortraitPrefixCache.warm(app, audio, minOf(bytes / 4, 96 * 1024), BiliBackend.APP_UA) }
-                    PortraitPrefixCache.warm(app, url, bytes, BiliBackend.APP_UA)
+                    if (!audioOnly || audio == null) PortraitPrefixCache.warm(app, url, bytes, BiliBackend.APP_UA)
                 }
             }
         } catch (cancelled: CancellationException) {

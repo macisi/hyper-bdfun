@@ -90,10 +90,12 @@ private fun createPlayerLifecycleObserver(
                 playback.pause()
             } else if (backgroundPlay() && !inPip && keepInBackground) {
                 setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly(), inBackground = true, inPip = false))
+                playback.setBackgroundAudioOnly(true)
             }
         }
         Lifecycle.Event.ON_RESUME -> {
             val inPip = activity?.isInPictureInPictureMode == true
+            playback.setBackgroundAudioOnly(false)
             setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly(), inBackground = false, inPip = inPip))
             page.resumeIfPending()
         }
