@@ -21,7 +21,7 @@ class LiveRoomStateHolderTest {
         val calls = mutableListOf<String>()
         var url: Outcome<String?> = Outcome.Success("same-stream")
         var qualitiesResult: Outcome<List<Pair<Int, String>>> = Outcome.Success(listOf(80 to "高清"))
-        var playUrlByRequest: ((qn: Int, audioOnly: Boolean) -> Outcome<String?>)? = null
+        var playUrlByRequest: (suspend (qn: Int, audioOnly: Boolean) -> Outcome<String?>)? = null
         var gate: CompletableDeferred<Unit>? = null
         override suspend fun hotRoomId(): Outcome<Long?> { calls += "hot"; return Outcome.Success(null) }
         override suspend fun roomInfo(roomId: Long): Outcome<LiveRoomInfo?> {
@@ -223,6 +223,71 @@ class LiveRoomStateHolderTest {
             assertEquals("video-stream", playback.url)
             assertEquals(listOf("audio-only-stream", "video-stream"), f.playback.prepared)
             assertEquals(listOf(false, true), f.playback.videoEnabledCalls)
+        }
+    }
+
+    @Test fun reloadInAudioOnlyFallbackModeReusesFallbackAndDisablesVideo() = runBlocking {
+        Fixture(9).use { f ->
+            f.source.qualitiesResult = Outcome.Success(listOf(10000 to "原画", 150 to "超清", 80 to "流畅"))
+            f.source.playUrlByRequest = { qn, audioOnly ->
+                when {
+                    audioOnly -> Outcome.Success(null)
+                    qn == 80 -> Outcome.Success("low-quality-stream")
+                    else -> Outcome.Success("high-quality-$qn")
+                }
+            }
+            f.holder.loadRoom()
+            f.holder.toggleAudioOnly(true)
+            f.playback.prepared.clear()
+            f.holder.reload(150)
+            val playback = f.holder.state.value.playback
+            assertTrue(playback.audioOnly)
+            assertTrue(playback.audioOnlyFallbackActive)
+            assertEquals(150, playback.quality)
+            assertEquals("low-quality-stream", playback.url)
+            assertEquals(listOf("low-quality-stream"), f.playback.prepared)
+            assertEquals(false, f.playback.videoEnabledCalls.last())
+        }
+    }
+
+    @Test fun toggleAudioOnlyCancelsInflightReloadAndPreventsStaleUrlOverwrite() = runBlocking {
+        Fixture(9).use { f ->
+            f.holder.loadRoom()
+            val reloadGate = CompletableDeferred<Unit>()
+            f.source.playUrlByRequest = { qn, audioOnly ->
+                if (!audioOnly && qn == 80) {
+                    reloadGate.await()
+                    Outcome.Success("stale-reload-stream")
+                } else if (audioOnly) {
+                    Outcome.Success("audio-only-stream")
+                } else {
+                    Outcome.Success("video-stream")
+                }
+            }
+            f.holder.reload(80)
+            f.holder.toggleAudioOnly(true)
+            reloadGate.complete(Unit)
+            val playback = f.holder.state.value.playback
+            assertTrue(playback.audioOnly)
+            assertEquals("audio-only-stream", playback.url)
+            assertEquals(listOf("audio-only-stream"), f.playback.prepared)
+        }
+    }
+
+    @Test fun disableAudioOnlyFromTrueAudioStreamKeepsAudioOnlyAndSetsErrorWhenRestoreFails() = runBlocking {
+        Fixture(9).use { f ->
+            f.source.playUrlByRequest = { _, audioOnly ->
+                if (audioOnly) Outcome.Success("audio-only-stream") else Outcome.Success("video-stream")
+            }
+            f.holder.loadRoom()
+            f.holder.toggleAudioOnly(true)
+            f.source.playUrlByRequest = { _, _ -> Outcome.Success(null) }
+            f.holder.toggleAudioOnly(false)
+            val playback = f.holder.state.value.playback
+            assertTrue(playback.audioOnly)
+            assertEquals("audio-only-stream", playback.url)
+            assertEquals("恢复视频流失败，请稍后再试", playback.error)
+            assertEquals(listOf(false), f.playback.videoEnabledCalls)
         }
     }
 }

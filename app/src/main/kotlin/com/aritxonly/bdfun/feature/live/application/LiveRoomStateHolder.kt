@@ -47,8 +47,9 @@ internal class LiveRoomStateHolder(
     private val ownScope = CoroutineScope(scope.coroutineContext + job)
     private var closed = false
     private var lastLocalEcho: Pair<String, Long>? = null
-    private var audioOnlyJob: Job? = null
+    private var transportJob: Job? = null
     private var lastStartedByHolderUrl: String? = null
+    private var lastVideoStreamUrl: String? = null
     val displayRoom get() = mutable.value.content.room ?: fallback.copy(roomId = requestedRoomId)
 
     suspend fun loadRoom() {
@@ -72,6 +73,7 @@ internal class LiveRoomStateHolder(
             mutable.update { it.copy(content = it.content.copy(qualities = qualities)) }
 
             val url = urlRequest.await()
+            if (url != null) lastVideoStreamUrl = url
             mutable.update { it.copy(playback = it.playback.copy(url = url,
                 error = if (url == null) "直播流拿不到，可能未开播或接口变动" else it.playback.error)) }
         }
@@ -141,17 +143,26 @@ internal class LiveRoomStateHolder(
 
     fun reload(quality: Int) {
         if (closed) return
+        transportJob?.cancel()
         mutable.update { it.copy(playback = it.playback.copy(error = null)) }
-        ownScope.launch {
+        transportJob = ownScope.launch {
+            val roomId = mutable.value.content.roomId
             val prevUrl = mutable.value.playback.url
             val audioOnly = mutable.value.playback.audioOnly
-            val url = read { access.livePlayUrl(mutable.value.content.roomId, quality, audioOnly) }
+            val (url, fallbackActive) = if (audioOnly) {
+                resolveAudioOnlyStream(roomId, quality, prevUrl)
+            } else {
+                read { access.livePlayUrl(roomId, quality, audioOnly = false) } to false
+            }
             if (url == null) {
                 mutable.update { it.copy(playback = it.playback.copy(error = "直播重载失败，请稍后再试")) }
                 return@launch
             }
+            if (audioOnly) playback.setVideoEnabled(false) else lastVideoStreamUrl = url
             if (url != prevUrl) lastStartedByHolderUrl = url
-            mutable.update { it.copy(playback = it.playback.copy(quality = quality, url = url)) }
+            mutable.update {
+                it.copy(playback = it.playback.copy(quality = quality, url = url, audioOnlyFallbackActive = fallbackActive))
+            }
             startPlayback(url)
             mutable.update { it.copy(messages = emptyList(), danmakuConnected = false,
                 playback = it.playback.copy(playing = true, reloadTick = it.playback.reloadTick + 1)) }
@@ -160,7 +171,7 @@ internal class LiveRoomStateHolder(
 
     fun toggleAudioOnly(enabled: Boolean) {
         if (closed) return
-        audioOnlyJob?.cancel()
+        transportJob?.cancel()
         val roomId = mutable.value.content.roomId
         if (roomId <= 0) {
             playback.setVideoEnabled(!enabled)
@@ -169,38 +180,38 @@ internal class LiveRoomStateHolder(
         }
         if (enabled) {
             mutable.update { it.copy(playback = it.playback.copy(audioOnly = true, audioOnlyFallbackActive = false, error = null)) }
-            audioOnlyJob = ownScope.launch { enableAudioOnly(roomId) }
+            transportJob = ownScope.launch { enableAudioOnly(roomId) }
         } else {
-            playback.setVideoEnabled(true)
-            mutable.update { it.copy(playback = it.playback.copy(audioOnly = false, audioOnlyFallbackActive = false, error = null)) }
-            audioOnlyJob = ownScope.launch { disableAudioOnly(roomId) }
+            transportJob = ownScope.launch { disableAudioOnly(roomId) }
         }
+    }
+
+    private suspend fun resolveAudioOnlyStream(
+        roomId: Long,
+        quality: Int,
+        prevUrl: String?,
+    ): Pair<String?, Boolean> {
+        val audioUrl = read { access.livePlayUrl(roomId, quality, audioOnly = true) }?.takeIf { it.isNotBlank() }
+        val videoBaseline = lastVideoStreamUrl ?: prevUrl
+        if (audioUrl != null && audioUrl != videoBaseline) return audioUrl to false
+        val fallbackQn = resolveLiveFallbackQuality(mutable.value.content.qualities)
+        val fallbackUrl = if (fallbackQn != null && fallbackQn != quality) {
+            read { access.livePlayUrl(roomId, fallbackQn, audioOnly = false) }?.takeIf { it.isNotBlank() }
+        } else null
+        return (fallbackUrl ?: audioUrl) to true
     }
 
     private suspend fun enableAudioOnly(roomId: Long) {
         val currentQuality = mutable.value.playback.quality
         val prevUrl = mutable.value.playback.url
-        val audioUrl = read { access.livePlayUrl(roomId, currentQuality, audioOnly = true) }?.takeIf { it.isNotBlank() }
+        val (nextUrl, fallbackActive) = resolveAudioOnlyStream(roomId, currentQuality, prevUrl)
         if (!mutable.value.playback.audioOnly) return
-        if (audioUrl != null && audioUrl != prevUrl) {
-            playback.setVideoEnabled(false)
-            lastStartedByHolderUrl = audioUrl
-            mutable.update { it.copy(playback = it.playback.copy(url = audioUrl, audioOnlyFallbackActive = false, error = null)) }
-            startPlayback(audioUrl)
-            return
-        }
-        val fallbackQn = resolveLiveFallbackQuality(mutable.value.content.qualities)
-        val fallbackUrl = if (fallbackQn != null && fallbackQn != currentQuality) {
-            read { access.livePlayUrl(roomId, fallbackQn, audioOnly = false) }?.takeIf { it.isNotBlank() }
-        } else null
-        if (!mutable.value.playback.audioOnly) return
-        val nextUrl = fallbackUrl ?: audioUrl
         playback.setVideoEnabled(false)
         mutable.update {
             it.copy(
                 playback = it.playback.copy(
                     url = nextUrl ?: it.playback.url,
-                    audioOnlyFallbackActive = true,
+                    audioOnlyFallbackActive = fallbackActive,
                     error = if (nextUrl == null && prevUrl == null) "直播仅播声音切换失败，请稍后再试" else null,
                 ),
             )
@@ -214,13 +225,26 @@ internal class LiveRoomStateHolder(
     private suspend fun disableAudioOnly(roomId: Long) {
         val currentQuality = mutable.value.playback.quality
         val prevUrl = mutable.value.playback.url
+        val wasFallback = mutable.value.playback.audioOnlyFallbackActive
         val restoredUrl = read { access.livePlayUrl(roomId, currentQuality, audioOnly = false) }?.takeIf { it.isNotBlank() }
-        if (mutable.value.playback.audioOnly) return
-        if (restoredUrl != null) {
-            if (restoredUrl != prevUrl) lastStartedByHolderUrl = restoredUrl
-            mutable.update { it.copy(playback = it.playback.copy(url = restoredUrl, audioOnlyFallbackActive = false, error = null)) }
-            if (restoredUrl != prevUrl) startPlayback(restoredUrl)
+        if (restoredUrl == null) {
+            if (!wasFallback) {
+                mutable.update { it.copy(playback = it.playback.copy(error = "恢复视频流失败，请稍后再试")) }
+            } else {
+                playback.setVideoEnabled(true)
+                mutable.update {
+                    it.copy(playback = it.playback.copy(audioOnly = false, audioOnlyFallbackActive = false, error = "恢复原画质失败，已保持当前画面"))
+                }
+            }
+            return
         }
+        lastVideoStreamUrl = restoredUrl
+        playback.setVideoEnabled(true)
+        if (restoredUrl != prevUrl) lastStartedByHolderUrl = restoredUrl
+        mutable.update {
+            it.copy(playback = it.playback.copy(url = restoredUrl, audioOnly = false, audioOnlyFallbackActive = false, error = null))
+        }
+        if (restoredUrl != prevUrl) startPlayback(restoredUrl)
     }
 
     fun appendLocal(text: String) {

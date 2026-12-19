@@ -8,6 +8,8 @@ import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,6 +25,8 @@ fun BindPlayerLifecycle(
 ) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val activity = (lifecycleOwner as? Activity) ?: (LocalContext.current as? Activity)
+    val latestAudioOnly by rememberUpdatedState(audioOnly)
+    val latestSetVideoEnabled by rememberUpdatedState(setVideoEnabled)
     DisposableEffect(playback) {
         val pauseHook: (Boolean) -> Unit = { allowResume ->
             val tick = playback.refresh()
@@ -38,9 +42,15 @@ fun BindPlayerLifecycle(
             page.setPendingResume(null)
         }
     }
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, playback) {
         val observer = createPlayerLifecycleObserver(
-            playback, page, activity, backgroundPlay, continueAfterVideoExit, audioOnly, setVideoEnabled,
+            playback,
+            page,
+            activity,
+            backgroundPlay,
+            continueAfterVideoExit,
+            { latestAudioOnly() },
+            { latestSetVideoEnabled(it) },
         )
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
