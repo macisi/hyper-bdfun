@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.core.model.video.Quality
+import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.core.model.video.SubtitleCue
 import com.aritxonly.bdfun.core.model.video.SubtitleTrack
 import com.aritxonly.bdfun.core.model.video.VideoPage
@@ -146,6 +147,7 @@ data class FullscreenPlaybackState(
     val backgroundPlay get() = options.backgroundPlay
     val seekLook get() = transport.seekLook
     val scrubbing get() = transport.scrubbing
+    val sponsorSegments get() = transport.sponsorSegments
 }
 
 data class FullscreenChapterProgress(
@@ -161,6 +163,7 @@ data class FullscreenTransport(
     val speed: Float,
     val seekLook: Float = 0f,
     val scrubbing: Boolean = false,
+    val sponsorSegments: List<SponsorSegment> = emptyList(),
 )
 
 data class FullscreenPlaybackOptions(

@@ -1,5 +1,7 @@
 package com.aritxonly.bdfun.di
 
+import com.aritxonly.bdfun.playback.publishFeedLiveUsers
+import com.aritxonly.bdfun.playback.publishLiveFollowers
 import com.aritxonly.bdfun.navigateToVideoByBvid
 import android.content.Context
 import com.aritxonly.bdfun.feature.feed.application.FeedStateHolder
@@ -106,10 +108,13 @@ internal class AppContainer(
         (identity.mid?.takeIf { it > 0 }?.toString().orEmpty()) to identity.revision
     }
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
+    val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
     val backgroundPlayback by lazy {
         com.aritxonly.bdfun.ui.BackgroundPlaybackStateHolder(playbackSession, presentationScope,
             com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository),
-            com.aritxonly.bdfun.playback.backgroundPlaybackPorts { settings })
+            com.aritxonly.bdfun.playback.backgroundPlaybackPorts { settings },
+            { detail, cid -> liveUpdateNotifier?.onEpisodeMetadata(detail, cid) },
+            { enabled -> liveUpdateNotifier?.onAudioOnlyChanged(enabled) })
     }
     val discDependencies by lazy {
         com.aritxonly.bdfun.ui.DiscDependencies(backgroundPlayback, com.aritxonly.bdfun.ui.DiscDiagnostics(
@@ -168,7 +173,8 @@ internal class AppContainer(
     val homeFeedState: HomeFeedState get() = homeSlot.get().view
     // 首页「直播」「番剧」两段：与推荐页同一套壳，状态在各自 feature 下，接口走 infra 仓储。
     val livePageState by lazy {
-        com.aritxonly.bdfun.presentation.live.LivePageStateHolder(com.aritxonly.bdfun.infra.bili.BiliLiveDiscoverRepository(api))
+        com.aritxonly.bdfun.presentation.live.LivePageStateHolder(
+            com.aritxonly.bdfun.infra.bili.BiliLiveDiscoverRepository(api), liveUpdateNotifier::publishLiveFollowers)
     }
     val bangumiPageState by lazy {
         com.aritxonly.bdfun.presentation.pgc.BangumiPageStateHolder(com.aritxonly.bdfun.infra.bili.BiliPgcDiscoverRepository(api))
@@ -213,12 +219,8 @@ internal class AppContainer(
         BiliFeedPageRepository({ type, offset, mid -> api.dynamicPage(type, offset, mid) }, api::dynamicPortal, api::dynamicUpList, api::likeFeed, api::reportDynamic)
     }
     private val dynamicFeedSlots by lazy {
-        DynamicFeedSlots(
-            dynamicRepository,
-            { sessionController.identity },
-            { sessionController.identity.mid != null },
-            presentationScope,
-        )
+        DynamicFeedSlots(dynamicRepository, { sessionController.identity }, { sessionController.identity.mid != null },
+            presentationScope, liveUpdateNotifier::publishFeedLiveUsers)
     }
     /** 动态页每个 Tab 独立列表状态；UP/直播 portal 只在「全部」加载后共享。 */
     fun dynamicFeedStateFor(type: String): FeedState = dynamicFeedSlots.stateFor(type)
@@ -337,14 +339,10 @@ internal class AppContainer(
             settings.repository.appearance, settings.repository.general, settings.repository.playback,
             settings.state.map { Unit }, scope, step,
         )
-    val videoStateFactory by lazy {
-        com.aritxonly.bdfun.feature.video.application.VideoStateFactory(
-            videoEntryRepository, videoRepository, videoPlaybackRepository, videoMetadataRepository,
-            videoActionsRepository, playbackTrackingRepository, playbackTrackingRepository)
-    }
-    val danmakuSegmentFeed by lazy {
-        com.aritxonly.bdfun.core.application.DanmakuSegmentFeed { cid, index -> api.danmakuSegment(cid, index) }
-    }
+    val videoStateFactory by lazy { com.aritxonly.bdfun.feature.video.application.VideoStateFactory(
+        videoEntryRepository, videoRepository, videoPlaybackRepository, videoMetadataRepository,
+        videoActionsRepository, playbackTrackingRepository, playbackTrackingRepository) }
+    val danmakuSegmentFeed by lazy { com.aritxonly.bdfun.core.application.DanmakuSegmentFeed { cid, index -> api.danmakuSegment(cid, index) } }
     val videoPageDependencies by lazy {
         com.aritxonly.bdfun.ui.VideoPageDependencies(videoStateFactory,
             com.aritxonly.bdfun.ui.PortraitDependencies(portraitPreloader), playbackProgress,
@@ -370,6 +368,7 @@ internal class AppContainer(
         if (api.isLoggedIn) presentationScope.launch { sessionController.refresh() }
         com.aritxonly.bdfun.core.application.observeRecommendationPlayback(
             recommendationOptimizer, playbackSession, presentationScope, android.os.SystemClock::elapsedRealtime)
+        liveUpdateNotifier?.let { n -> presentationScope.launch { playbackSession.state.collect(n::onPlaybackSessionChanged) } }
         presentationScope.launch {
             var previousIdentity = sessionController.identity
             sessionController.state.collect { state ->
@@ -391,9 +390,6 @@ internal class AppContainer(
             LogCollector.record(tag, message)
             if (tag == "MENU") LogCollector.flushSync()
         } else null
-        context?.applicationContext?.let { app ->
-            if (BuildConfig.DEBUG) FreezeWatchdog.start(app)
-        }
+        context?.applicationContext?.let { app -> if (BuildConfig.DEBUG) FreezeWatchdog.start(app) }
     }
-
 }

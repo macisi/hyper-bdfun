@@ -92,7 +92,8 @@ internal fun BoxScope.PortraitChrome(
         FullscreenSeekBar(playback.positionMs, playback.durationMs, playback.bufferedMs, actions.onSeek,
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(28.dp),
             scrub = scrub,
-            accentColor = appearance.accentColor)
+            accentColor = appearance.accentColor,
+            sponsorSegments = playback.sponsorSegments)
         PortraitToolbar(playback.danmakuEnabled, actions, panel, appearance)
     }
 }
@@ -139,21 +140,27 @@ internal fun PortraitRail(
 ) {
     val mode = LocalPortraitMode.current
     val accent = appearance.accentColor
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
+    val haptics = androidx.compose.runtime.remember(context, hapticsEnabled, view) {
+        VideoActionHaptics(context, hapticsEnabled, view)
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        RailAction(info.likeCount, actions?.onLike ?: {}) {
+        RailAction(info.likeCount, { haptics.like(); actions?.onLike?.invoke() }) {
             ResourceGlyph(appearance.icons.likeFilled,
                 if (info.liked) accent else Color.White, size = 30.dp)
         }
-        RailAction(info.replyCount, { if (actions != null) mode?.detailTab = 1 }) {
+        RailAction(info.replyCount, { haptics.tap(); if (actions != null) mode?.detailTab = 1 }) {
             AppGlyph(filledReplyIcon(), Color.White, size = 30.dp, contentDescription = "评论")
         }
-        RailAction(info.coins, coin) {
+        RailAction(info.coins, { haptics.coin(); coin() }) {
             ResourceGlyph(teakIcons.drawables.CoinsFilled, if (info.coined) accent else Color.White, size = 30.dp)
         }
-        RailAction(info.favoriteCount, { panel(FullscreenPanel.Favorite); actions?.onRequestFavorites?.invoke() }) {
+        RailAction(info.favoriteCount, { haptics.favorite(); panel(FullscreenPanel.Favorite); actions?.onRequestFavorites?.invoke() }) {
             ResourceGlyph(teakIcons.drawables.StarFilled, if (info.favorited) accent else Color.White, size = 30.dp)
         }
-        RailAction(info.shareCount, actions?.onShare ?: {}) { ResourceGlyph(appearance.icons.share, Color.White, size = 30.dp) }
+        RailAction(info.shareCount, { haptics.tap(); actions?.onShare?.invoke() }) { ResourceGlyph(appearance.icons.share, Color.White, size = 30.dp) }
     }
 }
 

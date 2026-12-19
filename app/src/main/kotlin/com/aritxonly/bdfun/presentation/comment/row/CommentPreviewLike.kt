@@ -35,7 +35,7 @@ internal fun CommentPreviewLike(liked: Boolean, likeCount: Int, onLike: () -> Un
                 indication = null,
             ) {
                 press.click()
-                haptics.tap()
+                haptics.like()
                 onLike()
             },
     ) {

@@ -166,6 +166,7 @@ private fun BoxScope.InlineChromeTransport(state: InlineChromeState, actions: In
             externalLook = state.seekLook,
             scrub = actions.scrub,
             accentColor = appearance.accentColor,
+            sponsorSegments = state.sponsorSegments,
         )
         Spacer(Modifier.width(9.dp))
         Text(

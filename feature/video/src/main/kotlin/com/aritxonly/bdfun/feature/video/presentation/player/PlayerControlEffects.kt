@@ -68,6 +68,7 @@ fun BindPlayerControlVisibility(
     }
 
     LaunchedEffect(fsAudioOnly) {
+        page.audioOnly = fsAudioOnly
         if (fsAudioOnly) {
             controlsVisible = true
             page.controlsVisible = true
@@ -76,6 +77,9 @@ fun BindPlayerControlVisibility(
         }
         // 听视频：真正关掉视频轨，只保留音频解码，不是拿一张图盖住画面
         playback.setVideoEnabled(!fsAudioOnly)
+    }
+    DisposableEffect(page) {
+        onDispose { page.audioOnly = false }
     }
 
     BindPlayerControlsAutoHide(ui, page)

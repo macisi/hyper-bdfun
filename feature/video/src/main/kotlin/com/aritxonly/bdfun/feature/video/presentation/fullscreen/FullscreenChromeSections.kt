@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,6 +169,12 @@ private fun FullscreenHeaderPortrait(
 @Composable
 internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: FullscreenActions, onPanelChanged: (FullscreenPanel) -> Unit, appearance: FullscreenAppearance) {
     val tapFeedback = com.aritxonly.teakui.theme.rememberTeakTapFeedback()
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
+    val haptics = remember(context, hapticsEnabled, view) {
+        VideoActionHaptics(context, hapticsEnabled, view)
+    }
     // 「全屏显示互动按钮」只管点赞 / 评论 / 收藏 / 分享这四个互动项。
     // 「更多」是听视频、稍后再看、小窗、投屏的唯一入口，跟着一起被关掉会把这些功能一起锁死（issue #154）。
     if (appearance.showActions) {
@@ -182,7 +190,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             yOffset = (-7).dp,
             xOffset = (-7).dp,
             countYOffset = 8.dp,
-            onClick = actions.onLike,
+            onClick = { haptics.like(); actions.onLike() },
         )
         Spacer(Modifier.width(16.dp))
         BadgeStatAction(
@@ -191,7 +199,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             count = info.replyCount,
             xOffset = (-4).dp,
             countYOffset = 8.dp,
-            onClick = actions.onComment,
+            onClick = { haptics.tap(); actions.onComment() },
         )
         Spacer(Modifier.width(16.dp))
         BadgeStatAction(
@@ -202,6 +210,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             xOffset = 0.dp,
             countYOffset = 8.dp,
             onClick = {
+                haptics.favorite()
                 onPanelChanged(FullscreenPanel.Favorite)
                 actions.onRequestFavorites()
             },
@@ -213,7 +222,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             count = info.shareCount,
             countYOffset = 8.dp,
             xOffset = 1.dp,
-            onClick = actions.onShare,
+            onClick = { haptics.tap(); actions.onShare() },
         )
         Spacer(Modifier.width(16.dp))
     }
@@ -282,6 +291,12 @@ fun UpFollowChip(
 ) {
     val colors = MiuixTheme.colorScheme
     val tapFeedback = com.aritxonly.teakui.theme.rememberTeakTapFeedback()
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
+    val haptics = remember(context, hapticsEnabled, view) {
+        VideoActionHaptics(context, hapticsEnabled, view)
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -323,6 +338,7 @@ internal fun BoxScope.FullscreenTimeline(
     chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
     onOpenChapters: () -> Unit = {},
     accentColor: Color = Color(0xFFFB7299),
+    sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
 ) {
     val edge = if (portrait) 14.dp else 42.dp
     // 进度：时长在上，进度条紧贴在下；竖屏全屏时底部控件整体抬高，进度条再留一点空隙。
@@ -367,6 +383,7 @@ internal fun BoxScope.FullscreenTimeline(
             scrub = scrub,
             chapters = chapters,
             accentColor = accentColor,
+            sponsorSegments = sponsorSegments,
         )
     }
 

@@ -27,7 +27,12 @@ internal fun ActionStat(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
 ) {
-    val tapFeedback = com.aritxonly.teakui.theme.rememberTeakTapFeedback()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
+    val actionHaptics = remember(context, view, hapticsEnabled) {
+        VideoActionHaptics(context, hapticsEnabled, view)
+    }
     val colors = MiuixTheme.colorScheme
     val state = remember { VideoActionPressStateHolder() }
     VideoActionPressDecay(state, kind)
@@ -41,8 +46,17 @@ internal fun ActionStat(
         label = "action-tint",
     )
     VideoActionLongPress(state, onLongPress)
+    val fireClick = {
+        when (kind) {
+            ActionKind.ThumbUp -> actionHaptics.like()
+            ActionKind.Coin -> actionHaptics.coin()
+            ActionKind.Star -> actionHaptics.favorite()
+            ActionKind.ThumbDown, ActionKind.Share -> actionHaptics.tap()
+        }
+        onClick()
+    }
     VideoActionVisual(
-        modifier, label, value, icon, { tapFeedback(); onClick() }, onLongPress != null, state, animatedTint, activity,
+        modifier, label, value, icon, fireClick, onLongPress != null, state, animatedTint, activity,
         iconSize = if (kind == ActionKind.Share) 28.dp else 27.dp,
     )
 }

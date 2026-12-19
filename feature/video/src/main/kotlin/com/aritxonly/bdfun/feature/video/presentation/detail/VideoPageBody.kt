@@ -38,12 +38,12 @@ fun VideoPageBody(
             Modifier.fillMaxSize()
         }
         Box(modifier = contentLayer) {
-            if (layout.overlayAlpha > 0f) {
+            if (layout.overlayAlpha > 0f && !layout.freeform.isFreeformCanvas) {
                 if (layout.splitPanes) VideoCommentTopFade(layout)
                 VideoPageTopFade(layout, playerBottomPx)
             }
             var current by ui.comments
-            val c = if (layout.pictureInPicture) null else current
+            val c = if (layout.pictureInPicture || layout.freeform.isFreeformCanvas) null else current
             if (c != null) {
                 Box(modifier = Modifier.fillMaxSize().background(LocalTeakContentColors.current.background)) {
                     comments(c) { current = null }

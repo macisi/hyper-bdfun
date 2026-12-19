@@ -18,6 +18,7 @@ data class VideoPlayerContent(
 data class VideoPlayerFlags(
     val fullscreen: Boolean, val immersiveStatusBar: Boolean, val pictureInPicture: Boolean,
     val autoFullscreen: Boolean = false, val autoExitFullscreen: Boolean = false,
+    val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
 )
 data class VideoPlayerAssembly(val media: VideoMediaInput, val presentation: VideoPlayerPresentation)
 
@@ -35,6 +36,7 @@ fun assembleVideoPlayer(content: VideoPlayerContent, flags: VideoPlayerFlags): V
         resumePositionMs = content.selection.resumePositionMs, immersiveStatusBar = flags.immersiveStatusBar,
         pictureInPicture = flags.pictureInPicture,
         autoFullscreen = flags.autoFullscreen, autoExitFullscreen = flags.autoExitFullscreen,
+        freeform = flags.freeform,
     ))
 }
 

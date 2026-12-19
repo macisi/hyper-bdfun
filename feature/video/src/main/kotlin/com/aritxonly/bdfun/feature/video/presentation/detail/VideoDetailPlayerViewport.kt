@@ -33,14 +33,15 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerViewport(
 ) {
     val fullscreen by pageUi.fullscreen
     val pictureInPicture = presentation.pictureInPicture
-    val splitPanes = presentation.paneLayout.isSplit && !fullscreen && !pictureInPicture
+    val freeformCanvas = presentation.freeform.isFreeformCanvas
+    val splitPanes = presentation.paneLayout.isSplit && !fullscreen && !pictureInPicture && !freeformCanvas
     val playerBlockHeight = inlineLayout.playerBlockHeight
     val playerDensity = LocalDensity.current
     androidx.compose.runtime.SideEffect {
         publishBottom(with(playerDensity) { playerBlockHeight.toPx() })
     }
     val sheetHeight = LocalPortraitSheetHeight.current
-    val animateVerticalFullscreen = portraitVideo && !pictureInPicture && sheetHeight <= 0f &&
+    val animateVerticalFullscreen = portraitVideo && !pictureInPicture && !freeformCanvas && sheetHeight <= 0f &&
         !presentation.paneLayout.isSplit
     // 始终走同一个布局节点：branch 切换时 content()（含 AndroidView/VideoPlayer）不能被拆掉重挂，
     // 否则竖屏视频加载中比值就绪、或打开竖屏抽屉等恰逢条件变化时会整体重建播放器并闪一下黑屏。
@@ -75,15 +76,16 @@ private fun androidx.compose.foundation.layout.BoxScope.videoDetailViewportModif
     fullscreen: Boolean, splitPanes: Boolean,
 ): Modifier {
     val pictureInPicture = presentation.pictureInPicture
+    val freeformCanvas = presentation.freeform.isFreeformCanvas
     val paneLayout = presentation.paneLayout
     val expandedTopInset = inlineLayout.expandedTopInset
     val playerBlockHeight = inlineLayout.playerBlockHeight
     val playerTopInset = viewport.playerTopInset
     val sheet = LocalPortraitSheetHeight.current
-    return if (fullscreen && sheet > 0f && !pictureInPicture) {
+    return if (fullscreen && sheet > 0f && !pictureInPicture && !freeformCanvas) {
         Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(1f - sheet).background(Color.Black)
             .padding(top = presentation.statusBarTop * (sheet / .61f).coerceAtMost(1f)).clipToBounds()
-    } else if (fullscreen || pictureInPicture) {
+    } else if (fullscreen || pictureInPicture || freeformCanvas) {
         Modifier.fillMaxSize()
     } else if (splitPanes) {
         Modifier.align(Alignment.TopStart)

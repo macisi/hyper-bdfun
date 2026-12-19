@@ -21,15 +21,16 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailContentPager(
     val fullscreen by pageUi.fullscreen
     val metaReady by pageUi.metaReady
     val pictureInPicture = presentation.pictureInPicture
+    val freeformCanvas = presentation.freeform.isFreeformCanvas
     val paneLayout = presentation.paneLayout
-    val splitPanes = paneLayout.isSplit && !fullscreen && !pictureInPicture
+    val splitPanes = paneLayout.isSplit && !fullscreen && !pictureInPicture && !freeformCanvas
     val statusBarTop = presentation.statusBarTop
     val playerBlockHeight = inlineLayout.playerBlockHeight
     val tailSlots = slots.tail
     val collapseConnection = inlineLayout.collapseConnection
     val maxSheetHeight = tailSlots.sheetHeight()
     VideoDetailPager(
-        VideoDetailPaneState(fullscreen, pictureInPicture, splitPanes, paneLayout, playerBlockHeight, statusBarTop),
+        VideoDetailPaneState(fullscreen, pictureInPicture, splitPanes, paneLayout, playerBlockHeight, statusBarTop, freeformCanvas),
         pager, collapseConnection,
         metadata = { VideoScreenMetadata(content, pageUi, description, actions.metadata, slots) },
         tail = {

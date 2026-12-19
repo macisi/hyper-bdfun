@@ -16,6 +16,7 @@ data class VideoPlayerPresentation(
     val resumePositionMs: Long, val immersiveStatusBar: Boolean, val pictureInPicture: Boolean,
     val autoFullscreen: Boolean = false, val autoExitFullscreen: Boolean = false,
     val related: List<VideoItem> = emptyList(),
+    val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
 )
 class VideoTransportActions(
     val onPlayStateChanged: (Boolean) -> Unit, val onPageSelected: (VideoPage) -> Unit,

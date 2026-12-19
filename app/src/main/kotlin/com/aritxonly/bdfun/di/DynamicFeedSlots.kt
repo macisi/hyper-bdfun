@@ -21,6 +21,7 @@ internal class DynamicFeedSlots(
     private val identity: () -> SessionIdentity,
     private val canLoadPortal: () -> Boolean,
     private val scope: CoroutineScope,
+    private val onLiveUsersUpdated: (List<com.aritxonly.bdfun.core.model.feed.FeedLiveUser>) -> Unit = {},
 ) {
     private data class Slot(val job: Job, val controller: FeedStateHolder, val view: FeedState)
 
@@ -44,7 +45,13 @@ internal class DynamicFeedSlots(
         val slot = SessionResourceSlot(identity, {
             val job = SupervisorJob(scope.coroutineContext[Job])
             val child = CoroutineScope(scope.coroutineContext + job)
-            val controller = FeedStateHolder(repository, key, loadPortal = key == "all", portalOwner = portalOwner)
+            val controller = FeedStateHolder(
+                repository,
+                key,
+                loadPortal = key == "all",
+                portalOwner = portalOwner,
+                onLiveUsersUpdated = if (key == "all") onLiveUsersUpdated else { _ -> },
+            )
             Slot(job, controller, FeedState(controller, child, portalOwner?.state))
         }, { it.view.close(); it.job.cancel() })
         slots[key] = slot

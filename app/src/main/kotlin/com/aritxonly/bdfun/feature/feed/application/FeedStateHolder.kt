@@ -33,6 +33,7 @@ internal class FeedStateHolder(
     /** 只有「全部」分类拉 UP/直播 portal；其它分类共享同一份，避免切 Tab 重复请求。 */
     private val loadPortal: Boolean = true,
     private val portalOwner: FeedStateHolder? = null,
+    private val onLiveUsersUpdated: (List<FeedLiveUser>) -> Unit = {},
 ) {
     private val mutable = MutableStateFlow(
         FeedUiState(feed = FeedListUiState(type = initialType.takeIf { it in dynamicFeedTypes } ?: "all")),
@@ -285,8 +286,10 @@ internal class FeedStateHolder(
             authors = portal.upList.items.distinctBy { it.mid }.map { if (it.mid in seen) it.copy(hasUpdate = false) else it }
             authorsOffset = portal.upList.offset
             authorsHasMore = portal.upList.hasMore && authorsOffset.isNotBlank()
-            liveUsers = portal.liveUsers.distinctBy { it.roomId }
+            val updatedLiveUsers = portal.liveUsers.distinctBy { it.roomId }
+            liveUsers = updatedLiveUsers
             liveCount = portal.liveCount
+            onLiveUsersUpdated(updatedLiveUsers)
             portalLoaded = true
         } catch (cancel: CancellationException) {
             throw cancel

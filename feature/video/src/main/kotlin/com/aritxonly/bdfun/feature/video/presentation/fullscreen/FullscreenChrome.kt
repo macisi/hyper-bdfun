@@ -86,7 +86,8 @@ fun FullscreenPlayerChrome(
             FullscreenAuthor(info, actions, appearance, slots, portrait)
             FullscreenTimeline(playback, actions, scrub, portrait, info.chapters,
                 onOpenChapters = { onPanelChanged(FullscreenPanel.Chapters) },
-                accentColor = appearance.accentColor)
+                accentColor = appearance.accentColor,
+                sponsorSegments = playback.sponsorSegments)
             FullscreenBottomControls(info, playback, actions, onPanelChanged, appearance, portrait)
         }
 

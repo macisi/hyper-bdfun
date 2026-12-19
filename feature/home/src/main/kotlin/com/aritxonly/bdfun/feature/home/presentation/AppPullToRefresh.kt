@@ -1,14 +1,39 @@
 package com.aritxonly.bdfun.feature.home.presentation
 
+import android.os.VibrationEffect
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticPrimitive
+import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperPrimitiveStep
+import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.chrome.TeakLoadingLabelStyle
+import com.aritxonly.teakui.theme.LocalHapticsEnabled
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.RefreshState
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val AppRefreshTexts = listOf("下拉刷新", "松手刷新", "正在刷新...", "刷新成功")
+
+private object NoOpHapticFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
 
 @Composable
 fun AppPullToRefresh(
@@ -18,14 +43,53 @@ fun AppPullToRefresh(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable () -> Unit,
 ) {
-    PullToRefresh(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier,
-        contentPadding = contentPadding,
-        color = MiuixTheme.colorScheme.onBackgroundVariant,
-        refreshTexts = AppRefreshTexts,
-        refreshTextStyle = TeakLoadingLabelStyle,
-        content = content,
-    )
+    val pullState = rememberPullToRefreshState()
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled by rememberUpdatedState(LocalHapticsEnabled.current)
+    val outerHapticFeedback = LocalHapticFeedback.current
+    LaunchedEffect(pullState, context, view) {
+        snapshotFlow { pullState.refreshState }
+            .distinctUntilChanged()
+            .collect { state ->
+                if (state == RefreshState.ThresholdReached && hapticsEnabled) {
+                    val steps = HapticWaveformPolicy.stepsFor(HapticCue.PULL_REFRESH_THRESHOLD).map { step ->
+                        HyperPrimitiveStep(step.primitive.toCompositionId(), step.scale, step.delayMs)
+                    }
+                    val fallback = HapticWaveformPolicy.fallbackOneShotFor(HapticCue.PULL_REFRESH_THRESHOLD)
+                    HyperVibratorEngine.play(
+                        context = context,
+                        steps = steps,
+                        fallbackDurationMs = fallback.durationMs,
+                        fallbackAmplitude = fallback.amplitude,
+                        fallbackView = view,
+                        fallbackConstant = HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE,
+                    )
+                }
+            }
+    }
+    CompositionLocalProvider(LocalHapticFeedback provides NoOpHapticFeedback) {
+        PullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier,
+            pullToRefreshState = pullState,
+            contentPadding = contentPadding,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            refreshTexts = AppRefreshTexts,
+            refreshTextStyle = TeakLoadingLabelStyle,
+        ) {
+            CompositionLocalProvider(LocalHapticFeedback provides outerHapticFeedback) {
+                content()
+            }
+        }
+    }
+}
+
+private fun HapticPrimitive.toCompositionId(): Int = when (this) {
+    HapticPrimitive.TICK -> VibrationEffect.Composition.PRIMITIVE_TICK
+    HapticPrimitive.LOW_TICK -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+    HapticPrimitive.CLICK -> VibrationEffect.Composition.PRIMITIVE_CLICK
+    HapticPrimitive.THUD -> VibrationEffect.Composition.PRIMITIVE_THUD
+    HapticPrimitive.QUICK_RISE -> VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
 }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.ui.FullscreenTransport
 
 import com.aritxonly.bdfun.ui.FullscreenPlaybackOptions
@@ -49,6 +50,7 @@ internal fun PlayerFullscreenOverlay(
     ui: VideoPlayerUiStateHolder,
     fsActions: FullscreenActions,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long, ports: PlayerRenderPorts,
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ) {
     val PlayerUiState = ports.page
     val fullscreen = presentation.fullscreen
@@ -90,7 +92,7 @@ internal fun PlayerFullscreenOverlay(
         }
         FullscreenPlayerChrome(
             info = fullscreenInfo,
-            playback = fullscreenPlaybackProjection(media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story),
+            playback = fullscreenPlaybackProjection(media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story, sponsorSegments),
             actions = fsActions,
             panel = fsPanel,
             onPanelChanged = { fsPanel = it },
@@ -165,6 +167,7 @@ private fun fullscreenPlaybackProjection(
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long,
     settings: PlayerFullscreenVisuals,
     qualityMenu: List<PlaybackQualityOption>, story: Boolean,
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ): FullscreenPlaybackState {
     val info = media.info
     val quality = media.quality
@@ -196,6 +199,7 @@ private fun fullscreenPlaybackProjection(
             speed = speed,
             seekLook = if (controlsVisible) fsSeekLook else 0f,
             scrubbing = controlsVisible && fsScrubbing,
+            sponsorSegments = sponsorSegments,
         ),
         options = FullscreenPlaybackOptions(
             qualities = info?.qualities.orEmpty(),
@@ -274,6 +278,7 @@ internal fun BoxScope.PlayerScrubOverlay(
     positionMs: Long, durationMs: Long, bufferedMs: Long,
     chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter>,
     accentColor: Color,
+    sponsorSegments: List<SponsorSegment> = emptyList(),
 ) {
     val fsScrubbing by ui.fsScrubbing
     val fsBarPreviewMs by ui.fsBarPreviewMs
@@ -312,6 +317,7 @@ internal fun BoxScope.PlayerScrubOverlay(
                 externalLook = fsSeekLook,
                 chapters = chapters,
                 accentColor = accentColor,
+                sponsorSegments = sponsorSegments,
             )
         }
     }

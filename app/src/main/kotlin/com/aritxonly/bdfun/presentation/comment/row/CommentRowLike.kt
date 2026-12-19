@@ -33,7 +33,7 @@ internal fun CommentRowLike(liked: Boolean, like: Int, onLike: () -> Unit) {
                 indication = null,
                 onClick = {
                     press.click()
-                    haptics.tap()
+                    haptics.like()
                     onLike()
                 },
             ),

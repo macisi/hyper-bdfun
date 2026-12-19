@@ -25,6 +25,7 @@ internal class VideoPagePresentationState(
     val danmakuFeed: com.aritxonly.bdfun.core.application.DanmakuSegmentFeed?
         get() = holder.danmakuFeed
     private var snapshot by mutableStateOf(holder.state.value)
+    override var audioOnly by mutableStateOf(false)
     init { scope.launch(start = CoroutineStart.UNDISPATCHED) { holder.state.collect { snapshot = holder.state.value } } }
     private fun update(transform: (com.aritxonly.bdfun.core.application.VideoPageState) -> com.aritxonly.bdfun.core.application.VideoPageState) {
         holder.update(transform)
