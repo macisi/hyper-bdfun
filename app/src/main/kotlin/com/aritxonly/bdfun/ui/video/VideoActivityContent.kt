@@ -2,15 +2,10 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Rect
-import androidx.activity.BackEventCompat
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -30,15 +24,11 @@ import com.aritxonly.bdfun.TeakOneTake
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.appPageBackground
 import com.aritxonly.bdfun.discardTransitionParents
-import com.aritxonly.bdfun.core.domain.isCompactFreeformWindow
-import com.aritxonly.bdfun.core.domain.resolveVideoWindowDisplayMode
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -160,14 +150,10 @@ private fun VideoBrowsingScene(
     BindVideoActivityWindow(immersive, ui, host)
     val contentBackdrop = rememberVideoBrowsingContentBackdrop(settings)
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
-    val detailBackProgress = remember { Animatable(0f) }
-    var detailBackEdgeLeft by remember { mutableStateOf(false) }
-    BindVideoDetailPredictiveBack(
+    val backModifier = rememberVideoDetailBackModifier(
         enabled = !fullscreen && !portrait && !stackVisible && !multiWindowMode,
         videoKey = scene.video.bvid,
         inSessionHistory = session.backStack.size > 1,
-        progress = detailBackProgress,
-        onEdgeChanged = { detailBackEdgeLeft = it },
         onBack = navigation.onBack,
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -186,33 +172,59 @@ private fun VideoBrowsingScene(
                 { stackVisible = true }
             } else null),
         ) {
-            Box(Modifier.fillMaxSize().videoDetailBackGesture(detailBackProgress, detailBackEdgeLeft)) {
-                TeakActivityScaffold(
-                    settings = settings, onBack = navigation.onBack,
-                    options = ActivityPageOptions(backRevealed = false, showBackButton = false,
-                        showTopBar = false, showScrollTop = !hideDetailChrome, customMorphMenuHost = !hideDetailChrome && !pipMode),
-                    disc = ActivityDiscOptions(showBackgroundDisc = false),
-                    slots = ActivityPageSlots(
-                        bottomShade = false,
-                        overlay = { VideoActivityOverlay(layout, ui, pager, scope) },
-                        topOverlay = {
-                            VideoActivityStackOverlay(
-                                visible = stackVisible && canOpenStack, fullscreen = fullscreen,
-                                transitioning = stackTransitioning, largeCards = settings.homeCardStyle == 1,
-                                session = session, navigation = navigation,
-                                onDismiss = { if (!stackTransitioning) stackVisible = false },
-                                onSetTransitioning = { stackTransitioning = it },
-                                onFinishDismiss = { stackVisible = false; stackTransitioning = false },
-                                onStackSelect = onStackSelect,
-                            )
-                        },
-                    ),
-                ) {
-                    VideoActivityBody(isLoggedIn, settings, scene, layout, ui, pager, scope, navigation,
+            VideoBrowsingSceneScaffold(
+                settings, layout, ui, pager, scope, navigation,
+                hideDetailChrome = hideDetailChrome, pipMode = pipMode, backModifier = backModifier,
+                topOverlay = {
+                    VideoActivityStackOverlay(
+                        visible = stackVisible && canOpenStack && !freeform.isFreeformCanvas,
+                        fullscreen = layout.fullscreen, transitioning = stackTransitioning,
+                        largeCards = settings.homeCardStyle == 1, session = session, navigation = navigation,
+                        onDismiss = { if (!stackTransitioning) stackVisible = false },
+                        onSetTransitioning = { stackTransitioning = it },
+                        onFinishDismiss = { stackVisible = false; stackTransitioning = false },
+                        onStackSelect = onStackSelect,
+                    )
+                },
+                body = {
+                    VideoActivityBody(
+                        isLoggedIn, settings, scene, layout, ui, pager, scope, navigation,
                         contentBackdrop = contentBackdrop,
-                        forceAutoPlay = session.current?.forceAutoPlay == true || LocalPortraitMode.current?.directExit != null)
-                }
-            }
+                        forceAutoPlay = session.current?.forceAutoPlay == true || LocalPortraitMode.current?.directExit != null,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun VideoBrowsingSceneScaffold(
+    settings: SettingsBindings,
+    layout: VideoActivityLayout,
+    ui: VideoActivityPageStateHolder,
+    pager: androidx.compose.foundation.pager.PagerState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    navigation: VideoBrowsingPageActions,
+    hideDetailChrome: Boolean,
+    pipMode: Boolean,
+    backModifier: Modifier,
+    topOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+    body: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().then(backModifier)) {
+        TeakActivityScaffold(
+            settings = settings, onBack = navigation.onBack,
+            options = ActivityPageOptions(backRevealed = false, showBackButton = false,
+                showTopBar = false, showScrollTop = !hideDetailChrome, customMorphMenuHost = !hideDetailChrome && !pipMode),
+            disc = ActivityDiscOptions(showBackgroundDisc = false),
+            slots = ActivityPageSlots(
+                bottomShade = false,
+                overlay = { VideoActivityOverlay(layout, ui, pager, scope) },
+                topOverlay = topOverlay,
+            ),
+        ) {
+            body()
         }
     }
 }
@@ -237,69 +249,6 @@ private fun VideoActivityStackOverlay(
             }
         },
     )
-}
-
-@Composable
-private fun rememberFreeformWindowState(
-    multiWindowMode: Boolean,
-    pipMode: Boolean,
-    widthDp: Float,
-    heightDp: Float,
-): HyperFreeformWindowState {
-    var manualFullPageOverride by remember { mutableStateOf(false) }
-    val compactFreeform = isCompactFreeformWindow(multiWindowMode, widthDp, heightDp)
-    LaunchedEffect(compactFreeform) {
-        if (!compactFreeform) manualFullPageOverride = false
-    }
-    val mode = resolveVideoWindowDisplayMode(
-        isInPictureInPictureMode = pipMode,
-        isInMultiWindowMode = multiWindowMode,
-        widthDp = widthDp,
-        heightDp = heightDp,
-        manualFullPageOverride = manualFullPageOverride,
-    )
-    return HyperFreeformWindowState(mode = mode, onRestoreFullPage = { manualFullPageOverride = true })
-}
-
-private fun Modifier.videoDetailBackGesture(progress: Animatable<Float, *>, edgeLeft: Boolean): Modifier =
-    graphicsLayer {
-        val p = progress.value.coerceIn(0f, 1f)
-        if (p > 0f) {
-            val scale = 1f - 0.08f * p
-            scaleX = scale
-            scaleY = scale
-            translationX = (if (edgeLeft) 1f else -1f) * 18.dp.toPx() * p
-            translationY = 12.dp.toPx() * p
-            alpha = 1f - 0.12f * p
-            shape = RoundedCornerShape(28.dp * p)
-            clip = true
-        }
-    }
-
-@Composable
-private fun BindVideoDetailPredictiveBack(
-    enabled: Boolean,
-    videoKey: String,
-    inSessionHistory: Boolean,
-    progress: Animatable<Float, *>,
-    onEdgeChanged: (Boolean) -> Unit,
-    onBack: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(videoKey) { progress.snapTo(0f) }
-    PredictiveBackHandler(enabled = enabled) { events ->
-        try {
-            events.collect { event ->
-                onEdgeChanged(event.swipeEdge == BackEventCompat.EDGE_LEFT)
-                progress.snapTo(event.progress.coerceIn(0f, 1f))
-            }
-            onBack()
-            if (inSessionHistory) progress.snapTo(0f)
-        } catch (cancelled: CancellationException) {
-            scope.launch { progress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            throw cancelled
-        }
-    }
 }
 
 @Composable

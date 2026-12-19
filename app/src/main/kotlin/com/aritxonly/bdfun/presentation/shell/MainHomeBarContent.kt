@@ -30,9 +30,6 @@ internal fun MainHomeBarContent(
     val channelIndex = channels.indexOfFirst { it.ordinal == ui.homeSection }.coerceAtLeast(0)
     val input = shell.searchInput(bottomSearch)
     val session = shell.feeds.session
-    val tabPagerState = shell.navigation.pager
-    val appScope = shell.navigation.scope
-    val searchChrome = shell.chrome.search
     val haptics = rememberTeakHaptics()
     val tabs = if (bottomSearch) null else HomeTopBarTabs(
         options = channelOptions,
@@ -59,45 +56,63 @@ internal fun MainHomeBarContent(
             autoFocus = !input.hadResults,
             focusRequested = if (bottomSearch) shell.bottom.searchFocusRequested else ui.searchFocusRequested,
         ),
-        actions = HomeTopBarActions(
-            onQueryChange = {
-                if (it != input.query && it.isNotEmpty()) haptics.searchInput()
-                input.changeQuery(it)
-            },
-            onSubmitSearch = {
-                val word = input.query.trim()
-                if (word.isNotEmpty()) submitWord(word)
-            },
-            onCancelSearch = { shell.searchInput(bottomSearch).goBack() },
-            onClearQuery = {
-                if (input.query.isNotEmpty()) haptics.searchInput()
-                input.changeQuery("")
-            },
-            onSearch = {
-                if (!ui.showSearch) haptics.searchTap()
-                searchChrome.reset()
-                ui.showSearch = true
-                input.changeQuery("")
-                input.changeSubmitted(null)
-            },
-            onFocusRequestConsumed = {
-                if (bottomSearch) shell.bottom.searchFocusRequested = false else ui.searchFocusRequested = false
-            },
-            onOpenSearchPage = {
-                haptics.searchTap()
-                openSearchEditor(shell, bottomSearch, input, settings.animationsEnabled)
-            },
-            onOpenMessages = { haptics.tap(); navigateToMessages(context) },
-            onOpenProfile = {
-                if (session == null && !(AppGraph.api.isLoggedIn &&
-                    (!AppGraph.session.resolved || AppGraph.session.refreshing))) navigateToLogin(context) else {
-                    ui.dynamicTabRequested = false
-                    ui.animateTab(appScope, tabPagerState, 2)
-                }
-            },
-        ),
+        actions = rememberHomeTopBarActions(context, settings, shell, bottomSearch, input, haptics, submitWord),
         tabs = tabs,
         resultActions = resultActions,
         modifier = Modifier,
+    )
+}
+
+@Composable
+private fun rememberHomeTopBarActions(
+    context: android.content.Context,
+    settings: SettingsBindings,
+    shell: MainShellState,
+    bottomSearch: Boolean,
+    input: MainSearchInput,
+    haptics: com.aritxonly.bdfun.ui.TeakHaptics,
+    submitWord: (String) -> Unit,
+): HomeTopBarActions {
+    val ui = shell.ui
+    val session = shell.feeds.session
+    val tabPagerState = shell.navigation.pager
+    val appScope = shell.navigation.scope
+    val searchChrome = shell.chrome.search
+    return HomeTopBarActions(
+        onQueryChange = {
+            if (it != input.query && it.isNotEmpty()) haptics.searchInput()
+            input.changeQuery(it)
+        },
+        onSubmitSearch = {
+            val word = input.query.trim()
+            if (word.isNotEmpty()) submitWord(word)
+        },
+        onCancelSearch = { shell.searchInput(bottomSearch).goBack() },
+        onClearQuery = {
+            if (input.query.isNotEmpty()) haptics.searchInput()
+            input.changeQuery("")
+        },
+        onSearch = {
+            if (!ui.showSearch) haptics.searchTap()
+            searchChrome.reset()
+            ui.showSearch = true
+            input.changeQuery("")
+            input.changeSubmitted(null)
+        },
+        onFocusRequestConsumed = {
+            if (bottomSearch) shell.bottom.searchFocusRequested = false else ui.searchFocusRequested = false
+        },
+        onOpenSearchPage = {
+            haptics.searchTap()
+            openSearchEditor(shell, bottomSearch, input, settings.animationsEnabled)
+        },
+        onOpenMessages = { haptics.tap(); navigateToMessages(context) },
+        onOpenProfile = {
+            if (session == null && !(AppGraph.api.isLoggedIn &&
+                (!AppGraph.session.resolved || AppGraph.session.refreshing))) navigateToLogin(context) else {
+                ui.dynamicTabRequested = false
+                ui.animateTab(appScope, tabPagerState, 2)
+            }
+        },
     )
 }
