@@ -10,6 +10,7 @@ internal class AndroidLivePlaybackRuntime(private val platform: Media3LivePlayba
     override fun play() = platform.play()
     override fun pause() = platform.pause()
     override fun release() = platform.release()
+    override fun setVideoEnabled(enabled: Boolean) = platform.setVideoEnabled(enabled)
     override fun createView(context: Context): View = platform.createView(context)
     override fun bindView(view: View) = platform.bindView(view)
     override fun releaseView(view: View) = platform.releaseView(view)

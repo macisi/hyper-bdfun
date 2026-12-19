@@ -517,6 +517,27 @@
             "default": false
           },
           {
+            "pref_name": "default_audio_only_mode",
+            "type": "dropdown",
+            "title": "默认仅播声音",
+            "subtitle": "打开视频时自动以仅播声音模式起步以节省流量",
+            "default": 0,
+            "options": [
+              {
+                "title": "关闭",
+                "value": 0
+              },
+              {
+                "title": "仅移动网络自动仅播声音",
+                "value": 1
+              },
+              {
+                "title": "始终默认仅播声音",
+                "value": 2
+              }
+            ]
+          },
+          {
             "pref_name": "bt_latency_enabled",
             "type": "switch",
             "title": "蓝牙耳机延迟补偿",

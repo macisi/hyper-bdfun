@@ -1,10 +1,15 @@
 package com.aritxonly.bdfun
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.core.domain.LivePlayback
+import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.LiveRoomScreen
@@ -33,6 +38,7 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
 @Composable
 internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     val context = LocalContext.current
+    val settings = LocalSettingsBindings.current
     val scope = rememberCoroutineScope()
     val playback = remember { AppGraph.createLivePlayback(context) }
     val connection = remember { AppGraph.liveDanmakuConnection(scope) }
@@ -57,12 +63,19 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     LaunchedEffect(requestedRoomId) { controller.loadRoom() }
     LaunchedEffect(state.content.roomId) { controller.loadEmotes(); controller.loadSuperChats(state.content.roomId) }
     LaunchedEffect(state.content.roomId, state.playback.reloadTick) { controller.receiveDanmaku() }
-    LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlayback) }
+    LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlaybackIfNotPrepared) }
     LiveRoomWindowEffects(activity, state.playback.playing)
+    LiveRoomLifecycleEffects(
+        activity = activity,
+        playback = playback,
+        audioOnlyProvider = { controller.state.value.playback.audioOnly },
+        backgroundPlayProvider = { settings.backgroundPlay },
+    )
     LiveRoomScreen(
         content = LiveRoomContent(controller.displayRoom, state.messages, state.playback.error,
             state.content.qualities, state.playback.quality, state.content.emotes,
-            state.playback.playing, state.playback.danmakuEnabled),
+            state.playback.playing, state.playback.danmakuEnabled,
+            state.playback.audioOnly, state.playback.audioOnlyFallbackActive),
         actions = LiveRoomActions({ text ->
             scope.launch {
                 controller.sendMessage(text)?.let(context::showToast)
@@ -74,9 +87,37 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
         } }, { activity.finish() },
             { qn -> if (qn != controller.state.value.playback.quality) controller.reload(qn) },
             controller::togglePlaying, controller::toggleDanmaku,
-            { toggleLiveFullscreen(activity) }, { controller.reload(controller.state.value.playback.quality) }),
+            { toggleLiveFullscreen(activity) }, { controller.reload(controller.state.value.playback.quality) },
+            controller::toggleAudioOnly),
         player = if (state.playback.url != null) playback else null,
     )
+}
+
+@Composable
+private fun LiveRoomLifecycleEffects(
+    activity: ComponentActivity,
+    playback: LivePlayback,
+    audioOnlyProvider: () -> Boolean,
+    backgroundPlayProvider: () -> Boolean,
+) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, activity, playback) {
+        val observer = LifecycleEventObserver { _, event ->
+            val audioOnly = audioOnlyProvider()
+            val inPip = activity.isInPictureInPictureMode
+            when (event) {
+                Lifecycle.Event.ON_STOP -> if (!activity.isFinishing && (audioOnly || backgroundPlayProvider())) {
+                    playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = true, inPip = inPip))
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = false, inPip = inPip))
+                }
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 }
 
 @Composable

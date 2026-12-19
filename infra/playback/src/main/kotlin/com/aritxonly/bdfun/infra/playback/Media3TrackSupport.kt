@@ -55,8 +55,11 @@ internal fun buildMedia3DataSourceFactory(
 
 internal fun buildMedia3Source(source: PlaybackSource, data: DataSource.Factory): MediaSource {
     source.dash?.let { createDashMediaSource(it, data) }?.let { return it }
-    val video: MediaSource = ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(source.videoUrl))
     val audioUrl = source.audioUrl
+    if (source.audioOnly && !audioUrl.isNullOrBlank() && source.dash == null) {
+        return ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(audioUrl))
+    }
+    val video: MediaSource = ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(source.videoUrl))
     return if (audioUrl.isNullOrBlank()) {
         video
     } else {

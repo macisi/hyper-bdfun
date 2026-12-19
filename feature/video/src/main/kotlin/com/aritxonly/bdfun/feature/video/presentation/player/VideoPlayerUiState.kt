@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 class VideoPlayerUiStateHolder(
     initialSpeed: Float, initialAutoPlayNext: Boolean, initialLoopMode: Int, initialFullscreen: Boolean,
     val halfMoreOpen: MutableState<Boolean>,
+    initialAudioOnly: Boolean = false,
 ) {
     val danmakuHit = PlayerDanmakuHit()
 
@@ -38,7 +39,7 @@ class VideoPlayerUiStateHolder(
     val fsInputOpen = mutableStateOf(false)
     val fsLocked = mutableStateOf(false)
     val fsLockHint = mutableStateOf(false)
-    val fsAudioOnly = mutableStateOf(false)
+    val fsAudioOnly = mutableStateOf(initialAudioOnly)
     val fsAutoPlayNext = mutableStateOf(initialAutoPlayNext)
     val fsLoopMode = mutableIntStateOf(initialLoopMode.coerceIn(0, 2))
     val fsMirror = mutableStateOf(false)

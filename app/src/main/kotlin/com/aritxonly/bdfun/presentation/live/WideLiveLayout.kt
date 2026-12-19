@@ -51,29 +51,10 @@ internal fun LiveRoomRender.WideLiveLayout(
                     .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                     .background(Color.Black),
             ) {
-                if (player != null) {
-                    LivePlayerSurface(player, Modifier.fillMaxSize())
-                } else {
-                    LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
-                }
-                LiveDanmakuOverlay(
-                    messages = messages,
-                    playing = isPlaying,
-                    enabled = danmakuEnabled,
+                LiveVideoStageContent(
                     fullscreen = true,
-                    roomEmotes = roomEmotes,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                LivePlayerChrome(
-                    content = LiveChromeContent(
-                        true, isPlaying, danmakuEnabled,
-                        qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度",
-                        room.title, settingsOpen,
-                    ),
-                    actions = LiveChromeActions(
-                        onTogglePlay, onReload, onToggleDanmaku, onOpenSettings,
-                        onOpenDanmakuSettings, onToggleFullscreen, onBack,
-                    ),
+                    onChromeToggleFullscreen = onToggleFullscreen,
+                    onChromeBack = onBack,
                 )
             }
             Column(

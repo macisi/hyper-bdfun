@@ -30,4 +30,5 @@ class PlayerEntryPorts(
     val engine: PlayerEnginePorts,
     val render: @Composable (VideoPlaybackPlatform, VideoMediaInput, VideoPlayerPresentation, VideoPlayerActions, VideoPlayerUiStateHolder) -> PlayerRenderPorts,
     val queue: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackQueueState>,
+    val initialAudioOnly: () -> Boolean = { false },
 )

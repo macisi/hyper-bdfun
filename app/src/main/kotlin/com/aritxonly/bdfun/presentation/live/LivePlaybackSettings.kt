@@ -40,6 +40,8 @@ internal fun LiveSettingsOverlay(
     landscape: Boolean,
     qualities: List<Pair<Int, String>>,
     currentQuality: Int,
+    audioOnly: Boolean = false,
+    onToggleAudioOnly: (Boolean) -> Unit = {},
     onSelectQuality: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -73,6 +75,8 @@ internal fun LiveSettingsOverlay(
                 LiveSettingsContent(
                     qualities = qualities,
                     currentQuality = currentQuality,
+                    audioOnly = audioOnly,
+                    onToggleAudioOnly = onToggleAudioOnly,
                     onSelectQuality = onSelectQuality,
                     onClose = onDismiss,
                     scrollable = true,
@@ -100,6 +104,8 @@ internal fun LiveSettingsOverlay(
                 LiveSettingsContent(
                     qualities = qualities,
                     currentQuality = currentQuality,
+                    audioOnly = audioOnly,
+                    onToggleAudioOnly = onToggleAudioOnly,
                     onSelectQuality = onSelectQuality,
                     onClose = onDismiss,
                     scrollable = false,
@@ -114,6 +120,8 @@ internal fun LiveSettingsOverlay(
 internal fun LiveSettingsContent(
     qualities: List<Pair<Int, String>>,
     currentQuality: Int,
+    audioOnly: Boolean = false,
+    onToggleAudioOnly: (Boolean) -> Unit = {},
     onSelectQuality: (Int) -> Unit,
     onClose: () -> Unit,
     scrollable: Boolean,
@@ -140,6 +148,8 @@ internal fun LiveSettingsContent(
         }
     }
     Spacer(Modifier.height(16.dp))
+    LiveAudioOnlyRow(audioOnly = audioOnly, onToggle = onToggleAudioOnly)
+    Spacer(Modifier.height(14.dp))
     Text(
         text = "清晰度",
         color = Color.White.copy(alpha = 0.92f),
@@ -147,6 +157,51 @@ internal fun LiveSettingsContent(
         fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
+    LiveQualityList(
+        qualities = qualities,
+        currentQuality = currentQuality,
+        onSelectQuality = onSelectQuality,
+        scrollable = scrollable,
+    )
+}
+
+@Composable
+private fun LiveAudioOnlyRow(audioOnly: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.055f))
+            .clickable(interactionSource = null, indication = null) { onToggle(!audioOnly) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "仅播声音（省流）",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "优先请求纯音频流并关闭画面渲染",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 12.sp,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        DmSwitch(checked = audioOnly)
+    }
+}
+
+@Composable
+private fun LiveQualityList(
+    qualities: List<Pair<Int, String>>,
+    currentQuality: Int,
+    onSelectQuality: (Int) -> Unit,
+    scrollable: Boolean,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -113,6 +113,8 @@ private fun LiveRoomRender.LiveRoomPanels(landscape: Boolean, danmakuFullscreen:
             landscape = landscape,
             qualities = qualities,
             currentQuality = currentQuality,
+            audioOnly = audioOnly,
+            onToggleAudioOnly = onToggleAudioOnly,
             onSelectQuality = { qn ->
                 ui.settingsOpen = false
                 onSelectQuality(qn)

@@ -100,6 +100,7 @@ interface PlaybackSettings {
     var bluetoothLatencyMs: Int
     var decoderMode: Int
     var tunneledPlayback: Boolean
+    var defaultAudioOnlyMode: Int
     var codecPreference: String
     var cdnService: String
 }

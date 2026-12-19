@@ -170,6 +170,7 @@ open class SettingsBindings internal constructor(
     override var adaptiveBuffering: Boolean by projection.property("adaptiveBufferingState", { controller.adaptiveBuffering }, { controller.adaptiveBuffering = it })
     override var decoderMode: Int by projection.property("decoderState", { controller.decoderMode }, { controller.decoderMode = it })
     override var tunneledPlayback: Boolean by projection.property("tunneledPlaybackState", { controller.tunneledPlayback }, { controller.tunneledPlayback = it })
+    override var defaultAudioOnlyMode: Int by projection.property("defaultAudioOnlyModeState", { controller.defaultAudioOnlyMode }, { controller.defaultAudioOnlyMode = it })
     override var codecPreference: String by projection.property("codecPreferenceState", { controller.codecPreference }, { controller.codecPreference = it })
     override var cdnService: String by projection.property("cdnServiceState", { controller.cdnService }, { controller.cdnService = it })
     override val searchHistory: List<String> by projection.readOnly("searchHistory") { controller.searchHistory }

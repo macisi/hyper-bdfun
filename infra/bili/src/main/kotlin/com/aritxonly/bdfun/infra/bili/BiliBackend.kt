@@ -44,7 +44,8 @@ open class BiliBackend(context: Context, debug: Boolean, log: (String, String) -
     suspend fun liveQualities(roomId: Long) = api.liveQualities(roomId)
     suspend fun liveEmoticons(roomId: Long) = api.liveEmoticons(roomId)
     suspend fun liveDanmuInfo(roomId: Long) = api.liveDanmuInfo(roomId)
-    suspend fun livePlayUrl(roomId: Long, qn: Int = 10000) = api.livePlayUrl(roomId, qn)
+    suspend fun livePlayUrl(roomId: Long, qn: Int = 10000, audioOnly: Boolean = false) =
+        api.livePlayUrl(roomId, qn, audioOnly)
     suspend fun sendLiveDanmaku(roomId: Long, text: String) = api.sendLiveDanmaku(roomId, text)
     // 直播页 / 番剧页（PiliPlus 同款接口）
     suspend fun liveHome(page: Int = 1) = api.liveHome(page)
