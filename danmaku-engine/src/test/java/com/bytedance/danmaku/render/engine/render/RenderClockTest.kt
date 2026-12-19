@@ -60,4 +60,22 @@ class RenderClockTest {
         clock.advance(10_008L)
         assertEquals(8L, clock.timeMs)
     }
+
+    @Test
+    fun monotonicNanosecondBaselinesWithDifferentOffsetsAdvanceWithoutFreezing() {
+        val lowClock = RenderClock()
+        lowClock.resumeNs(1_000_000_000L)
+        lowClock.advanceNs(1_008_333_333L)
+        lowClock.advanceNs(1_016_666_666L)
+        assertEquals(16L, lowClock.timeMs)
+        assertEquals(16_666_666L, lowClock.timeNs)
+
+        val highOffsetBase = 5_000_000_000_000L
+        val highClock = RenderClock()
+        highClock.resumeNs(highOffsetBase)
+        highClock.advanceNs(highOffsetBase + 8_333_333L)
+        highClock.advanceNs(highOffsetBase + 16_666_666L)
+        assertEquals(16L, highClock.timeMs)
+        assertEquals(16_666_666L, highClock.timeNs)
+    }
 }

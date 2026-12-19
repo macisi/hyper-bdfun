@@ -43,6 +43,9 @@ class DanmakuRenderView @JvmOverloads constructor(
     /** 已实际绘制的帧数；调试页用它算真实帧率。 */
     val renderedFrameCount: Long get() = rendererView.renderedFrameCount
 
+    internal val isNativeFrameRateHighActive: Boolean
+        get() = rendererView.isNativeFrameRateHighActive
+
     fun releaseRenderer() {
         engine.close()
         removeAllViews()

@@ -48,6 +48,8 @@ class DanmakuView @JvmOverloads constructor(
     private var wakeAtMs = 0L
     private var lastVsyncTimeNs = 0L
     private var viewVoteHighActive = false
+    internal val isNativeFrameRateHighActive: Boolean
+        get() = viewVoteHighActive
     private val wakeFrame = Runnable {
         wakeAtMs = 0L
         enqueueFrame()
@@ -63,6 +65,8 @@ class DanmakuView @JvmOverloads constructor(
             } else {
                 enqueueFrame()
             }
+        } else {
+            syncNativeFrameRateVote(active = false)
         }
     }
 
@@ -127,18 +131,19 @@ class DanmakuView @JvmOverloads constructor(
     private fun canRender() = isAttachedToWindow && isShown && windowVisibility == VISIBLE
 
     private fun enqueueFrame() {
-        if (!canRender() || framePending) return
-        framePending = true
+        if (!canRender()) return
         syncNativeFrameRateVote(active = true)
+        if (framePending) return
+        framePending = true
         Choreographer.getInstance().postFrameCallback(renderFrame)
     }
 
     /**
-     * 仅在开启 120Hz 自适应高刷弹幕（maxFrameRate == 0）且正在渲染时向 LTPO 投 HIGH 票；
-     * 关闭高刷弹幕时投 NO_PREFERENCE，绝不在全屏 24/30fps 视频静止观看时把面板拉回 60Hz。
+     * 仅在活跃播放、开启 120Hz 自适应高刷弹幕（maxFrameRate == 0）且持续调度渲染帧时向 LTPO 投 HIGH 票；
+     * 暂停、空窗休眠等待或关闭高刷弹幕时撤回为 NO_PREFERENCE，绝不在全屏 24/30fps 视频静止观看时把面板拉回 60Hz。
      */
     private fun syncNativeFrameRateVote(active: Boolean) {
-        val wantHigh = active && cadence.maxFrameRate <= 0 && canRender()
+        val wantHigh = active && controller.isPlaying && cadence.maxFrameRate <= 0 && canRender()
         if (wantHigh == viewVoteHighActive) return
         viewVoteHighActive = wantHigh
         if (Build.VERSION.SDK_INT >= 35) {
@@ -181,10 +186,13 @@ class DanmakuView @JvmOverloads constructor(
 
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
-        val frameTimeNs = lastVsyncTimeNs.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
+        val frameTimeNs = lastVsyncTimeNs.takeIf { it > 0L } ?: System.nanoTime()
         lastVsyncTimeNs = 0L
         controller.draw(this, canvas, frameTimeNs)
         renderedFrameCount++
+        if (!framePending) {
+            syncNativeFrameRateVote(active = false)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")

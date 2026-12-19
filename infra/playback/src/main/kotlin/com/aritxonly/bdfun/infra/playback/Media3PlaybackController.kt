@@ -77,11 +77,13 @@ class Media3PlaybackController(
     private var pendingDashQuality: Int? = null
     private var dashFallbackDone = false
     private var renderedFirstFrame = false
+    private var tunneledRenderedFirstFrame = false
     private var dashWatchdogJob: Job? = null
 
     private val observer = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             renderedFirstFrame = true
+            if (tunneledPlaybackActive) tunneledRenderedFirstFrame = true
             dashWatchdogJob?.cancel()
             refreshVideoFrameRate()
             listeners.forEach { it.onRenderedFirstFrame() }
@@ -141,11 +143,12 @@ class Media3PlaybackController(
     private fun handlePlayerError(error: PlaybackException) {
         buffering.invalidate()
         val source = lastSource
-        // 首帧前硬解隧道初始化异常时自动关闭隧道重起，确保所有机型与片源兼容。
-        if (!renderedFirstFrame && !tunnelingFallbackDone && tunneledPlaybackActive && source != null) {
+        // 当前会话尚未在硬解隧道模式下成功出帧时，若隧道初始化/切换异常，自动关闭隧道重起。
+        if (!tunneledRenderedFirstFrame && !tunnelingFallbackDone && tunneledPlaybackActive && source != null) {
             tunnelingFallbackDone = true
             syncTunnelingMode()
-            prepareSource(source, recovering = true)
+            val resumeMs = maxOf(source.resumePositionMs, currentPositionMs()).coerceAtLeast(0L)
+            prepareSource(source.copy(resumePositionMs = resumeMs), recovering = true)
             return
         }
         val failure = PlaybackFailure(error.errorCodeName, error.message)
@@ -217,6 +220,7 @@ class Media3PlaybackController(
             retryCount = 0
             dashFallbackDone = false
             tunnelingFallbackDone = false
+            tunneledRenderedFirstFrame = false
             mutableVideoFrameRate.value = 0f
         }
         lastSource = source

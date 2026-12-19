@@ -18,7 +18,6 @@ package com.bytedance.danmaku.render.engine.control
 import com.android.purebilibili.danmaku.engine.DanmakuTrailingAction
 import com.bytedance.danmaku.render.engine.render.draw.text.TextData
 import android.graphics.Canvas
-import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import com.bytedance.danmaku.render.engine.data.DanmakuData
@@ -50,6 +49,9 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
     private val mTouchHelper: TouchHelper = TouchHelper()
     private val mProfiler: Profiler = Profiler(config)
 
+    internal val isPlaying: Boolean
+        get() = mIsPlaying
+    internal var nanoTimeProvider: () -> Long = System::nanoTime
     private var mIsPlaying = false
     private val renderClock = RenderClock()
     internal val renderTimeMs: Long get() = renderClock.timeMs
@@ -72,7 +74,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
             return
         }
         mIsPlaying = true
-        renderClock.resumeNs(SystemClock.elapsedRealtimeNanos())
+        renderClock.resumeNs(nanoTimeProvider())
         mDataManager.onPlay(playTime)
         mDanmakuView.postInvalidateCompat()
     }
@@ -81,7 +83,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
      * Pause Danmakus and keep them on the screen
      */
     fun pause() {
-        renderClock.pauseNs(SystemClock.elapsedRealtimeNanos())
+        renderClock.pauseNs(nanoTimeProvider())
         mIsPlaying = false
         mDataManager.onPause()
         mDanmakuView.cancelDanmakuFrames()
@@ -278,7 +280,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
     internal fun draw(
         view: View,
         canvas: Canvas,
-        frameTimeNs: Long = SystemClock.elapsedRealtimeNanos(),
+        frameTimeNs: Long = nanoTimeProvider(),
     ) {
         val playTime = mDataManager.queryPlayTime()
         if (mIsPlaying) {

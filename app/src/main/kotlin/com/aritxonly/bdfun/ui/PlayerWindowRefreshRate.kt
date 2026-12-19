@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.SystemClock
 import android.view.Display
+import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
@@ -297,7 +298,9 @@ private object WindowFrameRateApi35 {
     }
 
     fun setRequestedFrameRate(window: Window, hz: Float) {
-        window.decorView.setRequestedFrameRate(hz)
+        val value = if (hz.isFinite() && hz > 0f) hz else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+        window.decorView.setRequestedFrameRate(value)
+        window.decorView.invalidate()
     }
 }
 

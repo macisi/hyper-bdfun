@@ -25,6 +25,7 @@ import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.Media3VideoHandoffOutput
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 internal class Media3VideoOutput(
@@ -213,6 +214,7 @@ private val pixelCopyHandler: Handler by lazy {
 private fun copySurfaceBitmap(surfaceView: SurfaceView, width: Int, height: Int): Bitmap? = runCatching {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val status = AtomicInteger(PixelCopy.ERROR_UNKNOWN)
+    val finished = AtomicBoolean(false)
     val latch = CountDownLatch(1)
     PixelCopy.request(
         surfaceView,
@@ -220,13 +222,18 @@ private fun copySurfaceBitmap(surfaceView: SurfaceView, width: Int, height: Int)
         { code ->
             status.set(code)
             latch.countDown()
+            if (!finished.compareAndSet(false, true)) {
+                bitmap.recycle()
+            }
         },
         pixelCopyHandler,
     )
     if (latch.await(45L, TimeUnit.MILLISECONDS) && status.get() == PixelCopy.SUCCESS) {
         bitmap
     } else {
-        bitmap.recycle()
+        if (!finished.compareAndSet(false, true)) {
+            bitmap.recycle()
+        }
         null
     }
 }.getOrNull()
