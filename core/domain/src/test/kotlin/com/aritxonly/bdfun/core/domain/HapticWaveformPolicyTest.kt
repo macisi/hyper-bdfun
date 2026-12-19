@@ -45,7 +45,7 @@ class HapticWaveformPolicyTest {
 
     @Test fun seekBoundaryTickDetectsChapterAndSponsorWithDebounce() {
         val tracker = SeekBoundaryTickTracker(debounceMs = 65L)
-        val chapters = listOf(VideoChapter("Intro", 0L, 15_000L), VideoChapter("Main", 15_000L, 60_000L))
+        val chapters = listOf(VideoChapter("Intro", 0L, 15_000L, null), VideoChapter("Main", 15_000L, 60_000L, null))
         val sponsors = listOf(SponsorSegment(30_000L, 42_000L, "sponsor", "skip", "u1"))
 
         assertFalse(tracker.onScrub(5_000L, 8_000L, chapters, sponsors, nowMs = 100L))

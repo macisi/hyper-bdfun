@@ -68,7 +68,9 @@ private object Api36LiveUpdateAdapter : LiveUpdatePlatformAdapter {
             .setOnlyAlertOnce(true)
             .setCategory(spec.styleSpec.category)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setRequestPromotedOngoing(true)
+        if (spec.ongoing) {
+            builder.setRequestPromotedOngoing(true)
+        }
         spec.contentIntent?.let(builder::setContentIntent)
         spec.shortCriticalText?.takeIf { it.isNotBlank() }?.let { builder.setShortCriticalText(it) }
         val hasProgress = spec.progressPercent != null || spec.styleSpec.indeterminate || spec.styleSpec.segments.isNotEmpty()
@@ -94,7 +96,9 @@ private object Api36LiveUpdateAdapter : LiveUpdatePlatformAdapter {
             builder.setStyle(style)
         }
         val extras = Bundle().apply {
-            putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+            if (spec.ongoing) {
+                putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+            }
             xiaomiFocusIslandExtras(
                 title = spec.title,
                 content = spec.content,
@@ -102,7 +106,9 @@ private object Api36LiveUpdateAdapter : LiveUpdatePlatformAdapter {
                 progressPercent = spec.progressPercent,
             )?.let(::putAll)
         }
-        builder.setExtras(extras)
+        if (!extras.isEmpty) {
+            builder.addExtras(extras)
+        }
         return builder.build()
     }
 }

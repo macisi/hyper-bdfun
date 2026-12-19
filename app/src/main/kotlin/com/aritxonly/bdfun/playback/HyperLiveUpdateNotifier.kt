@@ -14,6 +14,7 @@ import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.playback.HyperLiveUpdates
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import java.util.concurrent.ConcurrentHashMap
 
 internal data class LiveFollowAlert(
     val roomId: Long,
@@ -32,7 +33,7 @@ internal class HyperLiveUpdateNotifier(
 ) {
     private val appContext = context.applicationContext
     private val manager get() = appContext.getSystemService(NotificationManager::class.java)
-    private val seenLiveRooms = mutableMapOf<Long, String>()
+    private val seenLiveRooms = ConcurrentHashMap<Long, String>()
 
     @Volatile private var episodeIndex: Int = 0
     @Volatile private var episodeCount: Int = 1
