@@ -49,39 +49,6 @@
                 "value": 3
               }
             ]
-          },
-          {
-            "pref_name": "design_style",
-            "type": "dropdown",
-            "title": "设计风格",
-            "cloud_managed": true,
-            "default": 0,
-            "options": [
-              { "title": "跟随", "value": 0 },
-              { "title": "HyperOS", "value": 1 },
-              { "title": "ColorOS", "value": 2 },
-              { "title": "OriginOS", "value": 3 }
-            ]
-          },
-          {
-            "pref_name": "interface_style",
-            "type": "dropdown",
-            "title": "界面风格",
-            "default": 2,
-            "options": [
-              {
-                "title": "现代",
-                "value": 2
-              },
-              {
-                "title": "哔哩哔哩",
-                "value": 0
-              },
-              {
-                "title": "经典",
-                "value": 1
-              }
-            ]
           }
         ]
       },

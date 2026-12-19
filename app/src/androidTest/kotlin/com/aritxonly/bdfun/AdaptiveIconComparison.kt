@@ -24,7 +24,7 @@ internal fun showAdaptiveIconComparison(activity: SettingsActivity) {
         val ink = Color(0xFF202124)
         Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            for ((mode, name) in listOf(ThemeMode.Hyper to "Hyper", ThemeMode.Color to "COUI", ThemeMode.Origin to "OriginOS")) {
+            for ((mode, name) in listOf(ThemeMode.Hyper to "Hyper")) {
                 CompositionLocalProvider(LocalTeakThemeMode provides mode) {
                     val icons = AdaptiveTeakUIIcons.current
                     Text(name, color = ink, fontSize = 16.sp)

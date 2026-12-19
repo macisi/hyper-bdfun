@@ -24,9 +24,6 @@ internal data class HomeTopBarTabs(
     val onSelect: (Int) -> Unit = {},
     /** 页面 pager 的连续位置；手指拖动时指示器跟着走，而不是等整页切完。 */
     val position: androidx.compose.runtime.State<Float>? = null,
-    /** 哔哩哔哩（官方）风格：搜索框保持，分段条另起一行放在它下面。 */
-    val belowSearch: Boolean = false,
-    val fillWidthOnPhone: Boolean = false,
 )
 @androidx.compose.runtime.Immutable
 internal data class HomeTopBarActions(val onSearch: () -> Unit, val onOpenMessages: () -> Unit,
@@ -34,4 +31,4 @@ internal data class HomeTopBarActions(val onSearch: () -> Unit, val onOpenMessag
     val onFocusRequestConsumed: () -> Unit = {}, val onCancelSearch: () -> Unit = {}, val onClearQuery: () -> Unit = {}, val onOpenSearchPage: () -> Unit = {})
 internal class HomeTopBarMaterial(val wide: Boolean, val searchWidth: Dp,
     val recipe: com.aritxonly.teakui.material.GlassMaterialRecipe,
-    val backdrop: top.yukonga.miuix.kmp.blur.Backdrop?, val searchInteraction: MutableInteractionSource, val classic: Boolean)
+    val backdrop: top.yukonga.miuix.kmp.blur.Backdrop?, val searchInteraction: MutableInteractionSource)

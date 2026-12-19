@@ -2,7 +2,6 @@ package com.aritxonly.bdfun.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
 import android.view.RoundedCorner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,7 +17,6 @@ import androidx.compose.ui.unit.dp
  * 由调用方保留原有固定值，不会把界面画成直角以外的怪形状。
  */
 fun displayCornerRadiusPx(context: Context): Int {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0
     val display = context.display
     val reported = ROUNDED_CORNER_POSITIONS.maxOfOrNull { position ->
         runCatching { display.getRoundedCorner(position)?.radius ?: 0 }.getOrDefault(0)

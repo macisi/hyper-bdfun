@@ -24,8 +24,6 @@ import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.DiscTapTarget
 import com.aritxonly.bdfun.ui.BackgroundPlayDisc
 import com.aritxonly.bdfun.ui.DiscShadowRoom
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
 
@@ -75,7 +73,6 @@ internal fun MainDockStack(
     onSearch: () -> Unit,
     onOpenVideo: (VideoItem) -> Unit,
 ) {
-    val interactiveMaterial = LocalTeakThemeMode.current in setOf(ThemeMode.Color, ThemeMode.Origin)
     val slot = TeakFloatingTabBarDefaults.CurrentHeight
     val discAvailable = visual.discSlot > 0.01f
     val density = LocalDensity.current
@@ -101,14 +98,13 @@ internal fun MainDockStack(
     Box(
         modifier = Modifier
             .size(slot)
-            .pointerInput(discAvailable, state.showDisc, interactiveMaterial) {
+            .pointerInput(discAvailable, state.showDisc) {
                 dockStackGestures(
                     state = state,
                     discAvailable = discAvailable,
                     tapSlop = tapSlop,
-                    interactiveMaterial = interactiveMaterial,
+                    interactiveMaterial = false,
                     onTapSearch = onSearch,
-                    // COUI 堆叠唱片仅提供锚点；其余模式由唱片自己的手势打开一次。
                     onTapDisc = { state.discTapTarget.openOriginal?.invoke() },
                     onToggleDisc = { AppGraph.discDependencies.playback.togglePlayPause() },
                 )
@@ -196,12 +192,11 @@ private fun DockCard(
     onOpenVideo: (VideoItem) -> Unit,
     discTapTarget: DiscTapTarget,
 ) {
-    val color = LocalTeakThemeMode.current in setOf(ThemeMode.Color, ThemeMode.Origin)
-    // 槽位仲裁点击和拖动；COUI 材质仍可观察触点。唱片表面按自己的圆形绘制投影。
+    // 槽位仲裁点击和拖动；唱片表面按自己的圆形绘制投影。
     Box(
         modifier = Modifier
             .size(slot)
-            .then(if (color) Modifier else Modifier.blockTouches(true)),
+            .blockTouches(true),
         contentAlignment = Alignment.Center,
     ) {
         if (isDisc) {
@@ -212,7 +207,7 @@ private fun DockCard(
                 size = slot,
                 outerSize = slot,
                 breathEnabled = false,
-                externalGestureOwner = if (color) discTapTarget else null,
+                externalGestureOwner = null,
                 onOpenFallback = onOpenVideo,
             )
         } else {

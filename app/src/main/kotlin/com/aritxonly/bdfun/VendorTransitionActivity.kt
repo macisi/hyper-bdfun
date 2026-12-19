@@ -42,13 +42,7 @@ abstract class VendorTransitionActivity : BdFunActivity() {
 
     override fun finish() {
         syncOneTakeWindowBackground()
-        OplusOneTake.prepareFinish(this)
         super.finish()
-    }
-
-    override fun onDestroy() {
-        OplusOneTake.targetDestroyed(this)
-        super.onDestroy()
     }
 
     internal fun finishWithoutVendorTransition() { finishNow() }

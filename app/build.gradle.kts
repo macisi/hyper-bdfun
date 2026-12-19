@@ -62,8 +62,9 @@ android {
 
     defaultConfig {
         applicationId = pkgOverride ?: "com.aritxonly.bdfun"
-        // miuix-blur 鐨?RuntimeShader 璺緞鍩虹嚎
-        minSdk = 33
+        // HyperOS 4 + Android 17 纯血基线
+        minSdk = 37
+        ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "com.aritxonly.bdfun.PrivateChatLaunchRegression"
         targetSdk = 37
         versionCode = releaseCode
@@ -153,7 +154,6 @@ kotlin {
 }
 
 dependencies {
-    compileOnly("com.oplus.animation:viewseamless:1.0.0")
     implementation(project(":feature:home"))
     implementation(project(":feature:video"))
     implementation(project(":infra:storage"))
@@ -198,5 +198,4 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.zxing.core)
-    implementation(variantOf(libs.sharedview.kit) { artifactType("aar") })
 }

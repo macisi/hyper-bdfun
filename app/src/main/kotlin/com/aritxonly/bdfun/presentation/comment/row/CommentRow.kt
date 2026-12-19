@@ -66,10 +66,7 @@ internal fun CommentRow(item: CommentItem, disliked: Boolean, actions: CommentRo
                     actions.onLongPress(Rect(point, point), pointState)
                 },
             )
-            .padding(
-                horizontal = if (com.aritxonly.teakui.theme.TeakUiStyle.isClassic) 6.dp else 12.dp,
-                vertical = 10.dp,
-            ),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         CommentRowBody(item, disliked && !liked, liked, like, bounds, actions, menuState)
     }

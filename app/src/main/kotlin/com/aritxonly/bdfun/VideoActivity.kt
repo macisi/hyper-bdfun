@@ -308,7 +308,7 @@ open class VideoActivity : VendorTransitionActivity() {
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
         AppGraph.pictureInPicturePages.closeOthers(this)
         applyVideoEdgeToEdge()
-        if (android.os.Build.VERSION.SDK_INT >= 33 && !AppGraph.settings.notifAsked) {
+        if (!AppGraph.settings.notifAsked) {
             val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             if (!granted) {

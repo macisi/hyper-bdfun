@@ -44,7 +44,6 @@ import com.aritxonly.bdfun.feature.mine.application.*
 @Composable
 internal fun MineProfileCard(shown: UserProfile, cardShape: androidx.compose.ui.graphics.Shape, navigation: MineNavigation) {
     val colors = MiuixTheme.colorScheme
-    val classic = com.aritxonly.teakui.theme.TeakUiStyle.isClassic
     val context = androidx.compose.ui.platform.LocalContext.current
     val imageCache = remember(context) { com.aritxonly.bdfun.ui.ProfileImageCache(context) }
     val cachedAvatar = remember(shown.mid) { imageCache.avatarFile(shown.mid) }

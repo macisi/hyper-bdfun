@@ -16,9 +16,7 @@ import android.view.View
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
-import com.aritxonly.bdfun.navigation.VivoSharedViewTransition
 import com.aritxonly.bdfun.navigation.createRouteIntent
-import com.aritxonly.bdfun.ui.OneTakeAnchors
 import java.lang.reflect.Method
 
 /** 优先使用厂商卡片转场，不支持时使用系统默认动画。 */
@@ -121,7 +119,6 @@ object TeakOneTake {
             fail("卡片位置还没算出来", fallback)
             return
         }
-        val realAnchor = if (OplusOneTake.isSupported) OneTakeAnchors.find(anchor, decor.windowToken) else null
         // Compose 卡片没有独立的原生 View，用同一次 PixelCopy 的像素和坐标描述它。
         captureByPixelCopy(activity, decor, anchor) { card ->
             if (card == null) {
@@ -131,8 +128,6 @@ object TeakOneTake {
             val intent = intentFor(activity)
             val method = resolveMethod()
             val prepared = nativeReturnIntent?.invoke(intent) ?: intent
-            OplusOneTake.clearIntent(intent)
-            OplusOneTake.clearIntent(prepared)
             val openPublic = {
                 try {
                     activity.startActivity(intent)
@@ -142,26 +137,11 @@ object TeakOneTake {
                 }
             }
             val afterNativeLaunch = if (nativeReturnIntent != null) ({}) else onLaunched
-            fun openExistingPaths() {
-                val vivo = VivoSharedViewTransition.isVivoDevice
-                fun openSharedView(): Boolean {
-                    val (sharedIntent, options) = VivoSharedViewTransition.prepare(
-                        prepared, card.bitmap, card.screenBounds, card.windowBounds, radiusPx, foregroundColor,
-                    ) ?: return false
-                    trace(if (vivo) "path=vivo-shared-view" else "path=alliance-shared-view")
-                    launch(activity, intent, options, card.screenBounds, openPublic, sharedIntent, onLaunched = afterNativeLaunch)
-                    return true
-                }
-                if (vivo && openSharedView()) return
-                val xiaomi = method?.let { privateOptions(it, decor, card.screenBounds, radiusPx, foregroundColor, card.bitmap) }
-                if (xiaomi != null) {
-                    launch(activity, intent, xiaomi, card.screenBounds, openPublic, prepared, onLaunched = afterNativeLaunch)
-                } else if (vivo || !openSharedView()) {
-                    openPublic()
-                }
-            }
-            if (!OplusOneTake.start(activity, prepared, card, radiusPx, foregroundColor, realAnchor, Rect(anchor), afterNativeLaunch, ::openExistingPaths)) {
-                openExistingPaths()
+            val xiaomi = method?.let { privateOptions(it, decor, card.screenBounds, radiusPx, foregroundColor, card.bitmap) }
+            if (xiaomi != null) {
+                launch(activity, intent, xiaomi, card.screenBounds, openPublic, prepared, onLaunched = afterNativeLaunch)
+            } else {
+                openPublic()
             }
         }
     }
@@ -224,7 +204,7 @@ object TeakOneTake {
         }
     }
 
-    internal data class CapturedCard(val bitmap: Bitmap, val screenBounds: Rect, val windowBounds: Rect)
+    internal data class CapturedCard(val bitmap: Bitmap, val screenBounds: Rect)
 
     internal fun captureByPixelCopy(
         activity: Activity,
@@ -255,7 +235,7 @@ object TeakOneTake {
                 bitmap,
                 { result ->
                     if (result == PixelCopy.SUCCESS) {
-                        onDone(CapturedCard(bitmap, visible, src))
+                        onDone(CapturedCard(bitmap, visible))
                     } else {
                         Log.w(TAG, "PixelCopy 失败 result=$result")
                         onDone(null)

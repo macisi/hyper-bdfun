@@ -48,11 +48,6 @@ internal fun MessageResumeEffect(scope: kotlinx.coroutines.CoroutineScope, onRes
 
 @Composable
 internal fun MessageRowSurface(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
-    if (com.aritxonly.teakui.theme.TeakUiStyle.isClassic) {
-        // 经典：整行平铺，不再画行分割线。
-        Box(Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surfaceContainer)) { content() }
-        return
-    }
     val shape = teakContainerShape(22.dp, roundTop = first, roundBottom = last)
     Box(Modifier.fillMaxWidth().clip(shape).background(MiuixTheme.colorScheme.surfaceContainer)) { content() }
 }

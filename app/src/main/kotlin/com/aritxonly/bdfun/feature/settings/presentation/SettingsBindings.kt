@@ -38,8 +38,8 @@ open class SettingsBindings internal constructor(
     override var lowPower: Boolean by projection.property("lowPowerState", { controller.lowPower }, { controller.lowPower = it })
     override var darkMode: Int by projection.property("darkModeState", { controller.darkMode }, { controller.darkMode = it })
     override var colorStyle: Int by projection.property("colorStyleState", { controller.colorStyle }, { controller.colorStyle = it })
-    override var designStyle: Int by projection.property("designStyleState", { controller.designStyle }, { controller.designStyle = it })
-    override var interfaceStyle: Int by projection.property("interfaceStyleState", { controller.interfaceStyle }, { controller.interfaceStyle = it })
+    override val designStyle: Int get() = controller.designStyle
+    override val interfaceStyle: Int get() = controller.interfaceStyle
     override var homeChannels: Set<String> by projection.property("homeChannelsState", { controller.homeChannels }, { controller.homeChannels = it })
     override var homeChannelOrder: List<String> by projection.property(
         "homeChannelOrderState",

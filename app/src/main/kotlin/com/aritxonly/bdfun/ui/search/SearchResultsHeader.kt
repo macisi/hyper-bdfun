@@ -20,7 +20,6 @@ import com.aritxonly.teakui.material.TeakGlassIconButton
 import com.aritxonly.teakui.navigation.AdaptiveScrollableTabs
 import com.aritxonly.teakui.navigation.TeakMorphMenuAnchor
 import com.aritxonly.teakui.navigation.TeakPagerTabs
-import com.aritxonly.teakui.theme.TeakUiStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 筛选按钮直径与分段同高（首页顶栏的分段行高也是 40dp）。 */
@@ -42,9 +41,7 @@ internal fun ResultsTabHeader(
     modifier: Modifier = Modifier,
 ) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    // 窄屏（哔哩哔哩 / 现代，经典除外）统一拉满整行：只在右侧给筛选让位。
-    val fullRow = !wide && !TeakUiStyle.isClassic
-    if (fullRow) {
+    if (!wide) {
         Row(
             modifier = modifier.fillMaxWidth().height(ResultsHeaderHeight).padding(horizontal = ResultsHeaderInset),
             verticalAlignment = Alignment.CenterVertically,

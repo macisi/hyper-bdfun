@@ -36,13 +36,12 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.searchSuggestionItem
             SectionHeader(title = "搜索建议", action = null, onAction = null)
         }
         item(key = "suggest-list") {
-            val classic = TeakUiStyle.isClassic
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(TeakUiStyle.design.cardShape(teakContainerShape(18.dp)))
                     .background(colors.surfaceContainer)
-                    .padding(horizontal = if (classic) 16.dp else 14.dp, vertical = 4.dp),
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
             ) {
                 suggestions.forEachIndexed { index, word ->
                     Row(
@@ -88,13 +87,12 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.searchHotItems(
         SectionHeader(title = "热搜", action = null, onAction = null)
     }
     item(key = "hot-grid") {
-        val classic = TeakUiStyle.isClassic
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(TeakUiStyle.design.cardShape(teakContainerShape(18.dp)))
                 .background(colors.surfaceContainer)
-                .padding(horizontal = if (classic) 16.dp else 14.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             hot.chunked(2).forEach { row ->
                 Row(
@@ -172,7 +170,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.searchHistoryItems(
         return
     }
     item(key = "history-pills") {
-        val classic = TeakUiStyle.isClassic
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -185,11 +182,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.searchHistoryItems(
                             colors.surfaceContainer,
                             TeakUiStyle.design.cardShape(teakContainerShape(18.dp)),
                         )
-                        .padding(
-                            start = if (classic) 16.dp else 14.dp,
-                            end = if (classic) 16.dp else 14.dp,
-                            bottom = 12.dp,
-                        ),
+                        .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
                 )
                 // 删除后卡片高度也平滑收缩，避免最后一行被瞬间裁掉。
                 .animateContentSize(
@@ -234,13 +227,12 @@ private fun KeywordGrid(
     colors: top.yukonga.miuix.kmp.theme.Colors,
     onPickKeyword: (String) -> Unit,
 ) {
-    val classic = TeakUiStyle.isClassic
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(TeakUiStyle.design.cardShape(teakContainerShape(18.dp)))
             .background(colors.surfaceContainer)
-            .padding(horizontal = if (classic) 16.dp else 14.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         words.chunked(2).forEach { row ->
             Row(

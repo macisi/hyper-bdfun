@@ -37,11 +37,10 @@ internal fun FeedCard(
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val settings = LocalSettingsBindings.current
-    val classic = TeakUiStyle.isClassic
     val shape: androidx.compose.ui.graphics.Shape =
         TeakUiStyle.design.cardShape(teakContainerShape(16.dp))
     val oneTake = rememberOneTakeAnchor()
-    val cardRadiusPx = if (classic) 0f else with(LocalDensity.current) { teakContainerRadius(16.dp).toPx() }
+    val cardRadiusPx = with(LocalDensity.current) { teakContainerRadius(16.dp).toPx() }
     val photo = LocalPhotoViewer.current
     Column(
         modifier = modifier
@@ -51,7 +50,7 @@ internal fun FeedCard(
             .fillMaxWidth()
             .then(if (flat) Modifier else Modifier.clip(shape).background(colors.surfaceContainer))
             .feedCardGestures(item, actions, presentation, context, oneTake, cardRadiusPx)
-            .padding(horizontal = if (flat) 12.dp else if (classic) 16.dp else 12.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         FeedCardAuthor(
             item,

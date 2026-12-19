@@ -15,7 +15,6 @@ internal fun MessageSessionTabs(ui: MessageSessionsPresentationStateHolder) {
         modifier = Modifier.fillMaxWidth().padding(
             // 和上面的快捷入口卡片再拉开一点，避免两个圆角块贴在一起。
             top = 14.dp, bottom = 14.dp,
-            start = if (com.aritxonly.teakui.theme.TeakUiStyle.isClassic) 16.dp else 0.dp,
         ),
         contentAlignment = Alignment.CenterStart,
     ) {

@@ -15,7 +15,6 @@
  */
 package com.bytedance.danmaku.render.engine.utils
 
-import android.os.Build
 import android.view.View
 import com.bytedance.danmaku.render.engine.DanmakuView
 
@@ -26,10 +25,8 @@ import com.bytedance.danmaku.render.engine.DanmakuView
 fun View.postInvalidateCompat() {
     if (this is DanmakuView) {
         requestRenderFrame()
-    } else if (Build.VERSION.SDK_INT >= 16) {
-        postInvalidateOnAnimation()
     } else {
-        postInvalidate()
+        postInvalidateOnAnimation()
     }
 }
 

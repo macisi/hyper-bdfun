@@ -42,7 +42,6 @@ internal fun MessageSessionList(
     val navigation = LocalMessageNavigation.current
     val openRoute = messageRouteAction()
     val visibleSessions = snapshot.visibleSessions(ui.tabIndex == 1)
-    val classic = TeakUiStyle.isClassic
     // 下拉指示器只在用户手动刷新时出现：自动加载/后台补全都走骨架或列表自身，不弹指示器。
     var manualRefresh by remember { mutableStateOf(false) }
     LaunchedEffect(snapshot.loading) { if (!snapshot.loading) manualRefresh = false }
@@ -81,10 +80,7 @@ internal fun MessageSessionList(
                     val anchor = remember { CardBoundsHolder() }
                     Box(Modifier.padding(bottom = 4.dp)
                         .onGloballyPositioned { anchor.attach(it) }
-                        .clip(
-                            if (classic) androidx.compose.ui.graphics.RectangleShape
-                            else com.aritxonly.teakui.chrome.TeakContinuousCornerShape(18.dp),
-                        )
+                        .clip(com.aritxonly.teakui.chrome.TeakContinuousCornerShape(18.dp))
                         .background(if (navigation?.selectedSessionId == session.id) com.aritxonly.bdfun.BrandPink.copy(alpha = .12f)
                             else androidx.compose.ui.graphics.Color.Transparent)) {
                         SessionRow(session, onClick = {

@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
-import com.aritxonly.teakui.ThemeMode
 
 internal class DiscDiagnostics(val onCreate: () -> Unit, val onDispose: () -> Unit, val log: (String) -> Unit)
 internal class DiscDependencies(val playback: com.aritxonly.bdfun.core.application.BackgroundDiscPlayback, val diagnostics: DiscDiagnostics)
@@ -22,11 +21,7 @@ internal class DiscRuntime(
     val geometry: DiscGestureGeometry, val session: DiscPlaybackState,
     val openOriginal: () -> Unit,
 )
-internal fun discCoverFraction(mode: ThemeMode): Float =
-    if (mode == ThemeMode.Color || mode == ThemeMode.Origin) 0.70f else 0.60f
-
-internal fun discShowsGrooves(mode: ThemeMode): Boolean =
-    mode != ThemeMode.Color && mode != ThemeMode.Origin
+internal const val DISC_COVER_FRACTION: Float = 0.60f
 internal data class DiscMotion(val dragX: Float, val dragY: Float, val exitProgress: Float)
 internal data class DiscVisual(
     val dragX: Float, val dragY: Float, val exitProgress: Float, val glassBlurDp: Float,

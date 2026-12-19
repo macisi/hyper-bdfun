@@ -107,5 +107,4 @@ private fun updateIndexedSetting(controller: IndexedSettingsStateHolder, runtime
     key: String, value: SettingValue) {
     val result = controller.update(key, value)
     if (result is SettingUpdate.Rejected) runtime.navigation.onNotify(result.reason)
-    if (key == "interface_style") com.aritxonly.teakui.theme.TeakUiStyle.style = runtime.settings.interfaceStyle
 }

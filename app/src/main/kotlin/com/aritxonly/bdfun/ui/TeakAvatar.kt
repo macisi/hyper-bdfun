@@ -20,10 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
-import com.aritxonly.teakui.systemMaterial
-import com.aritxonly.teakui.theme.TeakUiStyle
 import coil.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -37,12 +33,8 @@ fun TeakAvatar(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
-    val surface = if (LocalTeakThemeMode.current == ThemeMode.Color && !TeakUiStyle.isClassic) {
-        Modifier.systemMaterial().clip(CircleShape)
-    } else {
-        Modifier.clip(CircleShape).background(colors.surfaceContainerHigh)
-            .border(1.dp, if (isDark) Color(0x22FFFFFF) else Color(0x66FFFFFF), CircleShape)
-    }
+    val surface = Modifier.clip(CircleShape).background(colors.surfaceContainerHigh)
+        .border(1.dp, if (isDark) Color(0x22FFFFFF) else Color(0x66FFFFFF), CircleShape)
     Box(
         modifier = modifier
             .size(size)

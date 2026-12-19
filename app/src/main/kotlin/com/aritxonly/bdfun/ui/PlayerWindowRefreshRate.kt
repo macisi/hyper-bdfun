@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import android.os.Build
 import android.os.SystemClock
 import android.view.Window
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ private class PlayerWindowRefreshRateController(private val window: Window) {
         if (hz == applied) return
         applied = hz
         runCatching {
-            if (Build.VERSION.SDK_INT >= 35) window.decorView.setRequestedFrameRate(hz)
+            window.decorView.setRequestedFrameRate(hz)
             window.attributes = window.attributes.apply { preferredRefreshRate = hz }
         }
     }

@@ -126,12 +126,7 @@ internal fun SectionHeader(
 ) {
     val colors = MiuixTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .padding(
-                start = if (com.aritxonly.teakui.theme.TeakUiStyle.isClassic) 16.dp else 0.dp,
-                end = if (com.aritxonly.teakui.theme.TeakUiStyle.isClassic) 16.dp else 0.dp,
-                bottom = 10.dp,
-            ),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = title, color = colors.onBackgroundVariant, fontSize = 12.sp)

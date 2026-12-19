@@ -11,8 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.icons.TeakIcons
 import com.aritxonly.teakui.icons.lucide.Aperture
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -80,11 +78,7 @@ private fun ShareOverlay(panel: SharePanel) {
                 }
             },
         ) { padding ->
-            val systemColor = when (LocalTeakThemeMode.current) {
-                ThemeMode.Color -> Color.Black
-                ThemeMode.Origin -> Color(0xFF3478F6)
-                else -> Color(0xFFFF831A)
-            }
+            val systemColor = Color(0xFFFF831A)
             Row(Modifier.fillMaxWidth().padding(padding), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ShareOption("好友", MiuixIcons.Regular.Contacts, Color(0xFF24B96B)) {
                     if (owner > 0) friends = true else context.showToast("请先登录")

@@ -172,13 +172,11 @@ internal class VideoFullscreenActionBindings(
 
     private val onPictureInPicture: () -> Unit = {
         runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
-                activity?.enterPictureInPictureMode(
-                    PictureInPictureParams.Builder()
-                        .setAspectRatio(Rational(16, 9))
-                        .build(),
-                )
-            }
+            activity?.enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build(),
+            )
         }
     }
 

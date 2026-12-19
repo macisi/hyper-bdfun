@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.domain.targetPlaybackRefreshRate
-import android.os.Build
 import android.os.SystemClock
 import android.view.Window
 import androidx.compose.runtime.Composable
@@ -31,18 +30,14 @@ private class WindowRefreshStateHolder {
         windowRef = window?.let { WeakReference(it) }
         applied = Float.NaN
         runCatching {
-            if (Build.VERSION.SDK_INT >= 35) {
-                // 手指一碰系统会自己把帧率拉满，避免低帧下第一下滑动卡顿
-                window?.setFrameRateBoostOnTouchEnabled(true)
-            }
+            // 手指一碰系统会自己把帧率拉满，避免低帧下第一下滑动卡顿
+            window?.setFrameRateBoostOnTouchEnabled(true)
         }
     }
 
     fun detach() {
         runCatching {
-            if (Build.VERSION.SDK_INT >= 35) {
-                windowRef?.get()?.decorView?.setRequestedFrameRate(0f)
-            }
+            windowRef?.get()?.decorView?.setRequestedFrameRate(0f)
         }
         windowRef = null
         applied = Float.NaN
@@ -53,7 +48,6 @@ private class WindowRefreshStateHolder {
     }
 
     fun apply(enabled: Boolean, playing: Boolean, fullscreen: Boolean) {
-        if (Build.VERSION.SDK_INT < 35) return
         val window = windowRef?.get() ?: return
         val target = targetPlaybackRefreshRate(
             enabled, SystemClock.uptimeMillis() - lastTouchAt, playing, fullscreen,

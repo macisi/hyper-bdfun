@@ -1,11 +1,7 @@
 package com.aritxonly.bdfun
 
-import com.aritxonly.teakui.theme.TeakStyle
-
 import com.aritxonly.bdfun.navigateToVideo
 import androidx.compose.runtime.Composable
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.AdaptiveDockItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.rememberTeakHaptics
@@ -22,7 +18,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainShellNavigation(set
     val appScope = shell.navigation.scope
     // 跨两页时 pager 还会经过中间页；松手的透镜应直接停在所选目的地。
     val selected = tabPagerState.targetPage
-    val searchChrome = shell.chrome.search
     val wideNavigation = shell.backdrops.wideNavigation
     val haptics = rememberTeakHaptics()
     val selectBarItem: (AdaptiveDockItem, Boolean) -> Unit = select@{ item, fromTap ->
@@ -48,16 +43,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainShellNavigation(set
         onBarDrag = { selectBarItem(it, false) },
         onSearch = {
             haptics.searchTap()
-            if (TeakStyle.fromStoredValue(settings.interfaceStyle).layout.hasBottomSearch ||
-                tabPagerState.settledPage != 0
-            ) {
-                shell.bottom.open()
-            } else {
-                searchChrome.reset()
-                ui.showSearch = true
-                ui.searchQuery = ""
-                ui.searchSubmitted = null
-            }
+            shell.bottom.open()
         },
         onBottomSearch = {
             if (!shell.bottom.showBottomSearch) {

@@ -12,7 +12,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        minSdk = 33
+        minSdk = 37
     }
 
     compileOptions {

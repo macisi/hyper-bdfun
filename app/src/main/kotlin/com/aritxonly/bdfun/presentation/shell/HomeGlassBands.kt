@@ -22,13 +22,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.HomeTopBarHeight
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.chrome.TeakPageMaterialFrom
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
-import com.aritxonly.teakui.theme.TeakStyle
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -42,8 +39,7 @@ internal fun BoxScope.HomeGlassSources(settings: SettingsBindings, shell: MainSh
         Log.isLoggable("BdFunGlassBands", Log.VERBOSE) && !Log.isLoggable("BdFunGlassLegacy", Log.VERBOSE)
     }
     val pager = shell.navigation.pager
-    if (!compareBands || LocalTeakThemeMode.current != ThemeMode.Hyper ||
-        TeakStyle.fromStoredValue(settings.interfaceStyle) != TeakStyle.HyperOs4 ||
+    if (!compareBands ||
         !settings.blurEnabled || !settings.refractionEnabled || shell.backdrops.wideNavigation ||
         pager.settledPage != 0 || pager.isScrollInProgress || shell.ui.homeSection != 0 ||
         shell.ui.showSearch || shell.bottom.showBottomSearch || shell.bottom.bottomTabBarProgress.isRunning
@@ -94,8 +90,7 @@ private fun BoxScope.GlassBand(source: LayerBackdrop, heightPx: Int, bottom: Boo
 internal fun HomeChromeSource(band: LayerBackdrop?, content: @Composable () -> Unit) {
     // Hyper 分段条取主题采样源，图标和背景取 LocalTeakBackdrop，二者必须同步。
     val source = band ?: LocalTeakBackdrop.current
-    val hyper = LocalTeakThemeMode.current == ThemeMode.Hyper
-    TeakPageMaterialFrom(if (hyper) source else null) {
+    TeakPageMaterialFrom(source) {
         CompositionLocalProvider(LocalTeakBackdrop provides source, content = content)
     }
 }

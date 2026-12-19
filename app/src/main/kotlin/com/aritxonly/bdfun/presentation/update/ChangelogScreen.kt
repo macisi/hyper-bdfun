@@ -42,7 +42,6 @@ fun ChangelogScreen(onBack: () -> Unit) {
 @Composable
 internal fun ChangelogContent(releases: List<UpdateRelease>, loading: Boolean, error: String?, onRetry: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    val classic = TeakUiStyle.isClassic
     val cardShape = TeakUiStyle.design.cardShape(teakContainerShape(22.dp))
     val listState = rememberLazyListState()
     TrackTeakPageScroll(listState)
@@ -79,7 +78,7 @@ internal fun ChangelogContent(releases: List<UpdateRelease>, loading: Boolean, e
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Text(
                         text = entry.version.name,
-                        modifier = Modifier.padding(start = if (classic) 16.dp else 14.dp, top = if (classic) 14.dp else 0.dp, bottom = 5.dp),
+                        modifier = Modifier.padding(start = 14.dp, bottom = 5.dp),
                         color = colors.onBackgroundVariant,
                         fontSize = 13.sp,
                     )

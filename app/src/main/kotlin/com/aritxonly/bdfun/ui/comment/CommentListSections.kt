@@ -19,14 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.bdfun.data.CommentItem
-import com.aritxonly.teakui.theme.TeakUiStyle
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -60,11 +58,7 @@ internal fun CommentListTitle(bare: Boolean, title: String, total: Int) {
     }
 }
 
-internal fun commentListHorizontalPadding(flatList: Boolean) = when {
-    flatList -> if (TeakUiStyle.isClassic) 10.dp else 4.dp
-    TeakUiStyle.isClassic -> 2.dp
-    else -> 12.dp
-}
+internal fun commentListHorizontalPadding(flatList: Boolean) = if (flatList) 4.dp else 12.dp
 
 @Composable
 internal fun CommentSortRow(
@@ -166,13 +160,12 @@ internal fun CommentListCard(
                     val isFirst = index == 0
                     val isLast = index == lastIndex && end
                     val shape = teakContainerShape(16.dp, roundTop = isFirst, roundBottom = isLast)
-                    val classicComment = com.aritxonly.teakui.theme.TeakUiStyle.isClassic
                     val baseColor = if (flatList) {
                         androidx.compose.ui.graphics.Color.Transparent
                     } else {
                         colors.surfaceContainer
                     }
-                    val flashShape = if (flatList || classicComment) {
+                    val flashShape = if (flatList) {
                         androidx.compose.ui.graphics.RectangleShape
                     } else {
                         shape
@@ -183,16 +176,6 @@ internal fun CommentListCard(
                             .then(
                                 if (flatList) {
                                     Modifier.background(baseColor)
-                                } else if (classicComment) {
-                                    Modifier.drawBehind {
-                                        val y = size.height - 1.dp.toPx() / 2f
-                                        drawLine(
-                                            color = colors.onBackground.copy(alpha = 0.10f),
-                                            start = androidx.compose.ui.geometry.Offset(0f, y),
-                                            end = androidx.compose.ui.geometry.Offset(size.width, y),
-                                            strokeWidth = 1.dp.toPx(),
-                                        )
-                                    }
                                 } else {
                                     Modifier.clip(shape).background(baseColor)
                                 },

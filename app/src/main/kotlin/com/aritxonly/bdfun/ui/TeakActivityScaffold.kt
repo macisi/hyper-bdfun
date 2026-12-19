@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.BdFunContainerRadius
-import com.aritxonly.bdfun.feature.settings.presentation.designThemeMode
 import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.PageBottomShade
 import androidx.compose.foundation.background
@@ -173,10 +172,10 @@ fun TeakBareTheme(
     val darkColors = remember(settings.colorStyle) { hyperDarkColors() }
     val materialColors = appMaterialColors(dark)
     androidx.compose.runtime.SideEffect {
-        com.aritxonly.teakui.theme.TeakUiStyle.style = settings.interfaceStyle
+        com.aritxonly.teakui.theme.TeakUiStyle.style = 2
     }
     TeakUITheme(
-        mode = settings.designThemeMode,
+        mode = com.aritxonly.teakui.ThemeMode.Hyper,
         cornerRadius = BdFunContainerRadius,
         dark = dark,
         lightColors = lightColors,

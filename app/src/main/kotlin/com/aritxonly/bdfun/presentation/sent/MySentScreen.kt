@@ -27,7 +27,6 @@ internal fun MySentScreen(controller: SentHistoryStateHolder, onOpenVideo: (Vide
     val shown = state.shown
     val listState = rememberLazyListState()
     TrackTeakPageScroll(listState)
-    val classic = TeakUiStyle.isClassic
     val cardShape = TeakUiStyle.design.cardShape(teakContainerShape(18.dp))
     LazyColumn(
         state = listState,

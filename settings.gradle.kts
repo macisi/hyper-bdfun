@@ -9,18 +9,6 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // 联盟示例按提交提供 SDK 的原始 AAR，限制此来源只解析这一项依赖。
-        exclusiveContent {
-            forRepository {
-                ivy {
-                    name = "SharedViewKit"
-                    url = uri("https://gitee.com/itgsa_sharedviewkit/SharedViewDemo/raw/8a353abbd49ca922ae70253236efab81c68f1c3c/app/libs")
-                    patternLayout { artifact("[artifact]-[revision].[ext]") }
-                    metadataSources { artifact() }
-                }
-            }
-            filter { includeModule("gsai.sdk", "sharedview-kit") }
-        }
         mavenLocal()
         google()
         mavenCentral()

@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun
 
-import com.aritxonly.bdfun.feature.settings.presentation.designThemeMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
@@ -20,7 +19,8 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
         LocalSettingsBindings provides settings,
         com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
     ) {
-        TeakUITheme(mode = settings.designThemeMode, cornerRadius = BdFunContainerRadius, dark = true, lightColors = hyperLightColors(), darkColors = hyperDarkColors(),
+        SideEffect { com.aritxonly.teakui.theme.TeakUiStyle.style = 2 }
+        TeakUITheme(mode = com.aritxonly.teakui.ThemeMode.Hyper, cornerRadius = BdFunContainerRadius, dark = true, lightColors = hyperLightColors(), darkColors = hyperDarkColors(),
             materialColors = appMaterialColors(dark = true),
             blurEnabled = settings.blurEnabled, refractionEnabled = settings.refractionEnabled, fontScale = settings.fontScale,
             hapticsEnabled = settings.vibrationEnabled,

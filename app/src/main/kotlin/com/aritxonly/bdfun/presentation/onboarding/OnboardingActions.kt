@@ -13,11 +13,6 @@ internal class OnboardingActions(private val controller: OnboardingStateHolder, 
         if (!controller.isActive) return
         controller.setColorStyle(value)
     }
-    fun setInterfaceStyle(value: Int) {
-        if (!controller.isActive) return
-        controller.setInterfaceStyle(value)
-        com.aritxonly.teakui.theme.TeakUiStyle.style = value
-    }
     fun setBottomBarRaise(value: Boolean) = controller.setBottomBarRaise(value)
     fun setScrollTopEnabled(value: Boolean) = controller.setScrollTopEnabled(value)
     fun setBlurEnabled(value: Boolean) = controller.setBlurEnabled(value)

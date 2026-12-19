@@ -21,10 +21,10 @@ class OnboardingStateHolderTest {
     }
     @Test fun initialStateProjectsExistingPreferencesWithoutAcknowledging() {
         Fixture().use { f ->
-            f.repository.darkMode = 2; f.repository.colorStyle = 1; f.repository.interfaceStyle = 1
+            f.repository.darkMode = 2; f.repository.colorStyle = 1
             f.repository.bottomBarRaise = false; f.repository.scrollTopEnabled = false; f.repository.blurEnabled = false
             val state = f.holder().state.value
-            assertEquals(OnboardingBasicSettings(2, 1, 1, false, false, false), state.settings)
+            assertEquals(OnboardingBasicSettings(2, 1, 2, false, false, false), state.settings)
             assertEquals(STEP_WELCOME, state.step)
             assertFalse(state.accepted); assertFalse(state.termsViewed); assertFalse(state.showTerms)
             assertFalse(state.backwards); assertFalse(f.repository.onboardingAcked)
@@ -91,7 +91,7 @@ class OnboardingStateHolderTest {
     @Test fun allSixControlsWriteExistingGroupsAndRetainTheirBounds() {
         Fixture().use { f ->
             val holder = f.holder()
-            holder.setDarkMode(9); holder.setColorStyle(8); holder.setInterfaceStyle(7)
+            holder.setDarkMode(9); holder.setColorStyle(8)
             holder.setBottomBarRaise(false); holder.setScrollTopEnabled(false); holder.setBlurEnabled(false)
             assertEquals(9, f.repository.darkMode); assertEquals(3, f.repository.colorStyle)
             assertEquals(2, f.repository.interfaceStyle)
@@ -102,9 +102,9 @@ class OnboardingStateHolderTest {
     @Test fun externalPreferenceChangesRefreshVisibleValues() {
         Fixture().use { f ->
             val holder = f.holder()
-            f.repository.darkMode = 2; f.repository.colorStyle = 1; f.repository.interfaceStyle = 1
+            f.repository.darkMode = 2; f.repository.colorStyle = 1
             f.repository.bottomBarRaise = false; f.repository.scrollTopEnabled = false; f.repository.blurEnabled = false
-            assertEquals(OnboardingBasicSettings(2, 1, 1, false, false, false), holder.state.value.settings)
+            assertEquals(OnboardingBasicSettings(2, 1, 2, false, false, false), holder.state.value.settings)
         }
     }
     @Test fun acknowledgmentKeepsRepeatedCompletionAllowedAndVersionOwnedByActivity() {
@@ -121,7 +121,7 @@ class OnboardingStateHolderTest {
             val holder = f.holder(); holder.close(); val before = holder.state.value
             val writes = f.prefs.applies
             holder.go(STEP_DONE); holder.setAccepted(true); holder.openTerms(); holder.dismissTerms()
-            holder.setDarkMode(2); holder.setColorStyle(1); holder.setInterfaceStyle(1)
+            holder.setDarkMode(2); holder.setColorStyle(1)
             holder.setBottomBarRaise(false); holder.setScrollTopEnabled(false); holder.setBlurEnabled(false)
             assertFalse(holder.back()); assertFalse(holder.acknowledge())
             assertEquals(before, holder.state.value); assertEquals(writes, f.prefs.applies)

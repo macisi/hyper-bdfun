@@ -28,7 +28,7 @@ import com.aritxonly.bdfun.core.model.user.UserProfile
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.FeedScreen
 import com.aritxonly.bdfun.ui.MineScreen
-import com.aritxonly.bdfun.ui.homeTopBarHeight
+import com.aritxonly.bdfun.ui.HomeTopBarHeight
 
 @androidx.compose.runtime.Stable
 internal data class DynamicTabPagerBindings(
@@ -63,7 +63,7 @@ internal fun MainTabPager(
             onToggleMuted = { settings.homeLargeAutoPlayMuted = !settings.homeLargeAutoPlayMuted },
         )
     }
-    val topBarHeight = homeTopBarHeight(settings.interfaceStyle)
+    val topBarHeight = HomeTopBarHeight
     var retainedPages by remember(pager) { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(pager) {
         // 先让当前页出首帧，再保留三个底栏页面，避免切换第一帧同时新建两棵页面树。

@@ -28,14 +28,13 @@ internal fun MineHero(profile: UserProfile?, navigation: MineNavigation, wide: B
         banner.load(context, profile, profile?.mid)
     }
     val height = if (wide) 208.dp else 250.dp
-    val classic = TeakUiStyle.isClassic
     val shape: androidx.compose.ui.graphics.Shape =
         TeakUiStyle.design.cardShape(teakContainerShape(24.dp))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val bannerAspect = maxWidth / height
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().then(
-                if (wide && !classic) Modifier.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) else Modifier,
+                if (wide) Modifier.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) else Modifier,
             )) {
                 // 头图只按图片自身比例裁切，不再套用收藏集装扮的裁切坐标：那套坐标是给竖长图用的，
                 // 套到通栏头图上只会显示图片的一个角。
@@ -56,7 +55,7 @@ internal fun MineHero(profile: UserProfile?, navigation: MineNavigation, wide: B
                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)))))
             }
             Box(Modifier.fillMaxWidth().padding(top = height - 30.dp)
-                .padding(horizontal = if (wide || classic) 0.dp else 14.dp)) {
+                .padding(horizontal = if (wide) 0.dp else 14.dp)) {
                 if (profile != null) MineProfileCard(profile, shape, navigation)
                 else MineGuest(shape, navigation.onLogin)
             }

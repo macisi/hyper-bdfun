@@ -136,9 +136,8 @@ private fun MineContentInset(content: @Composable () -> Unit) {
 
 @Composable
 private fun MineShortcuts(navigation: MineNavigation) {
-    val classic = TeakUiStyle.isClassic
     Column(verticalArrangement = Arrangement.spacedBy(TeakUiStyle.design.itemSpacing(12.dp, 6.dp))) {
-        Text("常用功能", Modifier.padding(horizontal = if (classic) 16.dp else 7.dp), fontSize = 12.sp,
+        Text("常用功能", Modifier.padding(horizontal = 7.dp), fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onBackgroundVariant)
         MineQuickActions(
             TeakUiStyle.design.cardShape(teakContainerShape(22.dp)),

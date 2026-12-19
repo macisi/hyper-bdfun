@@ -7,13 +7,8 @@ internal class VideoActionHaptics(
 ) {
     fun defaultVibrator(): android.os.Vibrator? {
         if (!enabled) return null
-        val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
-            (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
-                as? android.os.VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-        }
+        val vibrator = (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
+            as? android.os.VibratorManager)?.defaultVibrator
         return vibrator?.takeIf { it.hasVibrator() }
     }
     /** 按住期间脉冲式的轻震动，和小水波同一个节奏（170ms 一下）。 */

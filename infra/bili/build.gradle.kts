@@ -10,7 +10,7 @@ android {
         }
     }
     buildToolsVersion = "37.0.0"
-    defaultConfig { minSdk = 33 }
+    defaultConfig { minSdk = 37 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

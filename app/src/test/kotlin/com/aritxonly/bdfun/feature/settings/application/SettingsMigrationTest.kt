@@ -78,33 +78,17 @@ class SettingsMigrationTest {
             assertFalse(prefs.contains("search_history_json"))
         } finally { scope.cancel() }
     }
-    @Test fun designStyleRejectsInvalidStoredAndWrittenValues() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        try {
-            for (invalid in listOf(-1, 4)) {
-                val prefs = MemorySettingsPreferences(linkedMapOf("design_style" to invalid))
-                val state = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
-                assertEquals(0, state.designStyle)
-                state.designStyle = invalid
-                assertEquals(0, prefs.values["design_style"])
-            }
-        } finally { scope.cancel() }
-    }
-    @Test fun hyperOs4StylePersistsAndLegacySearchToggleIsRemoved() {
+    @Test fun hyperOs4StyleLockedAndLegacySearchToggleIsRemoved() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val prefs = MemorySettingsPreferences(linkedMapOf("bottom_search" to true))
             val state = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
             assertFalse(prefs.contains("bottom_search"))
+            assertEquals(1, state.designStyle)
             assertEquals(2, state.interfaceStyle)
-            state.interfaceStyle = 0
-            val restored = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
-            assertEquals(0, restored.interfaceStyle)
-            restored.interfaceStyle = 8
-            assertEquals(2, restored.interfaceStyle)
-            restored.colorStyle = 8
+            state.colorStyle = 8
             // 色彩风格现在是 AC 粉 / Hyper 蓝 / XM 橙 / OP 绿 四种，上限 3。
-            assertEquals(3, restored.colorStyle)
+            assertEquals(3, state.colorStyle)
         } finally { scope.cancel() }
     }
     @Test fun legacySponsorSwitchMigratesToPromptOrOffButNeverAuto() {

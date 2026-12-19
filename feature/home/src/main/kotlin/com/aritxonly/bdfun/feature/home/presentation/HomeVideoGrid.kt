@@ -15,8 +15,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.homeLargeCardColumns
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.teakui.theme.TeakStyle
-import com.aritxonly.teakui.theme.TeakUiStyle
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
@@ -26,8 +24,6 @@ internal fun HomeVideoGrid(
     ui: HomePresentationStateHolder,
     scope: kotlinx.coroutines.CoroutineScope, onOpenVideo: (VideoItem) -> Unit, host: HomePresentationHost,
 ) {
-    // 哔哩哔哩布局的分段 Tab 和首行卡片之间再多留 5dp，和原版间距对齐。
-    val sectionGap = if (TeakUiStyle.current == TeakStyle.Official) 5.dp else 0.dp
     val smallestWidthDp = LocalConfiguration.current.smallestScreenWidthDp
     // 列定义与内边距只在宽度/样式变化时重建，避免每次重组都让整张网格重新测量。
     val columns = remember(width, height, largeCards, smallestWidthDp, host) {
@@ -40,10 +36,10 @@ internal fun HomeVideoGrid(
             else -> GridCells.Fixed(2)
         }
     }
-    val contentPadding = remember(host, statusBarTop, sectionGap) {
+    val contentPadding = remember(host, statusBarTop) {
         PaddingValues(
             start = 12.dp,
-            top = host.topBarHeight + statusBarTop + 6.dp + sectionGap,
+            top = host.topBarHeight + statusBarTop + 6.dp,
             end = 12.dp,
             // 让最后一排卡片能滚出悬浮底栏
             bottom = 104.dp,

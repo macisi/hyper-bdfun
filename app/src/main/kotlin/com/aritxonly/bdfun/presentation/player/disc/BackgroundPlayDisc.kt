@@ -15,8 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import androidx.compose.runtime.collectAsState
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 
 @Composable
 internal fun BackgroundPlayDisc(settings: SettingsBindings, dependencies: DiscDependencies,
@@ -58,9 +56,7 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
         DiscPlaybackState(snapshot.cover, snapshot.playback.playing)
     }
     val session by projection.collectAsState(initial)
-    // ColorOS / OriginOS 的唱片不要黑胶纹路，封面略放大。
-    val coverFraction = discCoverFraction(LocalTeakThemeMode.current)
-    val coverPx = with(density) { (size * coverFraction).roundToPx() }
+    val coverPx = with(density) { (size * DISC_COVER_FRACTION).roundToPx() }
     val geometry = remember(density) { density.discGestureGeometry() }
     return remember(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session, onOpenFallback) {
         DiscRuntime(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session) {

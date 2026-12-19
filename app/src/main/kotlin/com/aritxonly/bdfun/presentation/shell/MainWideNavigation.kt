@@ -20,8 +20,6 @@ import com.aritxonly.bdfun.ui.BackgroundPlayDisc
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.systemMaterial
 import com.aritxonly.teakui.material.TeakGlassIconButton
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
 import com.aritxonly.teakui.AdaptiveDockItem
 
@@ -34,10 +32,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainWideNavigation(
     visual: MainBottomNavigationVisual,
     onSearch: () -> Unit, onOpenVideo: (VideoItem) -> Unit,
 ) {
-    // B 站布局：唱片直接占右下角搜索键的位置，底部不再有搜索键（搜索走顶部搜索框）。
     // HyperOS 4：搜索键保留，唱片压在它上面。
-    val discReplacesSearch = visual.discWide && settings.interfaceStyle == 0
-    val discAboveSearch = visual.discWide && settings.interfaceStyle == 2
+    val discAboveSearch = visual.discWide
     Row(
         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(MainWideNavigationEdgePadding)
@@ -56,13 +52,10 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainWideNavigation(
         }
         Spacer(Modifier.weight(1f))
         Box(contentAlignment = Alignment.Center) {
-            // B 站布局宽屏不保留底部搜索键（搜索只走顶部搜索框），这个位置留给唱片；
-            // 没有唱片播放时也保持空位，不再把搜索键塞回来。
-            val searchAlpha = if (discReplacesSearch) 0f else 1f
             TeakGlassIconButton(
                 onClick = onSearch,
                 size = TeakFloatingTabBarDefaults.CurrentHeight,
-                modifier = Modifier.graphicsLayer { alpha = searchAlpha }.systemMaterial(interactive = true),
+                modifier = Modifier.systemMaterial(interactive = true),
             ) {
                 androidx.compose.material3.Icon(teakIcons.Search, contentDescription = "搜索",
                     tint = MaterialTheme.colorScheme.onSurface,

@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -205,9 +204,7 @@ internal class LikeRippleView(context: android.content.Context) : View(context) 
         val now = System.nanoTime()
         crests.removeAll { (now - it.bornNs) / 1_000_000f > it.durationMs }
         val bmp = bitmap
-        if (bmp != null && !bmp.isRecycled && crests.isNotEmpty() &&
-            Build.VERSION.SDK_INT >= 33
-        ) {
+        if (bmp != null && !bmp.isRecycled && crests.isNotEmpty()) {
             val active = crests.takeLast(8)
             val shader = try {
                 RuntimeShader(SHADER)

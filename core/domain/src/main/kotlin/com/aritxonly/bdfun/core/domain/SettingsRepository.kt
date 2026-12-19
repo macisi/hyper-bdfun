@@ -10,8 +10,8 @@ interface AppearanceSettings {
     var predictiveBackEnabled: Boolean
     var darkMode: Int
     var colorStyle: Int
-    var designStyle: Int
-    var interfaceStyle: Int
+    val designStyle: Int
+    val interfaceStyle: Int
     var homeChannels: Set<String>
     /** 首页频道 Tab 的显示顺序；只影响顺序，是否显示仍由 [homeChannels] 决定。 */
     var homeChannelOrder: List<String>

@@ -76,7 +76,6 @@ internal class OnboardingStateHolder(
     }
     fun setDarkMode(value: Int) = changeSetting { appearance.darkMode = value }
     fun setColorStyle(value: Int) = changeSetting { appearance.colorStyle = value }
-    fun setInterfaceStyle(value: Int) = changeSetting { appearance.interfaceStyle = value }
     fun setBottomBarRaise(value: Boolean) = changeSetting { appearance.bottomBarRaise = value }
     fun setScrollTopEnabled(value: Boolean) = changeSetting { appearance.scrollTopEnabled = value }
     fun setBlurEnabled(value: Boolean) = changeSetting { appearance.blurEnabled = value }
@@ -90,7 +89,7 @@ internal class OnboardingStateHolder(
     }
     private fun refreshSettings() { mutable.update { it.copy(settings = readSettings()) } }
     private fun readSettings() = OnboardingBasicSettings(
-        appearance.darkMode, appearance.colorStyle, appearance.interfaceStyle,
+        appearance.darkMode, appearance.colorStyle, 2,
         appearance.bottomBarRaise, appearance.scrollTopEnabled, appearance.blurEnabled,
         playback.continueAfterVideoExit, playback.backgroundPlay,
     )

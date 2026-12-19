@@ -6,10 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.material.LocalTeakMaterialSpec
-import com.aritxonly.teakui.theme.TeakUiStyle
 
 /** 每张卡按 RGBA8888 估算最多 2 MiB。超大卡不额外保留纹理。 */
 const val DefaultMediaCardLayerPixels = 512f * 1024f
@@ -29,9 +26,7 @@ fun Modifier.reuseMediaCardLayer(
     enabled: Boolean = true,
     maxPixels: Float = DefaultMediaCardLayerPixels,
 ): Modifier {
-    if (!enabled || LocalTeakThemeMode.current != ThemeMode.Hyper || !TeakUiStyle.isHyperOs4 ||
-        !LocalTeakMaterialSpec.current.textureBlurEnabled
-    ) return this
+    if (!enabled || !LocalTeakMaterialSpec.current.textureBlurEnabled) return this
     val compare = remember {
         Log.isLoggable("BdFunGlassRaw", Log.VERBOSE) ||
             Log.isLoggable("BdFunGlassBands", Log.VERBOSE) ||

@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.material.TeakGlassSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kyant.shapes.Capsule
 
 @Composable
@@ -43,18 +42,12 @@ internal fun androidx.compose.foundation.layout.RowScope.CommentComposerInput(
     }
     val recipe = material.recipe
     val backdrop = material.backdrop
-    val classic = com.aritxonly.teakui.theme.TeakUiStyle.isClassic
     Box(Modifier.weight(1f)) {
         TeakGlassSurface(
             modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp, max = 160.dp).systemMaterial(),
             shape = Capsule(),
             recipe = recipe,
             backdrop = backdrop,
-            flatBackgroundColor = if (classic) {
-                MiuixTheme.colorScheme.surfaceContainerHigh
-            } else {
-                null
-            },
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +19,6 @@ internal val DiscShadowRoom = 40.dp
 
 @Composable
 internal fun DiscSurface(runtime: DiscRuntime, visual: DiscVisual, modifier: Modifier, outerSize: Dp? = null, handleGestures: Boolean = true) {
-    val interactiveMaterial = LocalTeakThemeMode.current in setOf(ThemeMode.Color, ThemeMode.Origin) && !com.aritxonly.teakui.theme.TeakUiStyle.isClassic
     Box(modifier = modifier.size(outerSize ?: (runtime.size + 16.dp)), contentAlignment = Alignment.Center) {
         if (visual.breathEnabled) DiscBreathGlow(visual, runtime.ui)
         // 拖拽/退出时位移和淡出必须放在放大的图层上：阴影画在 52dp 唱片节点上可以溢出节点，
@@ -33,8 +30,8 @@ internal fun DiscSurface(runtime: DiscRuntime, visual: DiscVisual, modifier: Mod
                     translationX = visual.dragX
                     translationY = visual.dragY - visual.exitProgress * 26.dp.toPx()
                     alpha = 1f - visual.exitProgress
-                    scaleX = if (!interactiveMaterial && runtime.ui.pressed) 0.96f else 1f
-                    scaleY = if (!interactiveMaterial && runtime.ui.pressed) 0.96f else 1f
+                    scaleX = if (runtime.ui.pressed) 0.96f else 1f
+                    scaleY = if (runtime.ui.pressed) 0.96f else 1f
                 },
             contentAlignment = Alignment.Center,
         ) {
@@ -42,7 +39,7 @@ internal fun DiscSurface(runtime: DiscRuntime, visual: DiscVisual, modifier: Mod
                 modifier = Modifier
                     .size(runtime.size)
                     .then(runtime.oneTake.modifier)
-                    .then(if (handleGestures) Modifier.discPointerInput(runtime, interactiveMaterial) else Modifier),
+                    .then(if (handleGestures) Modifier.discPointerInput(runtime, false) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 DiscRecord(runtime, visual)

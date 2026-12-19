@@ -39,8 +39,8 @@ internal data class SettingsBrowserSession(
 internal fun SettingsCategoryList(session: SettingsBrowserSession, modifier: Modifier, runtime: SettingsPageRuntime) {
     val list = rememberLazyListState()
     val chrome = LocalTeakPageScrollState.current
-    // 卡片自身在非经典样式下带12dp顶距，补足到16dp，避免叠成28dp。
-    val cardGap = if (TeakUiStyle.isClassic) 16.dp else 4.dp
+    // 卡片自身带 12dp 顶距，补足到 16dp，避免叠成 28dp。
+    val cardGap = 4.dp
     if (!session.navigation.searching) TrackTeakPageScroll(list, chrome)
     LazyColumn(modifier, state = list, contentPadding = settingsListPadding()) {
         item { TeakLargeTitle("设置", pageState = chrome) }

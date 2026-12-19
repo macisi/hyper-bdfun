@@ -13,25 +13,25 @@ class IndexedSettingsStateHolderTest {
     @Test fun cloudHidesSettingsFromSearchAndBlocksStaleWritesWithoutClearingSavedChoices() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
-            val prefs = MemorySettingsPreferences(mutableMapOf("design_style" to 3))
+            val prefs = MemorySettingsPreferences(mutableMapOf("home_card_style" to 1))
             val repository = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
-            val setting = Setting("design_style", "dropdown", "设计风格", null, SettingValue.Number(1),
-                (1..3).map { SettingOption("风格 $it", SettingValue.Number(it)) }, cloudManaged = true)
+            val setting = Setting("home_card_style", "dropdown", "首页卡片样式", null, SettingValue.Number(0),
+                (0..1).map { SettingOption("样式 $it", SettingValue.Number(it)) }, cloudManaged = true)
             val index = SettingsIndex(listOf(SettingsCategory("外观", "settings/appearance", null,
                 listOf(SettingsGroup("主题", listOf(setting))))))
             val cloud = MutableStateFlow(SettingsExposure())
             val controller = IndexedSettingsStateHolder(index, repository, repository.state, scope, cloud = cloud)
-            controller.search("设计风格")
+            controller.search("首页卡片样式")
             assertTrue(controller.state.value.hits.isEmpty())
-            assertTrue(controller.update("design_style", SettingValue.Number(2)) is SettingUpdate.Rejected)
-            assertEquals(3, repository.designStyle)
+            assertTrue(controller.update("home_card_style", SettingValue.Number(0)) is SettingUpdate.Rejected)
+            assertEquals(1, repository.homeCardStyle)
 
-            cloud.value = SettingsExposure(mapOf("design_style" to SettingExposure(visible = true)))
+            cloud.value = SettingsExposure(mapOf("home_card_style" to SettingExposure(visible = true)))
             assertEquals(listOf(setting), controller.state.value.hits.map { it.setting })
-            assertEquals(SettingUpdate.Updated, controller.update("design_style", SettingValue.Number(2)))
+            assertEquals(SettingUpdate.Updated, controller.update("home_card_style", SettingValue.Number(0)))
             cloud.value = SettingsExposure()
             assertTrue(controller.state.value.hits.isEmpty())
-            assertEquals(2, repository.designStyle)
+            assertEquals(0, repository.homeCardStyle)
         } finally { scope.cancel() }
     }
 

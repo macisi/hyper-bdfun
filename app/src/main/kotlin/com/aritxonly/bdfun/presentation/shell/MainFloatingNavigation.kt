@@ -1,11 +1,8 @@
 package com.aritxonly.bdfun
 
-import com.aritxonly.teakui.theme.TeakStyle
-
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.chrome.isWideFoldTopBar
 
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
@@ -17,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
 import com.aritxonly.teakui.AdaptiveDockItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
@@ -31,21 +26,16 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainFloatingNavigation(
     visual: MainBottomNavigationVisual, onBottomSearch: () -> Unit,
     onOpenVideo: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit,
 ) {
-
     val wideFold = isWideFoldTopBar()
-    val hasSearch = TeakStyle.fromStoredValue(settings.interfaceStyle).layout.hasBottomSearch
-    val origin = LocalTeakThemeMode.current == ThemeMode.Origin
-    val bottomSpacing = if (wideFold || origin) 0.dp else 4.dp
-    val maximumDockWidth = TeakFloatingTabBarDefaults.maximumDockWidth(tabItems.size) + (if (hasSearch) TeakFloatingTabBarDefaults.Height + TeakFloatingTabBarDefaults.DetachedSpacing else 0.dp) +
+    val bottomSpacing = if (wideFold) 0.dp else 4.dp
+    val maximumDockWidth = TeakFloatingTabBarDefaults.maximumDockWidth(tabItems.size) +
+        TeakFloatingTabBarDefaults.Height + TeakFloatingTabBarDefaults.DetachedSpacing +
         TeakFloatingTabBarDefaults.DockHorizontalPadding * 2
     Column(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .graphicsLayer {
-                alpha = visual.tabBarAlpha
-                translationX = -visual.discSlot * visual.discShift.toPx()
-            }
+            .graphicsLayer { alpha = visual.tabBarAlpha }
             .blockTouches(visual.tabBarCovered)
             .navigationBarsPadding()
             .padding(
@@ -69,10 +59,10 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainFloatingNavigation(
                 onDragSelect = { key -> tabItems.firstOrNull { it.key == key }?.let(onBarDrag) },
                 modifier = Modifier.wrapContentWidth().widthIn(max = maximumDockWidth).fillMaxWidth()
                     .padding(horizontal = TeakFloatingTabBarDefaults.DockHorizontalPadding)
-                    .homePortraitHold(tabItems.size, if (hasSearch) TeakFloatingTabBarDefaults.CurrentHeight +
-                        TeakFloatingTabBarDefaults.DetachedSpacing else 0.dp, !visual.tabBarCovered),
+                    .homePortraitHold(tabItems.size, TeakFloatingTabBarDefaults.CurrentHeight +
+                        TeakFloatingTabBarDefaults.DetachedSpacing, !visual.tabBarCovered),
                 selectedColor = visual.barSelectedColor,
-                action = if (hasSearch) {{ MainDockStack(settings, visual, onBottomSearch, onOpenVideo) }} else null,
+                action = { MainDockStack(settings, visual, onBottomSearch, onOpenVideo) },
             )
         }
     }

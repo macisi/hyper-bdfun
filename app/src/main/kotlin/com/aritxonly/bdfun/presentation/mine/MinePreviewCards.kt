@@ -60,7 +60,7 @@ internal fun MinePreviewHeader(title: String, onClick: () -> Unit) {
     val color = MiuixTheme.colorScheme.onBackgroundVariant
     Row(
         Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = if (TeakUiStyle.isClassic) 16.dp else 7.dp),
+            .padding(horizontal = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f), fontSize = 12.sp, color = color)

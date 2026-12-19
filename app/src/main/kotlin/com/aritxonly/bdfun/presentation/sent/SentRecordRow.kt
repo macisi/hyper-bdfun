@@ -36,14 +36,13 @@ internal fun SentRecordRow(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDanmaku = record.kind == "danmaku"
-    val classic = com.aritxonly.teakui.theme.TeakUiStyle.isClassic
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (classic) 16.dp else 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoleBadge(text = if (isDanmaku) "弹幕" else "评论", fontSize = 11.sp)

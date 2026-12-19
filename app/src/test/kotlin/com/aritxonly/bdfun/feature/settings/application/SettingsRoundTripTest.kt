@@ -31,8 +31,6 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("lowPower", false, true, { it.lowPower }, { s, v -> s.lowPower = v }),
             SettingCase("darkMode", 0, 1, { it.darkMode }, { s, v -> s.darkMode = v }),
             SettingCase("colorStyle", 0, 1, { it.colorStyle }, { s, v -> s.colorStyle = v }),
-            SettingCase("designStyle", 0, 2, { it.designStyle }, { s, v -> s.designStyle = v }),
-            SettingCase("interfaceStyle", 2, 0, { it.interfaceStyle }, { s, v -> s.interfaceStyle = v }),
             SettingCase("homeChannels", com.aritxonly.bdfun.core.domain.HomeChannelPolicy.defaults, setOf("recommend", "cinema"), { it.homeChannels }, { s, v -> s.homeChannels = v }),
             SettingCase("homeChannelOrder", com.aritxonly.bdfun.core.domain.HomeChannelPolicy.defaultOrder,
                 com.aritxonly.bdfun.core.domain.HomeChannelPolicy.defaultOrder.reversed(),

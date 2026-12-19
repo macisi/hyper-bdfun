@@ -1,9 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.chrome.TeakPageMaterialFrom
-import com.aritxonly.teakui.LocalTeakThemeMode
-import com.aritxonly.teakui.ThemeMode
-import com.aritxonly.teakui.systemMaterial
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,9 +45,7 @@ internal fun GuideArrowButton(
             modifier = Modifier
                 .size(70.dp)
                 .then(
-                    if (LocalTeakThemeMode.current == ThemeMode.Color) {
-                        Modifier.systemMaterial()
-                    } else if (shader) {
+                    if (shader) {
                         Modifier.clip(CircleShape).textureBlur(
                             backdrop = backdrop,
                             shape = CircleShape,
