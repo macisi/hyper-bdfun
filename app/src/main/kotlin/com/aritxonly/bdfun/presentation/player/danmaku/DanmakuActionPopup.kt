@@ -53,6 +53,7 @@ internal fun DanmakuActionPopup(
     val blurCandidate = rememberHyperModalBlurActive()
     val pillTint = Color.Black.copy(alpha = if (blurCandidate) 0.56f else 0.72f).toArgb()
     val containerPx = LocalWindowInfo.current.containerSize
+    val hostWindow = LocalContext.current.findHostActivity()?.window
 
     Dialog(
         onDismissRequest = { if (!expanded) onDismiss() },
@@ -72,26 +73,8 @@ internal fun DanmakuActionPopup(
             dimAmount = 0f,
         )
         val view = LocalView.current
-        val hostWindow = LocalContext.current.findHostActivity()?.window
         val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            val win = dialogWindow ?: return@SideEffect
-            win.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            val maxX = (containerPx.width - pillSize.width).coerceAtLeast(0)
-            val maxY = (containerPx.height - pillSize.height).coerceAtLeast(0)
-            val below = position.y.roundToInt()
-            val y = (if (below <= maxY) below else below - pillSize.height).coerceIn(0, maxY)
-            val x = (position.x.roundToInt() - pillSize.width / 2).coerceIn(0, maxX)
-            val hostLoc = IntArray(2)
-            hostWindow?.decorView?.getLocationOnScreen(hostLoc)
-            val lp = win.attributes
-            lp.gravity = Gravity.TOP or Gravity.START
-            lp.x = hostLoc[0] + x
-            lp.y = hostLoc[1] + y
-            lp.alpha = if (pillSize != IntSize.Zero) 1f else 0f
-            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            win.attributes = lp
-        }
+        BindDanmakuPopupWindowPlacement(dialogWindow, hostWindow, containerPx, pillSize, position)
         Row(
             Modifier
                 .onSizeChanged { pillSize = it }
@@ -112,7 +95,10 @@ internal fun DanmakuActionPopup(
                 modifier = Modifier.onGloballyPositioned { coordinates ->
                     val screen = coordinates.positionOnScreen()
                     if (screen.isSpecified) {
-                        moreAnchor = Rect(screen, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                        val hostLoc = IntArray(2)
+                        hostWindow?.decorView?.getLocationOnScreen(hostLoc)
+                        val inHost = Offset(screen.x - hostLoc[0], screen.y - hostLoc[1])
+                        moreAnchor = Rect(inHost, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
                     }
                 }) {
                 AppGlyph(teakIcons.More, Color.White, size = 15.dp)
@@ -174,3 +160,42 @@ private fun Modifier.danmakuPopupSurface(shape: Shape, blurActive: Boolean): Mod
     clip(shape)
         .then(if (blurActive) Modifier else Modifier.background(Color.Black.copy(alpha = 0.68f)))
         .border(0.5.dp, Color.White.copy(alpha = 0.22f), shape)
+
+@Composable
+private fun BindDanmakuPopupWindowPlacement(
+    dialogWindow: android.view.Window?,
+    hostWindow: android.view.Window?,
+    containerPx: IntSize,
+    pillSize: IntSize,
+    position: Offset,
+) {
+    LaunchedEffect(dialogWindow) {
+        dialogWindow?.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+    LaunchedEffect(dialogWindow, hostWindow, containerPx, pillSize, position) {
+        val win = dialogWindow ?: return@LaunchedEffect
+        val maxX = (containerPx.width - pillSize.width).coerceAtLeast(0)
+        val maxY = (containerPx.height - pillSize.height).coerceAtLeast(0)
+        val below = position.y.roundToInt()
+        val y = (if (below <= maxY) below else below - pillSize.height).coerceIn(0, maxY)
+        val x = (position.x.roundToInt() - pillSize.width / 2).coerceIn(0, maxX)
+        val hostLoc = IntArray(2)
+        hostWindow?.decorView?.getLocationOnScreen(hostLoc)
+        val lp = win.attributes
+        val targetGravity = Gravity.TOP or Gravity.START
+        val targetX = hostLoc[0] + x
+        val targetY = hostLoc[1] + y
+        val targetAlpha = if (pillSize != IntSize.Zero) 1f else 0f
+        val targetFlags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (lp.gravity != targetGravity || lp.x != targetX || lp.y != targetY ||
+            lp.alpha != targetAlpha || lp.flags != targetFlags
+        ) {
+            lp.gravity = targetGravity
+            lp.x = targetX
+            lp.y = targetY
+            lp.alpha = targetAlpha
+            lp.flags = targetFlags
+            win.attributes = lp
+        }
+    }
+}

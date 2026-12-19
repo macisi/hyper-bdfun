@@ -42,7 +42,6 @@ import com.aritxonly.teakui.modal.MiuixBottomSheet
 import com.aritxonly.teakui.modal.SheetHeight
 import com.aritxonly.teakui.modal.TeakActionSheet
 import com.aritxonly.teakui.modal.TeakOverlaySheet
-import com.aritxonly.teakui.theme.TeakUiStyle
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -86,7 +85,7 @@ fun HyperWindowBottomSheet(
     contentFadeHeight: Dp = 24.dp,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         MiuixBottomSheet(
             show = show,
             title = title,
@@ -197,7 +196,7 @@ fun HyperActionSheet(
     maxBodyHeight: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         TeakActionSheet(
             visible = visible,
             onDismiss = onDismiss,
@@ -241,7 +240,7 @@ fun HyperOverlaySheet(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         TeakOverlaySheet(visible = visible, title = title, onDismiss = onDismiss, modifier = modifier, content = content)
         return
     }

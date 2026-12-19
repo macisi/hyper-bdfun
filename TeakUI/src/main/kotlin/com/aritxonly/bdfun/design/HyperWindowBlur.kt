@@ -11,7 +11,7 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +28,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.aritxonly.teakui.material.LocalTeakMaterialSpec
-import com.aritxonly.teakui.theme.TeakUiStyle
 import java.util.function.Consumer
 import kotlin.math.roundToInt
 
@@ -190,18 +189,21 @@ fun applyHyperWindowBlur(
     }
     if (dimAmount != null) {
         val clamped = dimAmount.coerceIn(0f, 1f)
+        val targetDim = if (clamped <= 0f) 0f else clamped
         if (clamped <= 0f) {
             if ((lp.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
                 lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
                 changed = true
             }
-            window.setDimAmount(0f)
         } else {
             if ((lp.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND) == 0) {
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
                 changed = true
             }
-            window.setDimAmount(clamped)
+        }
+        if (lp.dimAmount != targetDim) {
+            lp.dimAmount = targetDim
+            changed = true
         }
     }
     if (changed) {
@@ -226,7 +228,7 @@ fun ApplyHyperDialogWindowBlur(
     dimAmount: Float? = null,
     enabled: Boolean = true,
 ): Boolean {
-    val materialEnabled = LocalTeakMaterialSpec.current.blurEnabled && !TeakUiStyle.isClassic && enabled
+    val materialEnabled = LocalTeakMaterialSpec.current.blurEnabled && enabled
     val crossWindowEnabled = rememberCrossWindowBlurEnabled()
     val density = LocalDensity.current
     val radii = remember(materialEnabled, crossWindowEnabled, backgroundBlurRadius, blurBehindRadius, density) {
@@ -243,7 +245,7 @@ fun ApplyHyperDialogWindowBlur(
     val hostWindow = LocalContext.current.findHostActivity()?.window
     val dialogWindow = (view.parent as? DialogWindowProvider)?.window
     val cornerPx = with(density) { cornerRadius.toPx() }
-    SideEffect {
+    LaunchedEffect(dialogWindow, radii, cornerPx, windowTintArgb, dimAmount, hostWindow) {
         dialogWindow?.let { window ->
             applyHyperWindowBlur(
                 window = window,

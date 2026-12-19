@@ -27,7 +27,6 @@ import androidx.compose.material3.LocalContentColor as MaterialContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +61,6 @@ import com.aritxonly.teakui.material.LocalTeakMaterialSpec
 import com.aritxonly.teakui.modal.AlertDialog as TeakLegacyAlertDialog
 import com.aritxonly.teakui.modal.TeakAnchoredGlassMenu
 import com.aritxonly.teakui.modal.TeakWindowDialog
-import com.aritxonly.teakui.theme.TeakUiStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,7 +73,7 @@ import kotlin.math.roundToInt
 /** 判断当前宿主窗口与用户设置是否具备激活 HyperOS 4 系统级 WindowBlur 的条件。 */
 @Composable
 fun rememberHyperModalBlurActive(enabled: Boolean = true): Boolean {
-    val materialEnabled = LocalTeakMaterialSpec.current.blurEnabled && !TeakUiStyle.isClassic && enabled
+    val materialEnabled = LocalTeakMaterialSpec.current.blurEnabled && enabled
     val crossWindowEnabled = rememberCrossWindowBlurEnabled()
     return materialEnabled && crossWindowEnabled
 }
@@ -102,7 +100,7 @@ fun HyperAlertDialog(
     miuixSummary: String? = null,
     miuixMaxWidth: Dp = 360.dp,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         TeakLegacyAlertDialog(
             show = show,
             onDismissRequest = onDismissRequest,
@@ -173,7 +171,7 @@ fun HyperWindowDialog(
     blurBehindRadius: Dp = 26.dp,
     content: @Composable () -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         TeakWindowDialog(
             show = show,
             title = title,
@@ -231,7 +229,7 @@ fun HyperAnchoredGlassMenu(
     maxHeight: Dp = 420.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper || TeakUiStyle.isClassic) {
+    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
         TeakAnchoredGlassMenu(
             visible = visible,
             onDismiss = onDismiss,
@@ -363,21 +361,31 @@ private fun HyperAnchoredMenuDialog(
         }
         val currentAlpha = (windowAlpha.value * (1f - 0.25f * backProgress.value)).coerceIn(0f, 1f)
 
-        SideEffect {
-            val win = dialogWindow ?: return@SideEffect
-            win.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        LaunchedEffect(dialogWindow) {
+            dialogWindow?.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        }
+        LaunchedEffect(dialogWindow, hostWindow, placement, currentAlpha, visible) {
+            val win = dialogWindow ?: return@LaunchedEffect
             val hostLoc = IntArray(2)
             hostWindow?.decorView?.getLocationOnScreen(hostLoc)
             val lp = win.attributes
-            lp.gravity = Gravity.TOP or Gravity.START
-            lp.x = hostLoc[0] + placement.x
-            lp.y = hostLoc[1] + placement.y
-            lp.alpha = currentAlpha
+            val targetGravity = Gravity.TOP or Gravity.START
+            val targetX = hostLoc[0] + placement.x
+            val targetY = hostLoc[1] + placement.y
             val releaseFlags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            if (visible) lp.flags = lp.flags and releaseFlags.inv() else lp.flags = lp.flags or releaseFlags
-            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            win.attributes = lp
+            var targetFlags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            targetFlags = if (visible) targetFlags and releaseFlags.inv() else targetFlags or releaseFlags
+            if (lp.gravity != targetGravity || lp.x != targetX || lp.y != targetY ||
+                lp.alpha != currentAlpha || lp.flags != targetFlags
+            ) {
+                lp.gravity = targetGravity
+                lp.x = targetX
+                lp.y = targetY
+                lp.alpha = currentAlpha
+                lp.flags = targetFlags
+                win.attributes = lp
+            }
         }
 
         val borderColor = MiuixTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.14f else 0.08f)
