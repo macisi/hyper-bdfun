@@ -62,6 +62,8 @@ interface PlaybackController {
         play()
     }
     fun setSpeed(speed: Float)
+    /** 通知播放器当前是否处于后台纯听模式，便于协同硬件音频直通（AudioOffload）策略。 */
+    fun setBackgroundAudioOnly(enabled: Boolean) {}
     fun acknowledgeEnd()
     fun release()
     fun addListener(listener: Listener)

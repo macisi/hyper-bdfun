@@ -5,24 +5,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.VideoSize
+import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import com.aritxonly.bdfun.core.application.*
-import com.aritxonly.bdfun.core.domain.DEFAULT_TUNNELED_PLAYBACK
+import com.aritxonly.bdfun.core.domain.*
 import com.aritxonly.bdfun.core.domain.buffering.BufferSession
-import com.aritxonly.bdfun.core.domain.playbackNetworkRetryDelay
-import com.aritxonly.bdfun.core.domain.playbackRestartPositionMs
-import com.aritxonly.bdfun.core.domain.resolveTunneledPlaybackEnabled
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
@@ -66,9 +57,16 @@ class Media3PlaybackController(
     private var mediaKey: String? = null
     private var tunneledSetting = tunneledPlayback
     private var tunnelingFallbackDone = false
+    private var backgroundAudioOnly = false
+    private var videoDisabledForBackground = false
+    internal val spatializerMonitor = HyperAudioSpatializerMonitor(appContext) { syncAudioPolicy() }
 
-    val tunneledPlaybackActive: Boolean
-        get() = trackSelector.parameters.tunnelingEnabled
+    val tunneledPlaybackActive: Boolean get() = trackSelector.parameters.tunnelingEnabled
+    val audioOffloadActive: Boolean
+        get() = trackSelector.parameters.audioOffloadPreferences.audioOffloadMode ==
+            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+    var spatialAudioPreferred: Boolean = false
+        private set
 
     private var dashMediaKey: String? = null
     private var dashManifestSignature: String? = null
@@ -88,29 +86,27 @@ class Media3PlaybackController(
             refreshVideoFrameRate()
             listeners.forEach { it.onRenderedFirstFrame() }
         }
-        override fun onVideoSizeChanged(videoSize: VideoSize) {
-            refreshVideoFrameRate()
-            refresh()
-        }
+        override fun onVideoSizeChanged(videoSize: VideoSize) { refreshVideoFrameRate(); refresh() }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             refresh()
             if (isPlaying) mutableState.value = mutableState.value.copy(ended = false)
             listeners.forEach { it.onPlayingChanged(isPlaying) }
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
-            refreshVideoFrameRate()
-            refresh()
+            refreshVideoFrameRate(); refresh()
             listeners.forEach { it.onPhaseChanged(mutableState.value.phase) }
         }
         override fun onTracksChanged(tracks: Tracks) {
             pendingDashQuality?.let { quality -> applyDashVideoQuality(quality) }
             refreshVideoFrameRate()
+            syncAudioPolicy()
         }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
 
     init {
         syncTunnelingMode()
+        syncAudioPolicy()
         player.addListener(observer)
         diagnostics?.let(player::addAnalyticsListener)
     }
@@ -120,6 +116,25 @@ class Media3PlaybackController(
         tunneledSetting = enabled
         if (enabled) tunnelingFallbackDone = false
         syncTunnelingMode()
+    }
+
+    override fun setBackgroundAudioOnly(enabled: Boolean) {
+        if (released || backgroundAudioOnly == enabled) return
+        backgroundAudioOnly = enabled
+        if (enabled && videoHandoff.primaryVideoEnabled) {
+            videoDisabledForBackground = true; videoHandoff.setEnabled(false)
+        } else if (!enabled && videoDisabledForBackground) {
+            videoDisabledForBackground = false; videoHandoff.setEnabled(true)
+        }
+        syncTunnelingMode(); syncAudioPolicy()
+    }
+
+    private fun syncAudioPolicy(speed: Float = player.playbackParameters.speed) {
+        if (released) return
+        spatialAudioPreferred = syncHyperAudioPolicy(
+            trackSelector, spatializerMonitor.currentState, player.audioFormat, player.currentTracks,
+            backgroundAudioOnly && !videoHandoff.primaryVideoEnabled, speed, loudnessEq,
+        )
     }
 
     private fun syncTunnelingMode(speed: Float = player.playbackParameters.speed) {
@@ -227,6 +242,7 @@ class Media3PlaybackController(
         val continued = continuePlaybackSource(mediaKey, source, refresh())
         val targetSpeed = continued.speed.coerceAtLeast(0.1f)
         syncTunnelingMode(speed = targetSpeed)
+        syncAudioPolicy(speed = targetSpeed)
         buffering.begin(source.mediaKey ?: source.videoUrl)
         val data = buildMedia3DataSourceFactory(appContext, network, transferCounter, source)
         val dash = source.dash
@@ -252,17 +268,13 @@ class Media3PlaybackController(
         refresh()
     }
 
-    fun attachVideoOutput(output: Media3VideoHandoffOutput) {
-        if (!released) videoHandoff.attach(output)
-    }
-
+    fun attachVideoOutput(output: Media3VideoHandoffOutput) { if (!released) videoHandoff.attach(output) }
     fun detachVideoOutput(output: Media3VideoHandoffOutput) = videoHandoff.detach(output)
-
     fun setVideoEnabled(enabled: Boolean) {
-        if (!released) {
-            videoHandoff.setEnabled(enabled)
-            syncTunnelingMode()
-        }
+        if (released) return
+        videoDisabledForBackground = false
+        videoHandoff.setEnabled(enabled)
+        syncTunnelingMode(); syncAudioPolicy()
     }
 
     private fun armDashWatchdog() {
@@ -285,33 +297,23 @@ class Media3PlaybackController(
     }
 
     private fun applyDashVideoQuality(qualityId: Int): Boolean {
-        if (!applyDashVideoQualityOverride(player, dashTracks, qualityId, videoHandoff.primaryVideoEnabled)) {
-            return false
-        }
-        pendingDashQuality = null
-        dashQuality = qualityId
-        refreshVideoFrameRate()
+        if (!applyDashVideoQualityOverride(player, dashTracks, qualityId, videoHandoff.primaryVideoEnabled)) return false
+        pendingDashQuality = null; dashQuality = qualityId; refreshVideoFrameRate()
         return true
     }
 
     private fun selectDashQuality(qualityId: Int): Boolean {
         if (dashTracks.none { it.id == qualityId }) return false
         if (player.currentTracks.groups.isEmpty()) {
-            pendingDashQuality = qualityId
-            dashQuality = qualityId
-            return true
+            pendingDashQuality = qualityId; dashQuality = qualityId; return true
         }
         return applyDashVideoQuality(qualityId)
     }
 
     private fun clearDash() {
-        dashWatchdogJob?.cancel()
-        dashWatchdogJob = null
-        dashMediaKey = null
-        dashManifestSignature = null
-        dashTracks = emptyList()
-        dashQuality = 0
-        pendingDashQuality = null
+        dashWatchdogJob?.cancel(); dashWatchdogJob = null
+        dashMediaKey = null; dashManifestSignature = null
+        dashTracks = emptyList(); dashQuality = 0; pendingDashQuality = null
     }
 
     private fun retryNetworkFailure(failure: PlaybackFailure): Boolean {
@@ -341,11 +343,9 @@ class Media3PlaybackController(
     override fun play() {
         if (released) return
         playbackRestartPositionMs(player.playbackState == Player.STATE_ENDED)?.let {
-            player.seekTo(it)
-            mutableState.value = mutableState.value.copy(ended = false)
+            player.seekTo(it); mutableState.value = mutableState.value.copy(ended = false)
         }
-        player.play()
-        refresh()
+        player.play(); refresh()
     }
 
     override fun pause() { if (!released) { player.pause(); refresh() } }
@@ -361,12 +361,10 @@ class Media3PlaybackController(
     }
 
     override fun setSpeed(speed: Float) {
-        if (!released) {
-            val clamped = speed.coerceAtLeast(0.1f)
-            syncTunnelingMode(speed = clamped)
-            player.playbackParameters = PlaybackParameters(clamped, 1f)
-            refresh()
-        }
+        if (released) return
+        val clamped = speed.coerceAtLeast(0.1f)
+        syncTunnelingMode(speed = clamped); syncAudioPolicy(speed = clamped)
+        player.playbackParameters = PlaybackParameters(clamped, 1f); refresh()
     }
 
     override fun acknowledgeEnd() { mutableState.value = mutableState.value.copy(ended = false) }
@@ -386,6 +384,7 @@ class Media3PlaybackController(
         recoveryScope.cancel()
         player.removeListener(observer)
         listeners.clear()
+        spatializerMonitor.release()
         player.release()
         clearDash()
         mutableVideoFrameRate.value = 0f

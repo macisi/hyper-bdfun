@@ -81,6 +81,7 @@ open class AndroidBackgroundPlayback(
     override fun attach(token: Any, playback: PlaybackController, actions: ForegroundPlaybackAttachment.Actions) {
         this.token = token
         this.actions = actions
+        playback.setBackgroundAudioOnly(false)
         session.attach(token, playback)
         sync()
     }
@@ -137,6 +138,7 @@ open class AndroidBackgroundPlayback(
         }
         session.adopt(exo); sync()
         session.cancelHandOff(); sync()
+        exo.setBackgroundAudioOnly(true)
         actions = null
         appContext = context.applicationContext
         detachedPlayer = exo
