@@ -9,15 +9,11 @@
 # HyperOS 4 一镜到底反射调用 android.app.ActivityOptions.makeScaleUpDown
 -keep class com.aritxonly.bdfun.TeakOneTake { *; }
 -keep class com.aritxonly.bdfun.TeakOneTake$CapturedCard { *; }
--keepclassmembers class android.app.ActivityOptions {
-    public static android.app.ActivityOptions makeScaleUpDown(...);
-}
 
 # JSON / 路由模型 / Bili 数据模型（含 R8 Full Mode 下字段与泛型签名保护）
 -keep class com.aritxonly.bdfun.core.model.** { *; }
 -keep class com.aritxonly.bdfun.core.navigation.** { *; }
 -keep class com.aritxonly.bdfun.infra.bili.** { *; }
--keep class com.aritxonly.bdfun.data.ModelsKt { *; }
 -keep class com.aritxonly.bdfun.data.** { *; }
 
 # 弹幕引擎公开入口
@@ -34,13 +30,6 @@
     private void readObject(java.io.ObjectInputStream);
     java.lang.Object writeReplace();
     java.lang.Object readResolve();
-}
-
-# OkHttp / Retrofit（如传递引入）防御性规则
--dontwarn retrofit2.**
--keepattributes Exceptions
--keepclasseswithmembers class * {
-    @retrofit2.http.* <methods>;
 }
 
 -dontwarn org.json.**

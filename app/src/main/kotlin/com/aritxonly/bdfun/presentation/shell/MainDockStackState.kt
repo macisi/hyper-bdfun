@@ -266,7 +266,7 @@ internal suspend fun PointerInputScope.dockStackGestures(
                     hold?.cancel()
                     if (!held) state.updateDrag(offset, discAvailable, motion.isHorizontal(offset))
                 }
-                // COUI 的柔性材质观察位移；只有堆叠槽识别出自己的手势后才通知它取消。
+                // 交互材质观察位移；只有堆叠槽识别出自己的手势后才通知它取消。
                 if (!interactiveMaterial || state.gesture != DockGesture.None) change.consume()
                 if (!change.pressed) {
                     val action = motion.discAction(offset, held)

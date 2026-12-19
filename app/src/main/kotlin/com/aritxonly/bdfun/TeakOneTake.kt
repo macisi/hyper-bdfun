@@ -297,7 +297,7 @@ object TeakOneTake {
                     )
                     @Suppress("UNCHECKED_CAST")
                     val cls = forName.invoke(null, "android.app.ActivityOptions") as Class<*>
-                    (getDeclared.invoke(cls, "makeScaleUpDown", *params) as Method)
+                    (getDeclared.invoke(cls, "makeScaleUpDown", params) as Method)
                         .apply { isAccessible = true }
                 } catch (t: Throwable) {
                     Log.w(TAG, "找不到 makeScaleUpDown", t)

@@ -16,7 +16,7 @@ internal const val STEP_BASIC = 2
 internal const val STEP_DONE = 3
 
 internal data class OnboardingBasicSettings(
-    val darkMode: Int, val colorStyle: Int, val interfaceStyle: Int,
+    val darkMode: Int, val colorStyle: Int,
     val bottomBarRaise: Boolean, val scrollTopEnabled: Boolean, val blurEnabled: Boolean,
     /** 退出视频后继续播放；默认关。 */
     val continueAfterVideoExit: Boolean = false,
@@ -89,7 +89,7 @@ internal class OnboardingStateHolder(
     }
     private fun refreshSettings() { mutable.update { it.copy(settings = readSettings()) } }
     private fun readSettings() = OnboardingBasicSettings(
-        appearance.darkMode, appearance.colorStyle, 2,
+        appearance.darkMode, appearance.colorStyle,
         appearance.bottomBarRaise, appearance.scrollTopEnabled, appearance.blurEnabled,
         playback.continueAfterVideoExit, playback.backgroundPlay,
     )

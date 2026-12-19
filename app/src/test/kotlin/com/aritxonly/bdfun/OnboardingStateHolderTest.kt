@@ -24,7 +24,7 @@ class OnboardingStateHolderTest {
             f.repository.darkMode = 2; f.repository.colorStyle = 1
             f.repository.bottomBarRaise = false; f.repository.scrollTopEnabled = false; f.repository.blurEnabled = false
             val state = f.holder().state.value
-            assertEquals(OnboardingBasicSettings(2, 1, 2, false, false, false), state.settings)
+            assertEquals(OnboardingBasicSettings(2, 1, false, false, false), state.settings)
             assertEquals(STEP_WELCOME, state.step)
             assertFalse(state.accepted); assertFalse(state.termsViewed); assertFalse(state.showTerms)
             assertFalse(state.backwards); assertFalse(f.repository.onboardingAcked)
@@ -95,7 +95,7 @@ class OnboardingStateHolderTest {
             holder.setBottomBarRaise(false); holder.setScrollTopEnabled(false); holder.setBlurEnabled(false)
             assertEquals(9, f.repository.darkMode); assertEquals(3, f.repository.colorStyle)
             assertEquals(2, f.repository.interfaceStyle)
-            assertEquals(OnboardingBasicSettings(9, 3, 2, false, false, false), holder.state.value.settings)
+            assertEquals(OnboardingBasicSettings(9, 3, false, false, false), holder.state.value.settings)
             assertFalse(f.repository.onboardingAcked)
         }
     }
@@ -104,7 +104,7 @@ class OnboardingStateHolderTest {
             val holder = f.holder()
             f.repository.darkMode = 2; f.repository.colorStyle = 1
             f.repository.bottomBarRaise = false; f.repository.scrollTopEnabled = false; f.repository.blurEnabled = false
-            assertEquals(OnboardingBasicSettings(2, 1, 2, false, false, false), holder.state.value.settings)
+            assertEquals(OnboardingBasicSettings(2, 1, false, false, false), holder.state.value.settings)
         }
     }
     @Test fun acknowledgmentKeepsRepeatedCompletionAllowedAndVersionOwnedByActivity() {
