@@ -19,8 +19,7 @@ import org.robolectric.annotation.SQLiteMode
 @OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
-// 缓存请求测试不依赖 SQLite 原生实现，避免 Windows 非 ASCII 临时路径导致本地库崩溃。
-@SQLiteMode(SQLiteMode.Mode.LEGACY)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PlaybackReplayCacheTest {
     @Test fun slowReadSwitchesAtUndeliveredOffsetAndRecoversFromFailedBackup() {
         for (failBackup in listOf(false, true)) {
