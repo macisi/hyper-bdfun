@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import coil3.SingletonImageLoader
+import coil3.asDrawable
+import coil3.request.allowHardware
+import coil3.request.crossfade
 import kotlinx.coroutines.delay
 
 @Composable
@@ -19,17 +23,17 @@ private fun DiscCoverTintEffect(runtime: DiscRuntime) {
     val latestCover = runtime.session.cover
     LaunchedEffect(latestCover) {
         if (latestCover.isBlank()) return@LaunchedEffect
-        val request = coil.request.ImageRequest.Builder(context)
+        val request = coil3.request.ImageRequest.Builder(context)
             .data(latestCover)
             .size(coverPx)
             .allowHardware(false)
             .crossfade(false)
             .build()
         val result = runCatching {
-            coil.Coil.imageLoader(context).execute(request)
+            SingletonImageLoader.get(context).execute(request)
         }.getOrNull()
-        val success = result as? coil.request.SuccessResult ?: return@LaunchedEffect
-        averageCoverColor(success.drawable)?.let { runtime.ui.coverTintColor = it }
+        val success = result as? coil3.request.SuccessResult ?: return@LaunchedEffect
+        averageCoverColor(success.image.asDrawable(context.resources))?.let { runtime.ui.coverTintColor = it }
     }
 }
 
@@ -40,15 +44,14 @@ private fun DiscCoverTransitionEffect(runtime: DiscRuntime) {
     val latestCover = runtime.session.cover
     LaunchedEffect(latestCover) {
         if (latestCover.isBlank() || latestCover == runtime.ui.displayedCover) return@LaunchedEffect
-        val request = coil.request.ImageRequest.Builder(context)
+        val request = coil3.request.ImageRequest.Builder(context)
             .data(latestCover)
             .size(coverPx)
             .crossfade(false)
             .build()
-        val result = runCatching {
-            coil.Coil.imageLoader(context).execute(request)
-        }.getOrNull()
-        val ok = result is coil.request.SuccessResult
+        val ok = runCatching {
+            SingletonImageLoader.get(context).execute(request)
+        }.getOrNull() is coil3.request.SuccessResult
         if (!ok) return@LaunchedEffect
         val start = System.nanoTime()
         while (true) {

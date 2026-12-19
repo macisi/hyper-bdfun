@@ -3,7 +3,9 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import coil.request.ImageRequest
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.crossfade
 
 /**
  * 列表项会在滚动/状态变化时反复重组。把 ImageRequest 记住，避免每次都新建请求对象，

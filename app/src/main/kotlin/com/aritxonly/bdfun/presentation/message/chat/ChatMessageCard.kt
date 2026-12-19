@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.message.ChatMessageCard
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.bdfun.ui.showToast

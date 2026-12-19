@@ -26,7 +26,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -54,10 +54,10 @@ internal fun CommentPictures(urls: List<String>, onOpen: (Int, Rect, Float, List
                 contentDescription = "查看评论图片 ${index + 1}/${urls.size}",
                 contentScale = ContentScale.Crop,
                 onSuccess = {
-                    val drawable = it.result.drawable
-                    PhotoThumbCache.put(url, drawable.toPhotoBitmapOrNull())
-                    if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0)
-                        ratio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight
+                    val image = it.result.image
+                    PhotoThumbCache.put(url, image.toPhotoBitmapOrNull())
+                    if (image.width > 0 && image.height > 0)
+                        ratio = image.width.toFloat() / image.height
                 },
                 modifier = Modifier
                     .then(pictureSize)

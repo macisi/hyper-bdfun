@@ -191,7 +191,7 @@ internal fun HotWordCell(
             if (badge != null) {
                 HotBadgeChip(badge)
             } else {
-                coil.compose.AsyncImage(
+                coil3.compose.AsyncImage(
                     model = rememberImageRequest(
                         com.aritxonly.bdfun.core.common.biliImageUrl(badgeIcon),
                         crossfade = false,

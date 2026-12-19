@@ -20,7 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 顶部头像：圆形裁切 + 细圈；未登录给占位图标。 */

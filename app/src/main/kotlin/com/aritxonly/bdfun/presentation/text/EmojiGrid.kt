@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.application.*
 import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
 import com.aritxonly.bdfun.design.rememberHyperModalBlurActive

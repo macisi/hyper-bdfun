@@ -23,7 +23,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -32,7 +33,7 @@ internal fun DiscSpinningFace(runtime: DiscRuntime, visual: DiscVisual) {
     val context = runtime.context
     val coverPx = runtime.coverPx
     val coverRequest = remember(cover, coverPx) {
-        coil.request.ImageRequest.Builder(context)
+        coil3.request.ImageRequest.Builder(context)
             .data(cover)
             .size(coverPx)
             .crossfade(false)
@@ -63,7 +64,7 @@ internal fun DiscSpinningFace(runtime: DiscRuntime, visual: DiscVisual) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.DiscCover(runtime: DiscRuntime, coverRequest: coil.request.ImageRequest) {
+private fun androidx.compose.foundation.layout.BoxScope.DiscCover(runtime: DiscRuntime, coverRequest: coil3.request.ImageRequest) {
     val cover = runtime.ui.displayedCover
     val colors = MiuixTheme.colorScheme
     Box(

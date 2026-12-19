@@ -1,8 +1,8 @@
 package com.aritxonly.bdfun.ui
 
-import coil.map.Mapper
-import coil.request.Options
-import coil.size.Dimension
+import coil3.map.Mapper
+import coil3.request.Options
+import coil3.size.Dimension
 import com.aritxonly.bdfun.core.common.biliImageThumbUrl
 import kotlin.math.ceil
 

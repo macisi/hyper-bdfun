@@ -3,7 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 
 internal fun inlinePlayerAppearance() = InlinePlayerAppearance(

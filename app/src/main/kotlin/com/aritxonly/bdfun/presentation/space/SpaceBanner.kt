@@ -14,7 +14,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import coil.request.ImageRequest
+import coil3.SingletonImageLoader
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -50,17 +55,17 @@ internal suspend fun loadSpaceBannerBitmap(
 ): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
     val request = ImageRequest.Builder(context)
         .data(com.aritxonly.bdfun.core.common.biliImageUrl(url))
-        .setHeader("Referer", "https://space.bilibili.com/")
+        .httpHeaders(NetworkHeaders.Builder().set("Referer", "https://space.bilibili.com/").build())
         // 按屏幕宽度解码，别在 1080p 屏上硬解 1440 宽的软件位图。
         .size(
             context.resources.displayMetrics.widthPixels.coerceIn(1, 1440),
             1440,
         )
-        .scale(coil.size.Scale.FIT)
+        .scale(coil3.size.Scale.FIT)
         .allowHardware(false)
         .build()
-    val result = coil.Coil.imageLoader(context).execute(request)
-    (result as? coil.request.SuccessResult)?.drawable?.toBitmap()?.takeIf { !it.isRecycled }
+    val result = SingletonImageLoader.get(context).execute(request)
+    (result as? coil3.request.SuccessResult)?.image?.toBitmap()?.takeIf { !it.isRecycled }
 }
 
 internal fun bitmapLuminance(bitmap: android.graphics.Bitmap): Float {

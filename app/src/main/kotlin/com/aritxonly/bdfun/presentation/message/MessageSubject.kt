@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.message.MessageItem
 import com.aritxonly.teakui.chrome.TeakContinuousCornerShape
 import com.aritxonly.teakui.icons.AppGlyph

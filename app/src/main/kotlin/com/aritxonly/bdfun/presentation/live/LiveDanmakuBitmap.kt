@@ -9,9 +9,12 @@ import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.text.TextPaint
 import androidx.core.graphics.drawable.toBitmap
-import coil.Coil
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.crossfade
+import coil3.toBitmap
 import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_SCROLL
 import com.android.purebilibili.danmaku.engine.DanmakuItem
 
@@ -98,11 +101,9 @@ private suspend fun loadLiveEmoteBitmap(context: Context, url: String, targetHei
         .allowHardware(false)
         .crossfade(false)
         .build()
-    val result = runCatching { Coil.imageLoader(context).execute(request) }.getOrNull()
-    val drawable = (result as? SuccessResult)?.drawable ?: return null
-    return runCatching {
-        if (drawable is BitmapDrawable) drawable.bitmap else drawable.toBitmap()
-    }.getOrNull()
+    val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+    val image = (result as? SuccessResult)?.image ?: return null
+    return runCatching { image.toBitmap() }.getOrNull()
 }
 
 /**

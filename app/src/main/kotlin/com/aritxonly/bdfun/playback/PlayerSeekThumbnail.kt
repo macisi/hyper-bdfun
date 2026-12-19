@@ -12,10 +12,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.infra.bili.loadVideoShot
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import coil.size.Size
+import coil3.BitmapImage
+import coil3.SingletonImageLoader
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.size.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 
@@ -33,9 +37,11 @@ internal fun PlayerSeekThumbnail(bvid: String, cid: Long, positionMs: Long, modi
     val context = LocalContext.current
     val bitmap by produceState<Pair<String, android.graphics.Bitmap>?>(null, url) {
         val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL)
-            .allowHardware(false).setHeader("Referer", "https://www.bilibili.com/").build()
-        val result = context.imageLoader.execute(request) as? SuccessResult
-        value = (result?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { url to it }
+            .allowHardware(false)
+            .httpHeaders(NetworkHeaders.Builder().set("Referer", "https://www.bilibili.com/").build())
+            .build()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+        value = (result?.image as? BitmapImage)?.bitmap?.let { url to it }
     }
     val image = bitmap?.takeIf { it.first == url }?.second ?: return false
     val local = frame % perImage

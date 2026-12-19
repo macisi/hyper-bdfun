@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.data.SearchUser
 import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.teakui.settings.TeakCheckbox
@@ -258,8 +258,7 @@ internal fun SearchVideoCover(
             modifier = Modifier.fillMaxSize(),
             onSuccess = { state ->
                 onCoverColor?.let { report ->
-                    // Coil 2 的 Success 只给 Drawable，这里取底下的 Bitmap 抽平均色。
-                    val bitmap = (state.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                    val bitmap = (state.result.image as? coil3.BitmapImage)?.bitmap
                     if (bitmap != null) coverAverageColor(bitmap)?.let(report)
                 }
             },

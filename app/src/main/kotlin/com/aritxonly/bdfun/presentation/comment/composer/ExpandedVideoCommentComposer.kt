@@ -47,6 +47,6 @@ internal fun ExpandedCommentActions(content: CommentComposerContent, actions: Co
         ComposerPublishButton("发布", enabled, actions::send)
     }
     content.pendingPreview?.let { preview ->
-        coil.compose.AsyncImage(model = preview, contentDescription = "已选图片", modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)))
+        coil3.compose.AsyncImage(model = preview, contentDescription = "已选图片", modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)))
     }
 }

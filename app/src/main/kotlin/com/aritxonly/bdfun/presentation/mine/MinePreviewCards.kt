@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.feature.mine.application.*
 import com.aritxonly.bdfun.feature.library.application.historyProgress
 import top.yukonga.miuix.kmp.theme.MiuixTheme

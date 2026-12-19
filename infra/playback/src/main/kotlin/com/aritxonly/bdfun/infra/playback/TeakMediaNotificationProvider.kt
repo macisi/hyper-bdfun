@@ -45,6 +45,9 @@ internal class TeakMediaNotificationProvider(
 
     override fun handleCustomCommand(session: MediaSession, action: String, extras: Bundle): Boolean = false
 
+    override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo =
+        MediaNotification.Provider.NotificationChannelInfo(PlaybackNotificationArbiter.CHANNEL_ID, "播放控制")
+
     companion object {
         internal fun buildBackgroundNotification(
             context: Context,

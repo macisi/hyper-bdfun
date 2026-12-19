@@ -259,7 +259,7 @@ private fun PhotoViewerSettledLayer(
     view: PhotoViewerTransitionState,
     state: PhotoViewerStateHolder,
     viewerBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
-    primary: coil.compose.AsyncImagePainter?,
+    primary: coil3.compose.AsyncImagePainter?,
 ) {
     // 和 Telegram 一样画在同一个窗口里；楼中楼有自己的宿主层。
     CompositionLocalProvider(LocalTeakBackdrop provides viewerBackdrop) {

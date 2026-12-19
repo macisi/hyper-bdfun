@@ -47,3 +47,6 @@ internal fun Drawable.toPhotoBitmapOrNull(): Bitmap? {
     }
     return null
 }
+
+internal fun coil3.Image.toPhotoBitmapOrNull(): Bitmap? =
+    (this as? coil3.BitmapImage)?.bitmap?.takeIf { !it.isRecycled }

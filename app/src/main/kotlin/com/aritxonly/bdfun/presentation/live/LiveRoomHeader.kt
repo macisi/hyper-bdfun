@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
 import com.aritxonly.teakui.navigation.TeakMorphMenuAnchor
 import com.aritxonly.teakui.navigation.TeakMorphMenuState

@@ -29,7 +29,7 @@ class MainActivity : BdFunActivity() {
         val critical = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
         if (critical) {
-            coil.Coil.imageLoader(this).memoryCache?.clear()
+            coil3.SingletonImageLoader.get(this).memoryCache?.clear()
             com.aritxonly.bdfun.ui.PhotoThumbCache.trim((16 * 1024 * 1024) / 3)
         } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             com.aritxonly.bdfun.ui.PhotoThumbCache.trim(8 * 1024 * 1024)

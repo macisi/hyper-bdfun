@@ -20,7 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -48,10 +48,10 @@ internal fun FeedImageGrid(
             contentDescription = "查看图片 1/1",
             contentScale = ContentScale.Crop,
             onSuccess = { result ->
-                val drawable = result.result.drawable
-                PhotoThumbCache.put(url, drawable.toPhotoBitmapOrNull())
-                if (originalRatio == null && drawable.intrinsicHeight > 0) {
-                    measuredRatio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight
+                val image = result.result.image
+                PhotoThumbCache.put(url, image.toPhotoBitmapOrNull())
+                if (originalRatio == null && image.height > 0) {
+                    measuredRatio = image.width.toFloat() / image.height
                 }
             },
             modifier = Modifier
@@ -84,7 +84,7 @@ internal fun FeedImageGrid(
                     model = rememberImageRequest(thumbnail),
                     contentDescription = "查看图片 ${rowIndex * 3 + columnIndex + 1}/${images.size}",
                     contentScale = ContentScale.Crop,
-                    onSuccess = { PhotoThumbCache.put(url, it.result.drawable.toPhotoBitmapOrNull()) },
+                    onSuccess = { PhotoThumbCache.put(url, it.result.image.toPhotoBitmapOrNull()) },
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(1f)

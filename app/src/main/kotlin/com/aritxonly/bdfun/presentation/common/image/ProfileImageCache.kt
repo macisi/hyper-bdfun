@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.graphics.drawable.toBitmap
+import coil3.SingletonImageLoader
+import coil3.request.allowHardware
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,14 +77,14 @@ internal suspend fun loadProfileAvatarBitmap(
     context: Context, url: String,
 ): Bitmap? = withContext(Dispatchers.IO) {
     if (url.isBlank()) return@withContext null
-    val request = coil.request.ImageRequest.Builder(context)
+    val request = coil3.request.ImageRequest.Builder(context)
         .data(url)
         .size(240, 240)
-        .scale(coil.size.Scale.FIT)
+        .scale(coil3.size.Scale.FIT)
         .allowHardware(false)
         .build()
-    (coil.Coil.imageLoader(context).execute(request) as? coil.request.SuccessResult)
-        ?.drawable
+    (SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult)
+        ?.image
         ?.toBitmap()
         ?.takeIf { !it.isRecycled }
 }

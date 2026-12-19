@@ -23,7 +23,19 @@ internal class StrategyLoadControl(
 ) : DefaultLoadControl(
     pool,
     // 即使覆盖加载决策，父类仍要求最小缓冲不小于卡顿恢复门槛。
-    3_000, 180_000, 1_000, 3_000, VideoBufferProvider.MAX_BUFFER_BYTES, false, 0, false,
+    3_000,
+    3_000,
+    180_000,
+    180_000,
+    1_000,
+    1_000,
+    3_000,
+    3_000,
+    VideoBufferProvider.MAX_BUFFER_BYTES,
+    false,
+    false,
+    0,
+    false,
 ) {
     private val byteLimit get() = network?.byteLimit ?: VideoBufferProvider.MAX_BUFFER_BYTES
     private var lastDiagnosticMs = 0L
@@ -65,7 +77,7 @@ internal class StrategyLoadControl(
             // 非活跃预加载被压到 0 后真正起播时解除 0 封锁；已在播期间收紧的上限须等待显式恢复前台。
             trimmedBudgetBytes = null
         }
-        val bytes = allocator.totalBytesAllocated
+        val bytes = pool.totalBytesAllocated
         val rawLimit = byteLimit
         val limit = trimmedBudgetBytes?.let { minOf(rawLimit, it) } ?: rawLimit
         val constrained = network?.constrained == true
@@ -101,7 +113,7 @@ internal class StrategyLoadControl(
         val effectiveLimit = trimmedBudgetBytes?.let { minOf(byteLimit, it) } ?: byteLimit
         // 达到字节预算也须允许播放，避免高码率下永远等不到时间门槛。
         return bufferedWallMs >= (if (parameters.rebuffering) 3_000 else 1_000) ||
-            allocator.totalBytesAllocated >= effectiveLimit
+            pool.totalBytesAllocated >= effectiveLimit
     }
 
     /**

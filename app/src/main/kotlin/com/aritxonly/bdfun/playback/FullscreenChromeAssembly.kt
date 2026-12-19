@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.infra.playback.AndroidDeviceStatus
 import com.aritxonly.bdfun.infra.playback.AndroidDeviceStatusSource

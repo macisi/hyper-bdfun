@@ -30,9 +30,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
-import coil.compose.AsyncImage
-import coil.compose.AsyncImagePainter
-import coil.compose.rememberAsyncImagePainter
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.crossfade
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.common.biliImageThumbUrl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -57,13 +59,13 @@ private fun rememberPhotoDetailPainter(url: String, aspect: Double?, viewport: I
     val context = androidx.compose.ui.platform.LocalContext.current
     val request = remember(context, url, aspect, viewport) {
         val size = photoDetailWidth(aspect, viewport)
-        coil.request.ImageRequest.Builder(context)
+        coil3.request.ImageRequest.Builder(context)
             .data(biliImageThumbUrl(url, size))
             .size(
                 (viewport.width * 1.6f).toInt().coerceIn(1, 2560),
                 (viewport.height * 1.6f).toInt().coerceIn(1, 2560),
             )
-            .scale(coil.size.Scale.FIT)
+            .scale(coil3.size.Scale.FIT)
             .crossfade(false)
             .build()
     }
@@ -112,7 +114,8 @@ internal fun PhotoViewerPage(
     val detail = if (index == request.index) primary else if (current || visited) {
         rememberPhotoDetailPainter(url, originalAspect, viewport)
     } else null
-    val ready = detail?.state as? AsyncImagePainter.State.Success
+    val detailState = detail?.state?.collectAsStateWithLifecycle()?.value
+    val ready = detailState as? AsyncImagePainter.State.Success
     val assetSize = ready?.painter?.intrinsicSize
     val decodedAspect = assetSize?.takeIf {
         it.width.isFinite() && it.height.isFinite() && it.width > 0f && it.height > 0f
@@ -170,9 +173,9 @@ private fun PhotoViewerImages(
                 modifier = previewModifier,
                 contentScale = ContentScale.Fit,
                 onSuccess = { state ->
-                    val drawable = state.result.drawable
-                    if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
-                        page.aspect = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight
+                    val image = state.result.image
+                    if (image.width > 0 && image.height > 0) {
+                        page.aspect = image.width.toFloat() / image.height
                     }
                 },
             )

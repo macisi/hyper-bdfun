@@ -83,11 +83,11 @@ class StrategyLoadControlTest {
     }
 
     @Test fun fixedModeConstructsRealMedia3LoadControl() {
-        assertNotNull(StrategyLoadControl(session(false)).allocator)
+        assertNotNull(StrategyLoadControl(session(false)).getAllocator(PlayerId.UNSET))
     }
 
     @Test fun adaptiveModeConstructsRealMedia3LoadControl() {
-        assertNotNull(StrategyLoadControl(session(true)).allocator)
+        assertNotNull(StrategyLoadControl(session(true)).getAllocator(PlayerId.UNSET))
     }
 
     @Test fun inactivePreloadBuffersShrinkToZeroOnUiHiddenAndRejectNewPreload() {

@@ -52,7 +52,7 @@ internal fun PhotoViewerOverlay(
     request: PhotoViewerRequest,
     view: PhotoViewerTransitionState,
     onDismiss: () -> Unit,
-    primary: coil.compose.AsyncImagePainter?,
+    primary: coil3.compose.AsyncImagePainter?,
     onPageChanged: (Int) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -290,7 +290,7 @@ private fun PhotoViewerTopBar(onDismiss: () -> Unit) {
 private fun PhotoViewerPager(
     request: PhotoViewerRequest,
     view: PhotoViewerTransitionState,
-    primary: coil.compose.AsyncImagePainter?,
+    primary: coil3.compose.AsyncImagePainter?,
     onDismiss: () -> Unit,
     onPageChanged: (Int) -> Unit,
     onLongPress: (String, androidx.compose.ui.geometry.Offset) -> Unit,

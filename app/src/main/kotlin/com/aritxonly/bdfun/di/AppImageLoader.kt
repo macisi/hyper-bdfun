@@ -2,20 +2,24 @@ package com.aritxonly.bdfun.di
 
 import android.content.ComponentCallbacks2
 import android.content.Context
-import coil.ImageLoader
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import com.aritxonly.bdfun.infra.bili.BiliBackend
 import com.aritxonly.bdfun.infra.bili.HttpClients
 import com.aritxonly.bdfun.ui.PhotoThumbCache
+import okio.Path.Companion.toOkioPath
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val installed = AtomicBoolean(false)
 
 /**
- * 全应用共用的 Coil 图片加载器。
+ * 全应用共用的 Coil 3 图片加载器。
  *
  * B 站图片 CDN 对部分稿件封面/番剧图做防盗链：不带 Referer 会返回 403，
  * 表现就是某些封面一直转圈、永远加载不出来。这里统一补上 Referer/UA，
@@ -34,30 +38,32 @@ internal fun installAppImageLoader(context: Context) {
         }
         .build()
     val loader = ImageLoader.Builder(appContext)
-        .okHttpClient(okHttp)
-        // 动态图的解码器默认不注册，GIF 会一直按静态图/失败处理；minSdk 33 可直接用 ImageDecoder。
+        // 动态图的解码器默认不注册，GIF 会一直按静态图/失败处理；minSdk 37 直接用 AnimatedImageDecoder。
         .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
             add(com.aritxonly.bdfun.ui.FeedGridThumbnailMapper)
-            add(ImageDecoderDecoder.Factory())
+            add(AnimatedImageDecoder.Factory())
             add(GifDecoder.Factory())
         }
         .crossfade(true)
         .memoryCache {
-            MemoryCache.Builder(appContext).maxSizePercent(0.15).build()
+            MemoryCache.Builder()
+                .maxSizePercent(appContext, 0.15)
+                .build()
         }
         .diskCache {
             DiskCache.Builder()
-                .directory(appContext.cacheDir.resolve("bili_image_cache"))
+                .directory(appContext.cacheDir.resolve("bili_image_cache").toOkioPath())
                 .maxSizeBytes(256L * 1024 * 1024)
                 .build()
         }
         .build()
-    coil.Coil.setImageLoader(loader)
+    SingletonImageLoader.setSafe { loader }
 }
 
 /**
  * 响应进程级 `onTrimMemory` 修剪 Coil 内存缓存（含弹幕表情解码复用）与列表缩略图缓存：
- * - `TRIM_MEMORY_UI_HIDDEN`（40）及以上主动调用 `memoryCache.trimMemory(level)` 并收紧缩略图缓存；
+ * - `TRIM_MEMORY_UI_HIDDEN`（40）及以上主动收缩内存缓存并收紧缩略图缓存；
  * - 临界内存压力时直接清空 Coil 内存缓存；
  * - 仅在已安装 [installAppImageLoader] 后访问 Coil，避免启动早期触发默认无参初始化。
  */
@@ -75,10 +81,10 @@ internal fun trimAppImageMemory(context: Context, level: Int) {
     }
 
     if (!installed.get()) return
-    val memoryCache = coil.Coil.imageLoader(context.applicationContext).memoryCache ?: return
+    val memoryCache = SingletonImageLoader.get(context.applicationContext).memoryCache ?: return
     if (critical) {
         memoryCache.clear()
     } else if (hiddenOrBackground || lowRunning) {
-        memoryCache.trimMemory(level)
+        memoryCache.trimToSize(memoryCache.maxSize / 2)
     }
 }

@@ -5,7 +5,11 @@ package com.aritxonly.bdfun.infra.playback
 import android.app.Notification
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
@@ -189,8 +193,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    coil.Coil.imageLoader(this@PlaybackForegroundService).execute(
-                        coil.request.ImageRequest.Builder(this@PlaybackForegroundService)
+                    SingletonImageLoader.get(this@PlaybackForegroundService).execute(
+                        ImageRequest.Builder(this@PlaybackForegroundService)
                             .data(url)
                             .size(512)
                             .allowHardware(false)
@@ -198,8 +202,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
                     )
                 }
             }.getOrNull()
-            val bitmap = ((result as? coil.request.SuccessResult)?.drawable as? BitmapDrawable)
-                ?.bitmap ?: return@launch
+            val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@launch
             if (artUrl != url) return@launch
             artBitmap = bitmap
             if (PlaybackNotificationArbiter.pageSession == null && playback.cover == url) {

@@ -4,7 +4,11 @@ import android.app.Notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.aritxonly.bdfun.core.application.ForegroundMediaSession
 import com.aritxonly.bdfun.core.application.MediaControlsRegistry
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
@@ -130,8 +134,8 @@ class MediaPlaybackSession(
         artworkJob = scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    coil.Coil.imageLoader(appContext).execute(
-                        coil.request.ImageRequest.Builder(appContext)
+                    SingletonImageLoader.get(appContext).execute(
+                        ImageRequest.Builder(appContext)
                             .data(url)
                             .size(512)
                             .allowHardware(false)
@@ -139,7 +143,7 @@ class MediaPlaybackSession(
                     )
                 }
             }.getOrNull()
-            val bitmap = ((result as? coil.request.SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
+            val bitmap = (result as? SuccessResult)?.image?.toBitmap()
             if (bitmap != null && !released && artworkUrl == url) {
                 artwork = bitmap
                 if (ownsSession) {

@@ -18,7 +18,7 @@ internal fun PrivateChatExpandedActions(content: PrivateChatComposerContent, act
     val enabled = (content.draft.isNotBlank() || content.pendingImage != null) && !content.sending && !content.uploading
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         content.pendingImage?.let { uri ->
-            coil.compose.AsyncImage(model = uri, contentDescription = "已选图片，点击移除",
+            coil3.compose.AsyncImage(model = uri, contentDescription = "已选图片，点击移除",
                 modifier = Modifier.size(30.dp).clickable { actions.onClearImage() })
         }
         Spacer(Modifier.weight(1f))

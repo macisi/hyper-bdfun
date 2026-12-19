@@ -35,5 +35,5 @@
 -dontwarn org.json.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
--dontwarn coil.**
+-dontwarn coil3.**
 -dontwarn androidx.media3.**

@@ -39,8 +39,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ internal fun SettingsAboutAppHeader(appName: String, onCheckUpdate: () -> Unit) 
             .size(logoWidthPx, (logoWidthPx * 997f / 1578f).toInt().coerceAtLeast(1)).build()
     }
     val logo = rememberAsyncImagePainter(logoRequest)
+    val logoState by logo.state.collectAsStateWithLifecycle()
     // 和背景共用同一套调色板与时间源：描边颜色逐帧跟光晕一致。
     val animationsEnabled = LocalSettingsBindings.current.animationsEnabled
     val time = rememberAboutAnimationTime(animationsEnabled)
@@ -104,7 +106,7 @@ internal fun SettingsAboutAppHeader(appName: String, onCheckUpdate: () -> Unit) 
                     // 首次解码完成或尺寸改变时才录制轮廓，渐变旋转时复用同一张蒙版。
                     val mask = obtainGraphicsLayer()
                     val edge = 1.dp.toPx()
-                    val loaded = logo.state is coil.compose.AsyncImagePainter.State.Success
+                    val loaded = logoState is coil3.compose.AsyncImagePainter.State.Success
                     if (loaded) mask.record {
                         RingDirections.forEach { (ux, uy) ->
                             translate(ux * edge, uy * edge) { with(logo) { draw(size) } }

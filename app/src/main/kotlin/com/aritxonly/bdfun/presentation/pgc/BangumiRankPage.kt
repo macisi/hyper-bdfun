@@ -1,6 +1,10 @@
 package com.aritxonly.bdfun.presentation.pgc
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
+import coil3.request.allowHardware
+import coil3.request.crossfade
+import coil3.toBitmap
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankEntry
 import com.aritxonly.bdfun.feature.pgc.application.BangumiRankSection
@@ -308,15 +312,10 @@ private fun rememberRankInk(coverUrl: String): Color {
     var lightCover by remember(coverUrl) { mutableStateOf(false) }
     LaunchedEffect(coverUrl) {
         if (coverUrl.isBlank()) return@LaunchedEffect
-        val request = coil.request.ImageRequest.Builder(context)
-            .data(coverUrl)
-            .size(48)
-            .allowHardware(false)
-            .crossfade(false)
-            .build()
-        val result = runCatching { coil.Coil.imageLoader(context).execute(request) }.getOrNull()
-        val bitmap = ((result as? coil.request.SuccessResult)?.drawable
-            as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@LaunchedEffect
+        val request = coil3.request.ImageRequest.Builder(context)
+            .data(coverUrl).size(48).allowHardware(false).crossfade(false).build()
+        val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+        val bitmap = (result as? coil3.request.SuccessResult)?.image?.toBitmap() ?: return@LaunchedEffect
         lightCover = topLeftIsLight(bitmap)
     }
     return if (lightCover) Color(0xFF3C3C3C) else Color(0xFFF5F5F5)
