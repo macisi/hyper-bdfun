@@ -24,7 +24,8 @@ import kotlinx.coroutines.withContext
 private const val LIVE_DM_BATCH_MS = 100L
 @Composable
 internal fun LiveDanmakuMessages(engine: com.android.purebilibili.danmaku.engine.DanmakuEngine, messages: List<LiveChatMessage>, playing: Boolean,
-    textSizePx: Float, strokeWidthPx: Float, roomEmotes: Map<String, String>, ui: LiveDanmakuUiStateHolder) {
+    textSizePx: Float, strokeWidthPx: Float, roomEmotes: Map<String, String>, ui: LiveDanmakuUiStateHolder,
+    sessionMuteFilter: (LiveChatMessage) -> Boolean = { false }) {
     val context = LocalContext.current
     val settings = LocalSettingsBindings.current
     var lastSeenId by ui::lastSeenId
@@ -33,6 +34,7 @@ internal fun LiveDanmakuMessages(engine: com.android.purebilibili.danmaku.engine
     val latestTextSizePx by rememberUpdatedState(textSizePx)
     val latestStrokeWidthPx by rememberUpdatedState(strokeWidthPx)
     val latestRoomEmotes by rememberUpdatedState(roomEmotes)
+    val latestMuteFilter by rememberUpdatedState(sessionMuteFilter)
     val tokenStarts by rememberUpdatedState(remember(roomEmotes) { liveEmoteStarts(roomEmotes) })
     val scope = rememberCoroutineScope()
     val emoteLoadBudget = remember { Semaphore(4) }
@@ -51,6 +53,7 @@ internal fun LiveDanmakuMessages(engine: com.android.purebilibili.danmaku.engine
                     ) {
                         return@filter false
                     }
+                    if (latestMuteFilter(item)) return@filter false
                     true
                 }
                 .toList()

@@ -15,7 +15,8 @@ import com.aritxonly.bdfun.core.domain.LivePlayback
 import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
 import com.aritxonly.bdfun.feature.live.presentation.LivePlaybackRuntime
-import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
+import com.aritxonly.bdfun.playback.buildLivePipParams
+import com.aritxonly.bdfun.playback.tryEnterLivePip
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.LiveRoomScreen
@@ -53,16 +54,19 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     val state by controller.state.collectAsStateWithLifecycle()
     var pendingLikes by remember(controller) { mutableIntStateOf(0) }
     var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var playerBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    val liveActivity = activity as? LiveRoomActivity
 
     LiveRoomBackgroundBridge(
-        activity = activity,
-        context = context,
-        requestedRoomId = requestedRoomId,
-        settings = settings,
-        controller = controller,
-        playback = playback,
-        liveController = liveController,
-        audioOnly = state.playback.audioOnly,
+        activity = activity, context = context, requestedRoomId = requestedRoomId,
+        settings = settings, controller = controller, playback = playback,
+        liveController = liveController, audioOnly = state.playback.audioOnly,
+        roomOffline = state.playback.roomOffline,
+    )
+    LiveRoomPipEffects(
+        activity = activity, context = context, settings = settings, controller = controller,
+        playing = state.playback.playing, audioOnly = state.playback.audioOnly,
+        roomOffline = state.playback.roomOffline, playerBounds = playerBounds,
     )
     LaunchedEffect(requestedRoomId) { controller.loadRoom() }
     LaunchedEffect(state.content.roomId) { controller.loadEmotes(); controller.loadSuperChats(state.content.roomId) }
@@ -70,33 +74,106 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlaybackIfNotPrepared) }
     LiveRoomWindowEffects(activity, state.playback.playing)
     LiveRoomLifecycleEffects(
-        activity = activity,
-        controller = controller,
-        playback = playback,
-        liveController = liveController,
+        activity = activity, controller = controller, playback = playback, liveController = liveController,
         audioOnlyProvider = { controller.state.value.playback.audioOnly },
         backgroundPlayProvider = { settings.backgroundPlay },
     )
+    val actions = buildLiveRoomActions(
+        activity = activity, liveActivity = liveActivity, context = context, scope = scope,
+        controller = controller, playerBoundsProvider = { playerBounds },
+        onPlayerBoundsChanged = { playerBounds = it },
+        onLikeTriggered = {
+            pendingLikes++
+            likeJob?.cancel()
+            likeJob = scope.launch {
+                kotlinx.coroutines.delay(800)
+                val count = pendingLikes; pendingLikes = 0
+                context.showToast(controller.likeRoom(count))
+            }
+        },
+    )
     LiveRoomScreen(
-        content = LiveRoomContent(controller.displayRoom, state.messages, state.playback.error,
+        content = LiveRoomContent(
+            controller.displayRoom, state.messages, state.playback.error,
             state.content.qualities, state.playback.quality, state.content.emotes,
             state.playback.playing, state.playback.danmakuEnabled,
-            state.playback.audioOnly, state.playback.audioOnlyFallbackActive),
-        actions = LiveRoomActions({ text ->
-            scope.launch {
-                controller.sendMessage(text)?.let(context::showToast)
-            }
-        }, { pendingLikes++; likeJob?.cancel(); likeJob = scope.launch {
-            kotlinx.coroutines.delay(800)
-            val count = pendingLikes; pendingLikes = 0
-            context.showToast(controller.likeRoom(count))
-        } }, { activity.finish() },
-            { qn -> if (qn != controller.state.value.playback.quality) controller.reload(qn) },
-            controller::togglePlaying, controller::toggleDanmaku,
-            { toggleLiveFullscreen(activity) }, { controller.reload(controller.state.value.playback.quality) },
-            controller::toggleAudioOnly),
+            state.playback.audioOnly, state.playback.audioOnlyFallbackActive,
+            roomOffline = state.playback.roomOffline,
+            inPipMode = liveActivity?.pipMode == true,
+        ),
+        actions = actions,
         player = if (state.playback.url != null) playback else null,
     )
+}
+
+private fun buildLiveRoomActions(
+    activity: ComponentActivity,
+    liveActivity: LiveRoomActivity?,
+    context: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    controller: LiveRoomStateHolder,
+    playerBoundsProvider: () -> android.graphics.Rect?,
+    onPlayerBoundsChanged: (android.graphics.Rect) -> Unit,
+    onLikeTriggered: () -> Unit,
+): LiveRoomActions = LiveRoomActions(
+    onSend = { text -> scope.launch { controller.sendMessage(text)?.let(context::showToast) } },
+    onLike = onLikeTriggered,
+    onBack = { activity.finish() },
+    onSelectQuality = { qn -> if (qn != controller.state.value.playback.quality) controller.reload(qn) },
+    onTogglePlay = controller::togglePlaying,
+    onToggleDanmaku = controller::toggleDanmaku,
+    onToggleFullscreen = { toggleLiveFullscreen(activity) },
+    onReload = { controller.reload(controller.state.value.playback.quality) },
+    onToggleAudioOnly = controller::toggleAudioOnly,
+    onEnterPip = {
+        if (controller.state.value.playback.roomOffline) {
+            context.showToast("主播当前未开播")
+        } else {
+            val params = buildLivePipParams(
+                context = context,
+                playing = controller.state.value.playback.playing,
+                autoEnter = false,
+                sourceRect = playerBoundsProvider(),
+            )
+            if (liveActivity?.tryEnterLivePip(params) != true) {
+                context.showToast("当前设备暂不支持画中画")
+            }
+        }
+    },
+    onPlayerBoundsChanged = onPlayerBoundsChanged,
+)
+
+@Composable
+private fun LiveRoomPipEffects(
+    activity: ComponentActivity,
+    context: android.content.Context,
+    settings: SettingsBindings,
+    controller: LiveRoomStateHolder,
+    playing: Boolean,
+    audioOnly: Boolean,
+    roomOffline: Boolean,
+    playerBounds: android.graphics.Rect?,
+) {
+    val liveActivity = activity as? LiveRoomActivity ?: return
+    val autoEnter = settings.backgroundPlay && settings.backgroundPip && !audioOnly && !roomOffline && playing
+    LaunchedEffect(playing, autoEnter, playerBounds) {
+        val params = com.aritxonly.bdfun.playback.buildLivePipParams(context, playing, autoEnter, playerBounds)
+        liveActivity.latestPipParams = params
+        runCatching { liveActivity.setPictureInPictureParams(params) }
+    }
+    DisposableEffect(liveActivity, controller) {
+        liveActivity.onPipTogglePlay = controller::togglePlaying
+        liveActivity.onPipAudioOnly = { controller.toggleAudioOnly(!controller.state.value.playback.audioOnly) }
+        liveActivity.onPipStopAndClose = {
+            if (controller.state.value.playback.playing) controller.togglePlaying()
+            controller.close(releasePlayback = true)
+        }
+        onDispose {
+            liveActivity.onPipTogglePlay = null
+            liveActivity.onPipAudioOnly = null
+            liveActivity.onPipStopAndClose = null
+        }
+    }
 }
 
 @Composable
@@ -109,8 +186,10 @@ private fun LiveRoomBackgroundBridge(
     playback: LivePlaybackRuntime,
     liveController: PlaybackController,
     audioOnly: Boolean,
+    roomOffline: Boolean,
 ) {
     val ownerToken = remember { Any() }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val room = controller.displayRoom
     LaunchedEffect(room.roomId, room.title, room.uname, room.cover, room.face) {
         val roomId = room.roomId.takeIf { it > 0L } ?: requestedRoomId
@@ -124,6 +203,17 @@ private fun LiveRoomBackgroundBridge(
         (activity as? LiveRoomActivity)?.liveAudioOnlyActive = audioOnly
         AppGraph.backgroundPlayback.updateAudioOnlyMode(audioOnly)
         liveController.setBackgroundAudioOnly(audioOnly)
+    }
+    LaunchedEffect(roomOffline) {
+        if (!roomOffline) return@LaunchedEffect
+        (activity as? LiveRoomActivity)?.liveAudioOnlyActive = false
+        AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
+        liveController.setBackgroundAudioOnly(false)
+        AppGraph.backgroundPlayback.stopKeepAlive()
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            AppGraph.backgroundPlayback.stopDetached()
+            AppGraph.backgroundPlayback.detach(ownerToken)
+        }
     }
     DisposableEffect(controller, playback) {
         val attachmentActions = object : ForegroundPlaybackAttachment.Actions {
@@ -148,6 +238,7 @@ private fun LiveRoomBackgroundBridge(
             val snapshot = controller.state.value.playback
             val shouldHandOff = activity.isFinishing &&
                 !activity.isChangingConfigurations &&
+                !snapshot.roomOffline &&
                 snapshot.playing &&
                 (snapshot.audioOnly || settings.backgroundPlay || settings.continueAfterVideoExit)
             if (shouldHandOff) {

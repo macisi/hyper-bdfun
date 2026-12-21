@@ -65,6 +65,14 @@ internal class DanmakuSettingsStateHolder(
         "videoInteractionState", prefs.getBoolean("video_interaction", true),
     )
 
+    private val liveBlockEnterState = stateCell(
+        "liveBlockEnterState", prefs.getBoolean("live_block_enter", false),
+    )
+
+    private val liveBlockGiftState = stateCell(
+        "liveBlockGiftState", prefs.getBoolean("live_block_gift", false),
+    )
+
     override var danmakuEnabled: Boolean
         get() = danmakuState.value
         set(value) {
@@ -245,6 +253,20 @@ internal class DanmakuSettingsStateHolder(
         set(value) {
             videoInteractionState.value = value
             prefs.edit().putBoolean("video_interaction", value).apply()
+        }
+
+    override var liveBlockEnter: Boolean
+        get() = liveBlockEnterState.value
+        set(value) {
+            liveBlockEnterState.value = value
+            prefs.edit().putBoolean("live_block_enter", value).apply()
+        }
+
+    override var liveBlockGift: Boolean
+        get() = liveBlockGiftState.value
+        set(value) {
+            liveBlockGiftState.value = value
+            prefs.edit().putBoolean("live_block_gift", value).apply()
         }
 
 }

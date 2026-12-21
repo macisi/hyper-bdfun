@@ -51,6 +51,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -145,6 +148,8 @@
             android:name=".LiveRoomActivity"
             android:exported="false"
             android:screenOrientation="unspecified"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density" />
         <activity
@@ -192,6 +197,95 @@
         <receiver
             android:name=".ui.MediaActionReceiver"
             android:exported="false" />
+
+        <activity
+            android:name=".widget.SpecialUpWidgetConfigActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.LiveFollowersWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_live_followers_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_LIVE_FOLLOWERS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_live_followers_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LiveFollowersCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_live_followers_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_LIVE_FOLLOWERS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_live_followers_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WatchLaterWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_watch_later_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_WATCH_LATER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_watch_later_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WatchLaterCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_watch_later_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_WATCH_LATER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_watch_later_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SpecialUpWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_special_up_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_SPECIAL_UP" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_OPEN_SPECIAL_UP_LATEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_special_up_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SpecialUpCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_special_up_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_REFRESH_SPECIAL_UP" />
+                <action android:name="com.aritxonly.bdfun.widget.ACTION_OPEN_SPECIAL_UP_LATEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_special_up_compact_info" />
+        </receiver>
     </application>
 
 </manifest>

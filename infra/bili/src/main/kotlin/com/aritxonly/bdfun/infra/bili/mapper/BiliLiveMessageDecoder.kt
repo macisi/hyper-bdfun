@@ -3,6 +3,8 @@ package com.aritxonly.bdfun.infra.bili.mapper
 import com.aritxonly.bdfun.core.domain.LiveMessageDecoder
 import com.aritxonly.bdfun.core.model.live.LiveChatKind
 import com.aritxonly.bdfun.core.model.live.LiveChatMessage
+import com.aritxonly.bdfun.core.model.live.LiveChatMeta
+import com.aritxonly.bdfun.core.model.live.LiveRoomStatusEvent
 
 import org.json.JSONObject
 
@@ -21,6 +23,18 @@ class BiliLiveMessageDecoder : LiveMessageDecoder {
             "SEND_GIFT", "COMBO_SEND" -> parseGift(json, id)
             "SUPER_CHAT_MESSAGE" -> parseSuperChat(json, id)
             "INTERACT_WORD" -> parseEnter(json, id)
+            "PREPARING" -> LiveChatMessage(
+                id = id,
+                kind = LiveChatKind.SYSTEM,
+                text = "主播已下播",
+                meta = LiveChatMeta(statusEvent = LiveRoomStatusEvent.OFFLINE),
+            )
+            "LIVE" -> LiveChatMessage(
+                id = id,
+                kind = LiveChatKind.SYSTEM,
+                text = "主播开播了",
+                meta = LiveChatMeta(statusEvent = LiveRoomStatusEvent.ONLINE),
+            )
             else -> null
         }
     }
@@ -33,6 +47,9 @@ class BiliLiveMessageDecoder : LiveMessageDecoder {
         val user = info.optJSONArray(2)
         val uname = user?.optString(1).orEmpty()
         val meta = info.optJSONArray(0)
+        val modernUid = meta?.optJSONObject(15)?.optJSONObject("user")?.optLong("uid", 0L) ?: 0L
+        val senderUid = (user?.optLong(0, 0L) ?: 0L).takeIf { it > 0L } ?: modernUid
+        val isAdmin = (user?.optInt(2, 0) ?: 0) == 1
         val color = meta?.optInt(3, 0) ?: 0
 
         // 整条消息就是一张大表情
@@ -65,13 +82,17 @@ class BiliLiveMessageDecoder : LiveMessageDecoder {
             kind = LiveChatKind.DANMAKU,
             uname = uname,
             text = text,
-            medalName = medal?.name,
-            medalLevel = medal?.level ?: 0,
-            medalColor = medal?.color ?: 0,
             nameColor = if (color > 0) color.toLong() else null,
             emoteUrl = directEmote.ifBlank { null },
             emotes = emotes,
             emoteHeights = emoteHeights,
+            meta = LiveChatMeta(
+                medalName = medal?.name,
+                medalLevel = medal?.level ?: 0,
+                medalColor = medal?.color ?: 0,
+                senderUid = senderUid,
+                isAdmin = isAdmin,
+            ),
         )
     }
 

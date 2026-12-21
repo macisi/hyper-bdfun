@@ -61,9 +61,9 @@ internal class AppContainer(
                 api.cookieHeader(),
             ))
     fun liveRoomState(id: Long, scope: CoroutineScope, connection: LiveDanmakuConnection, playback: LivePlayback) =
-        com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder(id, liveFallbackRoom(),
-            liveReads, connection, playback, scope,
-            { if (loginStatus.isLoggedIn()) session.value?.mid ?: 0L else 0L }, log = { LogCollector.record("LIVE", it) })
+        createLiveRoomStateHolder(id, liveReads, connection, playback, scope, settings) {
+            if (loginStatus.isLoggedIn()) session.value?.mid ?: 0L else 0L
+        }
     val accountRepository: AccountRepository = BiliAccountRepository(api::nav, api::qrGenerate, api::qrPoll, api::logout)
     fun relationFeedStateHolder(mid: Long, fans: Boolean, frequent: Boolean): com.aritxonly.bdfun.feature.relations.application.RelationFeedStateHolder {
         val identity = sessionController.identity

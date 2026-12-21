@@ -53,6 +53,8 @@ internal fun LiveRoomRender.PortraitLiveLayout() {
                 LiveChatList(
                     messages = messages,
                     enabled = danmakuEnabled,
+                    anchorUid = room.uid,
+                    muteState = ui.sessionMute,
                     modifier = Modifier.fillMaxSize(),
                 )
                 // 播放器下沿到互动区的过渡：参考视频页的渐变遮罩，直播只用深色

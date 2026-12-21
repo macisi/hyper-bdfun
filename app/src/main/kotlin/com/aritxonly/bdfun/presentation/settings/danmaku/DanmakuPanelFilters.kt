@@ -44,6 +44,20 @@ internal fun DanmakuPanelFilters(runtime: DanmakuPanelRuntime) {
                 checked = settings.danmakuSubtitleGuard,
                 onInteract = onInteract,
             ) { settings.danmakuSubtitleGuard = it }
+        } else {
+            DmSwitchRow(
+                title = "屏蔽进场提示",
+                description = "隐藏「欢迎 xxx 进入直播间」系统消息",
+                checked = settings.liveBlockEnter,
+                onInteract = onInteract,
+            ) { settings.liveBlockEnter = it }
+
+            DmSwitchRow(
+                title = "屏蔽礼物消息",
+                description = "隐藏赠送礼物与连击提示",
+                checked = settings.liveBlockGift,
+                onInteract = onInteract,
+            ) { settings.liveBlockGift = it }
         }
     }
 }

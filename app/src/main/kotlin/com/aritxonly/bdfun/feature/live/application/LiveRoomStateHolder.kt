@@ -19,6 +19,7 @@ internal data class LiveTransportState(
     val url: String? = null, val error: String? = null, val quality: Int = 10000,
     val playing: Boolean = true, val danmakuEnabled: Boolean = true, val reloadTick: Int = 0,
     val audioOnly: Boolean = false, val audioOnlyFallbackActive: Boolean = false,
+    val roomOffline: Boolean = false,
 )
 internal data class LiveRoomState(
     val content: LiveRoomContentState = LiveRoomContentState(), val playback: LiveTransportState = LiveTransportState(),
@@ -40,6 +41,7 @@ internal class LiveRoomStateHolder(
     private val connection: LiveDanmakuConnection, private val playback: LivePlayback, scope: CoroutineScope,
     private val currentUid: () -> Long, private val clockMillis: () -> Long = System::currentTimeMillis,
     private val clockNanos: () -> Long = System::nanoTime, private val log: (String) -> Unit = {},
+    private val messageFilter: (LiveChatMessage) -> Boolean = { true },
 ) {
     private val mutable = MutableStateFlow(LiveRoomState())
     val state = mutable.asStateFlow()
@@ -74,8 +76,20 @@ internal class LiveRoomStateHolder(
 
             val url = urlRequest.await()
             if (url != null) lastVideoStreamUrl = url
-            mutable.update { it.copy(playback = it.playback.copy(url = url,
-                error = if (url == null) "直播流拿不到，可能未开播或接口变动" else it.playback.error)) }
+            val offline = info != null && !info.live
+            mutable.update {
+                it.copy(
+                    playback = it.playback.copy(
+                        url = url,
+                        roomOffline = offline,
+                        error = when {
+                            offline && url == null -> "主播当前未开播"
+                            url == null -> "直播流拿不到，可能未开播或接口变动"
+                            else -> it.playback.error
+                        },
+                    ),
+                )
+            }
         }
     }
 
@@ -103,15 +117,7 @@ internal class LiveRoomStateHolder(
             if (packet.operation != LIVE_DANMAKU_MESSAGE_OPERATION) return@collectMessages
             if (!mutable.value.danmakuConnected) mutable.update { it.copy(messages = it.messages.filter { message -> message.kind == LiveChatKind.SUPER_CHAT }, danmakuConnected = true) }
             access.decode(String(packet.body, Charsets.UTF_8), clockNanos())?.let { message ->
-                // 自己发的弹幕会先从本地回显；服务端随后再推一遍同一条时不要出现两行。
-                val echo = lastLocalEcho
-                if (echo != null && message.kind == LiveChatKind.DANMAKU &&
-                    message.text == echo.first && clockMillis() - echo.second < 5_000L
-                ) {
-                    lastLocalEcho = null
-                    return@collectMessages
-                }
-                mutable.update { it.copy(messages = appendLiveMessage(it.messages, message)) }
+                handleIncomingLiveMessage(message)
             }
         }
     }
@@ -165,7 +171,7 @@ internal class LiveRoomStateHolder(
             }
             startPlayback(url)
             mutable.update { it.copy(messages = emptyList(), danmakuConnected = false,
-                playback = it.playback.copy(playing = true, reloadTick = it.playback.reloadTick + 1)) }
+                playback = it.playback.copy(playing = true, roomOffline = false, reloadTick = it.playback.reloadTick + 1)) }
         }
     }
 
@@ -304,6 +310,42 @@ internal class LiveRoomStateHolder(
         connection.disconnect()
         if (releasePlayback) playback.release()
     }
+    private fun handleIncomingLiveMessage(message: LiveChatMessage) {
+        when (message.statusEvent) {
+            LiveRoomStatusEvent.OFFLINE -> {
+                playback.pause()
+                mutable.update {
+                    it.copy(
+                        messages = appendLiveMessage(it.messages, message),
+                        playback = it.playback.copy(playing = false, roomOffline = true, error = "主播已下播"),
+                    )
+                }
+                return
+            }
+            LiveRoomStatusEvent.ONLINE -> {
+                val wasOffline = mutable.value.playback.roomOffline
+                mutable.update {
+                    it.copy(
+                        messages = appendLiveMessage(it.messages, message),
+                        playback = it.playback.copy(roomOffline = false, error = null),
+                    )
+                }
+                if (wasOffline) reload(mutable.value.playback.quality)
+                return
+            }
+            null -> Unit
+        }
+        val echo = lastLocalEcho
+        if (echo != null && message.kind == LiveChatKind.DANMAKU &&
+            message.text == echo.first && clockMillis() - echo.second < 5_000L
+        ) {
+            lastLocalEcho = null
+            return
+        }
+        if (!messageFilter(message)) return
+        mutable.update { it.copy(messages = appendLiveMessage(it.messages, message)) }
+    }
+
     private fun playbackFailure(failure: Exception) {
         mutable.update { it.copy(playback = it.playback.copy(error = failure.message ?: "播放失败")) }
     }

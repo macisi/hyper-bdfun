@@ -85,6 +85,8 @@ internal fun LiveRoomRender.WideLiveLayout(
                         LiveChatList(
                             messages = messages,
                             enabled = danmakuEnabled,
+                            anchorUid = room.uid,
+                            muteState = ui.sessionMute,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

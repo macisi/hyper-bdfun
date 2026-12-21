@@ -113,6 +113,7 @@ internal fun rememberLibraryRuntime(
     request: LibraryScreenRequest, navigation: LibraryNavigation, dependencies: LibraryDependencies,
 ): LibraryRuntime {
     val chrome = LocalPageChromeState.current
+    val context = LocalContext.current
     val parent = rememberCoroutineScope()
     val data = remember(dependencies, request.owner, request.loggedIn, request.sessionRevision) { dependencies.createData() }
     val scope = remember(data) { kotlinx.coroutines.CoroutineScope(parent.coroutineContext +
@@ -121,8 +122,22 @@ internal fun rememberLibraryRuntime(
         dependencies.createInteraction(scope, "library_${request.fixedMode ?: 0}")
     }
     DisposableEffect(data, interaction) { onDispose { data.close(); interaction.close(); scope.cancel() } }
+    androidx.compose.runtime.LaunchedEffect(data, context) {
+        var lastWatchLater: List<com.aritxonly.bdfun.core.model.library.HistoryItem>? = null
+        var lastHistory: List<com.aritxonly.bdfun.core.model.library.HistoryItem>? = null
+        data.state.collect { state ->
+            if (state.watchLater.isNotEmpty() && state.watchLater != lastWatchLater) {
+                lastWatchLater = state.watchLater
+                com.aritxonly.bdfun.widget.WidgetSnapshotSync.onWatchLaterLoaded(context, state.watchLater)
+            }
+            if (state.history.entries.isNotEmpty() && state.history.entries != lastHistory) {
+                lastHistory = state.history.entries
+                com.aritxonly.bdfun.widget.WidgetSnapshotSync.onHistoryLoaded(context, state.history.entries)
+            }
+        }
+    }
     val presentation = remember(chrome) { LibraryPresentationStateHolder(chrome) }
     val count = if (request.fixedMode == null) MODES.size else 1
     val pager = rememberPagerState(pageCount = { count })
-    return LibraryRuntime(data, interaction, pager, chrome, presentation, scope, LocalContext.current, dependencies, navigation, request)
+    return LibraryRuntime(data, interaction, pager, chrome, presentation, scope, context, dependencies, navigation, request)
 }

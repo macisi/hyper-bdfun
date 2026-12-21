@@ -59,9 +59,10 @@ internal fun LiveRoomScreen(
     // 状态栏点击就能回到聊天顶部。点击区只铺状态栏一条，不盖播放器控件。
     val pageChrome = rememberTeakPageScrollState()
 
-    // 分屏时保留系统栏（和视频详情左右分栏一致）；只有真正全屏才隐藏。
-    val hideSystemBars = (landscape && !wideSplit) || (wideSplit && wideFullscreen)
-    LaunchedEffect(hideSystemBars) {
+    // 分屏时保留系统栏（和视频详情左右分栏一致）；只有真正全屏才隐藏。画中画模式下由系统管理窗口，不改系统栏。
+    val hideSystemBars = !content.inPipMode && ((landscape && !wideSplit) || (wideSplit && wideFullscreen))
+    LaunchedEffect(hideSystemBars, content.inPipMode) {
+        if (content.inPipMode) return@LaunchedEffect
         val window = context.findLiveActivity()?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         if (hideSystemBars) {
@@ -73,11 +74,15 @@ internal fun LiveRoomScreen(
         }
     }
     // 分屏里的全屏不换方向，返回键先退回分屏。
-    androidx.activity.compose.BackHandler(enabled = wideSplit && wideFullscreen) {
+    androidx.activity.compose.BackHandler(enabled = !content.inPipMode && wideSplit && wideFullscreen) {
         ui.wideFullscreen = false
     }
 
     TeakRootLayerPage(modifier = modifier.fillMaxSize().background(Color.Black), backdrop = null) {
+        if (content.inPipMode) {
+            render.LivePipStageContent()
+            return@TeakRootLayerPage
+        }
         CompositionLocalProvider(LocalTeakPageScrollState provides pageChrome) {
             when {
                 wideSplit && wideFullscreen -> render.LandscapeLiveLayout { ui.wideFullscreen = false }
@@ -92,6 +97,29 @@ internal fun LiveRoomScreen(
         // 四种形态里只有竖屏用 inline 档，其余（手机横屏、平板分屏、分屏全屏）都是 fullscreen 档。
         render.LiveRoomPanels(landscape = !wideSplit && landscape, danmakuFullscreen = landscape)
         render.LiveRoomMenu()
+    }
+}
+
+@Composable
+private fun LiveRoomRender.LivePipStageContent() {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (player != null) {
+            LivePlayerSurface(player, Modifier.fillMaxSize())
+        } else {
+            LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
+        }
+        if (audioOnly) {
+            LiveAudioOnlyBackdrop(room, Modifier.fillMaxSize())
+        }
+        LiveDanmakuOverlay(
+            messages = messages,
+            playing = isPlaying,
+            enabled = danmakuEnabled && !roomOffline,
+            fullscreen = true,
+            roomEmotes = roomEmotes,
+            sessionMuteFilter = ui.sessionMute::isMuted,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -135,6 +163,10 @@ private fun LiveRoomRender.LiveRoomPanels(landscape: Boolean, danmakuFullscreen:
 internal fun LiveRoomRender.LiveRoomMenu() {
     val context = LocalContext.current
     TeakMorphMenuHost(menuState) { dismiss ->
+        TeakMenuItem(
+            text = "画中画小窗",
+            onClick = { dismiss { onEnterPip() } },
+        )
         TeakMenuItem(
             text = "复制直播间链接",
             onClick = {

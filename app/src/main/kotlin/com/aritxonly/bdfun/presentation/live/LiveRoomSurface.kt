@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,7 +142,20 @@ internal fun LiveRoomRender.LiveVideoStageContent(
     onChromeToggleFullscreen: () -> Unit,
     onChromeBack: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                val bounds = coords.boundsInWindow()
+                val rect = android.graphics.Rect(
+                    bounds.left.toInt(),
+                    bounds.top.toInt(),
+                    bounds.right.toInt(),
+                    bounds.bottom.toInt(),
+                )
+                if (!rect.isEmpty) onPlayerBoundsChanged(rect)
+            },
+    ) {
         if (player != null) {
             LivePlayerSurface(player, Modifier.fillMaxSize())
         } else {
@@ -152,9 +167,10 @@ internal fun LiveRoomRender.LiveVideoStageContent(
         LiveDanmakuOverlay(
             messages = messages,
             playing = isPlaying,
-            enabled = danmakuEnabled,
+            enabled = danmakuEnabled && !roomOffline,
             fullscreen = fullscreen,
             roomEmotes = roomEmotes,
+            sessionMuteFilter = ui.sessionMute::isMuted,
             modifier = Modifier.fillMaxSize(),
         )
         LivePlayerChrome(
@@ -168,7 +184,12 @@ internal fun LiveRoomRender.LiveVideoStageContent(
                 onOpenDanmakuSettings, onChromeToggleFullscreen, onChromeBack,
             ),
         )
-        if (audioOnly) {
+        if (roomOffline) {
+            LiveRoomOfflineCard(
+                onReload = onReload,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else if (audioOnly) {
             LiveAudioOnlyCapsule(
                 onRestoreVideo = { onToggleAudioOnly(false) },
                 modifier = Modifier.align(Alignment.Center),
@@ -223,6 +244,52 @@ internal fun LiveAudioOnlyCapsule(
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+@Composable
+internal fun LiveRoomOfflineCard(
+    onReload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .background(Color(0xFF1B1C22).copy(alpha = 0.90f))
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "主播已下播",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "当前直播已结束，已停止后台省流",
+            color = Color.White.copy(alpha = 0.68f),
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .clip(Capsule())
+                .background(BrandPink)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onReload,
+                )
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+        ) {
+            Text(
+                text = "刷新检查",
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }
 

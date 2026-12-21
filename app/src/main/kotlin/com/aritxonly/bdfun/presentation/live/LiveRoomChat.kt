@@ -1,11 +1,14 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,14 +22,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,8 +41,10 @@ import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveChatKind
 import com.aritxonly.bdfun.core.model.live.LiveChatMessage
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.chrome.BindTeakPageScrollState
 import com.kyant.shapes.Capsule
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -43,129 +52,193 @@ internal fun LiveChatList(
     messages: List<LiveChatMessage>,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    anchorUid: Long = 0L,
+    muteState: LiveSessionMuteStateHolder? = null,
 ) {
     if (!enabled) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            Text(
-                text = "弹幕已关闭",
-                color = Color.White.copy(alpha = 0.35f),
-                fontSize = 13.sp,
-            )
+            Text(text = "弹幕已关闭", color = Color.White.copy(alpha = 0.35f), fontSize = 13.sp)
         }
         return
     }
+    val settings = LocalSettingsBindings.current
+    val blockEnter = settings.liveBlockEnter
+    val blockGift = settings.liveBlockGift
+    val mutedUsers = muteState?.mutedUsers ?: emptySet()
+    val mutedKeywords = muteState?.mutedKeywords ?: emptySet()
+    val visibleMessages = remember(messages, blockEnter, blockGift, mutedUsers, mutedKeywords) {
+        filterVisibleLiveMessages(messages, blockEnter, blockGift, muteState)
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var followingLatest by remember { mutableStateOf(true) }
-    // 直播间唯一可滚动的就是聊天列表：把它登记给页面壳，状态栏点击才有回顶目标。
+    var unreadCount by remember { mutableIntStateOf(0) }
+    var lastSeenId by remember { mutableLongStateOf(0L) }
+    var actionTarget by remember { mutableStateOf<LiveChatMessage?>(null) }
     BindTeakPageScrollState(listState)
     LaunchedEffect(listState) {
-        var wasScrolling = false
-        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-            if (wasScrolling && !scrolling) {
-                followingLatest = !listState.canScrollForward
+        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }.collect { (scrolling, canForward) ->
+            if (!scrolling) {
+                followingLatest = !canForward
+                if (!canForward) unreadCount = 0
             }
-            wasScrolling = scrolling
         }
     }
-    LaunchedEffect(messages.lastOrNull()?.id, followingLatest) {
-        if (messages.isEmpty()) return@LaunchedEffect
-        if (followingLatest && !listState.isScrollInProgress) {
-            listState.requestScrollToItem(messages.lastIndex)
+    LaunchedEffect(visibleMessages.lastOrNull()?.id, followingLatest) {
+        val newestId = visibleMessages.lastOrNull()?.id ?: return@LaunchedEffect
+        if (followingLatest) {
+            unreadCount = 0
+            lastSeenId = newestId
+            if (!listState.isScrollInProgress) listState.requestScrollToItem(visibleMessages.lastIndex)
+        } else if (newestId != lastSeenId) {
+            val delta = visibleMessages.count { it.id > lastSeenId }.coerceAtLeast(1)
+            unreadCount = (unreadCount + delta).coerceAtMost(999)
+            lastSeenId = newestId
         }
     }
+    Box(modifier = modifier) {
+        LiveChatMessageListBox(
+            visibleMessages = visibleMessages,
+            listState = listState,
+            anchorUid = anchorUid,
+            muteState = muteState,
+            followingLatest = followingLatest,
+            unreadCount = unreadCount,
+            onMessageLongPress = { message ->
+                context.teakTapHaptic()
+                actionTarget = message
+            },
+            onClearMutes = {
+                context.teakTapHaptic()
+                muteState?.clearAll()
+            },
+            onJumpToBottom = {
+                context.teakTapHaptic()
+                followingLatest = true
+                unreadCount = 0
+                scope.launch { listState.animateScrollToItem(visibleMessages.lastIndex) }
+            },
+        )
+    }
+    LiveChatActionHost(actionTarget, muteState, context) { actionTarget = null }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.LiveChatMessageListBox(
+    visibleMessages: List<LiveChatMessage>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    anchorUid: Long,
+    muteState: LiveSessionMuteStateHolder?,
+    followingLatest: Boolean,
+    unreadCount: Int,
+    onMessageLongPress: (LiveChatMessage) -> Unit,
+    onClearMutes: () -> Unit,
+    onJumpToBottom: () -> Unit,
+) {
     LazyColumn(
         state = listState,
-        modifier = modifier,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 14.dp,
-            end = 14.dp,
-            top = 2.dp,
-            bottom = 6.dp,
-        ),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        items(messages, key = { it.id }) { message ->
-            LiveChatRow(message)
+        items(visibleMessages, key = { it.id }) { message ->
+            LiveChatRow(message = message, anchorUid = anchorUid, onLongPress = { onMessageLongPress(message) })
+        }
+    }
+    if (muteState != null && muteState.count > 0) {
+        LiveSessionMuteSummaryChip(
+            count = muteState.count,
+            onClear = onClearMutes,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 12.dp),
+        )
+    }
+    if (!followingLatest && visibleMessages.isNotEmpty()) {
+        LiveChatUnreadPill(
+            unreadCount = unreadCount,
+            onClick = onJumpToBottom,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        )
+    }
+}
+
+@Composable
+internal fun LiveChatRow(
+    message: LiveChatMessage,
+    anchorUid: Long = 0L,
+    onLongPress: (() -> Unit)? = null,
+) {
+    when (message.kind) {
+        LiveChatKind.SYSTEM -> LiveSystemText(message)
+        LiveChatKind.GIFT -> Text(
+            text = "${message.uname}：${message.text}",
+            color = Color(0xFFFFD36B),
+            fontSize = 14.4.sp,
+        )
+        LiveChatKind.SUPER_CHAT -> LiveSuperChatCard(message)
+        LiveChatKind.DANMAKU -> LiveDanmakuChatRow(message, anchorUid, onLongPress)
+    }
+}
+
+@Composable
+private fun LiveSuperChatCard(message: LiveChatMessage) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0x33FF6699))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = message.amountText.orEmpty(),
+            color = BrandPink,
+            fontSize = 13.2.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(text = message.uname, color = Color.White.copy(alpha = 0.7f), fontSize = 13.2.sp)
+            Text(text = message.text, color = Color.White, fontSize = 14.4.sp)
         }
     }
 }
 
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun LiveChatRow(message: LiveChatMessage) {
-    when (message.kind) {
-        LiveChatKind.SYSTEM -> LiveSystemText(message)
-
-        LiveChatKind.GIFT -> Text(
-            text = buildString {
-                append(message.uname)
-                append("：")
-                append(message.text)
-            },
-            color = Color(0xFFFFD36B),
-            fontSize = 14.4.sp,
-        )
-
-        LiveChatKind.SUPER_CHAT -> Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x33FF6699))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(
-                text = message.amountText.orEmpty(),
-                color = BrandPink,
-                fontSize = 13.2.sp,
-                fontWeight = FontWeight.Bold,
+private fun LiveDanmakuChatRow(
+    message: LiveChatMessage,
+    anchorUid: Long,
+    onLongPress: (() -> Unit)?,
+) {
+    val prefix = if (message.uname.isNotBlank()) "${message.uname}：" else ""
+    val badges: @Composable () -> Unit = {
+        LiveIdentityBadges(message, anchorUid)
+        LiveMedalBadge(message)
+    }
+    val rowModifier = if (onLongPress != null) {
+        Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onLongPress)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    when {
+        message.emoteUrl != null -> Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            badges()
+            Text(prefix, color = Color.White.copy(alpha = 0.92f), fontSize = 14.4.sp)
+            AsyncImage(
+                model = message.emoteUrl,
+                contentDescription = message.text,
+                modifier = Modifier.height(30.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             )
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = message.uname,
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 13.2.sp,
-                )
-                Text(
-                    text = message.text,
-                    color = Color.White,
-                    fontSize = 14.4.sp,
-                )
-            }
         }
-
-        LiveChatKind.DANMAKU -> {
-            // 粉丝牌改成和个人主页同款的小胶囊，不再拼成 "[牌子] " 文本前缀。
-            val prefix = if (message.uname.isNotBlank()) "${message.uname}：" else ""
-            val medal: @Composable () -> Unit = { LiveMedalBadge(message) }
-            when {
-                // 整条消息就是一张大表情
-                message.emoteUrl != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    medal()
-                    Text(prefix, color = Color.White.copy(alpha = 0.92f), fontSize = 14.4.sp)
-                    AsyncImage(
-                        model = message.emoteUrl,
-                        contentDescription = message.text,
-                        modifier = Modifier.height(30.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    )
-                }
-                message.emotes.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    medal()
-                    Text(
-                        text = prefix + message.text,
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 14.4.sp,
-                    )
-                }
-                else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    medal()
-                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                        ChatWithEmotes(prefix, message)
-                    }
-                }
-            }
+        message.emotes.isEmpty() -> Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            badges()
+            Text(text = prefix + message.text, color = Color.White.copy(alpha = 0.92f), fontSize = 14.4.sp)
+        }
+        else -> Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            badges()
+            Box(Modifier.weight(1f)) { ChatWithEmotes(prefix, message) }
         }
     }
 }

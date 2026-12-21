@@ -133,6 +133,9 @@ interface DanmakuSettings {
     var hotDanmakuEnabled: Boolean
     /** 视频互动（弹幕投票/评分/关注等指令卡片）：关闭后播放器不再显示这些浮层。 */
     var videoInteraction: Boolean
+    /** 直播间降噪：屏蔽进场提示与礼物消息（默认关闭）。 */
+    var liveBlockEnter: Boolean
+    var liveBlockGift: Boolean
 }
 
 /** 120Hz 自适应高刷弹幕开关（与 [DanmakuSettings.danmakuLowRefresh] 语义互反）。 */

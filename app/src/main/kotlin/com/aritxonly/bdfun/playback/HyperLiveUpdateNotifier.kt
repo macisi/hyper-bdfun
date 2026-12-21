@@ -32,6 +32,7 @@ internal class HyperLiveUpdateNotifier(
     private val context: Context,
 ) {
     private val appContext = context.applicationContext
+    internal val syncContext: Context get() = appContext
     private val manager get() = appContext.getSystemService(NotificationManager::class.java)
     private val seenLiveRooms = ConcurrentHashMap<Long, String>()
 
@@ -199,11 +200,13 @@ internal class HyperLiveUpdateNotifier(
 internal fun HyperLiveUpdateNotifier?.publishLiveFollowers(
     followers: List<com.aritxonly.bdfun.core.model.live.LiveFollower>,
 ) {
+    this?.syncContext?.let { com.aritxonly.bdfun.widget.WidgetSnapshotSync.onLiveFollowersUpdated(it, followers) }
     this?.onLiveFollowedUps(followers.map { LiveFollowAlert(it.roomId, it.name, it.title) })
 }
 
 internal fun HyperLiveUpdateNotifier?.publishFeedLiveUsers(
     users: List<com.aritxonly.bdfun.core.model.feed.FeedLiveUser>,
 ) {
+    this?.syncContext?.let { com.aritxonly.bdfun.widget.WidgetSnapshotSync.onFeedLiveUsersUpdated(it, users) }
     this?.onLiveFollowedUps(users.map { LiveFollowAlert(it.roomId, it.name, it.title) })
 }

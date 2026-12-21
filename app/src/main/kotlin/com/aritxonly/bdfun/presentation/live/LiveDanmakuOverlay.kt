@@ -34,6 +34,7 @@ fun LiveDanmakuOverlay(
     fullscreen: Boolean,
     roomEmotes: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
+    sessionMuteFilter: (LiveChatMessage) -> Boolean = { false },
 ) {
     if (!enabled) return
 
@@ -71,5 +72,5 @@ fun LiveDanmakuOverlay(
     }
 
     LiveDanmakuClock(engine, playing)
-    LiveDanmakuMessages(engine, messages, playing, textSizePx, config.strokeWidthPx, roomEmotes, ui)
+    LiveDanmakuMessages(engine, messages, playing, textSizePx, config.strokeWidthPx, roomEmotes, ui, sessionMuteFilter)
 }

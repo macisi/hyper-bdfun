@@ -151,13 +151,17 @@ class MainActivity : BdFunActivity() {
         if (savedInstanceState != null || portraitLaunched || !settings.launchPortraitFeed) return
         // 竖屏模式被屏蔽时，冷启动也不再进入（连带不创建竖屏信息流）。
         if (settings.portraitModeDisabled) return
-        val external = intent?.data != null || intent?.getStringExtra(Intent.EXTRA_TEXT) != null
+        val external = intent?.data != null ||
+            intent?.getStringExtra(Intent.EXTRA_TEXT) != null ||
+            com.aritxonly.bdfun.widget.SystemEntryRouter.isSystemEntryIntent(intent)
         if (external) return
         portraitLaunched = true
         startActivity(Intent(this, PortraitFeedActivity::class.java))
     }
 
-    private fun handleIntent(intent: Intent?) {        val raw = intent?.data?.toString()
+    private fun handleIntent(intent: Intent?) {
+        if (com.aritxonly.bdfun.widget.SystemEntryRouter.handle(this, intent)) return
+        val raw = intent?.data?.toString()
             ?: intent?.getStringExtra(Intent.EXTRA_TEXT)
             ?: return
         openLink(raw)

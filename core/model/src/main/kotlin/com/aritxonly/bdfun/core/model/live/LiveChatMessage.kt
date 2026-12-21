@@ -1,5 +1,19 @@
 package com.aritxonly.bdfun.core.model.live
 
+enum class LiveRoomStatusEvent {
+    ONLINE,
+    OFFLINE,
+}
+
+data class LiveChatMeta(
+    val medalName: String? = null,
+    val medalLevel: Int = 0,
+    val medalColor: Int = 0,
+    val senderUid: Long = 0L,
+    val isAdmin: Boolean = false,
+    val statusEvent: LiveRoomStatusEvent? = null,
+)
+
 /** 弹幕/互动区的一条消息。 */
 data class LiveChatMessage(
     val id: Long,
@@ -7,10 +21,6 @@ data class LiveChatMessage(
     /** 发送者昵称；系统消息为空。 */
     val uname: String = "",
     val text: String = "",
-    /** 粉丝牌：名称 / 等级 / 颜色（0 表示未取到，用主题粉）。 */
-    val medalName: String? = null,
-    val medalLevel: Int = 0,
-    val medalColor: Int = 0,
     /** 昵称颜色（0xRRGGBB），null 表示用默认色。 */
     val nameColor: Long? = null,
     /** 超级留言的金额文字，例如「￥30」。 */
@@ -21,4 +31,13 @@ data class LiveChatMessage(
     val emotes: Map<String, String> = emptyMap(),
     /** 文内表情尺寸：token → 高（dp）。 */
     val emoteHeights: Map<String, Int> = emptyMap(),
-)
+    /** 粉丝牌、发送者身份与房间状态扩展字段。 */
+    val meta: LiveChatMeta = LiveChatMeta(),
+) {
+    val medalName get() = meta.medalName
+    val medalLevel get() = meta.medalLevel
+    val medalColor get() = meta.medalColor
+    val senderUid get() = meta.senderUid
+    val isAdmin get() = meta.isAdmin
+    val statusEvent get() = meta.statusEvent
+}

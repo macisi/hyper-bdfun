@@ -58,17 +58,8 @@ internal fun rememberMainShellState(background: Color): MainShellState {
     } else 0
 
     BindMainSessionRefresh()
-    // 视频页收起态点「回首页」：主壳可能还在后面的栈里，这里消费一次跨页请求。
-    val mainTabRequests = AppGraph.mainTabRequests
-    LaunchedEffect(mainTabRequests.pendingHome) {
-        if (mainTabRequests.pendingHome) {
-            ui.dynamicTabRequested = false
-            ui.cancelTabTransition()
-            tabPagerState.scrollToPage(0)
-            ui.homeSection = 0
-            mainTabRequests.consumeHome()
-        }
-    }
+    // 视频页收起态点「回首页」或桌面快捷方式跳转：主壳在组合期内消费一次跨页请求。
+    HandleMainTabShortcutRequests(ui, tabPagerState)
     // 首页数据放在 App 层：进视频/搜索/设置再返回时不会重新拉取，滚动位置也保留。
     val homeFeed = AppGraph.homeFeedState
     // 动态页每个分类独立状态；顶栏和滚动跟踪跟随当前分类。
@@ -103,6 +94,43 @@ internal fun rememberMainShellState(background: Color): MainShellState {
     }
     return remember(ui, navigation, chrome, feeds, layers, searchReveal, bottom) {
         MainShellState(ui, navigation, chrome, feeds, layers, searchReveal, bottom, { AppGraph.searchStateHolder() })
+    }
+}
+
+@Composable
+private fun HandleMainTabShortcutRequests(
+    ui: MainShellUiStateHolder,
+    tabPagerState: MainTabMotion,
+) {
+    val requests = AppGraph.mainTabRequests
+    LaunchedEffect(requests.pendingShortcut) {
+        when (requests.pendingShortcut) {
+            MainTabShortcut.HOME -> {
+                ui.closeSearch()
+                ui.dynamicTabRequested = false
+                ui.cancelTabTransition()
+                tabPagerState.scrollToPage(0)
+                ui.homeSection = 0
+                requests.consumeShortcut()
+            }
+            MainTabShortcut.LIVE -> {
+                ui.closeSearch()
+                ui.dynamicTabRequested = false
+                ui.cancelTabTransition()
+                tabPagerState.scrollToPage(0)
+                ui.homeSection = com.aritxonly.bdfun.core.model.home.HomeChannel.Live.ordinal
+                requests.consumeShortcut()
+            }
+            MainTabShortcut.SEARCH -> {
+                ui.dynamicTabRequested = false
+                ui.cancelTabTransition()
+                tabPagerState.scrollToPage(0)
+                ui.showSearch = true
+                ui.searchFocusRequested = true
+                requests.consumeShortcut()
+            }
+            null -> Unit
+        }
     }
 }
 

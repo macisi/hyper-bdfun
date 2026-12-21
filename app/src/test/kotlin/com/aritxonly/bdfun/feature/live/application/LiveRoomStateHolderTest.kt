@@ -63,16 +63,30 @@ class LiveRoomStateHolderTest {
         override fun release() { releases++ }
         override fun setVideoEnabled(enabled: Boolean) { videoEnabledCalls += enabled }
     }
-    private class Fixture(id: Long = 0) : AutoCloseable {
+    private class Fixture(
+        id: Long = 0,
+        messageFilter: (LiveChatMessage) -> Boolean = { true },
+        decoder: LiveMessageDecoder = LiveMessageDecoder { raw, n ->
+            if (raw == "unsupported") null else LiveChatMessage(n, LiveChatKind.DANMAKU, "观众", raw)
+        },
+    ) : AutoCloseable {
         val source = Source()
         val connection = Connection()
         val playback = Playback()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         private var sequence = 0L
-        val holder = LiveRoomStateHolder(id, LiveRoomInfo(42, "标题", "主播", 7),
-            LiveReadAccess(source, LoginStatus { true }, LiveMessageDecoder { raw, n ->
-                if (raw == "unsupported") null else LiveChatMessage(n, LiveChatKind.DANMAKU, "观众", raw)
-            }), connection, playback, scope, { 7 }, { ++sequence }, { ++sequence })
+        val holder = LiveRoomStateHolder(
+            id,
+            LiveRoomInfo(42, "标题", "主播", 7),
+            LiveReadAccess(source, LoginStatus { true }, decoder),
+            connection,
+            playback,
+            scope,
+            { 7 },
+            { ++sequence },
+            { ++sequence },
+            messageFilter = messageFilter,
+        )
         override fun close() { holder.close(); scope.cancel() }
     }
 
@@ -297,6 +311,50 @@ class LiveRoomStateHolderTest {
             f.holder.close(releasePlayback = false)
             assertEquals(1, f.connection.disconnects)
             assertEquals(0, f.playback.releases)
+        }
+    }
+
+    @Test fun messageFilterSuppressesBlockedMessagesWhenConfigured() = runBlocking {
+        val enterMsg = LiveChatMessage(1, LiveChatKind.SYSTEM, "", "张三 进入直播间")
+        val chatMsg = LiveChatMessage(2, LiveChatKind.DANMAKU, "李四", "大家好")
+        Fixture(
+            id = 9,
+            messageFilter = { !it.text.endsWith("进入直播间") },
+            decoder = LiveMessageDecoder { raw, _ -> if (raw == "enter") enterMsg else chatMsg },
+        ).use { f ->
+            f.holder.loadRoom()
+            f.connection.packets = listOf(
+                LiveDanmakuPacket(1, 5, 1, "enter".toByteArray()),
+                LiveDanmakuPacket(1, 5, 2, "chat".toByteArray()),
+            )
+            f.holder.receiveDanmaku()
+            assertEquals(listOf("大家好"), f.holder.state.value.messages.map { it.text })
+        }
+    }
+
+    @Test fun preparingAndLivePacketsToggleRoomOfflineState() = runBlocking {
+        Fixture(
+            id = 9,
+            decoder = LiveMessageDecoder { raw, n ->
+                when (raw) {
+                    "offline" -> LiveChatMessage(n, LiveChatKind.SYSTEM, "", "主播已下播", meta = LiveChatMeta(statusEvent = LiveRoomStatusEvent.OFFLINE))
+                    "online" -> LiveChatMessage(n, LiveChatKind.SYSTEM, "", "主播开播了", meta = LiveChatMeta(statusEvent = LiveRoomStatusEvent.ONLINE))
+                    else -> null
+                }
+            },
+        ).use { f ->
+            f.holder.loadRoom()
+            f.connection.packets = listOf(LiveDanmakuPacket(1, 5, 1, "offline".toByteArray()))
+            f.holder.receiveDanmaku()
+            assertTrue(f.holder.state.value.playback.roomOffline)
+            assertFalse(f.holder.state.value.playback.playing)
+            assertEquals("主播已下播", f.holder.state.value.playback.error)
+
+            f.connection.packets = listOf(LiveDanmakuPacket(1, 5, 2, "online".toByteArray()))
+            f.holder.receiveDanmaku()
+            assertFalse(f.holder.state.value.playback.roomOffline)
+            assertTrue(f.holder.state.value.playback.playing)
+            assertNull(f.holder.state.value.playback.error)
         }
     }
 }

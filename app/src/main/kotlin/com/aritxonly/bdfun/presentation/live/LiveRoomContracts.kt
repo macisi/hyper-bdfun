@@ -18,6 +18,8 @@ internal data class LiveRoomContent(
     val danmakuEnabled: Boolean,
     val audioOnly: Boolean = false,
     val audioOnlyFallbackActive: Boolean = false,
+    val roomOffline: Boolean = false,
+    val inPipMode: Boolean = false,
 )
 
 internal data class LiveRoomActions(
@@ -30,6 +32,8 @@ internal data class LiveRoomActions(
     val onToggleFullscreen: () -> Unit,
     val onReload: () -> Unit,
     val onToggleAudioOnly: (Boolean) -> Unit = {},
+    val onEnterPip: () -> Unit = {},
+    val onPlayerBoundsChanged: (android.graphics.Rect) -> Unit = {},
 )
 
 internal class LiveRoomUiStateHolder {
@@ -37,6 +41,7 @@ internal class LiveRoomUiStateHolder {
     var danmakuSettingsOpen by mutableStateOf(false)
     /** 宽屏分屏里点全屏：不转屏，只把右侧栏收起。 */
     var wideFullscreen by mutableStateOf(false)
+    val sessionMute = LiveSessionMuteStateHolder()
 }
 internal class LiveFollowStateHolder(initial: Boolean) {
     var following by mutableStateOf(initial)
@@ -62,6 +67,8 @@ internal class LiveRoomRender(
     val danmakuEnabled get() = content.danmakuEnabled
     val audioOnly get() = content.audioOnly
     val audioOnlyFallbackActive get() = content.audioOnlyFallbackActive
+    val roomOffline get() = content.roomOffline
+    val inPipMode get() = content.inPipMode
     val onSend get() = actions.onSend
     val onLike get() = actions.onLike
     val onBack get() = actions.onBack
@@ -71,6 +78,8 @@ internal class LiveRoomRender(
     val onToggleFullscreen get() = actions.onToggleFullscreen
     val onReload get() = actions.onReload
     val onToggleAudioOnly get() = actions.onToggleAudioOnly
+    val onEnterPip get() = actions.onEnterPip
+    val onPlayerBoundsChanged get() = actions.onPlayerBoundsChanged
     var following: Boolean
         get() = follow.following
         set(value) { follow.following = value }

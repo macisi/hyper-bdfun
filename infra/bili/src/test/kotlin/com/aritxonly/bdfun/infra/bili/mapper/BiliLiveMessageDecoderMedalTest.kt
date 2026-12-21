@@ -64,4 +64,31 @@ class BiliLiveMessageDecoderMedalTest {
         assertEquals("加油", message.text)
         assertEquals("￥30", message.amountText)
     }
+
+    @Test fun danmakuExtractsSenderUidAndAdminFlag() {
+        val raw = JSONObject().put(
+            "cmd",
+            "DANMU_MSG",
+        ).put(
+            "info",
+            JSONArray().apply {
+                put(meta(null))
+                put("房管来了")
+                put(JSONArray().put(889900L).put("热心房管").put(1))
+            },
+        ).toString()
+        val message = BiliLiveMessageDecoder().decode(raw, 7)!!
+        assertEquals(889900L, message.senderUid)
+        assertEquals(true, message.isAdmin)
+    }
+
+    @Test fun preparingAndLiveDecodeRoomStatusEvents() {
+        val preparing = BiliLiveMessageDecoder().decode("""{"cmd":"PREPARING","roomid":42}""", 8)!!
+        assertEquals(com.aritxonly.bdfun.core.model.live.LiveRoomStatusEvent.OFFLINE, preparing.statusEvent)
+        assertEquals(com.aritxonly.bdfun.core.model.live.LiveChatKind.SYSTEM, preparing.kind)
+
+        val live = BiliLiveMessageDecoder().decode("""{"cmd":"LIVE","roomid":42}""", 9)!!
+        assertEquals(com.aritxonly.bdfun.core.model.live.LiveRoomStatusEvent.ONLINE, live.statusEvent)
+        assertEquals(com.aritxonly.bdfun.core.model.live.LiveChatKind.SYSTEM, live.kind)
+    }
 }

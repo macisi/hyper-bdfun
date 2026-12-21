@@ -1,40 +1,126 @@
 package com.aritxonly.bdfun
 
+import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.Bundle
-import com.aritxonly.bdfun.input.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import com.aritxonly.bdfun.input.setContent
+import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_AUDIO_ONLY
+import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_TOGGLE_PLAY
+import com.aritxonly.bdfun.playback.tryEnterLivePip
+import com.aritxonly.bdfun.ui.BackgroundPlayback
 
 class LiveRoomActivity : BdFunActivity() {
     override val managesOrientationOnConfigurationChange = true
     internal var liveAudioOnlyActive: Boolean = false
+    internal var pipMode by mutableStateOf(false)
+    internal var latestPipParams: PictureInPictureParams? = null
+    internal var onPipTogglePlay: (() -> Unit)? = null
+    internal var onPipAudioOnly: (() -> Unit)? = null
+    internal var onPipStopAndClose: (() -> Unit)? = null
+    private var pipReceiverRegistered = false
+
+    private val pipActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ACTION_LIVE_PIP_TOGGLE_PLAY -> onPipTogglePlay?.invoke()
+                ACTION_LIVE_PIP_AUDIO_ONLY -> onPipAudioOnly?.invoke()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
         AppGraph.ensure(applicationContext)
-        com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
+        BackgroundPlayback.stopDetached()
+        AppGraph.pictureInPicturePages.closeOthers(this)
         val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
         setContent { LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!pipReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(ACTION_LIVE_PIP_TOGGLE_PLAY)
+                addAction(ACTION_LIVE_PIP_AUDIO_ONLY)
+            }
+            registerReceiver(pipActionReceiver, filter, RECEIVER_NOT_EXPORTED)
+            pipReceiverRegistered = true
+        }
+    }
+
+    override fun onStop() {
+        if (pipReceiverRegistered) {
+            runCatching { unregisterReceiver(pipActionReceiver) }
+            pipReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        com.aritxonly.bdfun.ui.BackgroundPlayback.stopKeepAlive()
+        BackgroundPlayback.stopKeepAlive()
     }
 
     override fun onPause() {
-        val background = com.aritxonly.bdfun.ui.BackgroundPlayback
-        val playback = background.state.value
-        if ((AppGraph.settings.backgroundPlay || liveAudioOnlyActive) &&
+        val playback = BackgroundPlayback.state.value
+        if ((AppGraph.settings.backgroundPlay || liveAudioOnlyActive || isInPictureInPictureMode) &&
             playback.active && playback.playback.playWhenReady
         ) {
-            background.startKeepAlive(this)
+            BackgroundPlayback.startKeepAlive(this)
         }
         super.onPause()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val settings = AppGraph.settings
+        if (!settings.backgroundPlay || !settings.backgroundPip || liveAudioOnlyActive) return
+        if (isFinishing || isInPictureInPictureMode) return
+        val session = BackgroundPlayback.state.value
+        if (!session.active || !session.playback.playWhenReady) return
+        latestPipParams?.let { tryEnterLivePip(it) }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipMode = isInPictureInPictureMode
+        val pages = AppGraph.pictureInPicturePages
+        if (isInPictureInPictureMode) {
+            pages.enter(this) { closeLivePipPage(removeTask = false) }
+            return
+        }
+        pages.exit(this)
+        if (lifecycle.currentState == Lifecycle.State.CREATED) {
+            closeLivePipPage(removeTask = true)
+        }
+    }
+
+    private fun closeLivePipPage(removeTask: Boolean) {
+        if (isFinishing || isDestroyed) return
+        BackgroundPlayback.cancelHandOff()
+        onPipStopAndClose?.invoke()
+        if (removeTask) finishAndRemoveTask() else finish()
+    }
+
+    override fun onDestroy() {
+        AppGraph.pictureInPicturePages.exit(this)
+        super.onDestroy()
     }
 
     companion object { const val EXTRA_ROOM_ID = "room_id" }

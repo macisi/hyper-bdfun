@@ -4,22 +4,38 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+internal enum class MainTabShortcut {
+    HOME,
+    LIVE,
+    SEARCH,
+}
+
 /**
- * 跨 Activity 的「回到首页」请求。
+ * 跨 Activity 的主壳页面跳转请求。
  *
- * 视频页是独立 Activity，收起态的回首页键需要把主界面拉回推荐页；
- * 但 Compose 的 tab 状态只存在于主界面自己的组合里，所以用进程级请求
- * 让主壳在被唤起后读取一次。请求只在真正被消费时清除，主界面重建也不会丢。
+ * 视频页回首页、HyperOS 4 桌面长按快捷方式以及桌面小组件入口都会在 MainActivity 启动或
+ * 回到前台时写入请求，由主壳在组合期内消费并清理，确保重建也不丢失目标。
  */
 internal class MainTabRequestStateHolder {
-    var pendingHome by mutableStateOf(false)
+    var pendingShortcut by mutableStateOf<MainTabShortcut?>(null)
         private set
 
+    val pendingHome: Boolean
+        get() = pendingShortcut == MainTabShortcut.HOME
+
     fun requestHome() {
-        pendingHome = true
+        pendingShortcut = MainTabShortcut.HOME
+    }
+
+    fun request(target: MainTabShortcut) {
+        pendingShortcut = target
     }
 
     fun consumeHome() {
-        pendingHome = false
+        if (pendingShortcut == MainTabShortcut.HOME) pendingShortcut = null
+    }
+
+    fun consumeShortcut() {
+        pendingShortcut = null
     }
 }

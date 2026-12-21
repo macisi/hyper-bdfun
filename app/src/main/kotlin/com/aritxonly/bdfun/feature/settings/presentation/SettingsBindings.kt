@@ -166,6 +166,8 @@ open class SettingsBindings internal constructor(
     override var commentAiBlockReplyMode: Int by projection.property("commentAiBlockReplyModeState", { controller.commentAiBlockReplyMode }, { controller.commentAiBlockReplyMode = it })
     override var liveDanmakuScaleInline: Float by projection.property("liveDmScaleInlineState", { controller.liveDanmakuScaleInline }, { controller.liveDanmakuScaleInline = it })
     override var liveDanmakuScaleFullscreen: Float by projection.property("liveDmScaleFullscreenState", { controller.liveDanmakuScaleFullscreen }, { controller.liveDanmakuScaleFullscreen = it })
+    override var liveBlockEnter: Boolean by projection.property("liveBlockEnterState", { controller.liveBlockEnter }, { controller.liveBlockEnter = it })
+    override var liveBlockGift: Boolean by projection.property("liveBlockGiftState", { controller.liveBlockGift }, { controller.liveBlockGift = it })
     override var fontScale: Float by projection.property("fontScaleState", { controller.fontScale }, { controller.fontScale = it })
     override var adaptiveBuffering: Boolean by projection.property("adaptiveBufferingState", { controller.adaptiveBuffering }, { controller.adaptiveBuffering = it })
     override var decoderMode: Int by projection.property("decoderState", { controller.decoderMode }, { controller.decoderMode = it })

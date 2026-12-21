@@ -36,6 +36,12 @@ internal fun rememberSpaceScreenRuntime(
     val isSelf = session?.mid == mid
     val loggedIn = session != null
     val snapshot by controller.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(snapshot.profile.space, snapshot.videos.items) {
+        snapshot.profile.space?.let { info ->
+            com.aritxonly.bdfun.widget.WidgetSnapshotSync.onSpaceLoaded(context, info, snapshot.videos.items)
+        }
+    }
     // 头图解码和亮度属于视图状态，不进入纯应用层。
     val banner = remember(mid) { SpaceBannerStateHolder() }
 

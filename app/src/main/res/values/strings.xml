@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">bdFun</string>
+    <string name="shortcut_search_short">搜索</string>
+    <string name="shortcut_search_long">快速搜索视频与 UP 主</string>
+    <string name="shortcut_live_short">关注直播</string>
+    <string name="shortcut_live_long">查看正在直播</string>
+    <string name="shortcut_watch_later_short">稍后再看</string>
+    <string name="shortcut_watch_later_long">打开稍后再看列表</string>
+    <string name="shortcut_history_short">播放历史</string>
+    <string name="shortcut_history_long">继续上次观看进度</string>
+    <string name="widget_live_followers_label">正在直播 (4×2)</string>
+    <string name="widget_live_followers_compact_label">正在直播 (2×2)</string>
+    <string name="widget_live_followers_desc">HyperOS 4 玻璃卡片 · 关注主播开播速览（零后台轮询）</string>
+    <string name="widget_watch_later_label">稍后再看 · 续播 (4×2)</string>
+    <string name="widget_watch_later_compact_label">续播 (2×2)</string>
+    <string name="widget_watch_later_desc">HyperOS 4 玻璃卡片 · 稍后再看与最近播放续播（零后台轮询）</string>
+    <string name="widget_special_up_label">特别关注 UP 主 (4×2)</string>
+    <string name="widget_special_up_compact_label">特别关注 UP 主 (2×2)</string>
+    <string name="widget_special_up_desc">HyperOS 4 玻璃卡片 · 特别关注 UP 主头像封面与更新提醒（零后台轮询）</string>
 </resources>
