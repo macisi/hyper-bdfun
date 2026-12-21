@@ -12,7 +12,7 @@ class UpdateDownloader(private val context: Context) {
     private val mutable = MutableStateFlow("")
     val state = mutable.asStateFlow()
     fun start(version: String, url: String?) {
-        if (url == null || !url.startsWith("https://github.com/QxTeak/bdFun/releases/download/")) return
+        if (url == null || !url.startsWith("https://github.com/macisi/hyper-bdfun/releases/download/")) return
         try {
             val manager = context.getSystemService(DownloadManager::class.java)
             val preferences = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
@@ -25,10 +25,10 @@ class UpdateDownloader(private val context: Context) {
                 }
             }
             val id = manager.enqueue(DownloadManager.Request(Uri.parse(url))
-                .setTitle("bdFun $version")
+                .setTitle("hyper-bdfun $version")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "bdFun-$version.apk"))
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "hyper-bdfun-$version.apk"))
             preferences.edit().putLong(key, id).apply()
             mutable.value = "正在后台下载，完成后点击系统下载通知安装"
         } catch (e: Exception) { mutable.value = "无法启动下载，请使用浏览器下载" }

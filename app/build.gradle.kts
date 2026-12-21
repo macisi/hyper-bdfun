@@ -75,7 +75,7 @@ android {
         buildConfigField("String", "SOURCE_REVISION", "\"$sourceRevision\"")
         buildConfigField("String", "REMOTE_SETTINGS_GITHUB_URL", groovy.json.JsonOutput.toJson(
             providers.gradleProperty("remoteSettingsGithubUrl")
-                .orElse("https://raw.githubusercontent.com/QxTeak/bdFun/main/config/settings.json").get(),
+                .orElse("https://raw.githubusercontent.com/macisi/hyper-bdfun/main/config/settings.json").get(),
         ))
         buildConfigField("String", "REMOTE_SETTINGS_GITEE_URL", groovy.json.JsonOutput.toJson(
             providers.gradleProperty("remoteSettingsGiteeUrl").orElse("").get(),

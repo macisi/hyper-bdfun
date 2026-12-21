@@ -1,7 +1,8 @@
-"""基于上个标签至 HEAD 的提交生成列表日志；仅在发布工作流中读取 DeepSeek Secret。"""
+"""生成发布日志：优先使用手动日志，其次读取 CHANGELOG.md 对应版本，最后调用 DeepSeek Agent。"""
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import urllib.request
 
@@ -10,16 +11,43 @@ def git(*args):
     return subprocess.check_output(['git', *args], text=True).strip()
 
 
-def generate():
+def extract_changelog_section(text: str, version: str) -> str | None:
+    normalized = version.strip().removeprefix('v')
+    if not normalized:
+        return None
+    heading = re.compile(rf'^##\s+v?{re.escape(normalized)}(?:$|[\s(（].*)')
+    lines = text.splitlines()
+    start = None
+    for idx, line in enumerate(lines):
+        if heading.match(line.strip()):
+            start = idx + 1
+            break
+    if start is None:
+        return None
+    collected = []
+    for line in lines[start:]:
+        if line.lstrip().startswith('## '):
+            break
+        collected.append(line.rstrip())
+    body = '\n'.join(collected).strip()
+    return body or None
+
+
+def generate(changelog_path: Path = Path('CHANGELOG.md')):
     manual = os.environ.get('RELEASE_NOTES', '').strip()
     if manual:
         return manual
+    version = os.environ.get('RELEASE_VERSION', '').strip()
+    if version and changelog_path.is_file():
+        section = extract_changelog_section(changelog_path.read_text(encoding='utf-8'), version)
+        if section:
+            return section
     tags = git('tag', '--merged', 'HEAD', '--sort=-creatordate').splitlines()
     previous = tags[0] if tags else None
     revision = f'{previous}..HEAD' if previous else 'HEAD'
     commits = git('log', '--no-merges', '--format=%h %s%n%b', revision)
     if os.environ.get('GENERATE_NOTES') != 'true':
-        raise SystemExit('请填写更新日志，或启用 DeepSeek Agent 自动生成')
+        raise SystemExit('请在 CHANGELOG.md 对应版本标题下或手动输入中填写更新日志，或启用 DeepSeek Agent 自动生成')
     if not commits:
         raise SystemExit('当前版本与上一标签之间没有提交，请检查发布分支')
     key = os.environ.get('DEEPSEEK_API_KEY', '')

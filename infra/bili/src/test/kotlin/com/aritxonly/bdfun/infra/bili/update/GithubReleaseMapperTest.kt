@@ -25,4 +25,12 @@ class GithubReleaseMapperTest {
         assertNull(latestRelease(listOf(githubRelease(array.getJSONObject(0))!!), false))
         assertNull(githubRelease(array.getJSONObject(0).put("draft", true)))
     }
+    @Test fun rejectsUpstreamOrForeignDownloadUrls() {
+        val item = fixture().getJSONObject(0)
+        item.getJSONArray("assets").getJSONObject(0).put(
+            "browser_download_url",
+            "https://github.com/QxTeak/bdFun/releases/download/preview-5.0/bdFun-preview-5.0-release.apk",
+        )
+        assertNull(githubRelease(item)!!.apk)
+    }
 }

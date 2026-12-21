@@ -1,5 +1,19 @@
 # 更新日志
 
+> 本文件是 `hyper-bdfun`（小米澎湃 OS 专属 Fork）的单一发布日志源：日常改动累计记录在 `## Unreleased`；发版时将其标题改为目标版本号（如 `## preview-5.1` 或 `## 2.0.0`，可选附日期），GitHub Actions 发布工作流会自动提取对应章节生成 Release Notes 并同步至应用内更新页。
+
+## Unreleased
+
+- 新增 澎湃 OS 4 / Android 17（API 37 / arm64-v8a）专属适配：系统级窗口模糊、线形马达触感、超级岛胶囊后台播控、自由窗口与设备流转（Handoff）
+- 新增 LTPO 动态刷新率调度、HDR / 杜比视界 SurfaceView 渲染通路、Tunneled Playback 硬件直通与 Cronet HTTP/3（QUIC）播放网络栈
+- 新增 杜比全景声（30250）与 Hi-Res FLAC（30251）音轨支持、音质状态徽章及播放中免重载切音轨
+- 新增 AudioOffload 低功耗音频卸载、空间音频（Spatializer）及视频 / 直播真后台音频续播与首页悬浮控制盘
+- 新增 进度拖动 3 帧 Filmstrip 缩略图、弹幕高能波峰曲线（Heatmap）、章节边界磁吸、`0.05×` 精细倍速滑杆与竖屏封面采样 Ambient Mode 氛围光晕
+- 优化 全屏拖动时自动切换半屏紧凑胶囊进度条，减少画面遮挡
+- 优化 零流量增量、低功耗播放管线：首页预热与播放器共享 Looper、拖动采用关键帧对齐（CLOSEST_SYNC）及 MediaCodec 异步缓冲排队
+- 优化 应用内检查更新、APK 下载校验、远程配置、项目主页与反馈入口切换至 `macisi/hyper-bdfun`
+- 修复 Android 17 预测性返回（Predictive Back）下二级页闪烁与全屏播放器返回状态异常
+
 ## 1.2.6
 
 - 新增 自动全屏与自动退出全屏

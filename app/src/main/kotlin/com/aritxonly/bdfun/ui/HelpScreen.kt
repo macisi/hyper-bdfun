@@ -102,7 +102,7 @@ private fun HelpFeedbackRow() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HelpFeedbackLink("Telegram 群组") { open("https://t.me/+tQrDYf-hb702ZjM1") }
             HelpFeedbackLink("QQ 群组") { openSettingsQqGroup(context) }
-            HelpFeedbackLink("GitHub Issue") { open("https://github.com/QxTeak/bdFun/issues") }
+            HelpFeedbackLink("GitHub Issue") { open("https://github.com/macisi/hyper-bdfun/issues") }
         }
     }
 }

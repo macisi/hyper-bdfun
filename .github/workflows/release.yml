@@ -50,6 +50,7 @@ jobs:
         run: python3 tools/test-release-notes-agent.py
       - name: 准备更新日志
         env:
+          RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_NOTES: ${{ inputs.notes }}
           GENERATE_NOTES: ${{ inputs.generate_notes }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -104,7 +105,7 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
           mkdir -p release
-          cp app/build/outputs/apk/release/app-release.apk "release/bdFun-${RELEASE_TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release/hyper-bdfun-${RELEASE_TAG}.apk"
           cp release-notes.md release/release-notes.md
           cp app/build/outputs/mapping/release/mapping.txt release/mapping.txt
           cd release
@@ -112,7 +113,7 @@ jobs:
       - name: 上传发布版 APK
         uses: actions/upload-artifact@v7
         with:
-          path: release/bdFun-v${{ inputs.version }}.apk
+          path: release/hyper-bdfun-v${{ inputs.version }}.apk
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -170,4 +171,4 @@ jobs:
           if [[ "$RELEASE_TAG" == vpreview-* ]]; then args+=(--prerelease); fi
           gh release create "$RELEASE_TAG" release/*.apk release/SHA256SUMS.txt release/mapping.txt \
             --target "$RELEASE_SHA" --notes-file release/release-notes.md \
-            --title "bdFun $RELEASE_TAG" "${args[@]}"
+            --title "hyper-bdfun $RELEASE_TAG" "${args[@]}"

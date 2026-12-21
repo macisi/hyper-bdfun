@@ -19,8 +19,8 @@ class GithubUpdateRepository : UpdateRepository {
             // releases/latest 排除 preview，因此必须读取列表。
             for (page in 1..5) {
                 val request = Request.Builder()
-                    .url("https://api.github.com/repos/QxTeak/bdFun/releases?per_page=100&page=$page")
-                    .header("Accept", "application/vnd.github+json").header("User-Agent", "bdFun")
+                    .url("https://api.github.com/repos/macisi/hyper-bdfun/releases?per_page=100&page=$page")
+                    .header("Accept", "application/vnd.github+json").header("User-Agent", "hyper-bdfun")
                     .header("X-GitHub-Api-Version", "2022-11-28").build()
                 val array = client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "GitHub HTTP ${response.code}" }

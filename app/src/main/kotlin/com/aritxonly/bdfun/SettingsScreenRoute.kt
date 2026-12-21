@@ -42,7 +42,7 @@ private fun openSettingsDestination(context: ComponentActivity, destination: Set
         SettingsDestination.Onboarding -> navigateToOnboarding(context)
         SettingsDestination.Donation -> navigateToDonation(context)
         SettingsDestination.Credits -> navigateToCredits(context)
-        SettingsDestination.Project -> openSettingsWebLink(context, "https://github.com/QxTeak/bdFun")
+        SettingsDestination.Project -> openSettingsWebLink(context, "https://github.com/macisi/hyper-bdfun")
         SettingsDestination.Logs -> openLogs(context)
         SettingsDestination.LivePreview -> navigateToLiveRoom(context)
     }
