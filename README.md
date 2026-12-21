@@ -1,22 +1,23 @@
-# bdFun
+# hyper-bdfun
 
 <p align="center">
-  <img src="docs/icon.png" width="260" alt="bdFun">
+  <img src="docs/icon.png" width="260" alt="hyper-bdfun">
 </p>
 
 <p align="center">
-  <a href="https://github.com/QxTeak/bdFun/releases"><img src="https://img.shields.io/github/v/release/QxTeak/bdFun?include_prereleases&label=release&color=FF6699&style=flat-square" alt="release"></a>
-  <a href="https://github.com/QxTeak/bdFun/releases"><img src="https://img.shields.io/github/downloads/QxTeak/bdFun/total?label=downloads&color=4CAF50&style=flat-square" alt="downloads"></a>
-  <img src="https://img.shields.io/github/license/QxTeak/bdFun?label=license&color=FFA500&style=flat-square" alt="license">
-  <img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white&style=flat-square" alt="platform">
+  <a href="https://github.com/macisi/hyper-bdfun/releases"><img src="https://img.shields.io/github/v/release/macisi/hyper-bdfun?include_prereleases&label=release&color=FF6699&style=flat-square" alt="release"></a>
+  <img src="https://img.shields.io/badge/Xiaomi-HyperOS%204%20Only-FF6900?style=flat-square" alt="HyperOS 4 Only">
+  <img src="https://img.shields.io/badge/Android-17%20(API%2037)%20%7C%20arm64--v8a-3DDC84?logo=android&logoColor=white&style=flat-square" alt="Android 17">
+  <img src="https://img.shields.io/github/license/macisi/hyper-bdfun?label=license&color=FFA500&style=flat-square" alt="license">
   <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white&style=flat-square" alt="kotlin">
   <img src="https://img.shields.io/badge/Compose-Jetpack-4285F4?logo=jetpackcompose&logoColor=white&style=flat-square" alt="compose">
-  <img src="https://img.shields.io/badge/build-Gradle-02303A?logo=gradle&logoColor=white&style=flat-square" alt="build">
 </p>
 
-bdFun 是一个第三方哔哩哔哩 Android 客户端，使用 Kotlin + Jetpack Compose 编写，致力于轻快、流畅、简洁、美观的使用体验。
+**hyper-bdfun** 是基于优秀第三方哔哩哔哩客户端 [QxTeak/bdFun](https://github.com/QxTeak/bdFun) 维护的 **小米澎湃 OS 专属（HyperOS Only）Fork 版本**，使用 Kotlin + Jetpack Compose 编写，专注于在**小米澎湃 OS（HyperOS 4 / Android 17 / arm64-v8a）**设备上压榨系统级动效、材质、刷新率调度与音视频硬件直通体验。
 
-> 本项目为第三方非官方客户端，与哔哩哔哩（上海宽娱数码科技有限公司）及其关联方无任何隶属、授权或合作关系。项目仅用于学习、研究与技术交流，不提供、不包含、不传播任何破解内容、付费内容绕过机制或会员权益破解功能。
+> ⚠️ **HyperOS Only 声明**：本分支/仓库已剥离老版本 Android 与非澎湃 OS 兼容兜底逻辑，`minSdk` 锁定为 **Android 17（API 37）** 且仅构建 **`arm64-v8a`**，**仅适用于小米 / Redmi 澎湃 OS（HyperOS 4+）真机环境**。如需通用 Android 版本，请使用上游 [QxTeak/bdFun](https://github.com/QxTeak/bdFun)。
+>
+> 本项目为第三方非官方客户端，与哔哩哔哩（上海宽娱数码科技有限公司）、小米科技有限责任公司及其关联方均无任何隶属、授权或合作关系。项目仅用于学习、研究与技术交流，不提供、不包含、不传播任何破解内容、付费内容绕过机制或会员权益破解功能。
 
 ## 界面预览
 
@@ -33,15 +34,33 @@ bdFun 是一个第三方哔哩哔哩 Android 客户端，使用 Kotlin + Jetpack
   <img src="docs/preview/shot-8.png" height="340" alt="界面预览 8">
 </p>
 
-采用 HyperOS 4 的设计风格。
+围绕 **HyperOS 4 / Android 17** 深度定制与重构：
+
+### 相对上游 bdFun 的澎湃 OS 专属特性
+
+- **HyperOS 4 系统级视觉与交互**：
+  - 独立浮层全量迁移澎湃 OS 4 原生 `WindowBlur`，补全全屏/直播/浮层全链路预测返回（`PredictiveBackHandler`）与一镜到底转场（`OneTake`）；
+  - 接入 **超级岛（Super Island）** 实时活动胶囊通知、小米线性马达波形震动反馈（点赞/投币/三连/进度边界）、自由小窗适配与 Android 17 原生接力（`Handoff`）。
+- **零拷贝播放管线与极速起播优化**：
+  - 统一 `SurfaceView` 零拷贝渲染通道，支持 **HDR / Dolby Vision** 直通与硬解隧道播放（Tunneled Playback）；
+  - **LTPO VRR** 自适应帧率投票 + 120Hz 高刷弹幕调度；
+  - `HttpEngine` HTTP/3 网络栈 + `Media3 DefaultPreloadManager` 同线程 `playbackLooper` 零拷贝移交 + 拖动 `CLOSEST_SYNC` 关键帧快切（松手恢复 `EXACT`）+ `MediaCodec` 异步队列。
+- **高解析音频与真·省流后台播放**：
+  - 完整解析并支持 **杜比全景声（Dolby Atmos, `30250`）** 与 **Hi-Res FLAC（`30251`）**，提供实时音轨徽标、画质面板编码参数展示与**不断帧原位手动切音轨**；
+  - 支持硬件 **DSP AudioOffload** 与 `Spatializer` 空间音频协商；
+  - 视频与直播均支持「纯听/后台听」真实关断视频轨、退回首页音频无缝交棒与悬浮唱片入口。
+- **对标 YouTube 的播放器拖动与视觉体验**：
+  - 支持 **3 帧 Filmstrip 胶片条预览**、**弹幕高能波峰曲线**、章节边界轻磁吸吸附、相对差值胶囊、上滑取消拖动、时长自适应横滑灵敏度；
+  - 新增 **`0.05×` 精细倍速滑块**与深色模式**竖屏 Ambient Mode 封面主色光晕**（零额外网络请求、省电模式自动关闭）。
 
 ## 安装
 
-系统要求：Android 13+
+- **适用设备**：**仅支持小米 / Redmi 澎湃 OS 设备（Xiaomi HyperOS Only）**
+- **系统要求**：**HyperOS 4+ / Android 17（API 37） / `arm64-v8a`**（非小米机型或较低 Android 版本无法安装运行）
 
 ## 反馈
 
-建议通过提交 Issue 反馈问题、提出建议。bdFun会对每一项建议进行严格审核评估，不会提供高自定义性的选择。
+本 Fork 的问题反馈与建议请前往 [macisi/hyper-bdfun Issues](https://github.com/macisi/hyper-bdfun/issues)；上游通用问题请勿打扰上游仓库。
 
 ## 构建
 
@@ -95,7 +114,9 @@ danmaku-engine/   基于 BiliPai / bytedance DanmakuRenderEngine 的弹幕渲染
 
 ## 致谢
 
-bdFun 使用了 / 参考了以下项目，感谢作者和社区的工作：
+`hyper-bdfun` 基于 **[QxTeak/bdFun](https://github.com/QxTeak/bdFun)** 分叉定制，感谢上游 bdFun 团队以及其所使用 / 参考的以下项目作者与社区贡献者：
+
+- [QxTeak/bdFun](https://github.com/QxTeak/bdFun)：上游原版项目，提供了核心客户端架构、Compose 页面体系、弹幕引擎及基础播放能力
 
 - [Hyper-PiliPlus](https://github.com/AritxOnly/Hyper-PiliPlus)（[@AritxOnly](https://github.com/AritxOnly)，fork [@Mutx163](https://github.com/Mutx163)）：玻璃材质、折射、阴影、底栏弹簧、ProgressiveTopBar 等
 - [HyperIsland](https://github.com/1812z/HyperIsland)（[@1812z](https://github.com/1812z)）：渐进模糊参数观感参考，关于页背景移植
