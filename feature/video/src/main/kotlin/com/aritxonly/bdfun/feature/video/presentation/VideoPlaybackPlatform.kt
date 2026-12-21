@@ -15,6 +15,9 @@ private val DefaultZeroVideoFrameRate: StateFlow<Float> = MutableStateFlow(0f)
 interface VideoPlaybackPlatform : PlaybackController {
     val userAgent: String
 
+    val supportsDolbyAudio: Boolean
+        get() = false
+
     val videoOutputTarget: StateFlow<PlaybackVideoTarget?>
 
     /** 当前选中视频轨的真实帧率（`Format.frameRate`）；未知时为 `0f`。 */

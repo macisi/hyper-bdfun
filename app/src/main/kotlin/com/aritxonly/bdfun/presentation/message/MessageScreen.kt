@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -49,7 +48,6 @@ fun MessageScreen(
     val actions = MessageSessionActions(controller, scope, context, loggedIn, menu)
     RegisterScrollTop(listState, "message")
     MessageSessionsEffects(controller, loggedIn, ui, menu, scope)
-    BackHandler(enabled = LocalMessageNavigation.current == null, onBack = onBack)
     TrackTeakPageScroll(listState)
     MessageSessionList(listState, loggedIn, snapshot, ui, menu, events, actions::loadFooter, title, pageType, actions::load)
     MessageSessionSheets(snapshot, menu, showContactsFallback = pageType != 1 || LocalMessageNavigation.current == null, onRefresh = { actions.load() },

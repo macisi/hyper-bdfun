@@ -18,6 +18,16 @@ internal fun VideoScreenLayout(
         VideoDetailLayout(presentation, inlineLayout, holders.ui, content.read.loading,
             VideoDetailLayoutSlots(
                 pager = {
+                    val coverUrl = content.read.detail?.cover?.takeIf { it.isNotBlank() } ?: request.video.cover
+                    val ambientVisible = !holders.ui.fullscreen.value &&
+                        !presentation.pictureInPicture &&
+                        !presentation.freeform.isFreeformCanvas &&
+                        !presentation.paneLayout.isSplit
+                    VideoAmbientGlow(
+                        coverUrl = coverUrl,
+                        playerBlockHeight = inlineLayout.playerBlockHeight,
+                        visible = ambientVisible,
+                    )
                     key(request.video.bvid, request.video.aid) {
                         VideoScreenPager(request, presentation, pager, inlineLayout, holders.ui,
                             holders.description, content, actions, events.onBrowseRelated)

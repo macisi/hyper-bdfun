@@ -7,7 +7,6 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -82,7 +81,6 @@ internal fun WebLoginScreen(controller: WebLoginStateHolder, onBack: () -> Unit,
             }
         }
     }
-    BackHandler(onBack = onBack)
     val barHeight = if (isWideFoldTopBar()) TopAppBarDefaults.CollapsedHeight else TeakChromeDefaults.TopOverlayHeight
     Column(
         Modifier.fillMaxSize()

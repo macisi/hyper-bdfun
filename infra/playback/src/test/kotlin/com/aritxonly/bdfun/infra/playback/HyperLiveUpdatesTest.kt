@@ -61,7 +61,7 @@ class HyperLiveUpdatesTest {
         assertEquals("点击进入直播间观看", multi.content)
     }
 
-    @Test fun episodeAudioLiveSpecTracksMultiPAndAudioOnly() {
+    @Test fun episodeAudioLiveSpecOmitsMultiPSegmentsAndPrefix() {
         val spec = HyperLiveUpdates.buildEpisodeAudioLiveSpec(
             channelId = "playback_live_capsule",
             notificationId = 4303,
@@ -73,10 +73,9 @@ class HyperLiveUpdatesTest {
             progressPercent = 62,
             smallIconRes = android.R.drawable.ic_media_play,
         )
-        assertEquals("听视频 · P2/4", spec.title)
-        assertEquals("P2/4 听", spec.shortCriticalText)
-        assertEquals(4, spec.styleSpec.segments.size)
-        assertEquals(100, spec.styleSpec.segments.sumOf { it.length })
+        assertEquals("听视频播放中", spec.title)
+        assertEquals("听视频", spec.shortCriticalText)
+        assertTrue(spec.styleSpec.segments.isEmpty())
         assertTrue(spec.ongoing)
     }
 
@@ -130,7 +129,7 @@ class HyperLiveUpdatesTest {
         }
         val built = HyperLiveUpdates.buildNotification(context, spec, sdkInt = 36, adapter = adapter)
         assertEquals(spec, captured)
-        assertEquals("分P连播 · P1/2", built.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals("正在播放", built.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
     }
 
     @Test fun canPostPromotedNotificationsReturnsFalseBelowApi36() {

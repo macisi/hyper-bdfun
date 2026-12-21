@@ -128,4 +128,28 @@ class PlayInfoMapperTest {
         assertTrue(info.qualities.isEmpty())
         assertNotNull(info.audioUrl)
     }
+
+    @Test fun dolbyAndFlacAudioStreamsAreParsedAndRewritten() {
+        val sample = JSONObject(
+            """{"timelength":60000,"dash":{
+                "video":[{"id":80,"baseUrl":"v","bandwidth":1000,"width":1920,"height":1080,"codecs":"avc1"}],
+                "audio":[{"id":30280,"baseUrl":"aac","bandwidth":128000,"codecs":"mp4a.40.2"}],
+                "dolby":{"type":2,"audio":[{"id":30250,"baseUrl":"dolby-low","bandwidth":256000,"codecs":"ec-3","segment_base":{"initialization":"0-10","index_range":"11-20"}},
+                                           {"id":30250,"baseUrl":"dolby-high","bandwidth":448000,"codecs":"ec-3","segment_base":{"initialization":"0-12","index_range":"13-24"}}]},
+                "flac":{"display":true,"audio":{"id":30251,"baseUrl":"flac","bandwidth":1500000,"codecs":"fLaC","segment_base":{"initialization":"0-20","index_range":"21-40"}}}
+            }}""",
+        )
+        val info = mapPlayInfo(readPlayInfo(sample), 60, "auto") { url, _ -> "cdn:$url" }
+        assertNotNull(info.dolbyAudio)
+        assertEquals(30250, info.dolbyAudio?.id)
+        assertEquals("cdn:dolby-high", info.dolbyAudio?.url)
+        assertEquals("dolby-high", info.dolbyAudio?.rawUrl)
+        assertEquals("ec-3", info.dolbyAudio?.codec)
+        assertEquals("0-12", info.dolbyAudio?.initRange)
+        assertNotNull(info.flacAudio)
+        assertEquals(30251, info.flacAudio?.id)
+        assertEquals("cdn:flac", info.flacAudio?.url)
+        assertEquals("fLaC", info.flacAudio?.codec)
+        assertEquals("21-40", info.flacAudio?.indexRange)
+    }
 }

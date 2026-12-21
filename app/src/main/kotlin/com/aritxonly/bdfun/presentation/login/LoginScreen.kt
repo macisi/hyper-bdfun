@@ -2,7 +2,6 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,7 +41,6 @@ internal fun LoginScreen(
     }
     val scope = rememberCoroutineScope()
     DisposableEffect(controller) { onDispose { controller.close() } }
-    BackHandler(onBack = onBack)
     LaunchedEffect(controller) { controller.generate() }
     LaunchedEffect(controller, state.qr?.key, lifecycle) {
         val key = state.qr?.key ?: return@LaunchedEffect

@@ -366,3 +366,19 @@ fun currentAudioCapabilitySummary(context: Context): String {
         "offload(aac=${offload.isFormatSupported},gapless=${offload.isGaplessSupported}," +
         "varRate=${offload.isSpeedChangeSupported})"
 }
+
+private val dolbyDecoderSupported: Boolean by lazy {
+    runCatching {
+        val list = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
+        list.codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { type ->
+                type.equals("audio/eac3-joc", ignoreCase = true) ||
+                    type.equals("audio/eac3", ignoreCase = true) ||
+                    type.equals("audio/ac3", ignoreCase = true)
+            }
+        }
+    }.getOrDefault(false)
+}
+
+/** 探测设备硬件/系统解码器是否支持杜比 E-AC-3 / E-AC-3 JOC 音轨。 */
+fun supportsDolbyAudioDecoder(): Boolean = dolbyDecoderSupported

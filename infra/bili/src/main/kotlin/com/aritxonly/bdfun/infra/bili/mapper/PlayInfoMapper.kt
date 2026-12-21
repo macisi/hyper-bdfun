@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.infra.bili.mapper
 
 import com.aritxonly.bdfun.core.domain.choosePlaybackAudio
 import com.aritxonly.bdfun.core.domain.choosePlaybackVideo
+import com.aritxonly.bdfun.core.model.video.AudioStream
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 import com.aritxonly.bdfun.infra.bili.biliQualityLabel as qualityLabel
@@ -21,7 +22,19 @@ internal fun readPlayInfo(data: JSONObject): PlayInfoDto {
         }.orEmpty(),
         supportedQualityIds = data.optJSONArray("support_formats").objects()
             .map { it.optInt("quality") }.filter { it > 0 },
+        dolbyAudios = readAudioObjectOrArray(dash?.optJSONObject("dolby")),
+        flacAudios = readAudioObjectOrArray(dash?.optJSONObject("flac")),
     )
+}
+
+private fun readAudioObjectOrArray(container: JSONObject?): List<PlaybackRepresentationDto> {
+    if (container == null) return emptyList()
+    container.optJSONArray("audio")?.let { array ->
+        return array.objects().map(::readPlaybackRepresentation)
+    }
+    return container.optJSONObject("audio")?.let { obj ->
+        listOf(readPlaybackRepresentation(obj))
+    }.orEmpty()
 }
 
 private fun readPlaybackRepresentation(rep: JSONObject): PlaybackRepresentationDto {
@@ -59,6 +72,34 @@ internal fun mapPlayInfo(
             bandwidth = rep.bandwidth, initRange = rep.initRange, indexRange = rep.indexRange,
         )
     }
+    val dolbyAudio = dto.dolbyAudios
+        .filter { it.url.isNotBlank() }
+        .maxByOrNull { it.bandwidth }
+        ?.let { rep ->
+            AudioStream(
+                id = if (rep.id > 0) rep.id else 30250,
+                url = rewrite(rep.url, rep.backups),
+                rawUrl = rep.url,
+                bandwidth = rep.bandwidth,
+                codec = rep.codec.ifBlank { "ec-3" },
+                initRange = rep.initRange,
+                indexRange = rep.indexRange,
+            )
+        }
+    val flacAudio = dto.flacAudios
+        .filter { it.url.isNotBlank() }
+        .maxByOrNull { it.bandwidth }
+        ?.let { rep ->
+            AudioStream(
+                id = if (rep.id > 0) rep.id else 30251,
+                url = rewrite(rep.url, rep.backups),
+                rawUrl = rep.url,
+                bandwidth = rep.bandwidth,
+                codec = rep.codec.ifBlank { "fLaC" },
+                initRange = rep.initRange,
+                indexRange = rep.indexRange,
+            )
+        }
     val fallback = dto.fallback
     return PlayInfo(
         qualities = qualities.sortedByDescending { it.id },
@@ -67,12 +108,16 @@ internal fun mapPlayInfo(
         rawFallbackUrl = fallback.takeIf { it.isNotBlank() },
         durationMs = dto.durationMs.takeIf { it > 0 } ?: (durationSec * 1000L),
         acceptQuality = dto.acceptQuality,
-        audioBandwidth = selectedAudio?.bandwidth ?: 0,
-        audioCodec = selectedAudio?.codec.orEmpty(),
-        audioInitRange = selectedAudio?.initRange,
-        audioIndexRange = selectedAudio?.indexRange,
         supportedQualities = dto.supportedQualityIds.ifEmpty { dto.acceptQuality }
             .filter { it > 0 }.associateWith(::qualityLabel),
+        audioSpec = com.aritxonly.bdfun.core.model.video.PlayInfoAudioSpec(
+            bandwidth = selectedAudio?.bandwidth ?: 0,
+            codec = selectedAudio?.codec.orEmpty(),
+            initRange = selectedAudio?.initRange,
+            indexRange = selectedAudio?.indexRange,
+            dolbyAudio = dolbyAudio,
+            flacAudio = flacAudio,
+        ),
     )
 }
 

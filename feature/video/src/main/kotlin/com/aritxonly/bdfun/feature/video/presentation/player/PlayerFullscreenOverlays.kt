@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackQualityOption
 import com.aritxonly.bdfun.core.domain.playbackQualityMenu
 import androidx.compose.runtime.setValue
@@ -51,6 +52,8 @@ internal fun PlayerFullscreenOverlay(
     fsActions: FullscreenActions,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long, ports: PlayerRenderPorts,
     sponsorSegments: List<SponsorSegment> = emptyList(),
+    heatmap: List<Float> = emptyList(),
+    availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
 ) {
     val PlayerUiState = ports.page
     val fullscreen = presentation.fullscreen
@@ -93,7 +96,10 @@ internal fun PlayerFullscreenOverlay(
         androidx.compose.runtime.CompositionLocalProvider(LocalFullscreenPanelBackProgress provides { ui.fsPanelBackProgress.floatValue }) {
             FullscreenPlayerChrome(
                 info = fullscreenInfo,
-                playback = fullscreenPlaybackProjection(media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story, sponsorSegments),
+                playback = fullscreenPlaybackProjection(
+                    media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities,
+                    story, sponsorSegments, heatmap, availableAudioPreferences,
+                ),
                 actions = fsActions,
                 panel = fsPanel,
                 onPanelChanged = { fsPanel = it },
@@ -105,8 +111,14 @@ internal fun PlayerFullscreenOverlay(
                         alpha = if (fsInputOpen) 0f else controlsAlpha * remaining
                     },
                 scrubOnly = fsScrubbing,
-                scrub = FullscreenScrubActions({ fsScrubbing = true }, { fsScrubbing = false; fsSeekLook = 0f },
-                    { fsSeekLook = it }, { fsBarPreviewMs = it }),
+                scrub = FullscreenScrubActions(
+                    onScrubStart = { ui.seekBaseMs.longValue = positionMs; fsScrubbing = true },
+                    onScrubEnd = { fsScrubbing = false; fsSeekLook = 0f },
+                    onScrubLook = { fsSeekLook = it },
+                    onScrubPreview = { fsBarPreviewMs = it },
+                    onScrubRatio = { ui.seekBarAnchorRatio.floatValue = it },
+                    onScrubCancelChanged = { ui.seekCancelArmed.value = it },
+                ),
                 appearance = chrome.appearance,
                 slots = chrome.slots,
                 portrait = portrait,
@@ -162,6 +174,8 @@ private fun fullscreenPlaybackProjection(
     settings: PlayerFullscreenVisuals,
     qualityMenu: List<PlaybackQualityOption>, story: Boolean,
     sponsorSegments: List<SponsorSegment> = emptyList(),
+    heatmap: List<Float> = emptyList(),
+    availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
 ): FullscreenPlaybackState {
     val info = media.info
     val quality = media.quality
@@ -180,6 +194,9 @@ private fun fullscreenPlaybackProjection(
     val fsScrubbing by ui.fsScrubbing
     return FullscreenPlaybackState(
         qualityMenu = qualityMenu,
+        audioTrackInfo = ui.audioTrackInfo.value,
+        audioPreference = ui.audioPreference.value,
+        availableAudioPreferences = availableAudioPreferences,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(
             playing = playing,
@@ -194,6 +211,7 @@ private fun fullscreenPlaybackProjection(
             seekLook = if (controlsVisible) fsSeekLook else 0f,
             scrubbing = controlsVisible && fsScrubbing,
             sponsorSegments = sponsorSegments,
+            heatmap = heatmap,
         ),
         options = FullscreenPlaybackOptions(
             qualities = info?.qualities.orEmpty(),
@@ -273,6 +291,7 @@ internal fun BoxScope.PlayerScrubOverlay(
     chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter>,
     accentColor: Color,
     sponsorSegments: List<SponsorSegment> = emptyList(),
+    heatmap: List<Float> = emptyList(),
 ) {
     val fsScrubbing by ui.fsScrubbing
     val fsBarPreviewMs by ui.fsBarPreviewMs
@@ -312,6 +331,7 @@ internal fun BoxScope.PlayerScrubOverlay(
                 chapters = chapters,
                 accentColor = accentColor,
                 sponsorSegments = sponsorSegments,
+                heatmap = SeekHeatmapDisplay(heatmap),
             )
         }
     }

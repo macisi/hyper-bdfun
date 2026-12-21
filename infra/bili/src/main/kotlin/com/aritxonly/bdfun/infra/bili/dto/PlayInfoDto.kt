@@ -15,4 +15,6 @@ internal data class PlayInfoDto(
     val audios: List<PlaybackRepresentationDto>,
     val fallback: String, val durationMs: Long, val acceptQuality: List<Int>,
     val supportedQualityIds: List<Int>,
+    val dolbyAudios: List<PlaybackRepresentationDto> = emptyList(),
+    val flacAudios: List<PlaybackRepresentationDto> = emptyList(),
 )

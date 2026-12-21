@@ -90,6 +90,16 @@ object HyperMediaPreloadManager {
     internal val currentPreloadLooper: Looper?
         get() = preloadThread?.looper
 
+    /** 返回与 `DefaultPreloadManager` 共享的存活后台 `Looper`，用于零拷贝 `PreloadMediaSource` 移交。 */
+    internal fun ensurePreloadLooper(): Looper = synchronized(lock) {
+        val existing = preloadThread?.takeIf { it.isAlive }
+        if (existing != null) return@synchronized existing.looper
+        HandlerThread("bdFun-MediaPreload", Process.THREAD_PRIORITY_AUDIO)
+            .apply { start() }
+            .also { preloadThread = it }
+            .looper
+    }
+
     internal val activePreloadCount: Int
         get() = synchronized(lock) { entries.size }
 
@@ -247,7 +257,7 @@ object HyperMediaPreloadManager {
 
     private fun obtainOrCreateManagerLocked(context: Context): DefaultPreloadManager {
         preloadManager?.let { return it }
-        val thread = preloadThread ?: HandlerThread(
+        val thread = preloadThread?.takeIf { it.isAlive } ?: HandlerThread(
             "bdFun-MediaPreload",
             Process.THREAD_PRIORITY_AUDIO,
         ).apply { start() }.also { preloadThread = it }

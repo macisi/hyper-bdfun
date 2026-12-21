@@ -1,6 +1,9 @@
 package com.aritxonly.bdfun.core.application
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private val EmptyAudioTrackInfo = MutableStateFlow(PlaybackAudioTrackInfo())
 
 enum class PlaybackPhase { Idle, Buffering, Ready, Ended }
 data class PlaybackFailure(val code: String, val message: String?)
@@ -35,6 +38,7 @@ data class PlaybackSource(
 /** 前台、后台和系统媒体控件共享传输控制，不暴露 Media3 或 Android 类型。 */
 interface PlaybackController {
     val state: StateFlow<PlaybackSnapshot>
+    val audioTrackInfo: StateFlow<PlaybackAudioTrackInfo> get() = EmptyAudioTrackInfo
     fun refresh(): PlaybackSnapshot
     /**
      * 只读当前播放位置：不读设置、不加锁、不发布状态。
@@ -63,6 +67,10 @@ interface PlaybackController {
         play()
     }
     fun setSpeed(speed: Float)
+    /** 拖动或连续快进期间切换为关键帧快切（`CLOSEST_SYNC`），松手恢复精确落点（`EXACT`）。 */
+    fun setScrubbingMode(scrubbing: Boolean) {}
+    /** 手动选择音轨偏好（DASH 源优先原位无缝切换，非 DASH 返回 `false` 由调用方重建源）。 */
+    fun selectAudioPreference(preference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference): Boolean = false
     /** 通知播放器当前是否处于后台纯听模式，便于协同硬件音频直通（AudioOffload）策略。 */
     fun setBackgroundAudioOnly(enabled: Boolean) {}
     fun acknowledgeEnd()

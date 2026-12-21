@@ -127,6 +127,11 @@ data class FullscreenPlaybackState(
     val options: FullscreenPlaybackOptions,
     val chapterProgress: FullscreenChapterProgress = FullscreenChapterProgress(),
     val qualityMenu: List<com.aritxonly.bdfun.core.domain.PlaybackQualityOption> = emptyList(),
+    val audioTrackInfo: com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo =
+        com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo(),
+    val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
+        com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
+    val availableAudioPreferences: List<com.aritxonly.bdfun.core.domain.PlaybackAudioPreference> = emptyList(),
 ) {
     val playing get() = transport.playing
     val positionMs get() = transport.positionMs
@@ -148,6 +153,7 @@ data class FullscreenPlaybackState(
     val seekLook get() = transport.seekLook
     val scrubbing get() = transport.scrubbing
     val sponsorSegments get() = transport.sponsorSegments
+    val heatmap get() = transport.heatmap
 }
 
 data class FullscreenChapterProgress(
@@ -164,6 +170,7 @@ data class FullscreenTransport(
     val seekLook: Float = 0f,
     val scrubbing: Boolean = false,
     val sponsorSegments: List<SponsorSegment> = emptyList(),
+    val heatmap: List<Float> = emptyList(),
 )
 
 data class FullscreenPlaybackOptions(
@@ -219,6 +226,7 @@ class FullscreenActions(
     val onSleepAtChanged get() = preferences.onSleepAtChanged
     val onBackgroundPlayChanged get() = preferences.onBackgroundPlayChanged
     val onSeekRelative get() = playback.onSeekRelative
+    val onAudioPreferenceSelected get() = playback.onAudioPreferenceSelected
 }
 
 data class FullscreenNavigationActions(
@@ -251,6 +259,7 @@ data class FullscreenTransportActions(
     val onSubtitleSelected: (SubtitleTrack?) -> Unit,
     val onToggleDanmaku: () -> Unit,
     val onSeekRelative: (Long) -> Unit,
+    val onAudioPreferenceSelected: (com.aritxonly.bdfun.core.domain.PlaybackAudioPreference) -> Unit = {},
 )
 
 data class FullscreenPreferenceActions(

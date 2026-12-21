@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,8 @@ fun VideoPlayerLayout(
     val positionMs by observed.positionMs
     val durationMs by observed.durationMs
     val bufferedMs by observed.bufferedMs
+    val audioTrackInfo by playback.audioTrackInfo.collectAsState()
+    SideEffect { ui.audioTrackInfo.value = audioTrackInfo }
     val storyMode = LocalPortraitMode.current
     val freeformCanvas = presentation.freeform.isFreeformCanvas && !presentation.pictureInPicture
     val story = fullscreen && !freeformCanvas && storyMode?.active == true && !presentation.pictureInPicture
@@ -122,24 +125,39 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     val positionMs by observed.positionMs
     val durationMs by observed.durationMs
     val bufferedMs by observed.bufferedMs
+    val audioTrackInfo by playback.audioTrackInfo.collectAsState()
+    SideEffect { ui.audioTrackInfo.value = audioTrackInfo }
+    val heatmap = remember(media.danmaku, durationMs) {
+        com.aritxonly.bdfun.core.domain.buildDanmakuHeatmap(media.danmaku, durationMs)
+    }
+    val availableAudio = remember(media.info, playback.supportsDolbyAudio) {
+        com.aritxonly.bdfun.core.domain.availableAudioPreferences(media.info, playback.supportsDolbyAudio)
+    }
     if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return
     PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering)
     PlayerZoomResetOverlay(ui, fullscreen)
     androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
         PlayerFullscreenOverlay(
             media, presentation, ui, fsActions, playing, positionMs, durationMs, bufferedMs, ports,
-            sponsor.segments,
+            sponsor.segments, heatmap, availableAudio,
         )
     }
     val audioOnly by ui.fsAudioOnly
     if (!story && !audioOnly) PlayerLockOverlay(ui, fullscreen, ports.page)
     PlayerScrubOverlay(ui, fullscreen, positionMs, durationMs, bufferedMs,
-        presentation.fullscreenInfo.chapters, ports.picture.accentColor, sponsor.segments)
+        presentation.fullscreenInfo.chapters, ports.picture.accentColor, sponsor.segments, heatmap)
     if (!audioOnly && !presentation.pictureInPicture) {
-        PlayerSeekFeedback(ui, fullscreen, durationMs, ports.feedback.seekThumbnail)
+        PlayerSeekFeedback(
+            ui = ui,
+            fullscreen = fullscreen,
+            durationMs = durationMs,
+            chapters = presentation.fullscreenInfo.chapters,
+            thumbnail = ports.feedback.seekThumbnail,
+            filmstrip = ports.feedback.seekFilmstrip,
+        )
     }
     PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs)
-    PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments)
+    PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
     PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
     PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
     ports.inlineMore()

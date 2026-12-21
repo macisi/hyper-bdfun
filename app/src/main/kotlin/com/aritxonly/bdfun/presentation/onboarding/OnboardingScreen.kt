@@ -24,7 +24,7 @@ fun OnboardingScreen(onAccept: () -> Unit, onExit: () -> Unit) {
     val controller = rememberOnboardingController()
     val state by controller.state.collectAsStateWithLifecycle()
     val actions = OnboardingActions(controller, onAccept)
-    BackHandler { if (controller.back()) onExit() }
+    BackHandler(enabled = state.showTerms || state.step > 0) { controller.back() }
     TeakOverlayHost(Color.Transparent) {
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(

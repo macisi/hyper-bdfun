@@ -115,6 +115,8 @@ internal val LocalFullscreenPanelBackProgress = compositionLocalOf<() -> Float> 
 class FullscreenScrubActions(
     val onScrubStart: () -> Unit, val onScrubEnd: () -> Unit,
     val onScrubLook: (Float) -> Unit, val onScrubPreview: (Long) -> Unit,
+    val onScrubRatio: (Float) -> Unit = {},
+    val onScrubCancelChanged: (Boolean) -> Unit = {},
 )
 
 private class FullscreenPanelPresentationStateHolder(initial: FullscreenPanel) {

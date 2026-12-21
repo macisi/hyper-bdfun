@@ -45,7 +45,21 @@ fun VideoPageBody(
             var current by ui.comments
             val c = if (layout.pictureInPicture || layout.freeform.isFreeformCanvas) null else current
             if (c != null) {
-                Box(modifier = Modifier.fillMaxSize().background(LocalTeakContentColors.current.background)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = ui.commentBackProgress.floatValue.coerceIn(0f, 1f)
+                            if (p > 0f) {
+                                val s = 1f - 0.06f * p
+                                scaleX = s
+                                scaleY = s
+                                translationX = size.width * 0.22f * p
+                                alpha = 1f - 0.16f * p
+                            }
+                        }
+                        .background(LocalTeakContentColors.current.background),
+                ) {
                     comments(c) { current = null }
                 }
             }

@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.domain.SeekBoundaryTickTracker
+import com.aritxonly.bdfun.core.domain.computeHorizontalSeekDeltaMs
+import com.aritxonly.bdfun.core.domain.isSeekCancelArmed
 import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import kotlin.math.roundToInt
@@ -33,12 +35,13 @@ internal fun playerInteractionModifier(
     val density = LocalDensity.current
     val controlTopPx = with(density) { (if (fullscreen) 64.dp else 32.dp).toPx() }
     val controlBottomPx = with(density) { (if (fullscreen) 118.dp else 42.dp).toPx() }
+    val cancelThresholdPx = with(density) { 56.dp.toPx() }
     val panel by ui.fsPanel
     val input by ui.fsInputOpen
     val audioOnly by ui.fsAudioOnly
     val locked by ui.fsLocked
-    val bindings = remember(playback, ui, page, options, controlTopPx, controlBottomPx, onToggleFullscreen) {
-        VideoPlayerGestureBindings(context, audio, playback, ui, page, options, controlTopPx, controlBottomPx, onToggleFullscreen)
+    val bindings = remember(playback, ui, page, options, controlTopPx, controlBottomPx, cancelThresholdPx, onToggleFullscreen) {
+        VideoPlayerGestureBindings(context, audio, playback, ui, page, options, controlTopPx, controlBottomPx, cancelThresholdPx, onToggleFullscreen)
     }
     bindings.chapters = chapters
     bindings.sponsorSegments = sponsorSegments
@@ -61,6 +64,7 @@ private class VideoPlayerGestureBindings(
     private val page: PlayerPageHost, private val options: PlayerGestureOptions,
     private val controlTopPx: Float,
     private val controlBottomPx: Float,
+    private val cancelThresholdPx: Float,
     private val onToggleFullscreen: () -> Unit,
 ) {
     var chapters: List<VideoChapter> = emptyList()
@@ -78,6 +82,8 @@ private class VideoPlayerGestureBindings(
     private var fsScrubbing by ui.fsScrubbing
     private var seekBaseMs by ui.seekBaseMs
     private var seekPreviewMs by ui.seekPreviewMs
+    private var seekCancelArmed by ui.seekCancelArmed
+    private var seekBarAnchorRatio by ui.seekBarAnchorRatio
     private var dragBase by ui.dragBase
     private var brightnessTip by ui.brightnessTip
     private var volumeTip by ui.volumeTip
@@ -117,6 +123,8 @@ private class VideoPlayerGestureBindings(
         if (horizontal) {
             fsSeekLook = 0f
             fsScrubbing = true
+            seekCancelArmed = false
+            seekBarAnchorRatio = -1f
             boundaryTracker.reset()
             seekBaseMs = playback.refresh().positionMs
             seekPreviewMs = seekBaseMs
@@ -153,8 +161,8 @@ private class VideoPlayerGestureBindings(
         fsSeekLook = (fraction / 0.04f).coerceIn(-1f, 1f)
         val duration = playback.refresh().durationMs.coerceAtLeast(0L)
         if (duration > 0) {
-            val delta = fraction * duration * 0.2f
-            val nextMs = (seekBaseMs + delta.toLong()).coerceIn(0L, duration)
+            val delta = computeHorizontalSeekDeltaMs(fraction, duration)
+            val nextMs = (seekBaseMs + delta).coerceIn(0L, duration)
             if (options.hapticsEnabled() && boundaryTracker.onScrub(
                     previousMs = lastScrubPreviewMs,
                     currentMs = nextMs,
@@ -170,6 +178,16 @@ private class VideoPlayerGestureBindings(
         }
     }
 
+    private val onHorizontalDragDy: (Float) -> Unit = { totalDy ->
+        val nextArmed = isSeekCancelArmed(totalDy, cancelThresholdPx, seekCancelArmed)
+        if (nextArmed != seekCancelArmed) {
+            seekCancelArmed = nextArmed
+            if (nextArmed && options.hapticsEnabled()) {
+                VideoActionHaptics(context, enabled = true).seekTick()
+            }
+        }
+    }
+
     private val onDragEnd: () -> Unit = {
         fsSeekLook = 0f
         if (fsScrubbing) {
@@ -179,11 +197,14 @@ private class VideoPlayerGestureBindings(
         }
         brightnessTip = null
         volumeTip = null
-        if (seekPreviewMs >= 0L) {
+        val canceled = seekCancelArmed
+        seekCancelArmed = false
+        seekBarAnchorRatio = -1f
+        if (!canceled && seekPreviewMs >= 0L) {
+            playback.setScrubbingMode(false)
             playback.seekTo(seekPreviewMs)
-
-            seekPreviewMs = -1L
         }
+        seekPreviewMs = -1L
     }
 
     // 控件可见时，顶部标题栏和底部控制条交给控件自己处理，
@@ -222,6 +243,7 @@ private class VideoPlayerGestureBindings(
         onDragStart = onDragStart,
         onDrag = onDrag,
         onHorizontalDrag = onHorizontalDrag,
+        onHorizontalDragDy = onHorizontalDragDy,
         onDragEnd = onDragEnd,
         ignoreDown = ignoreDown,
         swipe = GestureSwipeCallbacks(

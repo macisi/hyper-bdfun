@@ -1,11 +1,53 @@
 package com.aritxonly.bdfun.core.domain
 
+import com.aritxonly.bdfun.core.model.video.AudioStream
+import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
+
+/** 画质面板中可选的音轨偏好。 */
+enum class PlaybackAudioPreference { Auto, Dolby, HiRes, Standard }
 
 /** 编码与音轨选择规则不依赖 JSON、设备或网络，保留旧播放器的兼容性顺序。 */
 fun <T> choosePlaybackAudio(items: List<T>, id: (T) -> Int, bandwidth: (T) -> Long): T? {
     val standard = items.filter { id(it) in setOf(30216, 30232, 30280) }
     return standard.maxByOrNull(id) ?: items.minByOrNull(bandwidth)
+}
+
+/**
+ * 在杜比全景声 / Hi-Res 无损 / 标准 AAC 音轨间择优：
+ * - 设备具备杜比 E-AC-3 解码能力时优先选用 [dolby]；
+ * - 否则若有无损 FLAC 则选用 [flac]；
+ * - 均不可用时回退标准音轨 [standard]。
+ */
+fun choosePreferredAudioStream(
+    standard: AudioStream?,
+    dolby: AudioStream?,
+    flac: AudioStream?,
+    supportsDolbyDecoder: Boolean,
+    preference: PlaybackAudioPreference = PlaybackAudioPreference.Auto,
+): AudioStream? = when (preference) {
+    PlaybackAudioPreference.Auto -> when {
+        dolby != null && supportsDolbyDecoder -> dolby
+        flac != null -> flac
+        else -> standard
+    }
+    PlaybackAudioPreference.Dolby -> dolby?.takeIf { supportsDolbyDecoder } ?: standard
+    PlaybackAudioPreference.HiRes -> flac ?: standard
+    PlaybackAudioPreference.Standard -> standard
+}
+
+/** 当前视频至少有 2 条可用音轨时返回「自动 + 可用音轨列表」，否则返回空。 */
+fun availableAudioPreferences(
+    info: PlayInfo?,
+    supportsDolbyDecoder: Boolean,
+): List<PlaybackAudioPreference> {
+    if (info == null) return emptyList()
+    val concrete = buildList {
+        if (info.dolbyAudio != null && supportsDolbyDecoder) add(PlaybackAudioPreference.Dolby)
+        if (info.flacAudio != null) add(PlaybackAudioPreference.HiRes)
+        if (!info.audioUrl.isNullOrBlank()) add(PlaybackAudioPreference.Standard)
+    }
+    return if (concrete.size >= 2) listOf(PlaybackAudioPreference.Auto) + concrete else emptyList()
 }
 
 fun <T> choosePlaybackVideo(items: List<T>, preference: String, codec: (T) -> String, bandwidth: (T) -> Long): T? {

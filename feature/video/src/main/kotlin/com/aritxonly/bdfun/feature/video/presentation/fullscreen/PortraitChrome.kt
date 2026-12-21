@@ -93,7 +93,8 @@ internal fun BoxScope.PortraitChrome(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(28.dp),
             scrub = scrub,
             accentColor = appearance.accentColor,
-            sponsorSegments = playback.sponsorSegments)
+            sponsorSegments = playback.sponsorSegments,
+            heatmap = SeekHeatmapDisplay(playback.heatmap))
         PortraitToolbar(playback.danmakuEnabled, actions, panel, appearance)
     }
 }

@@ -35,6 +35,7 @@ class PlayerFeedbackSlots(
     val seekThumbnail: @Composable (Long, Modifier) -> Boolean,
     val endedRecommendations: PlayerEndedRecommendationSlots,
     val showFullscreenRecommendations: () -> Boolean,
+    val seekFilmstrip: (@Composable (Long, Boolean, Modifier) -> Boolean)? = null,
 )
 
 class PlayerEndedRecommendationSlots(

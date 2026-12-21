@@ -164,4 +164,7 @@ private fun playerFeedbackSlots(
     seekThumbnail = { position, modifier -> PlayerSeekThumbnail(bvid, cid, position, modifier) },
     endedRecommendations = playerEndedRecommendationSlots,
     showFullscreenRecommendations = showFullscreenRecommendations,
+    seekFilmstrip = { position, cancelArmed, modifier ->
+        PlayerSeekFilmstrip(bvid, cid, position, modifier, cancelArmed)
+    },
 )

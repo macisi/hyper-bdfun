@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 data class PlaybackSessionState(
     val fullscreen: Boolean = false, val active: Boolean = false, val detached: Boolean = false, val handOffRequested: Boolean = false,
-    val video: VideoItem? = null, val title: String = "", val author: String = "", val cover: String = "",
+    val video: VideoItem? = null, val liveRoomId: Long? = null, val title: String = "", val author: String = "", val cover: String = "",
     val playback: PlaybackSnapshot = PlaybackSnapshot(),
 )
 
@@ -62,7 +62,13 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
         mutableState.update { it.copy(active = true, detached = true, handOffRequested = false) }
     }
     fun updateMetadata(video: VideoItem?, title: String, author: String, cover: String) {
-        mutableState.update { it.copy(video = video, title = title, author = author, cover = cover) }
+        mutableState.update { it.copy(video = video, liveRoomId = null, title = title, author = author, cover = cover) }
+    }
+
+    fun updateLiveMetadata(roomId: Long, title: String, author: String, cover: String) {
+        mutableState.update {
+            it.copy(video = null, liveRoomId = roomId, title = title, author = author, cover = cover)
+        }
     }
     fun clear() {
         owner = null

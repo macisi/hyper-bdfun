@@ -36,10 +36,17 @@ fun BindPlayerSource(
     val usingOriginal by ui.usingOriginal
     val audioOnly by ui.fsAudioOnly
     val speed by ui.speed
+    val audioPreference by ui.audioPreference
+    val audioRevision by ui.audioSourceRevision
     val mediaKey = "$bvid:${presentation.fullscreenInfo.currentCid}"
     // audioOnly 进 key：退出听视频时要按当时的档位重新起播（听视频期间被跳过的档位切换会在这里补上）。
-    LaunchedEffect(mediaKey, info, quality, usingFallback, usingOriginal, audioOnly) {
-        val source = resolvePlaybackSourceUrls(quality, info, usingOriginal, usingFallback) ?: run {
+    LaunchedEffect(mediaKey, info, quality, usingFallback, usingOriginal, audioOnly, audioRevision) {
+        val activeAudioPref = resolveActiveAudioPreference(ui, mediaKey, audioPreference)
+        val source = resolvePlaybackSourceUrls(
+            quality, info, usingOriginal, usingFallback,
+            supportsDolbyAudio = playback.supportsDolbyAudio,
+            audioPreference = activeAudioPref,
+        ) ?: run {
             diagnostics.log(
                 "PLAYER",
                 "no-source bvid=$bvid q=${quality?.id} hasInfo=${info != null} " +
@@ -59,16 +66,7 @@ fun BindPlayerSource(
                 "usingOriginal=$usingOriginal usingFallback=$usingFallback " +
                 "video=${describeMediaUrl(url)} audio=${describeMediaUrl(audioUrl)}",
         )
-        val previousKey = ui.preparedMediaKey.value
-        // 听视频没有画面，只有声音：DASH 的音轨与档位无关，而半屏压 720P、全屏回用户档位会让档位
-        // 每一转都变一次。音轨没变就不该重新起播，否则每切一次横竖屏都要黑一下、缓冲一下。
-        // 退出听视频要看画面了，这时才按当前档位重新起播。
-        val unchanged = previousKey == mediaKey && if (audioOnly) {
-            ui.preparedAudioUrl.value == audioUrl &&
-                (audioUrl != null || ui.preparedVideoUrl.value == url)
-        } else {
-            ui.preparedVideoUrl.value == url && ui.preparedAudioUrl.value == audioUrl
-        }
+        val unchanged = isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl)
         if (unchanged) {
             diagnostics.log("PLAYER", "source-keep bvid=$bvid q=${quality?.id} audioOnly=$audioOnly")
             return@LaunchedEffect
@@ -78,6 +76,7 @@ fun BindPlayerSource(
         val dash = if (usingOriginal || usingFallback) null else {
             info?.let { buildPlaybackDashSource(it, quality?.id ?: 0) }
         }
+        val previousKey = ui.preparedMediaKey.value
         if (resumePlayback() && previousKey != null && previousKey != mediaKey) {
             val previous = previousKey.split(":")
             val tick = playback.refresh()
@@ -98,6 +97,35 @@ fun BindPlayerSource(
         )
         if (audioOnly) playback.setVideoEnabled(false)
         if (slot != null) slot.prepare(next) else playback.prepare(next)
+    }
+}
+
+private fun resolveActiveAudioPreference(
+    ui: VideoPlayerUiStateHolder,
+    mediaKey: String,
+    currentPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference,
+): com.aritxonly.bdfun.core.domain.PlaybackAudioPreference {
+    if (ui.preparedMediaKey.value != null && ui.preparedMediaKey.value != mediaKey) {
+        ui.audioPreference.value = com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto
+        return com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto
+    }
+    return currentPreference
+}
+
+private fun isUnchangedMediaSource(
+    ui: VideoPlayerUiStateHolder,
+    mediaKey: String,
+    audioOnly: Boolean,
+    videoUrl: String,
+    audioUrl: String?,
+): Boolean {
+    if (ui.preparedMediaKey.value != mediaKey) return false
+    // 听视频没有画面，只有声音：音轨没变就不必重建播放器；退出听视频后再按当前画质补切。
+    return if (audioOnly) {
+        ui.preparedAudioUrl.value == audioUrl &&
+            (audioUrl != null || ui.preparedVideoUrl.value == videoUrl)
+    } else {
+        ui.preparedVideoUrl.value == videoUrl && ui.preparedAudioUrl.value == audioUrl
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.domain.FullscreenCommentPresentation
+import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.fullscreenCommentPresentation
 import com.aritxonly.bdfun.data.Quality
 import com.aritxonly.bdfun.data.VideoPage
@@ -122,8 +123,16 @@ internal class VideoFullscreenActionBindings(
 
     private val onSeek: (Long) -> Unit = { target ->
         touch()
+        playback.setScrubbingMode(false)
         playback.seekTo(target)
+    }
 
+    private val onAudioPreferenceSelected: (PlaybackAudioPreference) -> Unit = { pref ->
+        touch()
+        ui.audioPreference.value = pref
+        if (!playback.selectAudioPreference(pref)) {
+            ui.audioSourceRevision.intValue++
+        }
     }
 
     private val onQualitySelected: (Int) -> Unit = { id ->
@@ -238,6 +247,7 @@ internal class VideoFullscreenActionBindings(
             onSubtitleSelected = onSubtitleSelected,
             onToggleDanmaku = onToggleDanmaku,
             onSeekRelative = onSeekRelative,
+            onAudioPreferenceSelected = onAudioPreferenceSelected,
         ),
         social = FullscreenSocialActions(
             onLike = onLike,

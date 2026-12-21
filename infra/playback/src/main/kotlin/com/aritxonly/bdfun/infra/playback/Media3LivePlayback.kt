@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
@@ -8,12 +10,27 @@ import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.core.application.PlaybackFailure
+import com.aritxonly.bdfun.core.application.PlaybackPhase
+import com.aritxonly.bdfun.core.application.PlaybackSnapshot
+import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.domain.LivePlayback
+import java.util.concurrent.CopyOnWriteArraySet
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * 直播播放器。
@@ -44,7 +61,21 @@ class Media3LivePlayback(
         allowCrossProtocolRedirects = true,
     )
 
+    private val trackSelector = DefaultTrackSelector(appContext)
+    private val spatialState = probeSpatializerCapabilities(appContext)
+    private var backgroundAudioOnly = false
+
     private val player = ExoPlayer.Builder(appContext)
+        .setTrackSelector(trackSelector)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
                 DefaultDataSource.Factory(appContext, httpDataSource),
@@ -55,6 +86,44 @@ class Media3LivePlayback(
 
     private var controlsEnabled = false
     private var commandListener: ((Boolean) -> Unit)? = null
+    private val snapshotState = MutableStateFlow(PlaybackSnapshot())
+    private val listeners = CopyOnWriteArraySet<PlaybackController.Listener>()
+    private val controllerAdapter by lazy { LivePlaybackControllerAdapter() }
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val prev = snapshotState.value
+            val next = refreshSnapshot()
+            if (prev.phase != next.phase) listeners.forEach { it.onPhaseChanged(next.phase) }
+            publishState()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            refreshSnapshot()
+            publishState()
+            notifyCommand(playWhenReady)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val prev = snapshotState.value
+            val next = refreshSnapshot()
+            if (prev.playing != next.playing) listeners.forEach { it.onPlayingChanged(next.playing) }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val failure = PlaybackFailure(error.errorCodeName, error.message)
+            snapshotState.value = buildSnapshot(failure)
+            listeners.forEach { it.onError(failure) }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            syncAudioPolicy()
+        }
+    }
+
+    init {
+        player.addListener(playerListener)
+    }
 
     private val mediaSession = MediaSession(appContext, "bdFunLive").apply {
         setCallback(object : MediaSession.Callback() {
@@ -96,6 +165,8 @@ class Media3LivePlayback(
     }
 
     override fun release() {
+        player.removeListener(playerListener)
+        listeners.clear()
         mediaSession.isActive = false
         mediaSession.release()
         commandListener = null
@@ -106,6 +177,66 @@ class Media3LivePlayback(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, !enabled)
             .build()
+    }
+
+    fun asPlaybackController(): PlaybackController = controllerAdapter
+
+    private fun applyBackgroundAudioOnly(enabled: Boolean) {
+        backgroundAudioOnly = enabled
+        syncAudioPolicy()
+    }
+
+    private fun syncAudioPolicy() {
+        syncHyperAudioPolicy(
+            trackSelector = trackSelector,
+            spatialState = spatialState,
+            audioFormat = player.audioFormat,
+            tracks = player.currentTracks,
+            audioOnlyBackground = backgroundAudioOnly,
+            speed = 1f,
+            loudnessEq = false,
+        )
+    }
+
+    private fun refreshSnapshot(): PlaybackSnapshot =
+        buildSnapshot(snapshotState.value.error).also { snapshotState.value = it }
+
+    private fun buildSnapshot(error: PlaybackFailure?): PlaybackSnapshot {
+        val state = player.playbackState
+        val phase = when (state) {
+            Player.STATE_BUFFERING -> PlaybackPhase.Buffering
+            Player.STATE_READY -> PlaybackPhase.Ready
+            Player.STATE_ENDED -> PlaybackPhase.Ended
+            else -> PlaybackPhase.Idle
+        }
+        return PlaybackSnapshot(
+            playing = player.isPlaying,
+            playWhenReady = player.playWhenReady,
+            phase = phase,
+            ready = state == Player.STATE_READY,
+            ended = state == Player.STATE_ENDED,
+            positionMs = 0L,
+            bufferedMs = 0L,
+            durationMs = 0L,
+            speed = 1f,
+            error = error,
+        )
+    }
+
+    private inner class LivePlaybackControllerAdapter : PlaybackController {
+        override val state: StateFlow<PlaybackSnapshot> = snapshotState.asStateFlow()
+        override fun refresh(): PlaybackSnapshot = refreshSnapshot()
+        override fun currentPositionMs(): Long = 0L
+        override fun prepare(source: PlaybackSource) = this@Media3LivePlayback.prepare(source.videoUrl)
+        override fun play() = this@Media3LivePlayback.play()
+        override fun pause() = this@Media3LivePlayback.pause()
+        override fun seekTo(positionMs: Long) {}
+        override fun setSpeed(speed: Float) {}
+        override fun setBackgroundAudioOnly(enabled: Boolean) = applyBackgroundAudioOnly(enabled)
+        override fun acknowledgeEnd() {}
+        override fun release() = this@Media3LivePlayback.release()
+        override fun addListener(listener: PlaybackController.Listener) { listeners.add(listener) }
+        override fun removeListener(listener: PlaybackController.Listener) { listeners.remove(listener) }
     }
 
     override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) {

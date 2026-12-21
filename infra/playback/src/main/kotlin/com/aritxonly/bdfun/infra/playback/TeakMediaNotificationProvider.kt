@@ -23,6 +23,7 @@ import com.google.common.collect.ImmutableList
 internal class TeakMediaNotificationProvider(
     private val context: Context,
     private val serviceClass: Class<out PlaybackForegroundService>,
+    private val contentIntentProvider: () -> PendingIntent? = { null },
 ) : MediaNotification.Provider {
 
     override fun createNotification(
@@ -39,7 +40,9 @@ internal class TeakMediaNotificationProvider(
         val meta = PlaybackNotificationArbiter.currentMetadata()
         val player = mediaSession.player
         val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
-        val notification = buildBackgroundNotification(context, serviceClass, mediaSession, meta, playing)
+        val notification = buildBackgroundNotification(
+            context, serviceClass, mediaSession, meta, playing, contentIntent = contentIntentProvider(),
+        )
         return MediaNotification(PlaybackNotificationArbiter.NOTIFICATION_ID, notification)
     }
 
@@ -55,8 +58,9 @@ internal class TeakMediaNotificationProvider(
             session: MediaSession,
             meta: SessionMediaMetadata,
             playing: Boolean,
+            contentIntent: PendingIntent? = null,
         ): Notification {
-            val openIntent = launchPendingIntent(context)
+            val openIntent = contentIntent ?: launchPendingIntent(context)
             val action = { name: String, code: Int ->
                 PendingIntent.getService(
                     context,

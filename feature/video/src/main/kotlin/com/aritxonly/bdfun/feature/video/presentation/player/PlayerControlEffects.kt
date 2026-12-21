@@ -82,6 +82,14 @@ fun BindPlayerControlVisibility(
         onDispose { page.audioOnly = false }
     }
 
+    val fsScrubbing by ui.fsScrubbing
+    LaunchedEffect(playback, fsScrubbing) {
+        playback.setScrubbingMode(fsScrubbing)
+    }
+    DisposableEffect(playback) {
+        onDispose { playback.setScrubbingMode(false) }
+    }
+
     BindPlayerControlsAutoHide(ui, page)
 }
 

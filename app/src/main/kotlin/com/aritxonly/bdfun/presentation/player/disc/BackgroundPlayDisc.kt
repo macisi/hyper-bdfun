@@ -1,5 +1,7 @@
 package com.aritxonly.bdfun.ui
 
+import android.app.Activity
+import android.content.Intent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.LiveRoomActivity
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 
@@ -60,6 +63,14 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
     val geometry = remember(density) { density.discGestureGeometry() }
     return remember(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session, onOpenFallback) {
         DiscRuntime(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session) {
+            val liveRoomId = dependencies.playback.state.value.liveRoomId?.takeIf { it > 0L }
+            if (liveRoomId != null) {
+                val intent = Intent(context, LiveRoomActivity::class.java)
+                    .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, liveRoomId)
+                if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return@DiscRuntime
+            }
             val base = dependencies.playback.video
             if (base != null) {
                 val target = base.copy(

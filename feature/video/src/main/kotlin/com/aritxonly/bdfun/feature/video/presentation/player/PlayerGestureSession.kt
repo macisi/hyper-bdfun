@@ -108,6 +108,7 @@ internal class PlayerGestureSession(
                 consume()
             } else if (horizontal) {
                 callbacks().onHorizontalDrag(totalDx / width())
+                callbacks().onHorizontalDragDy(totalDy)
             } else if (dragVertical) {
                 callbacks().onDrag(leftSide, totalDy)
             }

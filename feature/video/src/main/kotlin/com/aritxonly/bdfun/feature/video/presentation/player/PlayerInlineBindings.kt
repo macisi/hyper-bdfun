@@ -26,6 +26,7 @@ internal fun PlayerInlineControls(
     fsActions: FullscreenActions,
     ui: VideoPlayerUiStateHolder, ports: PlayerRenderPorts,
     sponsorSegments: List<SponsorSegment> = emptyList(),
+    heatmap: List<Float> = emptyList(),
 ) {
     val playing by observed.playing
     val positionMs by observed.positionMs
@@ -81,6 +82,7 @@ internal fun PlayerInlineControls(
                     immersiveStatusBar = immersiveStatusBar,
                     chapters = chapters,
                     sponsorSegments = sponsorSegments,
+                    heatmap = heatmap,
                 ),
                 actions = inlineChromeActions(playback, observed, actions, fsActions, ui) { chaptersOpen = true },
                 appearance = ports.inlineAppearance(),
@@ -171,17 +173,19 @@ private fun inlineChromeActions(
         },
         onSeek = { target ->
             touch()
+            playback.setScrubbingMode(false)
             playback.seekTo(target)
-
         },
         scrub = FullscreenScrubActions(
-        onScrubStart = { fsScrubbing = true },
-        onScrubEnd = {
-            fsScrubbing = false
-            fsSeekLook = 0f
-        },
-        onScrubLook = { fsSeekLook = it },
-        onScrubPreview = { ui.fsBarPreviewMs.longValue = it },
+            onScrubStart = { ui.seekBaseMs.longValue = playback.refresh().positionMs; fsScrubbing = true },
+            onScrubEnd = {
+                fsScrubbing = false
+                fsSeekLook = 0f
+            },
+            onScrubLook = { fsSeekLook = it },
+            onScrubPreview = { ui.fsBarPreviewMs.longValue = it },
+            onScrubRatio = { ui.seekBarAnchorRatio.floatValue = it },
+            onScrubCancelChanged = { ui.seekCancelArmed.value = it },
         ),
         onFullscreen = {
             touch()

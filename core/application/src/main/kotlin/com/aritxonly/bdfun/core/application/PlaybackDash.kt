@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.model.video.AudioStream
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 
@@ -76,6 +77,8 @@ fun buildPlaybackDashSource(playInfo: PlayInfo, qualityId: Int): PlaybackDashSou
         append("        </SegmentBase>\n")
         append("      </Representation>\n")
         append("    </AdaptationSet>\n")
+        playInfo.dolbyAudio?.let { appendExtraAudioAdaptationSet("dolby-${it.id}", it, defaultCodec = "ec-3") }
+        playInfo.flacAudio?.let { appendExtraAudioAdaptationSet("flac-${it.id}", it, defaultCodec = "fLaC") }
         append("  </Period>\n")
         append("</MPD>\n")
     }
@@ -101,6 +104,26 @@ private fun StringBuilder.appendVideoRepresentation(quality: Quality) {
     append("          <Initialization range=\"${quality.initRange.orEmpty().xmlEscape()}\"/>\n")
     append("        </SegmentBase>\n")
     append("      </Representation>\n")
+}
+
+private fun StringBuilder.appendExtraAudioAdaptationSet(repId: String, stream: AudioStream, defaultCodec: String) {
+    val init = stream.initRange?.takeIf { it.isNotBlank() } ?: return
+    val index = stream.indexRange?.takeIf { it.isNotBlank() } ?: return
+    if (stream.url.isBlank()) return
+    val codec = stream.codec.ifBlank { defaultCodec }
+    append("    <AdaptationSet contentType=\"audio\" mimeType=\"audio/mp4\">\n")
+    append("      <Representation id=\"${repId.xmlEscape()}\"")
+    append(" bandwidth=\"${stream.bandwidth.coerceAtLeast(1)}\"")
+    append(" codecs=\"${codec.xmlEscape()}\">\n")
+    if (codec.startsWith("ec-3", ignoreCase = true)) {
+        append("        <SupplementalProperty schemeIdUri=\"tag:dolby.com,2018:dash:EC3_ExtensionType:2018\" value=\"JOC\"/>\n")
+    }
+    append("        <BaseURL>${stream.url.xmlEscape()}</BaseURL>\n")
+    append("        <SegmentBase indexRange=\"${index.xmlEscape()}\">\n")
+    append("          <Initialization range=\"${init.xmlEscape()}\"/>\n")
+    append("        </SegmentBase>\n")
+    append("      </Representation>\n")
+    append("    </AdaptationSet>\n")
 }
 
 internal fun String.toDashFrameRate(): String? {

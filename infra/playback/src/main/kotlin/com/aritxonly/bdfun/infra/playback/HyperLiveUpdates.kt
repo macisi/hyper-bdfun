@@ -262,37 +262,22 @@ object HyperLiveUpdates {
         channelId: String,
         notificationId: Int,
         videoTitle: String,
-        episodeIndex: Int,
-        episodeCount: Int,
+        episodeIndex: Int = 0,
+        episodeCount: Int = 1,
         audioOnly: Boolean,
         playing: Boolean,
         progressPercent: Int,
         smallIconRes: Int,
         contentIntent: PendingIntent? = null,
     ): HyperLiveUpdateSpec {
-        val safeTotal = episodeCount.coerceAtLeast(1)
-        val safeIdx = episodeIndex.coerceIn(0, safeTotal - 1)
         val prefix = when {
-            audioOnly && safeTotal > 1 -> "听视频 · P${safeIdx + 1}/$safeTotal"
             audioOnly -> if (playing) "听视频播放中" else "听视频已暂停"
-            safeTotal > 1 -> "分P连播 · P${safeIdx + 1}/$safeTotal"
             else -> if (playing) "正在播放" else "已暂停"
         }
         val shortText = when {
-            audioOnly && safeTotal > 1 -> "P${safeIdx + 1}/$safeTotal 听"
             audioOnly -> "听视频"
-            else -> "P${safeIdx + 1}/$safeTotal"
-        }
-        val segments = if (safeTotal > 1) {
-            buildNormalizedSegments(
-                count = safeTotal,
-                activeIndex = safeIdx,
-                activeColor = BiliPink,
-                upcomingColor = ColorTrack,
-                completedColor = CompletedTeal,
-            )
-        } else {
-            emptyList()
+            playing -> "播放中"
+            else -> "已暂停"
         }
         val clamped = progressPercent.coerceIn(0, 100)
         return HyperLiveUpdateSpec(
@@ -307,7 +292,7 @@ object HyperLiveUpdates {
             ongoing = playing,
             progressPercent = clamped,
             styleSpec = HyperLiveStyleSpec(
-                segments = segments,
+                segments = emptyList(),
                 points = emptyList(),
                 category = Notification.CATEGORY_PROGRESS,
                 accentColor = BiliPink,

@@ -297,12 +297,12 @@ internal class LiveRoomStateHolder(
         mutable.update { it.copy(playback = it.playback.copy(playing = playing)) }
     }
     fun toggleDanmaku() { if (!closed) mutable.update { it.copy(playback = it.playback.copy(danmakuEnabled = !it.playback.danmakuEnabled)) } }
-    fun close() {
+    fun close(releasePlayback: Boolean = true) {
         if (closed) return
         closed = true
         job.cancel()
         connection.disconnect()
-        playback.release()
+        if (releasePlayback) playback.release()
     }
     private fun playbackFailure(failure: Exception) {
         mutable.update { it.copy(playback = it.playback.copy(error = failure.message ?: "播放失败")) }

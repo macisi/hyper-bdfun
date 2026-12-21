@@ -290,4 +290,13 @@ class LiveRoomStateHolderTest {
             assertEquals(listOf(false), f.playback.videoEnabledCalls)
         }
     }
+
+    @Test fun closeWithReleaseFalseDisconnectsChatWithoutReleasingPlayer() = runBlocking {
+        Fixture(9).use { f ->
+            f.holder.loadRoom()
+            f.holder.close(releasePlayback = false)
+            assertEquals(1, f.connection.disconnects)
+            assertEquals(0, f.playback.releases)
+        }
+    }
 }

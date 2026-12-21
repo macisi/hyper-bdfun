@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.domain
 
+import com.aritxonly.bdfun.core.model.video.AudioStream
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 
@@ -9,6 +10,8 @@ enum class PlaybackRecoveryAction { RetryOriginal, RetryFallback, Fail }
 /** 保留旧播放器的null/空串区别与原始地址优先级，不额外清洗返回字段。 */
 fun resolvePlaybackSourceUrls(
     quality: Quality?, info: PlayInfo?, usingOriginal: Boolean, usingFallback: Boolean,
+    supportsDolbyAudio: Boolean = false,
+    audioPreference: PlaybackAudioPreference = PlaybackAudioPreference.Auto,
 ): PlaybackSourceUrls? {
     val video = when {
         usingFallback -> info?.fallbackUrl
@@ -18,10 +21,31 @@ fun resolvePlaybackSourceUrls(
             ?: info?.fallbackUrl
         else -> quality?.videoUrl ?: info?.fallbackUrl
     } ?: return null
+    val standardAudio = info?.audioUrl?.let { url ->
+        AudioStream(
+            id = 30280,
+            url = url,
+            rawUrl = info.rawAudioUrl ?: url,
+            bandwidth = info.audioBandwidth,
+            codec = info.audioCodec,
+            initRange = info.audioInitRange,
+            indexRange = info.audioIndexRange,
+        )
+    }
+    val preferred = choosePreferredAudioStream(
+        standard = standardAudio,
+        dolby = info?.dolbyAudio,
+        flac = info?.flacAudio,
+        supportsDolbyDecoder = supportsDolbyAudio,
+        preference = audioPreference,
+    )
     val audio = when {
         usingFallback -> null
-        usingOriginal -> info?.rawAudioUrl?.takeIf { it.isNotBlank() } ?: info?.audioUrl
-        else -> info?.audioUrl
+        usingOriginal -> preferred?.rawUrl?.takeIf { it.isNotBlank() }
+            ?: preferred?.url
+            ?: info?.rawAudioUrl?.takeIf { it.isNotBlank() }
+            ?: info?.audioUrl
+        else -> preferred?.url ?: info?.audioUrl
     }
     return PlaybackSourceUrls(video, audio)
 }

@@ -4,6 +4,7 @@ import com.aritxonly.bdfun.design.PlayGlyph
 import com.aritxonly.bdfun.design.PauseGlyph
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,8 +134,37 @@ private fun androidx.compose.foundation.layout.RowScope.FullscreenTrailingAction
         onClick = { onPanelChanged(FullscreenPanel.Speed) },
     )
     if (!portrait) Spacer(Modifier.width(16.dp))
+    val audioBadge = playback.audioTrackInfo.shortBadgeText
+    if (audioBadge != null) {
+        AudioFormatBadgePill(
+            text = if (portrait && audioBadge == "Dolby Atmos") "Dolby" else audioBadge,
+            onClick = { onPanelChanged(FullscreenPanel.Quality) },
+        )
+        if (!portrait) Spacer(Modifier.width(10.dp))
+    }
     QualityAction(label = info.qualityLabel, onClick = { onPanelChanged(FullscreenPanel.Quality) })
     if (!portrait) Spacer(Modifier.width(12.dp))
+}
+
+@Composable
+private fun AudioFormatBadgePill(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(Capsule())
+            .background(Color(0x52FFD166))
+            .border(0.8.dp, Color(0xCCFFD166), Capsule())
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(horizontal = 7.dp, vertical = 2.5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color(0xFFFFE599),
+            fontSize = 10.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable

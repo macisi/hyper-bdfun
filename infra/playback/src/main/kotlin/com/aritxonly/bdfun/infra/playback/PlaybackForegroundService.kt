@@ -3,6 +3,7 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
 import coil3.SingletonImageLoader
@@ -75,9 +76,15 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         override fun onStop() = playback.exit()
     }
 
+    protected open fun createContentIntent(): PendingIntent? = null
+
+    private fun shouldKeepBackgroundNotification(): Boolean =
+        PlaybackNotificationArbiter.pageSession == null &&
+            (playback.state.value.detached || playback.state.value.active)
+
     override fun onCreate() {
         super.onCreate()
-        setMediaNotificationProvider(TeakMediaNotificationProvider(this, javaClass))
+        setMediaNotificationProvider(TeakMediaNotificationProvider(this, javaClass, ::createContentIntent))
         addSession(PlaybackNotificationArbiter.session(this))
     }
 
@@ -98,7 +105,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             }
         }
         val page = PlaybackNotificationArbiter.pageSession
-        if (page == null && !playback.state.value.detached) {
+        if (page == null && !shouldKeepBackgroundNotification()) {
             stopPlaybackForeground()
             return START_NOT_STICKY
         }
@@ -114,7 +121,9 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             sessionObserver = scope.launch {
                 // 后台播放器已定期发布进度，通知复用快照，避免再次读取解码器和生成状态。
                 playback.state.collect { session ->
-                    if (session.detached) refreshBackgroundNotification(session.playback)
+                    if (session.detached || (PlaybackNotificationArbiter.pageSession == null && session.active)) {
+                        refreshBackgroundNotification(session.playback)
+                    }
                 }
             }
         }
@@ -122,7 +131,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (!foreground || PlaybackNotificationArbiter.pageSession != null || !playback.state.value.detached) {
+        if (!foreground || !shouldKeepBackgroundNotification()) {
             return
         }
         super.onUpdateNotification(session, startInForegroundRequired)
@@ -135,7 +144,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     }
 
     internal fun onPageReleased() {
-        if (playback.state.value.detached) {
+        if (shouldKeepBackgroundNotification()) {
             refreshBackgroundNotification()
         } else {
             PlaybackNotificationArbiter.player(this).setTransportHandler(null)
@@ -143,7 +152,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     }
 
     private fun refreshBackgroundNotification(published: PlaybackSnapshot? = null) {
-        if (!foreground || PlaybackNotificationArbiter.pageSession != null || !playback.state.value.detached) return
+        if (!foreground || !shouldKeepBackgroundNotification()) return
         val previous = lastContent
         val wasBackground = boundToBackground
         val snapshot = published ?: playback.playbackSnapshot
@@ -252,6 +261,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
                 durationMs = playback.durationMs,
             ),
             playing = content.playing,
+            contentIntent = createContentIntent(),
         )
 
     private fun updateNotificationSession(content: NotificationContent, snapshot: PlaybackSnapshot) {

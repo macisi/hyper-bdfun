@@ -84,4 +84,17 @@ class PlaybackSessionStateHolderTest {
         assertTrue(next.state.value.playWhenReady)
         assertFalse(next.commands.contains("pause"))
     }
+
+    @Test fun updateLiveMetadataSetsLiveRoomIdAndClearsVideoUntilVideoMetadataReturns() = test { session ->
+        val player = FakePlaybackController()
+        session.attach(Any(), player)
+        session.updateLiveMetadata(roomId = 12345L, title = "直播间标题", author = "主播A", cover = "https://cover")
+        assertEquals(12345L, session.state.value.liveRoomId)
+        assertNull(session.state.value.video)
+        assertEquals("直播间标题", session.state.value.title)
+
+        session.updateMetadata(video = null, title = "普通视频", author = "UP主", cover = "https://video")
+        assertNull(session.state.value.liveRoomId)
+        assertEquals("普通视频", session.state.value.title)
+    }
 }

@@ -42,6 +42,7 @@ internal fun buildPlayerWithTrackSelector(
     val player = ExoPlayer.Builder(context, renderers)
         .setTrackSelector(trackSelector)
         .setLoadControl(loadControl)
+        .setPlaybackLooper(HyperMediaPreloadManager.ensurePreloadLooper())
         .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .setAudioAttributes(
@@ -78,6 +79,7 @@ internal fun videoRendererFactory(context: Context, decoderMode: Int) =
 private fun DefaultRenderersFactory.configureVideoDecoder(mode: Int): DefaultRenderersFactory {
     // 非「禁回退」模式允许在同机型多个硬解器之间回退，但视频轨严禁落入无 dataspace 的软件解码器。
     setEnableDecoderFallback(mode != 3)
+    forceEnableMediaCodecAsynchronousQueueing()
     setMediaCodecSelector(TeakHardwareVideoCodecSelector(mode))
     return this
 }

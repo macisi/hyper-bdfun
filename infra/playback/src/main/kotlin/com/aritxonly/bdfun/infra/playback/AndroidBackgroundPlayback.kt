@@ -53,7 +53,8 @@ open class AndroidBackgroundPlayback(
         get() = snapshot.cover
         set(value) { session.updateMetadata(video, title, author, value); sync() }
     override val shareUrl: String
-        get() = video?.bvid?.takeIf { it.isNotBlank() }?.let { "https://www.bilibili.com/video/$it" }.orEmpty()
+        get() = snapshot.liveRoomId?.takeIf { it > 0L }?.let { "https://live.bilibili.com/$it" }
+            ?: video?.bvid?.takeIf { it.isNotBlank() }?.let { "https://www.bilibili.com/video/$it" }.orEmpty()
 
     private var detail: VideoDetail? = null
     private var currentCid: Long = 0L
@@ -103,6 +104,16 @@ open class AndroidBackgroundPlayback(
         this.title = title
         this.author = author
         this.cover = cover
+    }
+
+    fun updateLiveInfo(roomId: Long, title: String, author: String, cover: String) {
+        session.updateLiveMetadata(roomId, title, author, cover); sync()
+    }
+
+    fun adoptLive(exo: PlaybackController, roomId: Long, title: String, author: String, cover: String, context: Context) {
+        if (detached) stopDetached()
+        session.updateLiveMetadata(roomId, title, author, cover); sync()
+        adopt(exo, context)
     }
 
     fun updateSession(

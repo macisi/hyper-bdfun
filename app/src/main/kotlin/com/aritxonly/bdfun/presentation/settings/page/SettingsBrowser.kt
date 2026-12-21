@@ -28,7 +28,6 @@ internal fun SettingsBrowser(controller: IndexedSettingsStateHolder, runtime: Se
     val selected = categories.firstOrNull { it.route == navigation.route } ?: categories.firstOrNull().takeIf { wide }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    BackHandler { if (!browser.back()) runtime.navigation.onBack() }
     LaunchedEffect(navigation.searching) { if (!navigation.searching) { focus.clearFocus(); keyboard?.hide() } }
     LaunchedEffect(navigation.highlight) {
         navigation.highlight?.let { kotlinx.coroutines.delay(1800); browser.clearHighlight(it) }

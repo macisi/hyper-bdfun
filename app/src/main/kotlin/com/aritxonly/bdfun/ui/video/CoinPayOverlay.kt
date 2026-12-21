@@ -1,7 +1,11 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +32,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +74,6 @@ internal fun CoinPayOverlay(
     onConfirm: (count: Int, alsoLike: Boolean) -> Unit,
 ) {
     if (!visible) return
-    BackHandler(onBack = onDismiss)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -79,7 +83,26 @@ internal fun CoinPayOverlay(
         ),
     ) {
         val blurActive = ApplyHyperDialogWindowBlur(blurBehindRadius = 28.dp, dimAmount = 0f)
-        CoinPayContent(balance, alreadyCoined, allowTwoCoins, blurActive, onDismiss, onConfirm)
+        val backProgress = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
+        PredictiveBackHandler(enabled = true) { events ->
+            try {
+                events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
+                onDismiss()
+            } catch (cancelled: CancellationException) {
+                scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                throw cancelled
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val p = backProgress.value.coerceIn(0f, 1f)
+                val s = 1f - 0.06f * p
+                scaleX = s; scaleY = s; alpha = 1f - 0.18f * p
+            },
+        ) {
+            CoinPayContent(balance, alreadyCoined, allowTwoCoins, blurActive, onDismiss, onConfirm)
+        }
     }
 }
 

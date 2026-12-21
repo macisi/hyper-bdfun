@@ -9,6 +9,7 @@ import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import com.aritxonly.bdfun.infra.bili.BiliBackend
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.MediaPlaybackSession
+import com.aritxonly.bdfun.infra.playback.supportsDolbyAudioDecoder
 import com.aritxonly.bdfun.ui.MediaActionReceiver
 
 /** 只在 app 装配平台实现；传输命令仍落到原来的单个控制器。 */
@@ -18,6 +19,7 @@ internal class AndroidVideoPlaybackPlatform(
     private val decoderMode: Int,
 ) : VideoPlaybackPlatform, PlaybackController by controller {
     override val userAgent = BiliBackend.UA
+    override val supportsDolbyAudio: Boolean get() = supportsDolbyAudioDecoder()
     override val videoOutputTarget = controller.videoOutputTarget
     override val videoFrameRate = controller.videoFrameRate
     override fun createOutput(context: Context) = Media3VideoOutput(context, controller, decoderMode)

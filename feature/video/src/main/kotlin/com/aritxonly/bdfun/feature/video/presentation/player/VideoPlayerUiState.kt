@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.ui
 
 import android.content.pm.ActivityInfo
 import com.aritxonly.bdfun.core.application.ForegroundMediaSession
+import com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo
 import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.MutableState
@@ -73,9 +74,14 @@ class VideoPlayerUiStateHolder(
     val dragBase = mutableFloatStateOf(0.5f)
     val seekPreviewMs = mutableLongStateOf(-1L)
     val seekBaseMs = mutableLongStateOf(0L)
+    val seekCancelArmed = mutableStateOf(false)
+    val seekBarAnchorRatio = mutableFloatStateOf(-1f)
     val playerViewRef = mutableStateOf<VideoOutput?>(null)
     val mediaSession = mutableStateOf<ForegroundMediaSession?>(null)
     val lastFullscreenForControls = mutableStateOf(initialFullscreen)
     val hotDanmaku = mutableStateOf(com.aritxonly.bdfun.core.domain.HotDanmakuWindow())
     val inlineOrientation = mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+    val audioTrackInfo = mutableStateOf(PlaybackAudioTrackInfo())
+    val audioPreference = mutableStateOf(com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto)
+    val audioSourceRevision = mutableIntStateOf(0)
 }

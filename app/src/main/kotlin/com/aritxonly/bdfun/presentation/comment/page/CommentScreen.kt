@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -30,7 +29,6 @@ internal fun CommentScreen(
     }
     if (layout.scrollTop) RegisterScrollTop(runtime.listState, "comment")
     if (layout.trackBackProgress) TrackTeakPageScroll(runtime.listState)
-    if (!layout.bare) BackHandler(onBack = onBack)
     val fullscreenProgress = if (LocalFullscreenCommentPanel.current) {
         rememberCommentThreadProgress(runtime.ui.replySheetVisible && !layout.playerFullscreen)
     } else null

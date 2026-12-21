@@ -1,10 +1,12 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,17 +139,28 @@ private fun FullscreenRecommendationDrawer(
         }
         Unit
     }
-    BackHandler(enabled = motion.active, onBack = close)
+    val backProgress = remember(motion) { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(motion.active) { if (!motion.active) backProgress.snapTo(0f) }
+    PredictiveBackHandler(enabled = motion.active) { events ->
+        try {
+            events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
+            close()
+        } catch (cancelled: CancellationException) {
+            scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+            throw cancelled
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize().zIndex(21f).clipToBounds()) {
         if (motion.active) {
+            val revealFraction = motion.fraction * (1f - backProgress.value)
             Box(Modifier.fillMaxSize()
-                .drawBehind { drawRect(Color.Black, alpha = RecommendationScrimOpacity * motion.fraction) }
+                .drawBehind { drawRect(Color.Black, alpha = RecommendationScrimOpacity * revealFraction) }
                 .clickable(interactionSource = null, indication = null, onClick = close))
             FullscreenRecommendationRow(
                 related, ports.feedback.endedRecommendations, { navigation.onRelatedClick(it) },
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 34.dp).graphicsLayer {
-                    translationX = (1f - motion.fraction) * size.width
-                    alpha = motion.fraction
+                    translationX = (1f - revealFraction) * size.width
+                    alpha = revealFraction
                 },
                 cardSurface = PlayerVideoCardSurface,
             )

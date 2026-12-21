@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.model.video.AudioStream
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 import org.junit.Assert.assertEquals
@@ -26,10 +27,12 @@ class PlaybackDashTest {
         fallbackUrl = null,
         durationMs = 120_500L,
         acceptQuality = listOf(80, 64),
-        audioBandwidth = 118_299L,
-        audioCodec = "mp4a.40.2",
-        audioInitRange = audioInit,
-        audioIndexRange = "837-1116",
+        audioSpec = com.aritxonly.bdfun.core.model.video.PlayInfoAudioSpec(
+            bandwidth = 118_299L,
+            codec = "mp4a.40.2",
+            initRange = audioInit,
+            indexRange = "837-1116",
+        ),
     )
 
     @Test fun adaptiveRequiresCompleteByteRangesOnVideoAndAudio() {
@@ -66,5 +69,35 @@ class PlaybackDashTest {
         assertFalse(dash.manifest.contains("frameRate=\"23.986\""))
         assertTrue(dash.manifest.contains("frameRate=\"23986/1000\""))
         assertTrue(dash.manifest.contains("<Representation id=\"64\""))
+    }
+
+    @Test fun manifestAppendsSeparateDolbyAndFlacAudioAdaptationSets() {
+        val base = playInfo()
+        val info = base.copy(
+            audioSpec = base.audioSpec.copy(
+                dolbyAudio = AudioStream(
+                    id = 30250,
+                    url = "https://cdn/dolby.m4s?a=1&b=2",
+                    bandwidth = 448_000L,
+                    codec = "ec-3",
+                    initRange = "0-500",
+                    indexRange = "501-900",
+                ),
+                flacAudio = AudioStream(
+                    id = 30251,
+                    url = "https://cdn/flac.m4s",
+                    bandwidth = 1_500_000L,
+                    codec = "fLaC",
+                    initRange = "0-600",
+                    indexRange = "601-1000",
+                ),
+            ),
+        )
+        val manifest = buildPlaybackDashSource(info, qualityId = 80)!!.manifest
+        assertTrue(manifest.contains("<Representation id=\"dolby-30250\" bandwidth=\"448000\" codecs=\"ec-3\">"))
+        assertTrue(manifest.contains("tag:dolby.com,2018:dash:EC3_ExtensionType:2018"))
+        assertTrue(manifest.contains("https://cdn/dolby.m4s?a=1&amp;b=2"))
+        assertTrue(manifest.contains("<Representation id=\"flac-30251\" bandwidth=\"1500000\" codecs=\"fLaC\">"))
+        assertTrue(manifest.contains("https://cdn/flac.m4s"))
     }
 }

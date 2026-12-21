@@ -3,9 +3,11 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.ComponentCallbacks2
+import androidx.media3.exoplayer.SeekParameters
 import com.aritxonly.bdfun.core.application.PlaybackDashSource
 import com.aritxonly.bdfun.core.application.PlaybackDashTrack
 import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.buffering.BufferHistoryStore
 import com.aritxonly.bdfun.core.domain.buffering.BufferSession
 import com.aritxonly.bdfun.core.domain.buffering.WatchHistory
@@ -172,12 +174,19 @@ class HyperMediaPreloadManagerTest {
             loudnessEq = false,
         )
         try {
+            assertEquals(HyperMediaPreloadManager.currentPreloadLooper, controller.player.playbackLooper)
             controller.prepare(progressive.copy(autoPlay = true, speed = 1.25f))
             assertEquals(1, HyperMediaPreloadManager.activePreloadCount)
+
+            controller.setScrubbingMode(true)
+            assertEquals(SeekParameters.CLOSEST_SYNC, controller.player.seekParameters)
+            controller.setScrubbingMode(false)
+            assertEquals(SeekParameters.EXACT, controller.player.seekParameters)
 
             controller.prepare(dashSource.copy(autoPlay = true))
             assertEquals(0, HyperMediaPreloadManager.activePreloadCount)
             assertTrue(controller.selectVideoQuality(80))
+            assertTrue(controller.selectAudioPreference(PlaybackAudioPreference.Auto))
         } finally {
             controller.release()
         }

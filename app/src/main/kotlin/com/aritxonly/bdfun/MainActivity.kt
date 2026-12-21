@@ -40,15 +40,6 @@ class MainActivity : BdFunActivity() {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.data.LogCollector.init(applicationContext)
         enableEdgeToEdge()
-        // 首页再按返回不再 finish：finish 会结束 MainActivity 并连带清掉后台播放/下载和
-        // 全部页面状态（看起来就是“直接杀掉后台”）。这里把整个任务收到后台，行为和按 Home
-        // 一致，进程与后台继续保留。注册得比 Compose 里所有 BackHandler 都早，所以搜索页、
-        // 弹层这些更靠内的返回逻辑仍然优先消费；只有没人处理时才落到这里。
-        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                moveTaskToBack(true)
-            }
-        })
         AppGraph.ensure(applicationContext)
         incomingLinks = AppGraph.incomingVideoLinks()
         settings = AppGraph.settings

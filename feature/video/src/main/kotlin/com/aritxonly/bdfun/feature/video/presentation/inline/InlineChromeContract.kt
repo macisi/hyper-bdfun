@@ -11,6 +11,7 @@ data class InlineChromeState(
     val portraitVideo: Boolean = false,
     val chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
     val sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
+    val heatmap: List<Float> = emptyList(),
 )
 
 data class InlineChromeActions(

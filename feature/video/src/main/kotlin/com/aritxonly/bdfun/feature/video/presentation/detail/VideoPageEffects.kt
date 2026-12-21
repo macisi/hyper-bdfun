@@ -2,12 +2,18 @@ package com.aritxonly.bdfun.ui
 
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun rememberVideoActivityEntry(
@@ -57,6 +63,29 @@ fun BindVideoActivityWindow(
         runCatching { host.applyStatusBarStyle(immersiveStatus) }
         runCatching { host.resyncSystemBars() }
     }
-    BackHandler(enabled = comments != null) { comments = null }
+    LaunchedEffect(comments) {
+        if (comments == null) ui.commentBackProgress.floatValue = 0f
+    }
+    val scope = rememberCoroutineScope()
+    val backAnim = remember { Animatable(0f) }
+    PredictiveBackHandler(enabled = comments != null) { events ->
+        try {
+            events.collect { event ->
+                val p = event.progress.coerceIn(0f, 1f)
+                backAnim.snapTo(p)
+                ui.commentBackProgress.floatValue = p
+            }
+            comments = null
+            ui.commentBackProgress.floatValue = 0f
+            backAnim.snapTo(0f)
+        } catch (cancelled: CancellationException) {
+            scope.launch {
+                backAnim.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) {
+                    ui.commentBackProgress.floatValue = value
+                }
+            }
+            throw cancelled
+        }
+    }
     BackHandler(enabled = danmakuInputOpen) { danmakuInputOpen = false }
 }

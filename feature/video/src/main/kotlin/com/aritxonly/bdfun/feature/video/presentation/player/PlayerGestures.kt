@@ -35,6 +35,7 @@ internal data class GestureCallbacks(
     val ignoreDown: (Offset, Float) -> Boolean,
     val swipe: GestureSwipeCallbacks,
     val captureDanmaku: (Offset) -> PlayerDanmakuPress? = { null },
+    val onHorizontalDragDy: (Float) -> Unit = {},
 )
 
 internal data class GestureSwipeCallbacks(

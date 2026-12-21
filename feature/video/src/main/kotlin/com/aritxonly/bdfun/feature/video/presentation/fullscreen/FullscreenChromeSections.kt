@@ -384,6 +384,7 @@ internal fun BoxScope.FullscreenTimeline(
             chapters = chapters,
             accentColor = accentColor,
             sponsorSegments = sponsorSegments,
+            heatmap = SeekHeatmapDisplay(playback.heatmap),
         )
     }
 

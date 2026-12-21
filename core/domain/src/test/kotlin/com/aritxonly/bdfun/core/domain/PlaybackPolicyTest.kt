@@ -4,7 +4,9 @@ import com.aritxonly.bdfun.core.domain.playbackCodecPriority
 import com.aritxonly.bdfun.core.domain.playbackCodecMatches
 import com.aritxonly.bdfun.core.domain.choosePlaybackVideo
 import com.aritxonly.bdfun.core.domain.choosePlaybackAudio
+import com.aritxonly.bdfun.core.domain.choosePreferredAudioStream
 import com.aritxonly.bdfun.core.domain.isDolbyVisionQuality
+import com.aritxonly.bdfun.core.model.video.AudioStream
 import com.aritxonly.bdfun.core.model.video.Quality
 import org.junit.Assert.*
 import org.junit.Test
@@ -64,5 +66,14 @@ class PlaybackPolicyTest {
         assertFalse(isDolbyVisionQuality(quality(80, "avc1.640028")))
         assertFalse(isDolbyVisionQuality(null))
     }
+    @Test fun preferredAudioStreamSelectsDolbyThenFlacThenStandard() {
+        val standard = AudioStream(30280, "aac", bandwidth = 128_000, codec = "mp4a.40.2")
+        val dolby = AudioStream(30250, "dolby", bandwidth = 448_000, codec = "ec-3")
+        val flac = AudioStream(30251, "flac", bandwidth = 1_500_000, codec = "fLaC")
+        assertSame(dolby, choosePreferredAudioStream(standard, dolby, flac, supportsDolbyDecoder = true))
+        assertSame(flac, choosePreferredAudioStream(standard, dolby, flac, supportsDolbyDecoder = false))
+        assertSame(standard, choosePreferredAudioStream(standard, dolby, null, supportsDolbyDecoder = false))
+    }
+
     private fun quality(id: Int, codec: String) = Quality(id, "", 0, 0, "", codec, "url")
 }

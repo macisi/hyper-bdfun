@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -19,6 +20,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.aritxonly.bdfun.core.application.PlaybackDashSource
 import com.aritxonly.bdfun.core.application.PlaybackDashTrack
 import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import java.util.concurrent.atomic.AtomicLong
 
 internal class Media3TransferByteCounter(private val counter: AtomicLong) : TransferListener {
@@ -153,4 +155,49 @@ internal fun applyDashVideoQualityOverride(
         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
         .build()
     return true
+}
+
+/** 拖动/快进阶段切换为关键帧快切以降低大 GOP 解码能耗，松手恢复精确寻址。 */
+internal fun applyMedia3ScrubbingSeekParameters(player: ExoPlayer, scrubbing: Boolean) {
+    val target = if (scrubbing) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT
+    if (player.seekParameters != target) player.setSeekParameters(target)
+}
+
+/** 在当前 DASH `TrackGroup` 中按音轨偏好原位切换或清除音频覆写。 */
+internal fun applyDashAudioPreferenceOverride(
+    player: ExoPlayer,
+    preference: PlaybackAudioPreference,
+): Boolean {
+    if (preference == PlaybackAudioPreference.Auto) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .build()
+        return true
+    }
+    for (group in player.currentTracks.groups) {
+        if (group.type != C.TRACK_TYPE_AUDIO) continue
+        val index = (0 until group.length).firstOrNull { i ->
+            matchesAudioPreference(group.getTrackFormat(i), preference)
+        } ?: continue
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+            .build()
+        return true
+    }
+    return false
+}
+
+private fun matchesAudioPreference(format: Format, preference: PlaybackAudioPreference): Boolean {
+    val id = format.id.orEmpty()
+    val mime = format.sampleMimeType.orEmpty().lowercase()
+    val codecs = format.codecs.orEmpty().lowercase()
+    val isDolby = id.startsWith("dolby-") || mime.contains("eac3") || mime.contains("ac3") ||
+        codecs.contains("ec-3") || codecs.contains("ac-3")
+    val isHiRes = id.startsWith("flac-") || mime.contains("flac") || codecs.contains("flac")
+    return when (preference) {
+        PlaybackAudioPreference.Auto -> true
+        PlaybackAudioPreference.Dolby -> isDolby
+        PlaybackAudioPreference.HiRes -> isHiRes
+        PlaybackAudioPreference.Standard -> id == "audio" || (!isDolby && !isHiRes)
+    }
 }

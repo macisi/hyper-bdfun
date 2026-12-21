@@ -23,10 +23,10 @@ internal data class LiveFollowAlert(
 )
 
 /**
- * 关注 UP 开播提醒 + 分 P 连播与后台听视频胶囊管理器（Live Updates + HyperOS 4 超级岛）。
+ * 关注 UP 开播提醒与后台听视频胶囊管理器（Live Updates + HyperOS 4 超级岛）。
  *
  * 与 PlaybackNotificationArbiter / BackgroundPlaybackService 保持独立通知 ID 与频道，
- * 不干预媒体前台服务交接，同时将关键瞬态状态推送至 Live Updates / 超级岛。
+ * 不干预媒体前台服务交接，同时将后台听视频与开播状态推送至 Live Updates / 超级岛。
  */
 internal class HyperLiveUpdateNotifier(
     private val context: Context,
@@ -35,8 +35,6 @@ internal class HyperLiveUpdateNotifier(
     private val manager get() = appContext.getSystemService(NotificationManager::class.java)
     private val seenLiveRooms = ConcurrentHashMap<Long, String>()
 
-    @Volatile private var episodeIndex: Int = 0
-    @Volatile private var episodeCount: Int = 1
     @Volatile private var audioOnly: Boolean = false
     @Volatile private var lastSession: PlaybackSessionState = PlaybackSessionState()
     @Volatile private var lastCapsuleKey: String? = null
@@ -83,9 +81,7 @@ internal class HyperLiveUpdateNotifier(
     }
 
     fun onEpisodeMetadata(detail: VideoDetail?, cid: Long) {
-        val (idx, count) = resolveEpisodeProgress(detail, cid)
-        episodeIndex = idx
-        episodeCount = count
+        // 分 P 胶囊已移除，不再因分 P 元数据触发超级岛或分 P 进度通知。
         refreshCapsule()
     }
 
@@ -103,7 +99,7 @@ internal class HyperLiveUpdateNotifier(
     private fun refreshCapsule() {
         val mgr = manager ?: return
         val session = lastSession
-        val shouldShow = session.active && (session.detached || audioOnly || episodeCount > 1)
+        val shouldShow = session.active && (session.detached || audioOnly)
         if (!shouldShow) {
             if (lastCapsuleKey != null) {
                 lastCapsuleKey = null
@@ -117,27 +113,37 @@ internal class HyperLiveUpdateNotifier(
         val progressPercent = if (playback.durationMs > 0L) {
             ((playback.positionMs * 100L) / playback.durationMs).toInt().coerceIn(0, 100)
         } else {
-            (((episodeIndex + 1) * 100) / episodeCount.coerceAtLeast(1)).coerceIn(0, 100)
+            0
         }
+        val liveRoomId = session.liveRoomId?.takeIf { it > 0L }
         val bvid = session.video?.bvid.orEmpty()
-        val dedupKey = "$bvid|$episodeIndex|$episodeCount|$audioOnly|${session.detached}|${playback.playing}|${progressPercent / 2}"
+        val dedupKey = "${liveRoomId ?: bvid}|$audioOnly|${session.detached}|${playback.playing}|${progressPercent / 2}"
         if (dedupKey == lastCapsuleKey) return
         lastCapsuleKey = dedupKey
-        val contentIntent = bvid.takeIf { it.isNotBlank() }?.let { safeBvid ->
-            val intent = createRouteIntent(appContext, Route.Video(bvid = safeBvid))
+        val contentIntent = if (liveRoomId != null) {
+            val intent = Intent(appContext, LiveRoomActivity::class.java)
+                .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, liveRoomId)
             PendingIntent.getActivity(
                 appContext,
-                PLAYBACK_CAPSULE_NOTIFICATION_ID,
+                liveRoomId.toInt(),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+        } else {
+            bvid.takeIf { it.isNotBlank() }?.let { safeBvid ->
+                val intent = createRouteIntent(appContext, Route.Video(bvid = safeBvid))
+                PendingIntent.getActivity(
+                    appContext,
+                    PLAYBACK_CAPSULE_NOTIFICATION_ID,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
         }
         val spec = HyperLiveUpdates.buildEpisodeAudioLiveSpec(
             channelId = CAPSULE_CHANNEL_ID,
             notificationId = PLAYBACK_CAPSULE_NOTIFICATION_ID,
             videoTitle = session.title.ifBlank { session.video?.title.orEmpty() },
-            episodeIndex = episodeIndex,
-            episodeCount = episodeCount,
             audioOnly = audioOnly || session.detached,
             playing = playback.playing,
             progressPercent = progressPercent,
@@ -146,19 +152,6 @@ internal class HyperLiveUpdateNotifier(
         )
         val notification = HyperLiveUpdates.buildNotification(appContext, spec)
         runCatching { mgr.notify(PLAYBACK_CAPSULE_NOTIFICATION_ID, notification) }
-    }
-
-    private fun resolveEpisodeProgress(detail: VideoDetail?, cid: Long): Pair<Int, Int> {
-        if (detail == null) return 0 to 1
-        if (detail.pages.size > 1) {
-            val idx = detail.pages.indexOfFirst { it.cid == cid }.takeIf { it >= 0 } ?: 0
-            return idx to detail.pages.size
-        }
-        if (detail.episodes.size > 1) {
-            val idx = detail.episodes.indexOfFirst { it.cid == cid }.takeIf { it >= 0 } ?: 0
-            return idx to detail.episodes.size
-        }
-        return 0 to 1
     }
 
     private fun canNotify(): Boolean {

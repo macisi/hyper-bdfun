@@ -167,6 +167,7 @@ private fun BoxScope.InlineChromeTransport(state: InlineChromeState, actions: In
             scrub = actions.scrub,
             accentColor = appearance.accentColor,
             sponsorSegments = state.sponsorSegments,
+            heatmap = SeekHeatmapDisplay(state.heatmap, onlyWhileScrubbing = true),
         )
         Spacer(Modifier.width(9.dp))
         Text(
