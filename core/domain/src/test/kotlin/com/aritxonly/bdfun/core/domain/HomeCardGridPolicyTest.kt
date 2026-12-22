@@ -11,10 +11,13 @@ class HomeCardGridPolicyTest {
         assertEquals(1, homeLargeCardColumns(1011f, 465f, 465))
     }
 
-    @Test fun portraitTabletsStaySingleColumn() {
-        // 中型平板竖屏 / 大型平板竖屏都是竖屏，用户要求都是一行。
-        assertEquals(1, homeLargeCardColumns(800f, 1280f, 800))
-        assertEquals(1, homeLargeCardColumns(1024f, 1366f, 1024))
+    @Test fun portraitTabletsUseTwoColumnsWhenWideEnoughAndOneWhenNarrow() {
+        // K Pad 竖屏（>=560dp）和大平板竖屏改为两列，避免大卡拉成过高的单栏。
+        assertEquals(2, homeLargeCardColumns(588f, 940f, 600))
+        assertEquals(2, homeLargeCardColumns(800f, 1280f, 800))
+        assertEquals(2, homeLargeCardColumns(1024f, 1366f, 1024))
+        // 竖屏分屏窄窗（<560dp）回落单列。
+        assertEquals(1, homeLargeCardColumns(420f, 940f, 600))
     }
 
     @Test fun mediumTabletsUseTwoColumnsInLandscape() {

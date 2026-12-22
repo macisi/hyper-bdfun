@@ -22,7 +22,8 @@ internal fun VideoScreenLayout(
                     val ambientVisible = !holders.ui.fullscreen.value &&
                         !presentation.pictureInPicture &&
                         !presentation.freeform.isFreeformCanvas &&
-                        !presentation.paneLayout.isSplit
+                        !presentation.paneLayout.isSplit &&
+                        !presentation.paneLayout.isTheaterWindow
                     VideoAmbientGlow(
                         coverUrl = coverUrl,
                         playerBlockHeight = inlineLayout.playerBlockHeight,

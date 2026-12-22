@@ -2,7 +2,6 @@ package com.aritxonly.bdfun
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.input.setContent
@@ -19,7 +18,6 @@ class LoginActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         setContent {

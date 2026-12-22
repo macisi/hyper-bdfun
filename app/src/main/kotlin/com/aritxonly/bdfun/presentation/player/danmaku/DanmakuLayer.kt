@@ -83,7 +83,7 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
     val window = rememberDanmakuEngineWindow(filtered, likeAction)
     // 只把本机发送的条目补进渲染器；服务端弹幕仍走正常时间线。
     val selfItems = remember(merged) { merged.filter { it.self } }
-    val config = danmakuEngineConfig(options.drawing, ui.viewSize, playbackSpeed)
+    val config = danmakuEngineConfig(options.drawing, ui.viewSize, playbackSpeed, fullscreen)
     val masks = rememberDanmakuMasks(options.drawing.portraitGuard, ui.viewSize)
     val leadMs = hotDanmakuReservationLeadMs(
         if (options.filters.blockScroll) 0 else config.scrollDurationMs,

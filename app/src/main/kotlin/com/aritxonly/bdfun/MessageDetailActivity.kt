@@ -2,7 +2,6 @@ package com.aritxonly.bdfun
 
 import android.os.Bundle
 import com.aritxonly.bdfun.setSessionContent as setContent
-import androidx.activity.enableEdgeToEdge
 import com.aritxonly.bdfun.ui.MessageDetailScreen
 import com.aritxonly.bdfun.ui.MessageFeedKind
 
@@ -10,7 +9,6 @@ import com.aritxonly.bdfun.ui.MessageFeedKind
 class MessageDetailActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val kind = when (intent?.getStringExtra("kind")) {
             "like" -> MessageFeedKind.Like

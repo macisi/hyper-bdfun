@@ -40,6 +40,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: 构建调试版并检查发布版编译
         run: bash ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+      - name: 校验 16KB 页对齐
+        run: python3 tools/check-16kb-alignment.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
       - name: 准备调试版 APK
         run: cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/bdFun-debug-${GITHUB_SHA}.apk"
       - name: 上传调试版 APK

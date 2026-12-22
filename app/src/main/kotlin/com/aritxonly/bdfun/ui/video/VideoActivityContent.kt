@@ -115,6 +115,18 @@ internal fun VideoActivityContent(
     }
 }
 
+private data class VideoBrowsingSceneChrome(
+    val fullscreen: Boolean,
+    val portrait: Boolean,
+    val alpha: Float,
+    val statusBarDp: androidx.compose.ui.unit.Dp,
+    val playerTopInset: androidx.compose.ui.unit.Dp,
+    val smallestWidthDp: Int,
+    val canOpenStack: Boolean,
+    val multiWindowMode: Boolean,
+    val pipMode: Boolean,
+)
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun VideoBrowsingScene(
@@ -125,8 +137,6 @@ private fun VideoBrowsingScene(
     onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
 ) {
     val page = LocalVideoPageState.current
-    var stackVisible by remember { mutableStateOf(false) }
-    var stackTransitioning by remember { mutableStateOf(false) }
     // 竖屏首帧早于详情页发布全屏状态，不能让详情的渐变和标签栏先画出来再淡出。
     val portrait = LocalPortraitMode.current?.active == true
     val fullscreen = portrait || page.playerUi.fullscreen || pipMode
@@ -137,47 +147,100 @@ private fun VideoBrowsingScene(
     val pager = androidx.compose.foundation.pager.rememberPagerState(
         initialPage = if (scene.commentRequest.first > 0L) 1 else 0, pageCount = { 2 },
     )
-    val scope = rememberCoroutineScope()
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val canOpenStack = !pipMode && (!fullscreen ||
         configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-    LaunchedEffect(fullscreen, canOpenStack) { stackVisible = false }
     BindBrowsingPageChange(scene.video, session.visits.size > 1, ui, pager)
-    val smallestWidthDp = configuration.smallestScreenWidthDp
     val statusBarDp = rememberStatusBarTop()
     val immersive = portrait || settings.videoImmersiveStatusBar
-    val playerTopInset = if (immersive) 0.dp else statusBarDp
     BindVideoActivityWindow(immersive, ui, host)
+    val chrome = VideoBrowsingSceneChrome(
+        fullscreen = fullscreen,
+        portrait = portrait,
+        alpha = alpha,
+        statusBarDp = statusBarDp,
+        playerTopInset = if (immersive) 0.dp else statusBarDp,
+        smallestWidthDp = configuration.smallestScreenWidthDp,
+        canOpenStack = canOpenStack,
+        multiWindowMode = multiWindowMode,
+        pipMode = pipMode,
+    )
+    VideoBrowsingStage(
+        isLoggedIn = isLoggedIn,
+        settings = settings,
+        scene = scene,
+        chrome = chrome,
+        host = host,
+        ui = ui,
+        navigation = navigation,
+        session = session,
+        pager = pager,
+        onStackSelect = onStackSelect,
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun VideoBrowsingStage(
+    isLoggedIn: () -> Boolean, settings: SettingsBindings, scene: VideoActivityScene,
+    chrome: VideoBrowsingSceneChrome, host: VideoActivityHostActions, ui: VideoActivityPageStateHolder,
+    navigation: VideoBrowsingPageActions, session: VideoBrowsingState,
+    pager: androidx.compose.foundation.pager.PagerState,
+    onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
+) {
+    var stackVisible by remember { mutableStateOf(false) }
+    var stackTransitioning by remember { mutableStateOf(false) }
+    var theaterMode by remember { mutableStateOf(false) }
+    LaunchedEffect(chrome.fullscreen, chrome.canOpenStack) { stackVisible = false }
+    val scope = rememberCoroutineScope()
     val contentBackdrop = rememberVideoBrowsingContentBackdrop(settings)
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
     val backModifier = rememberVideoDetailBackModifier(
-        enabled = !fullscreen && !portrait && !stackVisible && !multiWindowMode,
+        enabled = !chrome.fullscreen && !chrome.portrait && !stackVisible && !chrome.multiWindowMode && !theaterMode,
         videoKey = scene.video.bvid,
         inSessionHistory = session.backStack.size > 1,
         onBack = navigation.onBack,
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val freeform = rememberFreeformWindowState(multiWindowMode, pipMode, maxWidth.value, maxHeight.value)
-        val hideDetailChrome = fullscreen || freeform.isFreeformCanvas
-        val paneLayout = resolveVideoPaneLayout(maxWidth.value, maxHeight.value, smallestWidthDp)
-        val layout = VideoActivityLayout(
-            paneLayout, statusBarDp, fullscreen, pipMode,
-            if (freeform.isFreeformCanvas) 0f else alpha, playerTopInset, freeform,
+        val freeform = rememberFreeformWindowState(chrome.multiWindowMode, chrome.pipMode, maxWidth.value, maxHeight.value)
+        val rawLayout = resolveVideoPaneLayout(maxWidth.value, maxHeight.value, chrome.smallestWidthDp)
+        val canUseTheater = rawLayout.isSplit && !chrome.fullscreen && !chrome.pipMode && !freeform.isFreeformCanvas
+        LaunchedEffect(canUseTheater) {
+            if (!canUseTheater && theaterMode) theaterMode = false
+        }
+        androidx.activity.compose.BackHandler(enabled = canUseTheater && theaterMode) {
+            theaterMode = false
+        }
+        val paneLayout = resolveVideoPaneLayout(
+            widthDp = maxWidth.value,
+            heightDp = maxHeight.value,
+            smallestWidthDp = chrome.smallestWidthDp,
+            theaterCollapsed = canUseTheater && theaterMode,
         )
+        val hideDetailChrome = chrome.fullscreen || freeform.isFreeformCanvas || paneLayout.isTheaterWindow
+        val layout = VideoActivityLayout(
+            paneLayout, chrome.statusBarDp, chrome.fullscreen, chrome.pipMode,
+            if (freeform.isFreeformCanvas || paneLayout.isTheaterWindow) 0f else chrome.alpha,
+            chrome.playerTopInset, freeform,
+        )
+        val theaterControl = if (canUseTheater) {
+            VideoTheaterPaneControl(active = theaterMode) { theaterMode = !theaterMode }
+        } else null
         androidx.compose.runtime.SideEffect { host.syncSystemBars(layout.splitPanes) }
         CompositionLocalProvider(
             LocalCommentThreadOverlayHost provides commentThreadOverlayHost,
             LocalRelatedVideoTransition provides navigation.playRelatedTransition,
-            LocalOpenVideoStack provides (if (canOpenStack && !freeform.isFreeformCanvas && session.current != null) {
+            LocalVideoTheaterPaneControl provides theaterControl,
+            LocalOpenVideoStack provides (if (chrome.canOpenStack && !freeform.isFreeformCanvas && session.current != null) {
                 { stackVisible = true }
             } else null),
         ) {
             VideoBrowsingSceneScaffold(
                 settings, layout, ui, pager, scope, navigation,
-                hideDetailChrome = hideDetailChrome, pipMode = pipMode, backModifier = backModifier,
+                hideDetailChrome = hideDetailChrome, pipMode = chrome.pipMode, backModifier = backModifier,
                 topOverlay = {
                     VideoActivityStackOverlay(
-                        visible = stackVisible && canOpenStack && !freeform.isFreeformCanvas,
+                        visible = stackVisible && chrome.canOpenStack && !freeform.isFreeformCanvas,
                         fullscreen = layout.fullscreen, transitioning = stackTransitioning,
                         largeCards = settings.homeCardStyle == 1, session = session, navigation = navigation,
                         onDismiss = { if (!stackTransitioning) stackVisible = false },

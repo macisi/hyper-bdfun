@@ -156,7 +156,8 @@ private fun BoxScope.VideoPlayerStandardOverlays(
             filmstrip = ports.feedback.seekFilmstrip,
         )
     }
-    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs)
+    val subtitleAspectRatio = aspectRatioOf(observed.videoWidth.value, observed.videoHeight.value)
+    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio)
     PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
     PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
     PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)

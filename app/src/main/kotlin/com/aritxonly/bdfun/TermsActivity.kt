@@ -3,7 +3,6 @@ package com.aritxonly.bdfun
 import android.content.Intent
 import android.os.Bundle
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import com.aritxonly.bdfun.ui.OnboardingScreen
 import com.aritxonly.bdfun.ui.TeakBareTheme
 
@@ -26,7 +25,6 @@ class TermsActivity : BdFunActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
         setContent {
             TeakBareTheme(settings = settings) { _, _ ->
                 OnboardingScreen(

@@ -185,6 +185,26 @@ private fun BoxScope.InlineChromeTransport(state: InlineChromeState, actions: In
             }
             Spacer(Modifier.width(5.dp))
         }
+        LocalVideoTheaterPaneControl.current?.let { theater ->
+            Box(
+                modifier = Modifier
+                    .clip(Capsule())
+                    .background(
+                        if (theater.active) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
+                    )
+                    .clickable(interactionSource = null, indication = null, onClick = theater.onToggle)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (theater.active) "详情" else "剧场",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(5.dp))
+        }
         val portraitMode = LocalPortraitMode.current
         CompactIconButton(onClick = { portraitMode?.detailTab = null; actions.onFullscreen() }, size = 29.dp) {
             AppGlyph(MiuixIcons.Regular.ExpandMore, Color.White, size = 20.dp, contentDescription = "全屏")

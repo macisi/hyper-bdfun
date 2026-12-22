@@ -39,6 +39,8 @@ jobs:
         run: bash ./gradlew :infra:playback:prepareRobolectricTestSdk :danmaku-engine:prepareRobolectricTestSdk --no-parallel --max-workers=2
       - name: Check architecture, lint and build test APKs
         run: bash ./gradlew checkLayering :app:lintDebug :app:assembleDebug :app:assembleRelease --no-parallel --max-workers=2
+      - name: Verify 16KB page-size alignment of built APKs
+        run: python3 tools/check-16kb-alignment.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
       - name: Verify forbidden production dependency is rejected
         run: bash tools/check-module-graph-negative.sh --no-parallel --max-workers=2
       - name: Run core policies and Segment compiler tests

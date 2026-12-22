@@ -15,7 +15,8 @@ internal fun SettingsSplitLayout(session: SettingsBrowserSession, values: Map<St
     TeakBareTheme(runtime.settings) { _, _ ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val total = maxWidth.value
-            val left = SettingsSplitPolicy.leftWidth(total)
+            val smallestWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+            val left = SettingsSplitPolicy.leftWidth(total, smallestWidthDp)
             Row(Modifier.fillMaxSize()) {
                 SettingsBrowserPane(session, values, runtime, controller, SettingsPane.Categories,
                     Modifier.width(left.dp).fillMaxHeight().clipToBounds())

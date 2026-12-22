@@ -10,9 +10,21 @@ class VideoPaneLayoutTest {
         assertEquals(844f, layout.playerWidthDp, 0.01f)
     }
 
-    @Test fun tabletLandscapeReserves360BeforeRatioTakesOver() {
-        assertEquals(360f, resolveVideoPaneLayout(1000f, 800f, 600).detailsWidthDp, 0.01f)
+    @Test fun tabletLandscapeReservesTierMinimumBeforeRatioTakesOver() {
+        // sw600..719 (CompactTablet, e.g. K Pad) uses 296dp minimum when 30% < 296dp
+        assertEquals(296f, resolveVideoPaneLayout(940f, 588f, 600).detailsWidthDp, 0.01f)
+        assertEquals(300f, resolveVideoPaneLayout(1000f, 800f, 600).detailsWidthDp, 0.01f)
+        // sw720+ (LargeTablet) preserves 360dp minimum
+        assertEquals(360f, resolveVideoPaneLayout(1000f, 800f, 720).detailsWidthDp, 0.01f)
         assertEquals(360f, resolveVideoPaneLayout(1200f, 800f, 840).detailsWidthDp, 0.01f)
+    }
+
+    @Test fun theaterModeExpandsPlayerFullWidthWhilePreservingDetailsWidth() {
+        val layout = resolveVideoPaneLayout(940f, 588f, 600, theaterCollapsed = true)
+        assertFalse(layout.isSplit)
+        assertTrue(layout.isTheaterWindow)
+        assertEquals(296f, layout.detailsWidthDp, 0.01f)
+        assertEquals(940f, layout.playerWidthDp, 0.01f)
     }
 
     @Test fun largeTabletLandscapeUsesSeventyThirty() {
@@ -29,10 +41,10 @@ class VideoPaneLayoutTest {
     }
 
     @Test fun splitBoundaryReservesBothPanesWithoutOverflow() {
-        for (width in listOf(600f, 720f, 999f, 1000f, 1920f)) {
+        for (width in listOf(600f, 720f, 940f, 1000f, 1920f)) {
             val layout = resolveVideoPaneLayout(width, 390f, 600)
-            assertTrue(layout.detailsWidthDp >= 360f)
-            assertTrue(layout.playerWidthDp >= 240f)
+            assertTrue(layout.detailsWidthDp >= 296f)
+            assertTrue(layout.playerWidthDp >= 304f)
             assertEquals(width, layout.playerWidthDp + layout.detailsWidthDp, 0.01f)
         }
     }

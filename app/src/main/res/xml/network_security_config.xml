@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 局域网 DLNA 投屏设备普遍只提供 HTTP 描述与 SOAP 控制端口，保留默认放行，同时由 DlnaCaster 限制仅允许私网/链路本地地址。 -->
+    <base-config cleartextTrafficPermitted="true" />
+
+    <!-- 公网业务、CDN 与更新检查域强制禁用明文 HTTP。 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">bilibili.com</domain>
+        <domain includeSubdomains="true">biliapi.net</domain>
+        <domain includeSubdomains="true">biliapi.com</domain>
+        <domain includeSubdomains="true">hdslb.com</domain>
+        <domain includeSubdomains="true">bilivideo.com</domain>
+        <domain includeSubdomains="true">bilivideo.cn</domain>
+        <domain includeSubdomains="true">akamaized.net</domain>
+        <domain includeSubdomains="true">b23.tv</domain>
+        <domain includeSubdomains="true">bili2233.cn</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">api.github.com</domain>
+        <domain includeSubdomains="true">gitee.com</domain>
+    </domain-config>
+</network-security-config>

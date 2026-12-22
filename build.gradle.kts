@@ -15,6 +15,29 @@ val testModuleGraphRules by tasks.registering(Exec::class) {
     commandLine("python3", rootProject.file("tools/test_module_graph.py"))
 }
 
+val test16KbAlignmentRules by tasks.registering(Exec::class) {
+    group = "verification"
+    commandLine("python3", rootProject.file("tools/test_16kb_alignment.py"))
+}
+
+val verifyDebugApk16KbAlignment by tasks.registering(Exec::class) {
+    group = "verification"
+    commandLine(
+        "python3",
+        rootProject.file("tools/check-16kb-alignment.py"),
+        file("app/build/outputs/apk/debug/app-debug.apk"),
+    )
+}
+
+val verifyReleaseApk16KbAlignment by tasks.registering(Exec::class) {
+    group = "verification"
+    commandLine(
+        "python3",
+        rootProject.file("tools/check-16kb-alignment.py"),
+        file("app/build/outputs/apk/release/app-release.apk"),
+    )
+}
+
 val moduleGraphReport = layout.buildDirectory.file("reports/architecture/module-graph.tsv")
 val exportModuleGraph by tasks.registering {
     group = "verification"
@@ -44,7 +67,7 @@ val checkModuleGraph by tasks.registering(Exec::class) {
 
 // 新模块接线前先检查边界，避免将平台实现带回核心层。
 val checkLayering by tasks.registering(Exec::class) {
-    dependsOn(testLayeringRules, checkModuleGraph, ":tools:kotlin-audit:checkKotlinSizes")
+    dependsOn(testLayeringRules, checkModuleGraph, test16KbAlignmentRules, ":tools:kotlin-audit:checkKotlinSizes")
     group = "verification"
     commandLine("python3", rootProject.file("tools/check-layering.py"))
 }

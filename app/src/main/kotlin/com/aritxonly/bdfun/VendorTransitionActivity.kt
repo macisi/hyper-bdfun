@@ -50,7 +50,10 @@ abstract class VendorTransitionActivity : BdFunActivity() {
         super.finish()
     }
 
-    internal fun finishWithoutVendorTransition() { finishNow() }
+    internal fun finishWithoutVendorTransition() {
+        TeakOneTake.overrideReturnToSystem(this)
+        finishNow()
+    }
 
     private fun finishNow() {
         super.finish()

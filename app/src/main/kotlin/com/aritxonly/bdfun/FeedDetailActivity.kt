@@ -5,7 +5,6 @@ import com.aritxonly.bdfun.navigation.finishForMissingRoute
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.aritxonly.bdfun.ui.syncSystemBarIcons
@@ -15,6 +14,8 @@ import com.aritxonly.bdfun.ui.syncSystemBarIcons
  * 正文是动态卡片，下面是和视频评论区完全同源的评论列表；底部复用视频评论页的回复栏。
  */
 class FeedDetailActivity : VendorTransitionActivity() {
+    override val managesEdgeToEdge = true
+
     /** 状态栏背景是页面本身（浅色/深色），图标明暗必须跟着实际页面底色走。 */
     private fun syncStatusBarIcons() {
         syncSystemBarIcons(usesDarkPageTheme())
@@ -38,11 +39,7 @@ class FeedDetailActivity : VendorTransitionActivity() {
         super.onCreate(savedInstanceState)
         // 动态详情是沉浸式渐变页：状态栏透明，让页面背景透上去。
         // 必须自己接管，否则 One UI 等系统会按主题默认值画成白条。
-        enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.dark(
-                android.graphics.Color.TRANSPARENT,
-            ),
-        )
+        applyHyperEdgeToEdge(darkStatusBar = true)
         syncStatusBarIcons()
         val route = readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Feed
             ?: run { finishForMissingRoute("动态详情数据"); return }

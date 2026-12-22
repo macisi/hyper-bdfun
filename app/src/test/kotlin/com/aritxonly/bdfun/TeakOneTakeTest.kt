@@ -1,9 +1,12 @@
 package com.aritxonly.bdfun
 
 import com.aritxonly.bdfun.TeakOneTake.OneTakeRect
+import com.itgsa.animation.sharedview.ViewAnimationExtras
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TeakOneTakeTest {
@@ -53,5 +56,24 @@ class TeakOneTakeTest {
                 anchor = OneTakeRect(1080, 100, 1400, 300),
             ),
         )
+    }
+
+    @Test
+    fun `parseBoundsCoordinateToken distinguishes window vs screen defaults`() {
+        assertEquals("window", TeakOneTake.parseBoundsCoordinateToken("Rect|window"))
+        assertEquals("window", TeakOneTake.parseBoundsCoordinateToken("WINDOW"))
+        assertEquals("screen", TeakOneTake.parseBoundsCoordinateToken("Rect|screen"))
+        assertEquals("screen", TeakOneTake.parseBoundsCoordinateToken(null))
+        assertEquals("screen", TeakOneTake.parseBoundsCoordinateToken(""))
+    }
+
+    @Test
+    fun `supportsAnimTypeExtra inspects vendor animation capabilities safely`() {
+        val extras = mapOf(
+            ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE to "DEFAULT,NONE,FOLLOW_SYSTEM,EXPLODE_OUT",
+        )
+        assertTrue(TeakOneTake.supportsAnimTypeExtra(extras, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FOLLOW_SYSTEM"))
+        assertFalse(TeakOneTake.supportsAnimTypeExtra(extras, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FADE_OUT"))
+        assertFalse(TeakOneTake.supportsAnimTypeExtra(null, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FOLLOW_SYSTEM"))
     }
 }

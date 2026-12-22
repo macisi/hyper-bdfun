@@ -58,8 +58,9 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
     val fullscreenProgress = com.aritxonly.teakui.chrome.rememberManualProgress(
         if (fullscreen) 1f else 0f, 240f,
     )
+    val theaterCollapsed = state.paneLayout.isTheaterWindow
     val contentAlpha = when {
-        pictureInPicture || freeformCanvas -> 0f
+        pictureInPicture || freeformCanvas || theaterCollapsed -> 0f
         fullscreen && fullscreenProgress >= 1f -> 0f
         else -> 1f
     }
@@ -87,7 +88,7 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
                                 portrait.size.height.toDp(),
                             )
                         }
-                    } else if (splitPanes) {
+                    } else if (splitPanes || theaterCollapsed) {
                         Modifier.width(paneLayout.detailsWidthDp.dp).fillMaxHeight()
                             .background(LocalTeakContentColors.current.background)
                     } else {
@@ -95,10 +96,10 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPager(
                     },
                 )
                 .onSizeChanged {
-                    if (!fullscreen && !pictureInPicture && !freeformCanvas) portrait.size = it
+                    if (!fullscreen && !pictureInPicture && !freeformCanvas && !theaterCollapsed) portrait.size = it
                 }
                 .graphicsLayer { alpha = contentAlpha }
-                .blockTouches(fullscreen || pictureInPicture || freeformCanvas),
+                .blockTouches(fullscreen || pictureInPicture || freeformCanvas || theaterCollapsed),
         ) {
             VideoDetailPagerContent(state, pager, collapseConnection, listState, metadata, tail, comments, maxWidth)
         }
@@ -137,7 +138,7 @@ private fun VideoDetailPagerContent(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = (if (splitPanes) statusBarTop else playerBlockHeight) + 52.dp,
+                    top = (if (splitPanes || state.paneLayout.isTheaterWindow) statusBarTop else playerBlockHeight) + 52.dp,
                     bottom = 32.dp,
                 ),
             ) {

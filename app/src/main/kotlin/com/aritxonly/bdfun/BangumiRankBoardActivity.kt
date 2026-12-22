@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankTab
 import com.aritxonly.bdfun.presentation.pgc.BangumiRankBoardScreen
 import com.aritxonly.bdfun.presentation.pgc.rememberBangumiOpener
@@ -18,7 +17,6 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class BangumiRankBoardActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val rankId = intent.getLongExtra(EXTRA_RANK_ID, 0L)
         val oid = intent.getStringExtra(EXTRA_OID).orEmpty()

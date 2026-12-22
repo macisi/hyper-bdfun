@@ -40,7 +40,11 @@ internal fun LiveRoomRender.WideLiveLayout(
     onToggleFullscreen: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-        val detailsWidth = 360.dp.coerceAtLeast(maxWidth * 0.3f)
+        val smallestWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+        val detailsWidth = com.aritxonly.bdfun.core.domain.resolveSplitSidePaneWidthDp(
+            totalWidthDp = maxWidth.value,
+            smallestWidthDp = smallestWidthDp,
+        ).dp
         Row(Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier

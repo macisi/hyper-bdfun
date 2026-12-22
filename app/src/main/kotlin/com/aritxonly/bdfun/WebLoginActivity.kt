@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun
 
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.di.createWebLoginController
 import com.aritxonly.bdfun.input.setContent
@@ -14,7 +13,6 @@ import com.aritxonly.bdfun.ui.WebLoginScreen
 class WebLoginActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         setContent {
             TeakActivityScaffold(

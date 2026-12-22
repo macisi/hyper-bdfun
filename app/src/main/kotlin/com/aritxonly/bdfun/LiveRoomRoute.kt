@@ -304,8 +304,10 @@ private fun LiveRoomWindowEffects(activity: ComponentActivity, playing: Boolean)
         if (playing) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
         onDispose { activity.window.clearFlags(flag) }
     }
-    val isLandscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    BackHandler(enabled = isLandscape) {
+    val config = LocalConfiguration.current
+    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = com.aritxonly.bdfun.core.domain.isTabletDevice(config.smallestScreenWidthDp)
+    BackHandler(enabled = isLandscape && !isTablet) {
         activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 }

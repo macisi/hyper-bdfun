@@ -14,7 +14,12 @@ import com.android.purebilibili.danmaku.engine.danmakuLineCount
 internal const val BASE_TRAVEL_MS = 8_500f
 internal const val FIXED_SHOW_MS = 4_000L
 @Composable
-internal fun danmakuEngineConfig(drawing: DanmakuLayerDrawing, viewSize: IntSize, playbackSpeed: Float): DanmakuRenderConfig {
+internal fun danmakuEngineConfig(
+    drawing: DanmakuLayerDrawing,
+    viewSize: IntSize,
+    playbackSpeed: Float,
+    fullscreen: Boolean = false,
+): DanmakuRenderConfig {
     val density = LocalDensity.current
     val baseTextPx = with(density) { DANMAKU_TEXT_SIZE_SP.sp.toPx() } * drawing.fontScale
     val strokePx = with(density) { drawing.stroke.dp.toPx() }
@@ -23,8 +28,21 @@ internal fun danmakuEngineConfig(drawing: DanmakuLayerDrawing, viewSize: IntSize
     val portraitGuard = drawing.portraitGuard
     val typeface = remember { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
     val lineHeightPx = (baseTextPx * 1.9f).coerceAtLeast(1f)
+    val baseBottomMarginDp = 64f + if (subtitleGuard) 22f else 0f
+    val letterboxMarginDp = if (viewSize.width > viewSize.height && viewSize.height > 0) {
+        val widthDp = with(density) { viewSize.width.toDp().value }
+        val heightDp = with(density) { viewSize.height.toDp().value }
+        com.aritxonly.bdfun.core.domain.resolveLetterboxOverlayInsets(
+            containerWidthDp = widthDp,
+            containerHeightDp = heightDp,
+            videoAspectRatio = 16f / 9f,
+            fullscreen = fullscreen,
+            controlsVisible = false,
+            subtitleGuard = subtitleGuard,
+        ).danmakuBottomMarginDp
+    } else 0f
     val bottomMarginPx = with(density) {
-        (64.dp + if (subtitleGuard) 22.dp else 0.dp).toPx()
+        maxOf(baseBottomMarginDp, letterboxMarginDp).dp.toPx()
     }
     return DanmakuRenderConfig(
         alpha = 255,

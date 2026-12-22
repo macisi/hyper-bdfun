@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 /** 视频详情：独立 Activity；评论页留在本 Activity 内，避免播放器被销毁。 */
 open class VideoActivity : VendorTransitionActivity() {
     override val managesOrientationOnConfigurationChange = true
+    override val managesEdgeToEdge = true
     internal val browsing by viewModels<com.aritxonly.bdfun.ui.VideoBrowsingViewModel>()
     private val pageState by lazy { AppGraph.videoPageState(lifecycleScope) }
     private val VideoPageBus get() = pageState
@@ -98,7 +99,8 @@ open class VideoActivity : VendorTransitionActivity() {
     /** 是不是我们刚为了「转屏进全屏」写下的横屏朝向：Compose 置上 fullscreen 之前不要被 idle 锁回去。 */
     private fun autoLandscapePending(): Boolean =
         !PlayerUiState.fullscreen &&
-            requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+                requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
 
     private fun startOrientationTracking() {
         if (orientationListener != null) return
@@ -151,7 +153,7 @@ open class VideoActivity : VendorTransitionActivity() {
                 lastQuadrant = quadrant
                 val requested = when (wanted) {
                     com.aritxonly.bdfun.core.domain.VideoRotationTarget.Landscape ->
-                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     com.aritxonly.bdfun.core.domain.VideoRotationTarget.Portrait ->
                         ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }

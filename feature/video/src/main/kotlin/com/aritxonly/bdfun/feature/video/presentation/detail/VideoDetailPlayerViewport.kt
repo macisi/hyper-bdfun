@@ -42,7 +42,7 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerViewport(
     }
     val sheetHeight = LocalPortraitSheetHeight.current
     val animateVerticalFullscreen = portraitVideo && !pictureInPicture && !freeformCanvas && sheetHeight <= 0f &&
-        !presentation.paneLayout.isSplit
+        !presentation.paneLayout.isSplit && !presentation.paneLayout.isTheaterWindow
     // 始终走同一个布局节点：branch 切换时 content()（含 AndroidView/VideoPlayer）不能被拆掉重挂，
     // 否则竖屏视频加载中比值就绪、或打开竖屏抽屉等恰逢条件变化时会整体重建播放器并闪一下黑屏。
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -87,7 +87,7 @@ private fun androidx.compose.foundation.layout.BoxScope.videoDetailViewportModif
             .padding(top = presentation.statusBarTop * (sheet / .61f).coerceAtMost(1f)).clipToBounds()
     } else if (fullscreen || pictureInPicture || freeformCanvas) {
         Modifier.fillMaxSize()
-    } else if (splitPanes) {
+    } else if (splitPanes || paneLayout.isTheaterWindow) {
         Modifier.align(Alignment.TopStart)
             .width(paneLayout.playerWidthDp.dp).fillMaxHeight()
             .background(Color.Black)

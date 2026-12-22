@@ -47,8 +47,12 @@ fun androidx.compose.foundation.layout.BoxScope.VideoPageTabs(
         listOf("简介", videoCommentTabLabel(commentCount))
     }
     // 78/68 是按「评论 9999.9万」这类最坏文案量出来的：单格 80dp 留一点余量，
-    // 分栏时详情栏最窄 360dp，70dp 两格加弹幕控件仍能排下。
-    val tabItemWidth = if (splitPanes) 70.dp else 80.dp
+    // 大平板分栏 (>=360dp) 用 70dp；K Pad 小平板分栏 (296dp~329dp) 收紧到 64dp 以免挤掉弹幕控件。
+    val tabItemWidth = when {
+        !splitPanes -> 80.dp
+        paneLayout.detailsWidthDp < 330f -> 64.dp
+        else -> 70.dp
+    }
     val tabsModifier = Modifier
         .align(if (splitPanes) Alignment.TopEnd else Alignment.TopStart)
         .then(if (splitPanes) Modifier.width(paneLayout.detailsWidthDp.dp) else Modifier.fillMaxWidth())

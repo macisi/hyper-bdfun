@@ -40,7 +40,7 @@ object HttpClients {
         // 提高空闲连接数并保持 5 分钟保活窗口，减少 API / UPOS / 图片域名频繁重建 TLS 握手。
         .connectionPool(ConnectionPool(24, 5, TimeUnit.MINUTES))
         .dns(cachingDns)
-        .connectionSpecs(listOf(modernTlsSpec, ConnectionSpec.CLEARTEXT))
+        .connectionSpecs(listOf(modernTlsSpec))
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)

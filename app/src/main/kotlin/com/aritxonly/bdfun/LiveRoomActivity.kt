@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +20,7 @@ import com.aritxonly.bdfun.ui.BackgroundPlayback
 
 class LiveRoomActivity : BdFunActivity() {
     override val managesOrientationOnConfigurationChange = true
+    override val managesEdgeToEdge = true
     internal var liveAudioOnlyActive: Boolean = false
     internal var pipMode by mutableStateOf(false)
     internal var latestPipParams: PictureInPictureParams? = null
@@ -40,7 +40,7 @@ class LiveRoomActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        applyHyperEdgeToEdge(darkStatusBar = true, darkNavigationBar = true)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false

@@ -343,6 +343,7 @@ internal fun BoxScope.PlayerScrubOverlay(
 internal fun PlayerSubtitleLayer(
     fullscreenInfo: FullscreenPlayerInfo, fullscreen: Boolean,
     ui: VideoPlayerUiStateHolder, positionMs: Long,
+    videoAspectRatio: Float? = null,
 ) {
     val fsAudioOnly by ui.fsAudioOnly
     val fsSubtitlesOn by ui.fsSubtitlesOn
@@ -352,19 +353,22 @@ internal fun PlayerSubtitleLayer(
     if (!fsAudioOnly && fsSubtitlesOn && fsPanel == FullscreenPanel.None &&
         !fullscreenInfo.subtitleCues.isEmpty()
     ) {
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            val insets = com.aritxonly.bdfun.core.domain.resolveLetterboxOverlayInsets(
+                containerWidthDp = maxWidth.value,
+                containerHeightDp = maxHeight.value,
+                videoAspectRatio = videoAspectRatio ?: (16f / 9f),
+                fullscreen = fullscreen,
+                controlsVisible = controlsVisible,
+                subtitleGuard = true,
+            )
             SubtitleOverlay(
                 cues = fullscreenInfo.subtitleCues,
                 positionMs = positionMs,
-                // 控件打开时字幕抬到进度条上方，控件收起时贴到底部。
-                bottomPadding = if (controlsVisible) {
-                    if (fullscreen) 116.dp else 52.dp
-                } else {
-                    if (fullscreen) 24.dp else 14.dp
-                },
+                bottomPadding = insets.subtitleBottomPaddingDp.dp,
             )
         }
     }

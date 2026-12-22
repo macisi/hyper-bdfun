@@ -32,7 +32,7 @@ internal fun HomeVideoGrid(
             largeCards -> GridCells.Fixed(
                 homeLargeCardColumns(width.value, height.value, smallestWidthDp),
             )
-            width >= 600.dp -> host.gridCells(180.dp, 260.dp)
+            width >= 560.dp -> host.gridCells(172.dp, 250.dp)
             else -> GridCells.Fixed(2)
         }
     }

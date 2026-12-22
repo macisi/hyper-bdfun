@@ -11,7 +11,6 @@ import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import com.aritxonly.bdfun.ui.CacheScreen
 import com.aritxonly.bdfun.ui.TeakActivityScaffold
 
@@ -19,7 +18,6 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class CacheActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         setContent {

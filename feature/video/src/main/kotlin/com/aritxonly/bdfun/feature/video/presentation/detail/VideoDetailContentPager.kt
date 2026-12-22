@@ -95,7 +95,8 @@ private fun VideoScreenComments(
 ) {
     val detail = content.read.detail
     val fullscreen by ui.fullscreen
-    val splitPanes = presentation.paneLayout.isSplit && !fullscreen && !presentation.pictureInPicture
+    val splitPanes = (presentation.paneLayout.isSplit || presentation.paneLayout.isTheaterWindow) &&
+        !fullscreen && !presentation.pictureInPicture
     val statusBarTop = presentation.statusBarTop
     val playerBlockHeight = inlineLayout.playerBlockHeight
     val initialCommentRoot = request.initialCommentRoot

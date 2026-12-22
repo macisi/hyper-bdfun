@@ -2,8 +2,11 @@ package com.aritxonly.bdfun
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -23,10 +26,12 @@ import kotlinx.coroutines.launch
  */
 abstract class BdFunActivity : ComponentActivity() {
     protected open val managesOrientationOnConfigurationChange: Boolean = false
+    protected open val managesEdgeToEdge: Boolean = false
     private var foldPosture: FoldingFeature.State? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!managesEdgeToEdge) applyHyperEdgeToEdge()
         applyIdleOrientation()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -44,7 +49,43 @@ abstract class BdFunActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (!managesEdgeToEdge) applyHyperEdgeToEdge(config = newConfig)
         if (!managesOrientationOnConfigurationChange) applyIdleOrientation(newConfig)
+    }
+
+    internal fun usesAppDarkTheme(config: Configuration = resources.configuration): Boolean {
+        val setting = runCatching {
+            AppGraph.ensure(applicationContext)
+            AppGraph.settings.darkMode
+        }.getOrNull()
+        return when (setting) {
+            1 -> false
+            2 -> true
+            else -> (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+    }
+
+    internal fun applyHyperEdgeToEdge(
+        darkStatusBar: Boolean? = null,
+        darkNavigationBar: Boolean? = null,
+        config: Configuration = resources.configuration,
+    ) {
+        val darkTheme = usesAppDarkTheme(config)
+        val statusDark = darkStatusBar ?: darkTheme
+        val navDark = darkNavigationBar ?: darkTheme
+        enableEdgeToEdge(
+            statusBarStyle = if (statusDark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (navDark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            },
+        )
+        window.isNavigationBarContrastEnforced = false
     }
 
     protected open fun onFoldPostureChanged() {

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import com.aritxonly.bdfun.ui.*
@@ -13,7 +12,6 @@ import com.aritxonly.teakui.chrome.*
 class RelationActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val mid = intent.getLongExtra("mid", 0)
         if (mid <= 0) { finish(); return }

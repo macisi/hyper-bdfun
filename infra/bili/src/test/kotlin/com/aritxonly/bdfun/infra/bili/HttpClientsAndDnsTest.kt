@@ -138,8 +138,8 @@ class HttpClientsAndDnsTest {
         assertTrue(base.dns is BiliCachingDns)
 
         val tls = HttpClients.modernTlsSpec
-        assertTrue(tls in base.connectionSpecs)
-        assertTrue(ConnectionSpec.CLEARTEXT in base.connectionSpecs)
+        assertEquals(listOf(tls), base.connectionSpecs)
+        assertFalse(ConnectionSpec.CLEARTEXT in base.connectionSpecs)
         assertTrue(tls.isTls)
         assertTrue(tls.supportsTlsExtensions)
         // cipherSuites == null 代表保留 Android 平台全部现代加密套件，不手动降级或裁剪。

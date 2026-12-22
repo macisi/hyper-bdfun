@@ -2,12 +2,13 @@ package com.aritxonly.bdfun
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.textclassifier.TextClassifier
 import com.aritxonly.bdfun.input.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import com.aritxonly.bdfun.core.domain.update.UpdateRelease
@@ -39,7 +40,6 @@ class MainActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.data.LogCollector.init(applicationContext)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         incomingLinks = AppGraph.incomingVideoLinks()
         settings = AppGraph.settings
@@ -169,6 +169,19 @@ class MainActivity : BdFunActivity() {
 
     private fun handleClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val desc = cm.primaryClipDescription ?: return
+        val hasTextMime = desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+            desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+        val isSensitive = desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        val classificationComplete = desc.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE
+        val urlConfidence = if (classificationComplete) {
+            desc.getConfidenceScore(TextClassifier.TYPE_URL)
+        } else {
+            1f
+        }
+        if (!shouldInspectClipboardDescription(hasTextMime, isSensitive, classificationComplete, urlConfidence)) {
+            return
+        }
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
         incomingLinks.clipboard(text)?.let(::openLink)
     }
@@ -195,4 +208,15 @@ class MainActivity : BdFunActivity() {
         /** 进程级：自动进入竖屏只做一次，退出竖屏回首页后不再弹回来。 */
         var portraitLaunched = false
     }
+}
+
+internal fun shouldInspectClipboardDescription(
+    hasTextMime: Boolean,
+    isSensitive: Boolean,
+    classificationComplete: Boolean,
+    urlConfidence: Float,
+): Boolean {
+    if (!hasTextMime || isSensitive) return false
+    if (classificationComplete && urlConfidence <= 0f) return false
+    return true
 }

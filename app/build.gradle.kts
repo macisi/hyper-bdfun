@@ -186,6 +186,7 @@ dependencies {
 
     implementation(libs.androidx.browser)
     implementation(libs.androidx.activity.compose)
+    implementation(files("libs/sharedview-kit-1.0.0.5.aar"))
     implementation(libs.androidx.window)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel)

@@ -6,7 +6,7 @@
 -keep class com.kyant.** { *; }
 -keep class com.aritxonly.deadliner.** { *; }
 
-# HyperOS 4 一镜到底反射调用 android.app.ActivityOptions.makeScaleUpDown
+# 金标 SharedView Kit 与一镜到底宿主桥接（AAR 内置 consumerProguardFiles 已保留 com.itgsa.animation.sharedview.* 等核心类）
 -keep class com.aritxonly.bdfun.TeakOneTake { *; }
 -keep class com.aritxonly.bdfun.TeakOneTake$CapturedCard { *; }
 

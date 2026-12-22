@@ -5,7 +5,6 @@ import com.aritxonly.bdfun.navigation.finishForMissingRoute
 import com.aritxonly.bdfun.ui.ActivityPageOptions
 import com.aritxonly.bdfun.ui.ActivityPageSlots
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import com.aritxonly.bdfun.input.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -45,7 +44,6 @@ class SpaceActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AppGraph.ensure(applicationContext)
         val route = readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Space
         val mid = route?.mid

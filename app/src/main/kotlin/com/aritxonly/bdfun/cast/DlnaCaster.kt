@@ -16,6 +16,7 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.SocketException
 import java.net.SocketTimeoutException
@@ -45,6 +46,22 @@ class DlnaException(message: String, cause: Throwable? = null) : Exception(messa
 
 private val UPNP_ERROR_DESCRIPTION = Regex("<errorDescription>([^<]+)</errorDescription>")
 private val UPNP_ERROR_CODE = Regex("<errorCode>(\\d+)</errorCode>")
+
+internal fun isLocalNetworkHost(host: String): Boolean {
+    val normalized = host.trim().removeSurrounding("[", "]")
+    if (normalized.isBlank()) return false
+    return runCatching {
+        val address = InetAddress.getByName(normalized)
+        val isIpv6Ula = address is Inet6Address && (address.address[0].toInt() and 0xfe) == 0xfc
+        address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress || isIpv6Ula
+    }.getOrDefault(false)
+}
+
+internal fun isAllowedDlnaEndpoint(uri: URI): Boolean = when (uri.scheme?.lowercase()) {
+    "https" -> !uri.host.isNullOrBlank()
+    "http" -> uri.host?.let(::isLocalNetworkHost) == true
+    else -> false
+}
 
 /**
  * 最小 SSDP + UPnP AVTransport 实现，避免为一次投屏引入整套 DLNA 依赖。
@@ -176,10 +193,7 @@ class DlnaCaster(context: Context) {
 
     private fun resolveDevice(location: String): CastDevice? {
         val locationUri = runCatching { URI(location) }.getOrNull() ?: return null
-        when (locationUri.scheme?.lowercase()) {
-            "http", "https" -> Unit
-            else -> return null
-        }
+        if (!isAllowedDlnaEndpoint(locationUri)) return null
         val description = parseDescription(fetchText(location)) ?: return null
         val base = description.urlBase
             ?.takeIf { it.isNotBlank() }
@@ -188,6 +202,7 @@ class DlnaCaster(context: Context) {
         val controlUri = runCatching {
             base.resolve(normalizeControlUrl(description.controlUrl))
         }.getOrNull() ?: return null
+        if (!isAllowedDlnaEndpoint(controlUri)) return null
         val address = controlUri.host ?: locationUri.host ?: return null
         return CastDevice(
             friendlyName = description.friendlyName?.takeIf { it.isNotBlank() } ?: address,
@@ -257,6 +272,10 @@ class DlnaCaster(context: Context) {
         runCatching { parser.nextText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private fun executeAction(device: CastDevice, action: String, arguments: String) {
+        val controlUri = runCatching { URI(device.controlUrl) }.getOrNull()
+        if (controlUri == null || !isAllowedDlnaEndpoint(controlUri)) {
+            throw DlnaException("不支持非局域网投屏地址")
+        }
         val envelope = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n")
             append("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" ")
