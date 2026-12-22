@@ -2,20 +2,22 @@ package com.aritxonly.bdfun
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.bdfun.feature.feed.application.FeedDetailUiState
 import com.aritxonly.bdfun.ui.DetailActionBar
 import com.aritxonly.bdfun.ui.DetailBarAction
-import com.aritxonly.bdfun.ui.TeakIcon
 import com.aritxonly.bdfun.ui.formatCount
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.bdfun.design.HyperWindowBottomSheet
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
 internal fun FeedDetailActionBar(snapshot: FeedDetailUiState, actions: FeedDetailActions, onComment: () -> Unit) {
@@ -44,7 +46,12 @@ internal fun FeedDetailActionBar(snapshot: FeedDetailUiState, actions: FeedDetai
 
 @Composable
 private fun FeedRepostSheet(show: Boolean, busy: Boolean, onDismiss: () -> Unit, onSend: (String) -> Unit) {
-    var message by rememberSaveable { mutableStateOf("") }
+    val messageState = rememberTextFieldState()
+    LaunchedEffect(show) {
+        if (!show && messageState.text.isNotEmpty()) {
+            messageState.setTextAndPlaceCursorAtEnd("")
+        }
+    }
     HyperWindowBottomSheet(
         show = show,
         title = "转发动态",
@@ -52,18 +59,24 @@ private fun FeedRepostSheet(show: Boolean, busy: Boolean, onDismiss: () -> Unit,
         allowDismiss = !busy,
         maxBodyHeight = 244.dp,
         endAction = {
-            TextButton(enabled = !busy, onClick = { onSend(message.trim()) }) {
-                Text(if (busy) "转发中" else "转发")
-            }
+            TextButton(
+                text = if (busy) "转发中" else "转发",
+                onClick = { onSend(messageState.text.toString().trim()) },
+                enabled = !busy,
+                minHeight = 36.dp,
+                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
         },
     ) { padding ->
         val fieldModifier = Modifier.fillMaxWidth().padding(padding).padding(horizontal = 20.dp)
-        OutlinedTextField(
-            value = message,
-            onValueChange = { message = it },
+        TextField(
+            state = messageState,
             modifier = fieldModifier,
-            minLines = 3,
-            placeholder = { Text("说点什么") },
+            label = "说点什么",
+            useLabelAsPlaceholder = true,
+            enabled = !busy,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
         )
     }
 }

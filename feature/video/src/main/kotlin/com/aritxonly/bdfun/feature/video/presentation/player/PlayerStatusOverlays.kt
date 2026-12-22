@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import com.aritxonly.bdfun.core.domain.formatSeekDelta
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import com.kyant.shapes.Capsule
 import kotlin.math.roundToInt
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 fun BoxScope.PlayerStatusOverlays(
@@ -229,7 +229,7 @@ private fun SeekFeedbackThumbBox(
         val boxModifier = Modifier.size(stripWidth, thumbHeight)
         loaded = filmstrip?.invoke(previewMs, cancelArmed, boxModifier) ?: thumbnail(previewMs, boxModifier)
         if (loaded && filmstrip == null && cancelArmed) {
-            Box(boxModifier.border(2.dp, Color(0xFFFF5A5F), RoundedCornerShape(12.dp)))
+            Box(boxModifier.border(2.dp, Color(0xFFFF5A5F), HyperCornerShape(12.dp)))
         }
     }
     return loaded
@@ -275,12 +275,12 @@ private fun SeekFeedbackMetaPill(
 ) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HyperCornerShape(14.dp))
             .background(Color.Black.copy(alpha = 0.72f))
             .border(
                 1.dp,
                 if (cancelArmed) Color(0xFFFF5A5F).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
-                RoundedCornerShape(14.dp),
+                HyperCornerShape(14.dp),
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

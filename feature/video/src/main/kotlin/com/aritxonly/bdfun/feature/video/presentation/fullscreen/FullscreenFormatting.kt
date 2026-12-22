@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +20,7 @@ import com.aritxonly.bdfun.core.model.video.SubtitleCue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 fun hasNextPage(info: FullscreenPlayerInfo): Boolean {
     if (info.pages.size <= 1) return false
@@ -84,7 +84,7 @@ fun SubtitleOverlay(
             fontWeight = FontWeight.Normal,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(HyperCornerShape(6.dp))
                 .background(Color.Black.copy(alpha = 0.45f))
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )

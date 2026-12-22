@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.modal.SheetHeight
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /**
  * 分 P 入口：卡片左上角「分P」，右上角 Miuix 右箭头；点开是整页分 P 列表。
@@ -222,7 +222,7 @@ private fun VideoPageRow(
             .then(
                 if (active) {
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(HyperCornerShape(12.dp))
                         .background(colors.primary.copy(alpha = 0.10f))
                 } else Modifier,
             )
@@ -235,7 +235,7 @@ private fun VideoPageRow(
             Modifier
                 .width(112.dp)
                 .height(63.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(HyperCornerShape(8.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

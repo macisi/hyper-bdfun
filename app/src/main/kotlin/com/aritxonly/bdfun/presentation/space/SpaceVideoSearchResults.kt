@@ -11,8 +11,9 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.ui.SearchResultRow
 import com.aritxonly.bdfun.ui.TeakLoading
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -48,7 +49,12 @@ internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
         state.message?.let { error -> item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(16.dp)) {
                 Text(error, color = MiuixTheme.colorScheme.onBackgroundVariant)
-                TextButton(onClick = { runtime.scope.launch { controller.search() } }) { Text("重新搜索") }
+                TextButton(
+                    text = "重新搜索",
+                    onClick = { runtime.scope.launch { controller.search() } },
+                    modifier = Modifier.padding(top = 8.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         } }
     }

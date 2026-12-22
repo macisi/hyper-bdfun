@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.LocalContentColor as MaterialContentColor
@@ -279,7 +278,7 @@ private fun HyperAnchoredMenuDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cornerRadius = 20.dp
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = HyperCornerShape(cornerRadius)
     val blurActive = rememberHyperModalBlurActive()
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val tintArgb = resolveHyperWindowTintArgb(

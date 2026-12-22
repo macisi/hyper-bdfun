@@ -99,7 +99,7 @@ private fun FullscreenEndedContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 2.dp else 8.dp)) {
                     EndAction(teakIcons.Refresh, "重播", onReplay)
                     EndAction(if (info.liked) chrome.appearance.icons.likeFilled else chrome.appearance.icons.likeOutline,
-                        "点赞", actions.onLike, if (info.liked) accent else Color.White, scaleOnPress = true)
+                        "点赞", actions.onLike, if (info.liked) accent else Color.White)
                     EndAction(
                         MiuixIcons.Glass.StarOutline,
                         "收藏", {
@@ -172,31 +172,42 @@ private fun InlineEndedContent(
 
 @Composable
 private fun EndIconButton(icon: ImageVector, label: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
-    Box(Modifier.size(36.dp).clip(Capsule()).combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(36.dp)
+            .teakPressScale(interaction)
+            .clip(Capsule())
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
         AppGlyph(icon, Color.White, size = 20.dp, contentDescription = label)
     }
 }
 
 @Composable
 private fun EndAction(
-    icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = Color.White, scaleOnPress: Boolean = false,
-) = EndAction(label, onClick, tint, scaleOnPress) { AppGlyph(icon, tint, size = 18.dp) }
+    icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = Color.White,
+) = EndAction(label, onClick, tint) { AppGlyph(icon, tint, size = 18.dp) }
 
 @Composable
 private fun EndAction(
-    icon: Int, label: String, onClick: () -> Unit, tint: Color = Color.White, scaleOnPress: Boolean = false,
-) = EndAction(label, onClick, tint, scaleOnPress) { AppGlyph(icon, tint, size = 18.dp) }
+    icon: Int, label: String, onClick: () -> Unit, tint: Color = Color.White,
+) = EndAction(label, onClick, tint) { AppGlyph(icon, tint, size = 18.dp) }
 
 @Composable
 private fun EndAction(
-    label: String, onClick: () -> Unit, tint: Color, scaleOnPress: Boolean, icon: @Composable () -> Unit,
+    label: String, onClick: () -> Unit, tint: Color, icon: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val scale = if (scaleOnPress) Modifier.teakPressScale(interaction) else Modifier
     Row(
-        Modifier.height(34.dp).then(scale).clip(Capsule())
-            .clickable(interactionSource = interaction, indication = if (scaleOnPress) null else androidx.compose.foundation.LocalIndication.current,
-                onClick = onClick)
+        Modifier.height(34.dp).teakPressScale(interaction).clip(Capsule())
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

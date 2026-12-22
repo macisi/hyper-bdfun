@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import com.aritxonly.bdfun.core.model.message.ChatMessage
 import com.aritxonly.bdfun.ui.EmoteText
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun ChatBubble(
@@ -62,7 +62,7 @@ internal fun ChatBubble(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .widthIn(max = 220.dp).clickable { onImage(message.imageUrl) }
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(HyperCornerShape(12.dp))
                         .background(colors.surfaceContainerHigh),
                 )
             }
@@ -82,7 +82,7 @@ internal fun ChatBubble(
                         lineHeight = 22.sp,
                     ),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(HyperCornerShape(14.dp))
                         .background(if (mine) colors.primary else colors.surfaceContainerHigh)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                 )

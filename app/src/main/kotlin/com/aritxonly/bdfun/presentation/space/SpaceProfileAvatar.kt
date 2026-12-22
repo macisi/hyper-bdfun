@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -37,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 private fun rememberCachedAvatarModel(mid: Long, face: String): Any {
@@ -134,7 +134,7 @@ internal fun SpaceAvatarStats(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(HyperCornerShape(18.dp))
                     .background(colors.surfaceContainer)
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +34,7 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 fun VideoPageStrip(
@@ -68,7 +68,7 @@ fun VideoPageStrip(
                     modifier = Modifier
                         .width(150.dp)
                         .height(54.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(HyperCornerShape(10.dp))
                         .background(LocalTeakContentColors.current.groupedBackground)
                         .clickable(interactionSource = null, indication = null) { onSelect(page) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),

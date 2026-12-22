@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import top.yukonga.miuix.kmp.basic.Switch
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun ChaptersPanel(
@@ -65,7 +65,7 @@ internal fun ChaptersPanel(
                 itemsIndexed(chapters, key = { index, _ -> "chapter-$index" }) { index, chapter ->
                     val active = positionMs >= chapter.startMs && positionMs < chapter.endMs
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.fillMaxWidth().clip(HyperCornerShape(12.dp))
                             .background(if (active) accentColor.copy(alpha = 0.18f) else Color.Transparent)
                             .clickable(interactionSource = null, indication = null) { onSelect(chapter.startMs) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -75,7 +75,7 @@ internal fun ChaptersPanel(
                             model = chapter.imageUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.width(88.dp).height(50.dp).clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.width(88.dp).height(50.dp).clip(HyperCornerShape(8.dp))
                                 .background(Color.White.copy(alpha = 0.08f)),
                         )
                         Spacer(Modifier.width(10.dp))

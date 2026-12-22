@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -37,6 +36,8 @@ import com.aritxonly.bdfun.core.model.video.DanmakuCommand
 import com.aritxonly.bdfun.core.model.video.DanmakuCommandKind
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
+import com.kyant.shapes.Capsule
 /** 互动卡里随视频/弹幕变化的一组状态与回调；集中成一个对象，避免卡片函数参数超限。 */
 internal data class DanmakuCommandInteraction(
     val selected: Int?,
@@ -90,7 +91,7 @@ internal fun DanmakuCommandCard(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = HyperCornerShape(14.dp)
     val vote = command.kind == DanmakuCommandKind.Vote
     Column(
         modifier = modifier
@@ -118,7 +119,7 @@ private fun FollowCommandStrip(
             return@Box
         }
 
-        val shape = RoundedCornerShape(50)
+        val shape = Capsule()
         val accent = MiuixTheme.colorScheme.primary
         val actions = interaction.actions
         Row(

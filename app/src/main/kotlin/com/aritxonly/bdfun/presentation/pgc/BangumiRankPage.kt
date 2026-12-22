@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +64,7 @@ import com.aritxonly.bdfun.ui.TeakLoading
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.bdfun.ui.reuseMediaCardLayer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 番剧页小节标题：与榜单分节标题同一套字号/字重。 */
 @Composable
@@ -136,7 +136,7 @@ private fun RankSectionHeader(title: String, endPadding: Dp, onMore: () -> Unit)
             Modifier
                 .width(3.dp)
                 .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(HyperCornerShape(2.dp))
                 .background(rankAccent(title)),
         )
         Spacer(Modifier.width(6.dp))
@@ -155,7 +155,7 @@ private fun RankSectionHeader(title: String, endPadding: Dp, onMore: () -> Unit)
         Row(
             modifier = Modifier
                 .offset(x = endPadding)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(HyperCornerShape(8.dp))
                 .clickable(onClick = onMore)
                 .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -355,7 +355,7 @@ private fun RankErrorText(message: String, onRetry: () -> Unit) {
             color = MiuixTheme.colorScheme.primary,
             fontSize = 13.sp,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(HyperCornerShape(8.dp))
                 .clickable(onClick = onRetry)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )

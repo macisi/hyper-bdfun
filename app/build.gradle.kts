@@ -163,7 +163,7 @@ dependencies {
     implementation(project(":core:application"))
     implementation(project(":core:domain"))
     implementation(project(":core:common"))
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     implementation(project(":core:model"))
     implementation(project(":TeakUI"))

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -34,6 +33,7 @@ import com.aritxonly.bdfun.core.domain.fittingHotDanmakuIndices
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.modal.TextButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
@@ -95,24 +95,41 @@ internal fun BoxScope.PlayerHotDanmakuOverlay(
         }
     }
     pending?.let { message ->
-        HyperAlertDialog(
-            show = true,
-            onDismissRequest = { if (!sending) pending = null },
-            miuixTitle = "发一条同款弹幕",
-            miuixSummary = message,
-            confirmButton = {
-                TextButton(enabled = !sending, onClick = {
-                    val sender = hit.sendSame ?: return@TextButton
-                    sending = true
-                    scope.launch {
-                        try { if (sender(message)) pending = null }
-                        finally { sending = false }
-                    }
-                }) { Text("发送") }
+        HotDanmakuSendSameDialog(
+            message = message,
+            sending = sending,
+            onConfirm = {
+                val sender = hit.sendSame ?: return@HotDanmakuSendSameDialog
+                sending = true
+                scope.launch {
+                    try { if (sender(message)) pending = null }
+                    finally { sending = false }
+                }
             },
-            dismissButton = { TextButton(enabled = !sending, onClick = { pending = null }) { Text("取消") } },
+            onDismiss = { if (!sending) pending = null },
         )
     }
+}
+
+@Composable
+private fun HotDanmakuSendSameDialog(
+    message: String,
+    sending: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    HyperAlertDialog(
+        show = true,
+        onDismissRequest = onDismiss,
+        miuixTitle = "发一条同款弹幕",
+        miuixSummary = message,
+        confirmButton = {
+            TextButton(enabled = !sending, primary = true, miuixText = "发送", onClick = onConfirm) {}
+        },
+        dismissButton = {
+            TextButton(enabled = !sending, miuixText = "取消", onClick = onDismiss) {}
+        },
+    )
 }
 
 private data class HotDanmakuRowMeasurement(

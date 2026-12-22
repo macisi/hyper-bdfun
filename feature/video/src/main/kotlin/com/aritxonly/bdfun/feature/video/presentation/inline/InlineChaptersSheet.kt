@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +29,7 @@ import com.aritxonly.teakui.modal.SheetHeight
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun InlineChaptersSheet(
@@ -69,12 +69,12 @@ internal fun InlineChaptersSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(chapters, key = { index, _ -> index }) { index, chapter ->
                 val selected = chapter == active
-                Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                Row(modifier = Modifier.fillMaxWidth().clip(HyperCornerShape(12.dp))
                     .background(if (selected) colors.primary.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
                     .clickable(interactionSource = null, indication = null) { onSelect(chapter.startMs) }
                     .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(model = chapter.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.width(112.dp).height(63.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.width(112.dp).height(63.dp).clip(HyperCornerShape(8.dp))
                             .background(colors.surfaceContainerHigh))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {

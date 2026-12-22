@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.comment.CommentItem
 import androidx.compose.runtime.getValue
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -43,8 +43,8 @@ internal fun CommentPreviewRow(reply: CommentItem, actions: CommentPreviewAction
             .teakParticleAnchor(LocalCommentParticles.current, reply.rpid, top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackgroundVariant)
             .bringIntoViewRequester(requester)
             .onPlaced(bounds::attach)
-            .clip(RoundedCornerShape(8.dp))
-            .commentFlash(reply.rpid, RoundedCornerShape(8.dp))
+            .clip(HyperCornerShape(8.dp))
+            .commentFlash(reply.rpid, HyperCornerShape(8.dp))
             .pointerInput(reply.rpid) {
                 awaitPointerEventScope {
                     while (true) {

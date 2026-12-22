@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -31,8 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.snapPlaybackSpeed
+import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
 import com.kyant.shapes.Capsule
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 
 /** 选中框的固定高度：选项再多再少，粉色框都是这个尺寸。 */
 internal val OptionRowHeight = 40.dp
@@ -93,9 +93,9 @@ private fun FineSpeedControl(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(HyperCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.07f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+            .border(0.8.dp, Color.White.copy(alpha = 0.14f), HyperCornerShape(12.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -111,14 +111,14 @@ private fun FineSpeedControl(
                 onValueChange = ::commit,
                 valueRange = 0.25f..3.0f,
                 steps = 54,
-                modifier = Modifier.weight(1f).height(28.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = accentColor,
-                    activeTrackColor = accentColor,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.25f),
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
+                height = 24.dp,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.sliderColors(
+                    foregroundColor = accentColor,
+                    backgroundColor = Color.White.copy(alpha = 0.25f),
+                    thumbColor = Color.White,
                 ),
+                hapticEffect = SliderDefaults.SliderHapticEffect.None,
             )
             FineSpeedStepPill("+0.05") { commit(clamped + 0.05f) }
         }
@@ -154,7 +154,7 @@ private fun SpeedOptions(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(rowHeight)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(HyperCornerShape(12.dp))
                     .background(
                         if (active) accentColor.copy(alpha = 0.18f) else Color.Transparent,
                     )

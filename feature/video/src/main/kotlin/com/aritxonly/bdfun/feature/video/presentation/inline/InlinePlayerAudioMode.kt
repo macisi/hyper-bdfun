@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 半屏听视频的选集动作：上一集 / 下一集以及是否可点。 */
 class HalfAudioEpisodes(
@@ -113,7 +113,7 @@ private fun BoxScope.HalfAudioMetadata(
             Modifier
                 .width(132.dp)
                 .height(74.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(HyperCornerShape(8.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
         )
         Spacer(Modifier.height(6.dp))

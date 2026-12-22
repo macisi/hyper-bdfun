@@ -10,8 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,19 +124,11 @@ private fun LiveRoomRender.LivePipStageContent() {
 @Composable
 private fun LiveRoomRender.LiveRoomPanels(landscape: Boolean, danmakuFullscreen: Boolean) {
     val animationsEnabled = LocalSettingsBindings.current.animationsEnabled
-    val enter = when {
-        !animationsEnabled -> EnterTransition.None
-        landscape -> fadeIn() + slideInHorizontally { it / 4 }
-        else -> fadeIn() + slideInVertically { it / 4 }
-    }
-    val exit = when {
-        !animationsEnabled -> ExitTransition.None
-        landscape -> fadeOut() + slideOutHorizontally { it / 4 }
-        else -> fadeOut() + slideOutVertically { it / 4 }
-    }
-    AnimatedVisibility(visible = ui.settingsOpen, enter = enter, exit = exit) {
+    val enter = if (!animationsEnabled) EnterTransition.None else fadeIn() + slideInHorizontally { it / 4 }
+    val exit = if (!animationsEnabled) ExitTransition.None else fadeOut() + slideOutHorizontally { it / 4 }
+    AnimatedVisibility(visible = landscape && ui.settingsOpen, enter = enter, exit = exit) {
         LiveSettingsOverlay(
-            landscape = landscape,
+            landscape = true,
             qualities = qualities,
             currentQuality = currentQuality,
             audioOnly = audioOnly,
@@ -150,13 +140,30 @@ private fun LiveRoomRender.LiveRoomPanels(landscape: Boolean, danmakuFullscreen:
             onDismiss = { ui.settingsOpen = false },
         )
     }
-    AnimatedVisibility(visible = ui.danmakuSettingsOpen, enter = enter, exit = exit) {
+    LiveSettingsPortraitSheet(
+        show = !landscape && ui.settingsOpen,
+        qualities = qualities,
+        currentQuality = currentQuality,
+        audioOnly = audioOnly,
+        onToggleAudioOnly = onToggleAudioOnly,
+        onSelectQuality = { qn ->
+            ui.settingsOpen = false
+            onSelectQuality(qn)
+        },
+        onDismiss = { ui.settingsOpen = false },
+    )
+    AnimatedVisibility(visible = landscape && ui.danmakuSettingsOpen, enter = enter, exit = exit) {
         LiveDanmakuSettingsOverlay(
-            landscape = landscape,
+            landscape = true,
             fullscreen = danmakuFullscreen,
             onDismiss = { ui.danmakuSettingsOpen = false },
         )
     }
+    LiveDanmakuSettingsPortraitSheet(
+        show = !landscape && ui.danmakuSettingsOpen,
+        fullscreen = danmakuFullscreen,
+        onDismiss = { ui.danmakuSettingsOpen = false },
+    )
 }
 
 @Composable

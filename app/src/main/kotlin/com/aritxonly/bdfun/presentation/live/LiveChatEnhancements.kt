@@ -11,15 +11,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,16 +29,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveChatKind
 import com.aritxonly.bdfun.core.model.live.LiveChatMessage
+import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.HyperWindowDialog
 import com.kyant.shapes.Capsule
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal class LiveSessionMuteStateHolder {
     var mutedUsers by mutableStateOf<Set<String>>(emptySet())
@@ -172,47 +176,43 @@ internal fun LiveSessionMuteSummaryChip(
 
 @Composable
 internal fun LiveChatMessageActionDialog(
+    show: Boolean,
     message: LiveChatMessage,
     onCopy: () -> Unit,
     onMuteUser: () -> Unit,
     onMuteKeyword: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var keyword by remember(message.id) { mutableStateOf(message.text.trim().take(16)) }
-    Dialog(onDismissRequest = onDismiss) {
+    val keywordState = rememberTextFieldState(message.text.trim().take(16))
+    LaunchedEffect(message.id) {
+        keywordState.setTextAndPlaceCursorAtEnd(message.text.trim().take(16))
+    }
+    HyperWindowDialog(
+        show = show,
+        title = message.uname.ifBlank { "弹幕操作" },
+        summary = message.text.takeIf { it.isNotBlank() },
+        onDismissRequest = onDismiss,
+    ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xF21B1D24))
-                .padding(18.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = message.uname.ifBlank { "弹幕操作" },
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+            TextButton(
+                text = "复制弹幕内容",
+                onClick = onCopy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColors(),
             )
-            if (message.text.isNotBlank()) {
-                Text(
-                    text = message.text,
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 13.sp,
-                    maxLines = 3,
-                )
-            }
-            LiveDialogActionRow(label = "复制弹幕内容", onClick = onCopy)
             if (message.uname.isNotBlank()) {
-                LiveDialogActionRow(
-                    label = "本次直播屏蔽用户「${message.uname}」",
+                TextButton(
+                    text = "本次直播屏蔽用户「${message.uname}」",
                     onClick = onMuteUser,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(),
                 )
             }
             LiveKeywordMuteSection(
-                keyword = keyword,
-                onKeywordChange = { keyword = it },
+                keywordState = keywordState,
                 onMuteKeyword = onMuteKeyword,
             )
         }
@@ -220,71 +220,41 @@ internal fun LiveChatMessageActionDialog(
 }
 
 @Composable
-private fun LiveDialogActionRow(label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.07f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
-@Composable
 private fun LiveKeywordMuteSection(
-    keyword: String,
-    onKeywordChange: (String) -> Unit,
+    keywordState: TextFieldState,
     onMuteKeyword: (String) -> Unit,
 ) {
+    val keyword = keywordState.text.toString()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .clip(HyperCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.45f))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = "本次直播屏蔽关键词",
-            color = Color.White.copy(alpha = 0.85f),
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-            ) {
-                BasicTextField(
-                    value = keyword,
-                    onValueChange = onKeywordChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(BrandPink),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            TextField(
+                state = keywordState,
+                label = "输入屏蔽关键词",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .clip(Capsule())
-                    .background(BrandPink.copy(alpha = if (keyword.isNotBlank()) 0.9f else 0.35f))
-                    .clickable(enabled = keyword.isNotBlank(), onClick = { onMuteKeyword(keyword) })
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("屏蔽", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
+            TextButton(
+                text = "屏蔽",
+                onClick = { onMuteKeyword(keyword) },
+                enabled = keyword.isNotBlank(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                minHeight = 40.dp,
+            )
         }
     }
 }
@@ -296,8 +266,11 @@ internal fun LiveChatActionHost(
     context: Context,
     onDismiss: () -> Unit,
 ) {
-    val message = target ?: return
+    var latestTarget by remember { mutableStateOf<LiveChatMessage?>(null) }
+    if (target != null) latestTarget = target
+    val message = target ?: latestTarget ?: return
     LiveChatMessageActionDialog(
+        show = target != null,
         message = message,
         onCopy = {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
 import com.kyant.shapes.Capsule
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun LivePlayerSurface(
@@ -254,7 +255,7 @@ internal fun LiveRoomOfflineCard(
 ) {
     Column(
         modifier = modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .clip(HyperCornerShape(18.dp))
             .background(Color(0xFF1B1C22).copy(alpha = 0.90f))
             .padding(horizontal = 22.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

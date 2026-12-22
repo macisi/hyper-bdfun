@@ -21,7 +21,6 @@ import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.theme.TeakUiStyle
 import com.aritxonly.bdfun.presentation.common.PageClickSpec
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +38,7 @@ import com.aritxonly.bdfun.R
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 private val AlipayBlue = Color(0xFF1677FF)
 private val WeChatGreen = Color(0xFF07C160)
@@ -163,7 +163,7 @@ private fun DonationQr(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 // 两张收款码统一圆角，避免外层圆角矩形改完后一张有一张没有。
-                .clip(RoundedCornerShape(16.dp)),
+                .clip(HyperCornerShape(16.dp)),
         )
         Spacer(Modifier.height(8.dp))
         Text(

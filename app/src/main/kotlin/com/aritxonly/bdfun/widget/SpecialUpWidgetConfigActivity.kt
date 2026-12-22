@@ -17,13 +17,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,11 +48,19 @@ import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.BdFunActivity
 import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.input.setContent
-import com.aritxonly.bdfun.ui.TeakBareTheme
+import com.aritxonly.bdfun.ui.ActivityPageOptions
+import com.aritxonly.bdfun.ui.TeakActivityScaffold
 import com.aritxonly.bdfun.ui.showToast
-import com.kyant.shapes.Capsule
+import com.aritxonly.teakui.chrome.TrackTeakPageScroll
+import com.aritxonly.teakui.teakOverlayTitleBarInset
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.SearchClearButton
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class UpCandidateItem(
     val mid: Long,
@@ -74,13 +83,13 @@ class SpecialUpWidgetConfigActivity : BdFunActivity() {
             return
         }
         setContent {
-            TeakBareTheme(settings = AppGraph.settings) { dark, _ ->
+            TeakActivityScaffold(
+                settings = AppGraph.settings,
+                onBack = { finish() },
+                options = ActivityPageOptions(title = "选择特别关注 UP 主", backRevealed = false, titleAlwaysVisible = true),
+            ) {
                 SpecialUpConfigContent(
-                    dark = dark,
-                    onPickCandidate = { item ->
-                        confirmSelection(widgetId, item)
-                    },
-                    onCancel = { finish() },
+                    onPickCandidate = { item -> confirmSelection(widgetId, item) },
                 )
             }
         }
@@ -99,31 +108,14 @@ class SpecialUpWidgetConfigActivity : BdFunActivity() {
     }
 }
 
-private data class SpecialUpPalette(
-    val bg: Color,
-    val cardBg: Color,
-    val primaryText: Color,
-    val secondaryText: Color,
-) {
-    companion object {
-        fun of(dark: Boolean) = SpecialUpPalette(
-            bg = if (dark) Color(0xFF121318) else Color(0xFFF5F6FA),
-            cardBg = if (dark) Color(0xFF1E2028) else Color.White,
-            primaryText = if (dark) Color(0xFFF5F6FA) else Color(0xFF18191C),
-            secondaryText = if (dark) Color(0xFFA6AAB4) else Color(0xFF61666D),
-        )
-    }
-}
-
 @Composable
-private fun SpecialUpConfigContent(
-    dark: Boolean,
-    onPickCandidate: (UpCandidateItem) -> Unit,
-    onCancel: () -> Unit,
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun SpecialUpConfigContent(onPickCandidate: (UpCandidateItem) -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    TrackTeakPageScroll(listState)
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString()
     var followings by remember { mutableStateOf<List<UpCandidateItem>>(emptyList()) }
     var searchResults by remember { mutableStateOf<List<UpCandidateItem>?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -133,8 +125,10 @@ private fun SpecialUpConfigContent(
         followings = WidgetDataRepository.loadFollowings(context).map { UpCandidateItem(it.mid, it.name, it.face, it.sign) }
         loading = false
     }
+    LaunchedEffect(query) {
+        if (query.isBlank()) searchResults = null
+    }
 
-    val palette = SpecialUpPalette.of(dark)
     val items = searchResults ?: followings
     val directUid = query.trim().toLongOrNull()?.takeIf { it > 0L }
     val runSearch: () -> Unit = {
@@ -147,16 +141,19 @@ private fun SpecialUpConfigContent(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(palette.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = teakOverlayTitleBarInset() + 8.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
     ) {
-        SpecialUpHeader(palette.primaryText, palette.secondaryText, onCancel)
-        SpecialUpSearchBar(query, { query = it; if (it.isBlank()) searchResults = null }, runSearch, palette.cardBg, palette.primaryText, palette.secondaryText)
+        SpecialUpSearchBar(queryState = queryState, onClear = { searchResults = null }, onSearch = runSearch)
         if (directUid != null) {
             Spacer(Modifier.height(10.dp))
             DirectUidQuickPickCard(directUid, saving) { saving = true; onPickCandidate(UpCandidateItem(directUid, "UID $directUid", "", "")) }
         }
         Spacer(Modifier.height(10.dp))
-        SpecialUpCandidateList(items, loading, saving, palette.cardBg, palette.primaryText, palette.secondaryText) { candidate ->
+        SpecialUpCandidateList(listState, items, loading, saving) { candidate ->
             if (!saving) { saving = true; context.showToast("正在同步 ${candidate.name} 最新动态…"); onPickCandidate(candidate) }
         }
     }
@@ -167,9 +164,9 @@ private fun DirectUidQuickPickCard(uid: Long, saving: Boolean, onClick: () -> Un
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HyperCornerShape(14.dp))
             .background(BrandPink.copy(alpha = 0.14f))
-            .clickable(enabled = !saving, onClick = onClick)
+            .clickable(interactionSource = null, indication = null, enabled = !saving, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(
@@ -182,97 +179,68 @@ private fun DirectUidQuickPickCard(uid: Long, saving: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun SpecialUpHeader(primaryText: Color, secondaryText: Color, onCancel: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "取消",
-            color = secondaryText,
-            fontSize = 14.sp,
-            modifier = Modifier.clickable(onClick = onCancel).padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
-        )
-        Text(
-            text = "选择特别关注 UP 主",
-            color = primaryText,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
 private fun SpecialUpSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    queryState: TextFieldState,
+    onClear: () -> Unit,
     onSearch: () -> Unit,
-    cardBg: Color,
-    primaryText: Color,
-    secondaryText: Color,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = "搜索 UP 主昵称，或直接输入数字 UID",
-                    color = secondaryText,
-                    fontSize = 13.5.sp,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(color = primaryText, fontSize = 14.sp),
-                cursorBrush = SolidColor(BrandPink),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .clip(Capsule())
-                .background(BrandPink)
-                .clickable(onClick = onSearch)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            Text(text = "搜索", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
+        TextField(
+            state = queryState,
+            label = "搜索 UP 主昵称或输入数字 UID",
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            onKeyboardAction = { onSearch() },
+            trailingIcon = if (queryState.text.isNotEmpty()) {
+                {
+                    SearchClearButton(
+                        onClick = {
+                            queryState.setTextAndPlaceCursorAtEnd("")
+                            onClear()
+                        },
+                        modifier = Modifier.size(36.dp),
+                        contentDescription = "清空搜索",
+                    )
+                }
+            } else null,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            text = "搜索",
+            onClick = onSearch,
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            minHeight = 44.dp,
+        )
     }
 }
 
 @Composable
 private fun SpecialUpCandidateList(
+    listState: LazyListState,
     items: List<UpCandidateItem>,
     loading: Boolean,
     saving: Boolean,
-    cardBg: Color,
-    primaryText: Color,
-    secondaryText: Color,
     onPick: (UpCandidateItem) -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     if (loading && items.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "正在加载关注列表…", color = secondaryText, fontSize = 13.sp)
+            Text(text = "正在加载关注列表…", color = colors.onBackgroundVariant, fontSize = 13.sp)
         }
         return
     }
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "暂无匹配 UP 主，可输入数字 UID 直接添加", color = secondaryText, fontSize = 13.sp)
+            Text(text = "暂无匹配 UP 主，可输入数字 UID 直接添加", color = colors.onBackgroundVariant, fontSize = 13.sp)
         }
         return
     }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -281,23 +249,23 @@ private fun SpecialUpCandidateList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cardBg)
-                    .clickable(enabled = !saving) { onPick(item) }
+                    .clip(HyperCornerShape(16.dp))
+                    .background(colors.surfaceContainer)
+                    .clickable(interactionSource = null, indication = null, enabled = !saving) { onPick(item) }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AsyncImage(
                     model = item.face,
                     contentDescription = item.name,
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(secondaryText.copy(alpha = 0.15f)),
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.onBackgroundVariant.copy(alpha = 0.15f)),
                     contentScale = ContentScale.Crop,
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = item.name,
-                        color = primaryText,
+                        color = colors.onBackground,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -306,7 +274,7 @@ private fun SpecialUpCandidateList(
                     if (item.desc.isNotBlank()) {
                         Text(
                             text = item.desc,
-                            color = secondaryText,
+                            color = colors.onBackgroundVariant,
                             fontSize = 11.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

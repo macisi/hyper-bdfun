@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 优化 升级稳定版依赖并统一版本目录：升级 Media3 `1.11.2`、JetBrains Compose `1.13.0`、Material3 `1.5.0`、Coroutines `1.11.0`、AndroidX Core/Activity/Lifecycle/Window/Browser/Media/Collection/Annotation、Robolectric `4.18.1`、ZXing `3.6.0` 与 `kyant-shapes 1.2.1`，并将 `danmaku-engine` 与 `app` 中硬编码坐标收拢至 `libs.versions.toml`
+- 优化 全面对齐澎湃 OS 4（Miuix 0.9.5 + TeakUI）UI 控件与视觉规范：全量替换剩余 Material 3 交互控件（倍速滑杆 `Slider`、输入框 `OutlinedTextField`、按钮 `Button`/`TextButton`/`IconButton`）为 Miuix/TeakUI 原生控件；将弹幕面板静态开关 `DmSwitch`、直播弹幕长按操作弹窗、直播竖屏设置/弹幕浮层与特别关注小组件配置页迁移至 Miuix `Switch`、`HyperWindowDialog`、`HyperWindowBottomSheet` 与 `TeakActivityScaffold`；清除播完遮罩 Material 水波纹残留，并在 `:TeakUI` 抽象公共连续曲率 `HyperCornerShape` 完成全仓 G2 Squircle 统一
 - 新增 接入金标联盟官方 SharedView Kit（`sharedview-kit-1.0.0.5`）替代隐藏 `ActivityOptions.makeScaleUpDown` 私有反射，支持跨厂商一镜到底卡片转场与 `overrideViewAnimationTransition` 规范回退
 - 优化 全局导航栏沉浸与安全隐私加固：统一 `BdFunActivity` 的透明导航栏与禁用系统对比度半透明蒙层、为 B 站/GitHub/Gitee 公网域配置 `network_security_config.xml` 禁用明文与收紧 DLNA 本地网段校验、剪贴板通过 `primaryClipDescription` 预筛选非链接与敏感条目，并补齐构建/CI 16KB 页对齐自动化门禁
 - 新增 小尺寸平板（如 REDMI K Pad，sw600~719dp / 16:10 比例）专项适配：分栏最小宽度三档分级（296dp）释放更大播放器宽度、横屏详情可一键收起进入剧场模式且保留评论滚动状态；竖屏宽窗首页大卡双列与标准卡三列以上自适应排版、16:10 黑边字幕下沉与弹幕底边让位，以及双向横屏旋转与直播间平板返回策略优化

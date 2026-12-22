@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,6 +35,7 @@ import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 弹幕互动卡片的投票行、评分胶囊与图标按钮；从 Overlay 拆出，保持单文件尺寸。 */
 @Composable
@@ -49,7 +49,7 @@ internal fun VoteOptionRow(
     onClick: () -> Unit,
 ) {
     // 投票选项：参考官方投票弹幕——圆角矩形、左标题右百分比，选中项用主题粉底。
-    val shape = RoundedCornerShape(8.dp)
+    val shape = HyperCornerShape(8.dp)
     val accent = MiuixTheme.colorScheme.primary
     val optionFont = (height.value * 0.7f).coerceIn(8f, 12f).sp
     val animatedRatio = animateFloatAsState(

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.icons.AppGlyph
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun LiveSettingsOverlay(
@@ -45,72 +47,84 @@ internal fun LiveSettingsOverlay(
     onSelectQuality: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (landscape) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val panelWidth = (maxWidth.value * 0.41f).dp.coerceAtLeast(360.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.25f to Color.Transparent,
-                            0.45f to Color.Black.copy(alpha = 0.25f),
-                            0.58f to Color.Black.copy(alpha = 0.74f),
-                            0.68f to Color.Black.copy(alpha = 0.95f),
-                            1f to Color.Black,
-                        ),
-                    )
-                    .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(panelWidth)
-                    .fillMaxHeight()
-                    .clickable(interactionSource = null, indication = null) {}
-                    .navigationBarsPadding()
-                    .padding(start = 32.dp, end = 30.dp, top = 30.dp, bottom = 18.dp),
-            ) {
-                LiveSettingsContent(
-                    qualities = qualities,
-                    currentQuality = currentQuality,
-                    audioOnly = audioOnly,
-                    onToggleAudioOnly = onToggleAudioOnly,
-                    onSelectQuality = onSelectQuality,
-                    onClose = onDismiss,
-                    scrollable = true,
+    if (!landscape) return
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val panelWidth = (maxWidth.value * 0.41f).dp.coerceAtLeast(360.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        0.25f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.25f),
+                        0.58f to Color.Black.copy(alpha = 0.74f),
+                        0.68f to Color.Black.copy(alpha = 0.95f),
+                        1f to Color.Black,
+                    ),
                 )
-            }
+                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(panelWidth)
+                .fillMaxHeight()
+                .clickable(interactionSource = null, indication = null) {}
+                .navigationBarsPadding()
+                .padding(start = 32.dp, end = 30.dp, top = 30.dp, bottom = 18.dp),
+        ) {
+            LiveSettingsContent(
+                qualities = qualities,
+                currentQuality = currentQuality,
+                audioOnly = audioOnly,
+                onToggleAudioOnly = onToggleAudioOnly,
+                onSelectQuality = onSelectQuality,
+                onClose = onDismiss,
+                scrollable = true,
+            )
         }
-    } else {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+    }
+}
+
+@Composable
+internal fun LiveSettingsPortraitSheet(
+    show: Boolean,
+    qualities: List<Pair<Int, String>>,
+    currentQuality: Int,
+    audioOnly: Boolean = false,
+    onToggleAudioOnly: (Boolean) -> Unit = {},
+    onSelectQuality: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    HyperWindowBottomSheet(
+        show = show,
+        title = "播放设置",
+        onDismissRequest = onDismiss,
+        maxBodyHeight = 460.dp,
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(padding)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            LiveAudioOnlyRow(audioOnly = audioOnly, onToggle = onToggleAudioOnly)
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "清晰度",
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
             )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .background(Color(0xFF141519))
-                    .clickable(interactionSource = null, indication = null) {}
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-            ) {
-                LiveSettingsContent(
-                    qualities = qualities,
-                    currentQuality = currentQuality,
-                    audioOnly = audioOnly,
-                    onToggleAudioOnly = onToggleAudioOnly,
-                    onSelectQuality = onSelectQuality,
-                    onClose = onDismiss,
-                    scrollable = false,
-                )
-            }
+            LiveQualityList(
+                qualities = qualities,
+                currentQuality = currentQuality,
+                onSelectQuality = onSelectQuality,
+                scrollable = false,
+            )
         }
     }
 }
@@ -170,7 +184,7 @@ private fun LiveAudioOnlyRow(audioOnly: Boolean, onToggle: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(HyperCornerShape(16.dp))
             .background(Color.White.copy(alpha = 0.055f))
             .clickable(interactionSource = null, indication = null) { onToggle(!audioOnly) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -191,7 +205,7 @@ private fun LiveAudioOnlyRow(audioOnly: Boolean, onToggle: (Boolean) -> Unit) {
             )
         }
         Spacer(Modifier.width(12.dp))
-        DmSwitch(checked = audioOnly)
+        DmSwitch(checked = audioOnly, onCheckedChange = onToggle)
     }
 }
 
@@ -206,7 +220,7 @@ private fun LiveQualityList(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = if (scrollable) 480.dp else 320.dp)
-            .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.055f), HyperCornerShape(16.dp))
             .padding(horizontal = 6.dp, vertical = 6.dp)
             .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
     ) {
@@ -223,7 +237,7 @@ private fun LiveQualityList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(HyperCornerShape(12.dp))
                     .background(if (active) BrandPink.copy(alpha = 0.18f) else Color.Transparent)
                     .clickable(interactionSource = null, indication = null) {
                         onSelectQuality(qn)

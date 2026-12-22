@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +54,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 顶部头图的一张：横版封面 + 标题 + 一句推荐语。 */
 internal data class BangumiBannerItem(
@@ -365,7 +365,7 @@ private fun BangumiBannerPlaceholder() {
             .fillMaxWidth()
             .height(218.dp)
             .padding(top = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HyperCornerShape(14.dp))
             .background(MiuixTheme.colorScheme.surfaceContainer),
     )
 }

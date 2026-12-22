@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.settings.application.*
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun DanmakuPanelTools(runtime: DanmakuPanelRuntime) {
@@ -80,7 +80,7 @@ internal fun DanmakuKeywordEditor(runtime: DanmakuPanelRuntime) {
             modifier = Modifier
                 .weight(1f)
                 .height(34.dp)
-                .background(palette.chipActive, RoundedCornerShape(10.dp))
+                .background(palette.chipActive, HyperCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             decorationBox = { inner ->
                 Box {

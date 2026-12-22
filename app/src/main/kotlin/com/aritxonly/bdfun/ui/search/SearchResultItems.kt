@@ -30,13 +30,13 @@ import com.aritxonly.bdfun.core.model.pgc.SearchPgcItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import coil3.compose.AsyncImage
 import com.aritxonly.teakui.motion.teakParticleAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchResultStatusItems(
     content: com.aritxonly.bdfun.feature.search.application.SearchUiState,
@@ -314,7 +314,7 @@ private fun SearchPgcRow(item: SearchPgcItem) {
         modifier = Modifier
             .fillMaxWidth()
             .reuseMediaCardLayer()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(HyperCornerShape(12.dp))
             .background(colors.surfaceContainer)
             .padding(8.dp)
             .clickable { openPgc(context, item.seasonId) },
@@ -327,7 +327,7 @@ private fun SearchPgcRow(item: SearchPgcItem) {
             modifier = Modifier
                 .width(100.dp)
                 .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(HyperCornerShape(8.dp))
                 .background(colors.surfaceContainerHigh),
         )
         Spacer(Modifier.width(12.dp))

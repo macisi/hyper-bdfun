@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +35,7 @@ import com.aritxonly.bdfun.core.application.*
 import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
 import com.aritxonly.bdfun.design.rememberHyperModalBlurActive
 import com.aritxonly.bdfun.design.resolveHyperWindowTintArgb
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun EmojiGlassPanel(layout: EmojiGridLayout, spring: Float, onPick: (String) -> Unit,
@@ -67,7 +67,7 @@ internal fun EmojiGlassPanel(layout: EmojiGridLayout, spring: Float, onPick: (St
                 shape = shape,
                 fallback = Modifier.background(
                     top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(24.dp),
+                    HyperCornerShape(24.dp),
                 ),
             ),
     ) {
@@ -137,7 +137,7 @@ private fun EmojiPreview(item: EmojiCell, onDismiss: () -> Unit) {
         val containerModifier = if (blurActive) {
             Modifier.padding(24.dp)
         } else {
-            Modifier.background(surfaceColor, RoundedCornerShape(24.dp)).padding(24.dp)
+            Modifier.background(surfaceColor, HyperCornerShape(24.dp)).padding(24.dp)
         }
         Column(containerModifier, horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(model = item.url, imageLoader = emoteImageLoader(), contentDescription = item.pick,

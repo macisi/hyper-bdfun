@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 楼中楼里的浅色引用：左边一条竖线 + 「我：原文」。 */
 @Composable
@@ -42,7 +42,7 @@ internal fun QuoteBlock(name: String, text: String) {
             modifier = Modifier
                 .width(2.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(1.dp))
+                .clip(HyperCornerShape(1.dp))
                 .background(colors.onBackgroundVariant.copy(alpha = 0.22f)),
         )
         Spacer(Modifier.width(9.dp))

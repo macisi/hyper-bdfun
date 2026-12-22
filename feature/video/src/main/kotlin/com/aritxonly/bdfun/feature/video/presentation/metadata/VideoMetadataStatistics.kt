@@ -6,7 +6,6 @@ import com.aritxonly.bdfun.core.common.formatDateTime
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun VideoMetadataTitle(content: VideoMetadataContent) {
@@ -41,7 +41,7 @@ internal fun VideoMetadataTitle(content: VideoMetadataContent) {
         Text(
             text = "充电", color = Color.Black, fontSize = 10.sp,
             modifier = Modifier.padding(top = 4.dp)
-                .background(Color(0xFFFFC107).copy(alpha = 0.92f), RoundedCornerShape(4.dp))
+                .background(Color(0xFFFFC107).copy(alpha = 0.92f), HyperCornerShape(4.dp))
                 .padding(horizontal = 5.dp, vertical = 2.dp),
         )
     }

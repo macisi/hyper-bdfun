@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 val FullscreenOptionPanelFill = Color.White.copy(alpha = 0.055f)
 internal val PanelContentHorizontalInset = 12.dp
@@ -85,7 +85,7 @@ internal fun PanelCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (maxContentHeight == null) Modifier.weight(1f) else Modifier.heightIn(max = maxContentHeight))
-                .clip(RoundedCornerShape(16.dp))
+                .clip(HyperCornerShape(16.dp))
                 .background(FullscreenOptionPanelFill)
                 .then(
                     if (edgeToEdgeContent) Modifier

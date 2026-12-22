@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import com.aritxonly.teakui.settings.TeakCheckbox
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun SearchSuggestGlyph() {
@@ -137,7 +137,7 @@ internal fun SectionHeader(
                 color = if (actionDanger) Color(0xFFE5484D) else colors.onBackgroundVariant,
                 fontSize = 12.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(HyperCornerShape(8.dp))
                     .clickable(interactionSource = null, indication = null, onClick = onAction)
                     // 文字本身只有 12sp 高，补一圈内边距当热区，两颗按钮之间也不至于贴死。
                     .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -151,7 +151,7 @@ internal fun SectionHeader(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(HyperCornerShape(8.dp))
                     .clickable(interactionSource = null, indication = null, onClick = onPrimaryAction)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             )

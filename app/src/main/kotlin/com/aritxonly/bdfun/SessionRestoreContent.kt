@@ -4,7 +4,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,6 +15,8 @@ import com.aritxonly.bdfun.ui.ActivityPageOptions
 import com.aritxonly.bdfun.ui.PageCenteredLoading
 import com.aritxonly.bdfun.ui.TeakActivityScaffold
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
 
 /** Delay account-bound page creation until the saved identity has been resolved. */
 internal fun ComponentActivity.setSessionContent(content: @Composable () -> Unit) {
@@ -33,7 +34,11 @@ internal fun ComponentActivity.setSessionContent(content: @Composable () -> Unit
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("登录状态恢复失败，请检查网络后重试")
-                        Button(onClick = { scope.launch { AppGraph.refreshSession() } }) { Text("重试") }
+                        TextButton(
+                            text = "重试",
+                            onClick = { scope.launch { AppGraph.refreshSession() } },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
                     }
                 }
             }

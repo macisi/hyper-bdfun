@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun PrivateChatLoading() {
@@ -43,7 +43,7 @@ internal fun PrivateChatLoadError(detail: String?, onRetry: () -> Unit) {
                 color = MiuixTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(HyperCornerShape(12.dp))
                     .clickable { onRetry() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )

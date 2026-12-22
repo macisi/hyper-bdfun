@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import com.aritxonly.bdfun.core.model.comment.CommentItem
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.theme.LocalTeakContentColors
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 private const val CommentReplyFoldDurationMs = 240
 
@@ -57,7 +57,7 @@ internal fun ReplyBlock(item: CommentItem, actions: CommentPreviewActions) {
         modifier = Modifier
             .fillMaxWidth()
             .then(if (animate) Modifier.animateContentSize() else Modifier)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(HyperCornerShape(12.dp))
             // 非面板入口沿用分组底色，和详情合集保持一致，避免透明叠色随父背景变化。
             .background(replyBackground)
             .padding(horizontal = 10.dp, vertical = 8.dp),

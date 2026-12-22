@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.hyperDarkColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun rememberVideoDetailTailSlots(): VideoDetailTailSlots = remember {
@@ -29,7 +30,7 @@ internal fun rememberVideoDetailTailSlots(): VideoDetailTailSlots = remember {
                 else androidx.compose.ui.graphics.Color.Transparent
             androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier
-                    .background(background, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(background, HyperCornerShape(12.dp))
                     .padding(horizontal = 12.dp),
             ) {
                 CompositionLocalProvider(LocalVideoCardMorphMenu provides null) {

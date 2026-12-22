@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.teakContainerShape
 import com.aritxonly.teakui.theme.TeakUiStyle
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -19,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.SpaceBanner
 import com.aritxonly.bdfun.core.model.user.UserProfile
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun MineHero(profile: UserProfile?, navigation: MineNavigation, wide: Boolean = false) {
@@ -34,7 +34,7 @@ internal fun MineHero(profile: UserProfile?, navigation: MineNavigation, wide: B
         val bannerAspect = maxWidth / height
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().then(
-                if (wide) Modifier.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) else Modifier,
+                if (wide) Modifier.clip(HyperCornerShape(topStart = 24.dp, topEnd = 24.dp)) else Modifier,
             )) {
                 // 头图只按图片自身比例裁切，不再套用收藏集装扮的裁切坐标：那套坐标是给竖长图用的，
                 // 套到通栏头图上只会显示图片的一个角。

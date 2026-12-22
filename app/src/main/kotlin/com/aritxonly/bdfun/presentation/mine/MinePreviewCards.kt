@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import com.aritxonly.bdfun.presentation.common.FullBleedRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import com.aritxonly.teakui.icons.AppGlyph
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.feature.mine.application.*
 import com.aritxonly.bdfun.feature.library.application.historyProgress
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun MinePreviewCard(kind: MinePreviewKind, section: MinePreviewSection, navigation: MineNavigation,
@@ -107,7 +107,7 @@ private fun MineFolderPreviews(section: MinePreviewSection, openAll: () -> Unit,
                 Row(Modifier.weight(1f).reuseMediaCardLayer().clickable(interactionSource = null, indication = null, onClick = openAll),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AsyncImage(rememberImageRequest(folder.cover), null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.width(coverWidth).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+                        modifier = Modifier.width(coverWidth).aspectRatio(16f / 9f).clip(HyperCornerShape(10.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(folder.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp,
@@ -139,7 +139,7 @@ private fun MineVideoPreviews(section: MinePreviewSection, history: Boolean, nav
                 navigation.onOpenVideo(video)
             },
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(HyperCornerShape(12.dp))
                     .background(MiuixTheme.colorScheme.surfaceContainerHigh)) {
                     AsyncImage(rememberImageRequest(entry.cover), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize())

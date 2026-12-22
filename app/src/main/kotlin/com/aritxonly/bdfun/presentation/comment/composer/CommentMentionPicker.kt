@@ -6,17 +6,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.user.SearchUser
 import com.aritxonly.bdfun.design.HyperAlertDialog
+import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.teakui.modal.TextButton
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
 internal fun CommentMentionPicker(
@@ -24,7 +28,8 @@ internal fun CommentMentionPicker(
     onSelect: (String, Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString()
     var users by remember { mutableStateOf(emptyList<SearchUser>()) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -47,8 +52,13 @@ internal fun CommentMentionPicker(
         miuixTitle = "选择要 @ 的用户",
         text = {
             Column(Modifier.teakDismissKeyboardOnBlank()) {
-                OutlinedTextField(value = query, onValueChange = { query = it },
-                    singleLine = true, label = { Text("搜索用户名") }, modifier = Modifier.fillMaxWidth())
+                TextField(
+                    state = queryState,
+                    label = "搜索用户名",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 when {
                     loading -> Text("搜索中…", modifier = Modifier.padding(top = 12.dp))
                     failed -> Text("搜索失败，请重试", modifier = Modifier.padding(top = 12.dp))
@@ -56,7 +66,13 @@ internal fun CommentMentionPicker(
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                     items(users, key = { it.mid }) { user ->
-                        Column(Modifier.fillMaxWidth().clickable { onSelect(user.name, user.mid) }.padding(vertical = 10.dp)) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(HyperCornerShape(12.dp))
+                                .clickable(interactionSource = null, indication = null) { onSelect(user.name, user.mid) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                        ) {
                             Text(user.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (user.sign.isNotBlank()) Text(user.sign, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -64,6 +80,6 @@ internal fun CommentMentionPicker(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = onDismiss, miuixText = "取消") {} },
     )
 }

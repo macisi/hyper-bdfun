@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun ExpandedCommentActions(content: CommentComposerContent, actions: CommentComposerActions, showSyncToDynamic: Boolean) {
@@ -47,6 +47,6 @@ internal fun ExpandedCommentActions(content: CommentComposerContent, actions: Co
         ComposerPublishButton("发布", enabled, actions::send)
     }
     content.pendingPreview?.let { preview ->
-        coil3.compose.AsyncImage(model = preview, contentDescription = "已选图片", modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)))
+        coil3.compose.AsyncImage(model = preview, contentDescription = "已选图片", modifier = Modifier.size(30.dp).clip(HyperCornerShape(6.dp)))
     }
 }

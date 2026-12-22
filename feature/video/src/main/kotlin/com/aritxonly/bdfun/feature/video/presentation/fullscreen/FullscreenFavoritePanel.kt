@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun FavoritePanel(
@@ -78,7 +78,7 @@ private fun FavoriteFolderOption(folder: com.aritxonly.bdfun.core.model.library.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(HyperCornerShape(12.dp))
             .clickable(interactionSource = null, indication = null) {
                 onToggleFolder(folder.id)
             }

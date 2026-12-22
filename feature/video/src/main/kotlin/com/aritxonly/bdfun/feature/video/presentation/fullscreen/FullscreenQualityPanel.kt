@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackQualityOption
 import com.kyant.shapes.Capsule
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun QualityPanel(
@@ -75,7 +75,7 @@ private fun AudioTrackInfoBanner(
     summary: String,
 ) {
     val special = info.badge != com.aritxonly.bdfun.core.application.PlaybackAudioBadge.Standard
-    val shape = RoundedCornerShape(10.dp)
+    val shape = HyperCornerShape(10.dp)
     val bg = if (special) Color(0x2EFFD166) else Color.White.copy(alpha = 0.08f)
     val stroke = if (special) Color(0x88FFD166) else Color.White.copy(alpha = 0.14f)
     Column(
@@ -219,7 +219,7 @@ private fun OptionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(HyperCornerShape(12.dp))
             .background(if (active) accentColor.copy(alpha = 0.18f) else Color.Transparent)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

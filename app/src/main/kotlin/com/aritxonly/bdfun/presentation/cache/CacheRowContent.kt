@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.cache.CacheStatus
 import com.aritxonly.bdfun.core.model.cache.CachedVideo
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 
 @Composable
@@ -57,7 +57,7 @@ internal fun androidx.compose.foundation.layout.RowScope.CacheRowContent(entry: 
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(HyperCornerShape(2.dp))
                     .background(colors.surfaceContainerHigh),
             ) {
                 Box(

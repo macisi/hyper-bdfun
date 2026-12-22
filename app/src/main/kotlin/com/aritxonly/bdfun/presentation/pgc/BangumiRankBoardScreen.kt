@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +42,7 @@ import com.aritxonly.teakui.teakOverlayTitleBarInset
 import kotlinx.coroutines.launch
 import com.aritxonly.bdfun.ui.reuseMediaCardLayer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /**
  * 单榜全量页：官方是进独立页面（RankFragment），这里用独立 Activity 对齐。
@@ -75,7 +75,7 @@ internal fun BangumiRankBoardScreen(
                     color = colors.primary,
                     fontSize = 13.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(HyperCornerShape(8.dp))
                         .clickable { scope.launch { holder.retry() } }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -133,7 +133,7 @@ private fun RankBoardRow(entry: com.aritxonly.bdfun.core.model.pgc.BangumiRankEn
             modifier = Modifier
                 .width(64.dp)
                 .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(HyperCornerShape(6.dp))
                 .background(colors.surfaceContainerHigh),
         )
         Spacer(Modifier.width(10.dp))

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -61,7 +61,7 @@ internal fun CommentPictures(urls: List<String>, onOpen: (Int, Rect, Float, List
                 },
                 modifier = Modifier
                     .then(pictureSize)
-                    .clip(RoundedCornerShape(CommentPictureRadius))
+                    .clip(HyperCornerShape(CommentPictureRadius))
                     .background(colors.surfaceContainerHigh)
                     .onPlaced { coordinates[index] = it }
                     .clickable(interactionSource = null, indication = null) {

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,6 +48,7 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.chrome.TeakMotion
 import kotlinx.coroutines.launch
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 internal fun fullscreenRecommendationInset(width: Dp): Dp = if (width < 530.dp) 16.dp else 38.dp
 val PlayerVideoCardSurface = Color.Black.copy(alpha = 0.45f)
@@ -203,6 +203,6 @@ private fun RecommendationPeek(
         Box(Modifier.size(width = 20.dp, height = 45.dp), contentAlignment = Alignment.Center) {
             AppGlyph(teakIcons.ArrowRight, size = 20.dp, tint = Color.White, modifier = Modifier.rotate(180f))
         }
-        image(cover, Modifier.size(width = 102.dp, height = 58.dp).clip(RoundedCornerShape(10.dp)))
+        image(cover, Modifier.size(width = 102.dp, height = 58.dp).clip(HyperCornerShape(10.dp)))
     }
 }

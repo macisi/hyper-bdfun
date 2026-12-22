@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.TeakIcons
 import com.aritxonly.teakui.icons.lucide.Award
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun SpaceProfileDetails(
@@ -141,7 +141,7 @@ internal fun SpaceProfileCharge(
     val profile = content.snapshot.profile.space?.profile
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(HyperCornerShape(6.dp))
             .clickable(interactionSource = null, indication = null) {
                 runCatching {
                     openInAppWebPage(context, "https://space.bilibili.com/$mid/upower/rank")

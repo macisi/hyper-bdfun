@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun MoreIconSwitchRow(
@@ -143,14 +143,14 @@ internal fun QuickAction(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HyperCornerShape(14.dp))
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 2.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(HyperCornerShape(16.dp))
                 .background(Color.White.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center,
         ) {

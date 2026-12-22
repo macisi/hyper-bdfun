@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import com.aritxonly.bdfun.openSettingsQqGroup
 import com.aritxonly.teakui.settings.TeakSettingsCard
 import com.aritxonly.teakui.settings.TeakSettingsPage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 帮助中心：问答形式，入口在设置 → 关于 → 帮助中心。 */
 @Composable
@@ -113,7 +113,7 @@ private fun HelpFeedbackLink(label: String, onClick: () -> Unit) {
         text = label,
         color = MiuixTheme.colorScheme.primary,
         fontSize = 13.sp,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+        modifier = Modifier.clip(HyperCornerShape(6.dp))
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 3.dp),
     )

@@ -1,18 +1,18 @@
 package com.aritxonly.bdfun
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.space.application.filterSpaceDynamics
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 
 internal class SpaceDynamicSearchUiState {
     var retry by mutableIntStateOf(0)
@@ -34,7 +34,14 @@ internal fun ColumnScope.SpaceDynamicSearchResults(runtime: SpaceScreenRuntime, 
         color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackgroundVariant, fontSize = 12.sp,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     state.error?.let { Text(it) }
-    if (state.error != null) TextButton(onClick = { ui.retry++ }) { Text("重试剩余动态") }
+    if (state.error != null) {
+        TextButton(
+            text = "重试剩余动态",
+            onClick = { ui.retry++ },
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+        )
+    }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (feeds.isEmpty()) item {

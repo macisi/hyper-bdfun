@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.CommentComposerActionRow(
@@ -42,7 +42,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.CommentComposerActionRo
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(26.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(HyperCornerShape(7.dp))
                     .background(colors.surfaceContainerHigh),
             )
             Spacer(Modifier.width(6.dp))

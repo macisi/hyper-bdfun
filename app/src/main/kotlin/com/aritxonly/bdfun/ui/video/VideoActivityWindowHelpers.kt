@@ -4,7 +4,6 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +18,7 @@ import com.aritxonly.bdfun.core.domain.isCompactFreeformWindow
 import com.aritxonly.bdfun.core.domain.resolveVideoWindowDisplayMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
 internal fun rememberFreeformWindowState(
@@ -72,7 +72,7 @@ private fun Modifier.videoDetailBackGesture(progress: Animatable<Float, *>, edge
             translationX = (if (edgeLeft) 1f else -1f) * 18.dp.toPx() * p
             translationY = 12.dp.toPx() * p
             alpha = 1f - 0.12f * p
-            shape = RoundedCornerShape(28.dp * p)
+            shape = HyperCornerShape(28.dp * p)
             clip = true
         }
     }

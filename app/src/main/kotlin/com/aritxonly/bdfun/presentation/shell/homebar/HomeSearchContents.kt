@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
@@ -58,9 +59,10 @@ internal fun androidx.compose.foundation.layout.BoxScope.HomeSearchContents(sear
     }
     if (searchActive && search.query.isNotEmpty()) {
         val button = Modifier.align(Alignment.CenterEnd).size(TeakChromeDefaults.currentTopBarButtonSize)
-        androidx.compose.material3.IconButton(onClick = actions.onClearQuery, modifier = button) {
-            Icon(teakIcons.SearchCleanup, "清空搜索", tint = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier.size(TeakChromeDefaults.currentTopBarIconSize))
-        }
+        SearchClearButton(
+            onClick = actions.onClearQuery,
+            modifier = button,
+            contentDescription = "清空搜索",
+        )
     }
 }

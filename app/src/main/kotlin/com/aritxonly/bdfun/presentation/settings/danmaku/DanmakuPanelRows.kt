@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,8 +21,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.feature.settings.application.*
 import com.aritxonly.teakui.icons.AppGlyph
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.compositionLocalOf
 
@@ -106,7 +108,7 @@ internal fun DmGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(palette.card, RoundedCornerShape(16.dp))
+                .background(palette.card, HyperCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             content = content,
         )
@@ -139,29 +141,34 @@ internal fun DmSwitchRow(
             }
         }
         Spacer(Modifier.width(10.dp))
-        DmSwitch(checked = checked)
+        DmSwitch(
+            checked = checked,
+            onCheckedChange = { next ->
+                onInteract()
+                onChange(next)
+            },
+        )
     }
 }
 
 @Composable
-internal fun DmSwitch(checked: Boolean) {
+internal fun DmSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = true,
+) {
     val palette = LocalDanmakuPanelPalette.current
-    Box(
-        modifier = Modifier
-            .width(40.dp)
-            .height(22.dp)
-            .background(
-                if (checked) DmPink else palette.switchOff,
-                RoundedCornerShape(11.dp),
-            ),
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(start = if (checked) 20.dp else 2.dp, top = 2.dp)
-                .size(18.dp)
-                .background(palette.thumb, RoundedCornerShape(9.dp)),
-        )
-    }
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        colors = SwitchDefaults.switchColors(
+            checkedThumbColor = Color.White,
+            uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
+            checkedTrackColor = DmPink,
+            uncheckedTrackColor = palette.switchOff,
+        ),
+    )
 }
 
 @Composable
