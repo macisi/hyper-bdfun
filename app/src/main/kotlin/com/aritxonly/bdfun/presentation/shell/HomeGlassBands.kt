@@ -34,10 +34,8 @@ internal data class HomeGlassBands(val top: LayerBackdrop, val bottom: LayerBack
 
 @Composable
 internal fun BoxScope.HomeGlassSources(settings: SettingsBindings, shell: MainShellState): HomeGlassBands? {
-    // 同一签名包对照时，通过 log.tag.BdFunGlassLegacy=VERBOSE 在重启后回到整页采样。
-    val compareBands = remember {
-        Log.isLoggable("BdFunGlassBands", Log.VERBOSE) && !Log.isLoggable("BdFunGlassLegacy", Log.VERBOSE)
-    }
+    // 默认启用窄带玻璃采样；A/B 对照可通过 log.tag.BdFunGlassLegacy=VERBOSE 重启后回到整页采样。
+    val compareBands = remember { !Log.isLoggable("BdFunGlassLegacy", Log.VERBOSE) }
     val pager = shell.navigation.pager
     if (!compareBands ||
         !settings.blurEnabled || !settings.refractionEnabled || shell.backdrops.wideNavigation ||

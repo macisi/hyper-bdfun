@@ -6,7 +6,6 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.gif.AnimatedImageDecoder
-import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
@@ -43,7 +42,6 @@ internal fun installAppImageLoader(context: Context) {
             add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
             add(com.aritxonly.bdfun.ui.FeedGridThumbnailMapper)
             add(AnimatedImageDecoder.Factory())
-            add(GifDecoder.Factory())
         }
         .crossfade(true)
         .memoryCache {
@@ -71,20 +69,21 @@ internal fun installAppImageLoader(context: Context) {
 internal fun trimAppImageMemory(context: Context, level: Int) {
     val critical = level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-    val hiddenOrBackground = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
-    val lowRunning = level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+    val moderateTrim = level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+        level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+    val hiddenOnly = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && !moderateTrim
 
     if (critical) {
         PhotoThumbCache.trim((16 * 1024 * 1024) / 3)
-    } else if (hiddenOrBackground || lowRunning) {
+    } else if (moderateTrim) {
         PhotoThumbCache.trim(8 * 1024 * 1024)
     }
 
     if (!installed.get()) return
     val memoryCache = SingletonImageLoader.get(context.applicationContext).memoryCache ?: return
-    if (critical) {
-        memoryCache.clear()
-    } else if (hiddenOrBackground || lowRunning) {
-        memoryCache.trimToSize(memoryCache.maxSize / 2)
+    when {
+        critical -> memoryCache.clear()
+        moderateTrim -> memoryCache.trimToSize(memoryCache.maxSize / 2)
+        hiddenOnly -> memoryCache.trimToSize((memoryCache.maxSize * 3) / 4)
     }
 }

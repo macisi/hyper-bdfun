@@ -29,7 +29,7 @@ internal interface SessionTransportHandler {
 
 internal data class SessionMediaMetadata(
     val title: String = "正在播放",
-    val artist: String = "bdFun",
+    val artist: String = "bdFun Neo",
     val shareUrl: String = "",
     val artwork: Bitmap? = null,
     val durationMs: Long = 0L,

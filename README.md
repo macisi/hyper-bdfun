@@ -1,11 +1,11 @@
-# hyper-bdfun
+# hyper-bdfun（bdFun Neo）
 
 <p align="center">
   <img src="docs/icon.png" width="260" alt="hyper-bdfun">
 </p>
 
 <p align="center">
-  <a href="https://github.com/macisi/hyper-bdfun/releases"><img src="https://img.shields.io/github/v/release/macisi/hyper-bdfun?include_prereleases&label=release&color=FF6699&style=flat-square" alt="release"></a>
+  <a href="https://github.com/macisi/hyper-bdfun/releases"><img src="https://img.shields.io/github/v/release/macisi/hyper-bdfun?include_prereleases&label=release&color=5B52F0&style=flat-square" alt="release"></a>
   <img src="https://img.shields.io/badge/Xiaomi-HyperOS%204%20Only-FF6900?style=flat-square" alt="HyperOS 4 Only">
   <img src="https://img.shields.io/badge/Android-17%20(API%2037)%20%7C%20arm64--v8a-3DDC84?logo=android&logoColor=white&style=flat-square" alt="Android 17">
   <img src="https://img.shields.io/github/license/macisi/hyper-bdfun?label=license&color=FFA500&style=flat-square" alt="license">
@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Compose-Jetpack-4285F4?logo=jetpackcompose&logoColor=white&style=flat-square" alt="compose">
 </p>
 
-**hyper-bdfun** 是基于优秀第三方哔哩哔哩客户端 [QxTeak/bdFun](https://github.com/QxTeak/bdFun) 维护的 **小米澎湃 OS 专属（HyperOS Only）Fork 版本**，使用 Kotlin + Jetpack Compose 编写，专注于在**小米澎湃 OS（HyperOS 4 / Android 17 / arm64-v8a）**设备上压榨系统级动效、材质、刷新率调度与音视频硬件直通体验。
+**hyper-bdfun**（桌面显示名称 **`bdFun Neo`**）是基于优秀第三方哔哩哔哩客户端 [QxTeak/bdFun](https://github.com/QxTeak/bdFun) 维护的 **小米澎湃 OS 专属（HyperOS Only）Fork 版本**，使用 Kotlin + Jetpack Compose 编写，专注于在**小米澎湃 OS（HyperOS 4 / Android 17 / arm64-v8a）**设备上压榨系统级动效、材质、刷新率调度与音视频硬件直通体验。
 
 > ⚠️ **HyperOS Only 声明**：本分支/仓库已剥离老版本 Android 与非澎湃 OS 兼容兜底逻辑，`minSdk` 锁定为 **Android 17（API 37）** 且仅构建 **`arm64-v8a`**，**仅适用于小米 / Redmi 澎湃 OS（HyperOS 4+）真机环境**。如需通用 Android 版本，请使用上游 [QxTeak/bdFun](https://github.com/QxTeak/bdFun)。
 >

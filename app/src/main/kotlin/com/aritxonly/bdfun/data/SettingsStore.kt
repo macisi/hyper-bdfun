@@ -11,15 +11,20 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** 旧构造入口仅负责 Android 存储装配，界面使用 SettingsBindings。 */
 class SettingsStore private constructor(
-    context: Context, scope: CoroutineScope, exposure: StateFlow<SettingsExposure>?,
+    context: Context,
+    private val scope: CoroutineScope,
+    private val exposure: StateFlow<SettingsExposure>?,
 ) : SettingsBindings(
     scope, SettingsStateHolder.create(AndroidSettingsPreferences(context), JsonSearchHistoryCodec(), scope),
     exposure,
 ) {
-    private val index = loadSettingsIndex(context)
-    internal val indexed = com.aritxonly.bdfun.feature.settings.application.IndexedSettingsStateHolder(
-        index, this, state, scope, loadSettingsSeperation(context, index), exposure,
-    )
+    private val appContext = context.applicationContext
+    private val index by lazy { loadSettingsIndex(appContext) }
+    internal val indexed by lazy {
+        com.aritxonly.bdfun.feature.settings.application.IndexedSettingsStateHolder(
+            index, this, state, scope, loadSettingsSeperation(appContext, index), exposure,
+        )
+    }
 
     constructor(context: Context) : this(context, null)
 

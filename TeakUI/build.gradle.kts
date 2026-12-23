@@ -31,6 +31,10 @@ kotlin {
     jvmToolchain(21)
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("gradle/compose-stability.conf"))
+}
+
 dependencies {
     implementation(libs.adaptive.teakui)
     implementation(libs.androidx.activity.compose)

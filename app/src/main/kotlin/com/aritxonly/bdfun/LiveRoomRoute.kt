@@ -194,7 +194,7 @@ private fun LiveRoomBackgroundBridge(
     LaunchedEffect(room.roomId, room.title, room.uname, room.cover, room.face) {
         val roomId = room.roomId.takeIf { it > 0L } ?: requestedRoomId
         val title = room.title.ifBlank { "直播中" }
-        val author = room.uname.ifBlank { "bdFun 直播" }
+        val author = room.uname.ifBlank { "bdFun Neo 直播" }
         val cover = room.cover.ifBlank { room.face }
         playback.updateMediaMetadata(title, author, cover)
         AppGraph.backgroundPlayback.updateLiveInfo(roomId, title, author, cover)
@@ -250,7 +250,7 @@ private fun LiveRoomBackgroundBridge(
                     exo = liveController,
                     roomId = handOffRoomId,
                     title = currentRoom.title.ifBlank { "直播中" },
-                    author = currentRoom.uname.ifBlank { "bdFun 直播" },
+                    author = currentRoom.uname.ifBlank { "bdFun Neo 直播" },
                     cover = currentRoom.cover.ifBlank { currentRoom.face },
                     context = context,
                 )

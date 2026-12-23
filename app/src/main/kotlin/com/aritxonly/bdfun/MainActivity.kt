@@ -23,20 +23,6 @@ class MainActivity : BdFunActivity() {
 
     private lateinit var incomingLinks: com.aritxonly.bdfun.core.application.IncomingVideoLinkStateHolder
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        // 只是退到后台不清图片缓存：否则回到前台整屏图片都要重新解码、先白一屏。
-        // 真正内存紧张时才收缩列表缩略图；只有系统明确要回收时才清 Coil 内存缓存。
-        val critical = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
-            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-        if (critical) {
-            coil3.SingletonImageLoader.get(this).memoryCache?.clear()
-            com.aritxonly.bdfun.ui.PhotoThumbCache.trim((16 * 1024 * 1024) / 3)
-        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            com.aritxonly.bdfun.ui.PhotoThumbCache.trim(8 * 1024 * 1024)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.data.LogCollector.init(applicationContext)

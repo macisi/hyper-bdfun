@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 优化 全面性能优化（1–5 项）：收窄 R8 Full Mode ProGuard 规则释放未使用类与图标体积；默认启用首页玻璃窄带采样 `HomeGlassBands`（保留 `BdFunGlassLegacy` 开关回退）；内置开屏等待从 1200ms 降至 260ms 并将 `SettingsStore` 索引解析与 `AppContainer` 非首帧子系统改为懒加载；新增跨模块 Compose 稳定性配置 `gradle/compose-stability.conf`；大图资源转 WebP、移除 API 37 冗余软件 `GifDecoder` 并统一 `onTrimMemory` 图片缓存策略
+- 焕新 全面统一「`bdFun Neo`」品牌视觉体系：正式版采用澎湃蓝紫极光玻璃图标、Debug 版采用青蓝极光底色与「DEV」毛玻璃胶囊角标，补齐 Adaptive Icon `<monochrome>` 单色主题图标层（含 Debug 镂空 `DEV` 标识）；同步更新开屏描边 Logo、关于页品牌图与极光光晕调色板、引导页/更新页/帮助页/致谢页文案、超级岛与剪贴板标签、桌面小组件强调色、独立相册保存目录（`Pictures/bdFun Neo`）及 README 顶图横幅
 - 调整 将应用包名（`applicationId`）独立为 `com.macisi.hyperbdfun`（支持与原版 bdFun 共存安装），并补齐 `release.yml` 发版门禁（Kotlin 尺寸审计、模块分层校验、全量单元回归与包名/16KB 对齐校验）
 
 - 新增 同步上游特性：长评论超 6 行自动折叠并支持末行展开/收起模糊动效与邻行波浪间距、空降助手赞助片段在播放器拖动条与常显章节条的点阵可视化展示、关注列表实时搜索预览（200ms 防抖且仅提交时写入搜索历史）

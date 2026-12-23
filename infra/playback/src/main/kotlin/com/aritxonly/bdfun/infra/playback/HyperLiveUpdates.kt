@@ -285,7 +285,7 @@ object HyperLiveUpdates {
             channelId = channelId,
             notificationId = notificationId,
             title = prefix,
-            content = videoTitle.ifBlank { "bdFun 播放中" },
+            content = videoTitle.ifBlank { "bdFun Neo 播放中" },
             shortCriticalText = shortText,
             smallIconRes = smallIconRes,
             contentIntent = contentIntent,

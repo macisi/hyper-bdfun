@@ -225,7 +225,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         ensureArtwork(playback.cover)
         return NotificationContent(
             playback.title.ifBlank { "正在播放" },
-            playback.author.ifBlank { "bdFun" },
+            playback.author.ifBlank { "bdFun Neo" },
             playback.shareUrl,
             playbackIntentIsPlaying(snapshot.ended, snapshot.playWhenReady),
             artBitmap,

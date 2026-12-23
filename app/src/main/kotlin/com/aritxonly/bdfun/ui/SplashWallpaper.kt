@@ -35,11 +35,11 @@ fun SplashWallpaper(uri: String, dark: Boolean = androidx.compose.foundation.isS
     var visible by remember(uri) { mutableStateOf(true) }
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        animationSpec = tween(if (custom) 320 else 220, easing = FastOutSlowInEasing),
         label = "splash-alpha",
     )
     LaunchedEffect(uri) {
-        delay(1200)
+        delay(if (custom) 1200 else 260)
         visible = false
     }
     if (alpha <= 0.01f && !visible) return

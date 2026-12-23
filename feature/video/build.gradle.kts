@@ -18,6 +18,9 @@ android {
     buildFeatures { compose = true }
 }
 kotlin { jvmToolchain(21) }
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("gradle/compose-stability.conf"))
+}
 dependencies {
     api(project(":core:model"))
     api(project(":core:domain"))

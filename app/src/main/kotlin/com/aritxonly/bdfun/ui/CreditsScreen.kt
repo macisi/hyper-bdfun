@@ -62,7 +62,7 @@ fun CreditsScreen() {
     TeakSettingsPage(title = "引用") {
         item(key = "thanks") {
             Text(
-                text = "bdFun 十分感谢以下项目的支持，感谢项目作者为开源社区所做的贡献。",
+                text = "bdFun Neo 十分感谢以下项目的支持，感谢项目作者为开源社区所做的贡献。",
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                 color = colors.onBackground,
                 fontSize = 14.sp,

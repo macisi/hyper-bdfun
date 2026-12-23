@@ -91,7 +91,7 @@ private fun CompletePageTitle(
     ui: OnboardingHeroPresentationStateHolder, radius: Float, diameter: Float, glint: Color, accent: Color,
 ) {
     Text(
-        text = "bdFun",
+        text = "bdFun Neo",
         modifier = Modifier
             .onGloballyPositioned { coords ->
                 val measured = coords.positionInParent().y +

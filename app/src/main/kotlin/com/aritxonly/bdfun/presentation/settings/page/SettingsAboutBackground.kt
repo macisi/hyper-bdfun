@@ -170,14 +170,14 @@ private const val ABOUT_BACKGROUND_SPEED = 0.12f
 private const val ABOUT_COLOR_CROSSFADE_SECONDS = 12f
 
 private val LightPalettes = listOf(
-    listOf(Color(1f, 0.90f, 0.94f), Color(1f, 0.84f, 0.89f), Color(0.97f, 0.73f, 0.82f), Color(0.64f, 0.65f, 0.98f)).map(::strengthen),
-    listOf(Color(0.58f, 0.74f, 1f), Color(1f, 0.90f, 0.93f), Color(0.74f, 0.76f, 1f), Color(0.97f, 0.77f, 0.84f)).map(::strengthen),
-    listOf(Color(0.98f, 0.86f, 0.90f), Color(0.60f, 0.73f, 0.98f), Color(0.92f, 0.93f, 1f), Color(0.56f, 0.69f, 1f)).map(::strengthen),
+    listOf(Color(0xFFD6E8FF), Color(0xFFDFE0FF), Color(0xFFE8DBFF), Color(0xFFC7DCFF)).map(::strengthen),
+    listOf(Color(0xFFCDE6FF), Color(0xFFD8D9FF), Color(0xFFE3D5FF), Color(0xFFCFE2FF)).map(::strengthen),
+    listOf(Color(0xFFE4DAFF), Color(0xFFCCDFFF), Color(0xFFE9EEFF), Color(0xFFD0C9FF)).map(::strengthen),
 )
 
-// 深色光斑以灰紫和蓝灰为底，多层叠加时仍保留柔和的色差。
+// 深色光斑以深海蓝、靛青与灰紫为底，多层叠加时仍保留柔和的极光色差。
 private val DarkPalettes = listOf(
-    listOf(Color(0xFF443C49), Color(0xFF423C47), Color(0xFF34464B), Color(0xFF393E4C)),
-    listOf(Color(0xFF373E4A), Color(0xFF4C4048), Color(0xFF37434D), Color(0xFF383E47)),
-    listOf(Color(0xFF49424E), Color(0xFF3E3C48), Color(0xFF4D4148), Color(0xFF383E49)),
+    listOf(Color(0xFF2B3B54), Color(0xFF353456), Color(0xFF284352), Color(0xFF3E3359)),
+    listOf(Color(0xFF2C3E58), Color(0xFF3B355C), Color(0xFF2A4254), Color(0xFF313954)),
+    listOf(Color(0xFF36365A), Color(0xFF2B3D57), Color(0xFF41345C), Color(0xFF2E3B52)),
 )

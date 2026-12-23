@@ -7,8 +7,8 @@
     <color name="widget_icon_btn_bg">#12000000</color>
     <color name="widget_text_primary">#FF18191C</color>
     <color name="widget_text_secondary">#FF61666D</color>
-    <color name="widget_accent_pink">#FFFF6699</color>
-    <color name="widget_badge_soft_pink_bg">#24FF6699</color>
+    <color name="widget_accent_pink">#FF4F6BFF</color>
+    <color name="widget_badge_soft_pink_bg">#244F6BFF</color>
     <color name="widget_badge_muted_bg">#14000000</color>
     <color name="widget_badge_muted_text">#FF61666D</color>
     <color name="widget_cover_placeholder">#14000000</color>

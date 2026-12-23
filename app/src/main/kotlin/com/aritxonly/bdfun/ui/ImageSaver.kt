@@ -39,9 +39,9 @@ internal object ImageSaver {
                     ?: error("无法读取二维码")
                 val resolver = context.contentResolver
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "bdFun_$displayName.png")
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "bdFunNeo_$displayName.png")
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/bdFun")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/bdFun Neo")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -71,7 +71,7 @@ internal object ImageSaver {
                     put(MediaStore.Images.Media.MIME_TYPE, mimeType(url))
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
-                        "${Environment.DIRECTORY_PICTURES}/bdFun",
+                        "${Environment.DIRECTORY_PICTURES}/bdFun Neo",
                     )
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
@@ -91,7 +91,7 @@ internal object ImageSaver {
     private fun fileName(url: String): String {
         val suffix = url.substringAfterLast('.', "").substringBefore('?').lowercase()
         val ext = suffix.takeIf { it in setOf("jpg", "jpeg", "png", "webp", "gif") } ?: "jpg"
-        return "bdFun_${System.currentTimeMillis()}_${kotlin.math.abs(url.hashCode())}.$ext"
+        return "bdFunNeo_${System.currentTimeMillis()}_${kotlin.math.abs(url.hashCode())}.$ext"
     }
 
     private fun mimeType(url: String): String = when {

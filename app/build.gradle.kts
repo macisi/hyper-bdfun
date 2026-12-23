@@ -157,6 +157,10 @@ kotlin {
     jvmToolchain(21)
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("gradle/compose-stability.conf"))
+}
+
 dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:video"))

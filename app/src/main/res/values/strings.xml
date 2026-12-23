@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bdFun</string>
+    <string name="app_name">bdFun Neo</string>
     <string name="shortcut_search_short">搜索</string>
     <string name="shortcut_search_long">快速搜索视频与 UP 主</string>
     <string name="shortcut_live_short">关注直播</string>
