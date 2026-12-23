@@ -38,6 +38,12 @@
 
 ### 相对上游 bdFun 的澎湃 OS 专属特性
 
+- **视频 AI 总结与超级小爱协同**：
+  - 视频详情页「AI 总结」澎湃半屏面板支持 B 站官方 AI 总结与大纲时间点一键跳转；
+  - 支持将元信息、大纲、章节、全量时间轴字幕、热评勘误与高能弹幕峰值打包为精简口令或完整 `.md` 文档（可选附当前画面截图），支持一键复制、分享与拖拽至小窗 AI / 笔记，并接入系统 `AssistContent` 超级小爱识屏。
+- **极致轻量与冷启动优化**：
+  - 采用 **`bdFun Neo`** 独立澎湃蓝紫极光视觉与单色主题图标（Debug 版 `DEV` 徽标独立区分，支持与原版并存）；
+  - R8 Full Mode 深度裁剪实现单 DEX 极简包体（Release APK `12 MB`），默认启用首页窄带玻璃采样 `HomeGlassBands` 与懒加载启动管线，真机冷启动 `~430 ms`。
 - **HyperOS 4 系统级视觉与交互**：
   - 独立浮层全量迁移澎湃 OS 4 原生 `WindowBlur`，补全全屏/直播/浮层全链路预测返回（`PredictiveBackHandler`）与一镜到底转场（`OneTake`）；
   - 接入 **超级岛（Super Island）** 实时活动胶囊通知、小米线性马达波形震动反馈（点赞/投币/三连/进度边界）、自由小窗适配与 Android 17 原生接力（`Handoff`）。
@@ -85,7 +91,7 @@ AdaptiveTeakUI 的提交固定在 `gradle/adaptive-teakui/revision`。准备脚�
 
 bdFun 专属的播放器图标和材质接线见 [AdaptiveTeakUI 接入约定](docs/ADAPTIVE_TEAK_UI_INTEGRATION.md)。
 
-必须先运行准备脚本；若设置 `MIUIX_SOURCE`，两个构建都会使用由同一版本脚本准备的指定快照。工具链为 AGP 9.5.3、Kotlin 2.4.21、Compose 1.13.0-rc01。
+必须先运行准备脚本；若设置 `MIUIX_SOURCE`，两个构建都会使用由同一版本脚本准备的指定快照。工具链为 AGP 9.5.3、Kotlin 2.4.21、Compose 1.13.0。
 Release：
 
 ```bash
@@ -101,7 +107,7 @@ sdk.dir=/path/to/Android/Sdk
 ## 项目结构
 
 ```text
-app/              主应用（包名 com.aritxonly.bdfun）
+app/              主应用（applicationId: com.macisi.hyperbdfun，支持与原版 bdFun 共存）
 TeakUI/           bdFun 专用设计适配
 danmaku-engine/   基于 BiliPai / bytedance DanmakuRenderEngine 的弹幕渲染模块
 ```
