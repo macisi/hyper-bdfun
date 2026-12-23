@@ -121,6 +121,7 @@ private fun CommentListBody(
     } else 0.dp
     // 高亮目标只发布一次：主评论行、折叠回复行都从同一份状态里判断自己要不要闪。
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalCommentExpansion provides remember { CommentExpansionState() },
         LocalCommentFlashTarget provides CommentFlashTarget(state.highlightRpid, state.flashSeq),
     ) {
         LazyColumn(
@@ -151,11 +152,13 @@ private fun CommentListBody(
                 commentSkeletonItems()
             }
             itemsIndexed(state.comments, key = { _, item -> item.rpid }) { index, item ->
-                val placement = if (com.aritxonly.teakui.chrome.TeakMotion.enabled) {
+                val placement = if (allowCommentPlacementAnimation()) {
                     Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                 } else Modifier
                 Column(placement) {
-                    CommentListCard(index, state.comments.lastIndex, item, state, actions, layout.flatList)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalCommentIndex provides index) {
+                        CommentListCard(index, state.comments.lastIndex, item, state, actions, layout.flatList)
+                    }
                     if (layout.flatList && index < state.comments.lastIndex) {
                         TeakListDivider(
                             modifier = Modifier.fillMaxWidth(),

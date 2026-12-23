@@ -5,12 +5,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import top.yukonga.miuix.kmp.utils.LocalOverScrollState
 import top.yukonga.miuix.kmp.utils.OverScrollState
@@ -30,8 +34,9 @@ fun HomeScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val largeCards = cardStyle == 1
     HomeInstanceEffect(host)
-    HomeFeedEffects(state)
+    HomeFeedEffects(state, largeCards)
     val focused = interactive && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    HomeStaleRefreshEffect(state, focused)
     HomeExposureEffect(state, focused && ui.actionVideo == null)
     HomeLargeCardAutoPlayEffect(state, ui, enabled = largeCards && autoPlay.enabled && focused)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -56,6 +61,18 @@ fun HomeScreen(
                     ui, scope, onOpenVideo, host,
                 )
             }
+            HomeFeedBanner(
+                banner = state.banner,
+                onApplyPendingFresh = {
+                    state.applyPendingFresh()
+                    scope.launch { state.gridState.animateScrollToItem(0) }
+                },
+                onDismiss = state::clearBanner,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = host.topBarHeight + statusBarTop + 8.dp, start = 24.dp, end = 24.dp)
+                    .zIndex(20f),
+            )
             HomeFeedStatus(state, scope, host)
         }
     }

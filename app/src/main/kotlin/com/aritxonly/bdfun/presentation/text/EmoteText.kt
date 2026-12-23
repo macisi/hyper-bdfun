@@ -15,7 +15,8 @@ import com.aritxonly.bdfun.core.application.*
 internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifier: Modifier = Modifier,
     decorations: EmoteTextDecorations = EmoteTextDecorations(), onMentionClick: ((Long) -> Unit)? = null,
     /** 评论里的 `13:10` 这类时间点：仅播放器页面提供，点了跳转到对应进度。 */
-    onSeek: ((Int) -> Unit)? = null) {
+    onSeek: ((Int) -> Unit)? = null,
+    onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {}) {
     val dependencies = LocalRichTextDependencies.current
     // 动态和独立评论页也会直接渲染正文，不应依赖先打开播放器或表情面板。
     androidx.compose.runtime.LaunchedEffect(dependencies.emotes) { dependencies.emotes.ensure() }
@@ -31,19 +32,19 @@ internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifie
         analyzeRichText(text, map, content.mentions, onMentionClick != null,
             timestampClick = onSeek != null, videoTokens = videoTokens)
     }
-    if (analysis.plainText(decorations.trailingContent != null || decorations.onPrefixClick != null)) {
-        PlainEmoteText(text, style, modifier)
+    if (analysis.plainText(decorations.endGap != androidx.compose.ui.unit.TextUnit.Unspecified || decorations.trailingContent != null || decorations.onPrefixClick != null)) {
+        PlainEmoteText(text, style, modifier, decorations.overflow, onTextLayout)
         return
     }
     val inline = remember(map, text, style.fontSize) { mutableMapOf<String, InlineTextContent>() }
     val runtime = RichTextRenderContext(content, style, decorations,
         RichTextActions({ dependencies.openVideo(context, it) }, { openInAppWebPage(context, it) }, onMentionClick, onSeek),
         linkColor, biliTitles, analysis)
-    val annotated = remember(map, text, content.prefix, style.prefixColor, style.prefixWeight,
+    val annotated = remember(map, text, decorations.endGap, content.prefix, style.prefixColor, style.prefixWeight,
         decorations.prefixBadge != null, decorations.prefixColon, decorations.onPrefixClick != null, style.fontSize, decorations.trailingContent != null,
         analysis.mentionList, style.mentionColor, style.replyTargetMentionColor, style.vipMentionColor,
         content.vipMentions, onMentionClick != null, analysis.hasUrl, linkColor, biliTitles, onSeek != null) {
         buildRichText(runtime, inline)
     }
-    AnnotatedEmoteText(annotated, inline, style, modifier)
+    AnnotatedEmoteText(annotated, inline, style, modifier, decorations.overflow, onTextLayout)
 }

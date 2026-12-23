@@ -28,7 +28,7 @@ val sourceRevision: String = runCatching {
 /**
  * 允许命令行临时改包名，用来做实验（比如伪装成系统名单里的某个包）：
  *   gradlew :app:assembleDebug -Ppkg=com.miui.videoplayer
- * 不传就保持原来的 com.aritxonly.bdfun。
+ * 不传就保持默认的 com.macisi.hyperbdfun。
  */
 val pkgOverride: String? = (findProperty("pkg") as String?)?.takeIf { it.isNotBlank() }
 
@@ -61,7 +61,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = pkgOverride ?: "com.aritxonly.bdfun"
+        applicationId = pkgOverride ?: "com.macisi.hyperbdfun"
         // HyperOS 4 + Android 17 纯血基线
         minSdk = 37
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -111,6 +111,10 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = false
+                enableV4Signing = false
             }
         }
     }

@@ -15,6 +15,7 @@ class BiliVideoMetadataRepository(private val backend: BiliBackend) : VideoMetad
     override suspend fun online(aid: Long, cid: Long) = biliOutcome { backend.onlineTotal(aid, cid) }
     override suspend fun tags(bvid: String) = biliOutcome { backend.videoTags(bvid) }
     override suspend fun chapters(aid: Long, cid: Long) = biliOutcome { backend.api.chapters(aid, cid) }
+    override suspend fun aiSummary(bvid: String, cid: Long, upMid: Long) = biliOutcome { backend.api.aiSummary(bvid, cid, upMid) }
     override suspend fun subtitles(aid: Long, cid: Long) = biliOutcome { backend.subtitles(aid, cid) }
     override suspend fun subtitleCues(url: String) = biliOutcome { backend.subtitleCues(url) }
     override suspend fun sendDanmaku(post: DanmakuPost) = biliOutcome {

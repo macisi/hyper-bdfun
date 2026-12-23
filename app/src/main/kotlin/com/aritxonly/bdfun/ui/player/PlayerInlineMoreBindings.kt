@@ -66,6 +66,7 @@ internal fun PlayerInlineMore(
                 backgroundPlay = settings.backgroundPlay,
                 subtitlesOn = fsSubtitlesOn,
                 sleepAtMs = fsSleepAt,
+                statsVisible = ui.statsBridge.statsVisible.value,
             ),
             quick = inlineMoreQuickActions(context, cacheQualities.isNotEmpty(), actions, fsActions, ui) {
                 cachePickerOpen = true
@@ -239,11 +240,15 @@ private fun inlineMoreSettingsActions(
         onBackgroundPlay = {
             settings.backgroundPlay = !settings.backgroundPlay
         },
-        onSubtitlesToggle = { fsSubtitlesOn = !fsSubtitlesOn },
+        onSubtitlesToggle = {
+            clearRewindSubtitleManualOverride(ui)
+            fsSubtitlesOn = !fsSubtitlesOn
+        },
         onDanmakuSettings = onOpenDanmakuSettings,
         onCdnSettings = onOpenCdnSettings,
         onSleepAt = { target ->
             fsSleepAt = target
         },
+        onStatsToggle = { ui.statsBridge.statsVisible.value = !ui.statsBridge.statsVisible.value },
     )
 }

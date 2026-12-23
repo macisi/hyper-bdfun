@@ -13,4 +13,5 @@ internal class CommentDependencies(
     val likeGeneration: StateFlow<Long>,
     val mentionUsers: suspend (String) -> com.aritxonly.bdfun.core.common.Outcome<List<com.aritxonly.bdfun.core.model.user.SearchUser>>,
     val searchUsers: suspend (String) -> com.aritxonly.bdfun.core.common.Outcome<List<com.aritxonly.bdfun.core.model.user.SearchUser>>,
+    val topComments: suspend (oid: String, type: Int) -> List<com.aritxonly.bdfun.core.model.comment.CommentItem> = { _, _ -> emptyList() },
 )

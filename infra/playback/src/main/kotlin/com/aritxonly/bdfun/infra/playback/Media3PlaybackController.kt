@@ -44,6 +44,9 @@ class Media3PlaybackController(
     val videoFrameRate: StateFlow<Float> = mutableVideoFrameRate.asStateFlow()
     private val mutableAudioTrackInfo = MutableStateFlow(PlaybackAudioTrackInfo())
     override val audioTrackInfo: StateFlow<PlaybackAudioTrackInfo> = mutableAudioTrackInfo.asStateFlow()
+    private val telemetryCollector = Media3TelemetryCollector { if (!released) sampleTelemetry() }
+    override val telemetry: StateFlow<PlaybackTelemetry> = telemetryCollector.telemetry
+    override fun sampleTelemetry(): PlaybackTelemetry = telemetryCollector.sample(player, mutableAudioTrackInfo.value, lastSource?.videoUrl, transferredBytes)
     override val currentMediaUrl: String?
         get() = lastSource?.let { it.castUrl?.takeIf(String::isNotBlank) ?: it.videoUrl }
             ?.takeIf { it.isNotBlank() }
@@ -86,7 +89,7 @@ class Media3PlaybackController(
             renderedFirstFrame = true
             if (tunneledPlaybackActive) tunneledRenderedFirstFrame = true
             dashWatchdogJob?.cancel()
-            refreshVideoFrameRate()
+            refreshVideoFrameRate(); sampleTelemetry()
             listeners.forEach { it.onRenderedFirstFrame() }
         }
         override fun onVideoSizeChanged(videoSize: VideoSize) { refreshVideoFrameRate(); refresh() }
@@ -105,7 +108,7 @@ class Media3PlaybackController(
                 applyDashAudioPreferenceOverride(player, audioPreference)
             }
             refreshVideoFrameRate()
-            syncAudioPolicy()
+            syncAudioPolicy(); sampleTelemetry()
         }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
@@ -115,6 +118,7 @@ class Media3PlaybackController(
         syncTunnelingMode()
         syncAudioPolicy()
         player.addListener(observer)
+        player.addAnalyticsListener(telemetryCollector)
         diagnostics?.let(player::addAnalyticsListener)
     }
 
@@ -236,7 +240,7 @@ class Media3PlaybackController(
         if (!recovering) {
             sourceRevision++; retryJob?.cancel(); retryCount = 0
             dashFallbackDone = false; tunnelingFallbackDone = false
-            tunneledRenderedFirstFrame = false; mutableVideoFrameRate.value = 0f
+            tunneledRenderedFirstFrame = false; mutableVideoFrameRate.value = 0f; telemetryCollector.reset()
         }
         lastSource = source
         val continued = continuePlaybackSource(mediaKey, source, refresh())
@@ -263,7 +267,7 @@ class Media3PlaybackController(
         }
         player.setMediaSource(media, continued.resumePositionMs.coerceAtLeast(0))
         player.prepare(); player.playWhenReady = continued.autoPlay
-        player.playbackParameters = PlaybackParameters(targetSpeed, 1f); refresh()
+        player.playbackParameters = PlaybackParameters(targetSpeed, 1f); refresh(); sampleTelemetry()
     }
 
     fun attachVideoOutput(output: Media3VideoHandoffOutput) { if (!released) videoHandoff.attach(output) }
@@ -383,7 +387,7 @@ class Media3PlaybackController(
         if (released) return
         refresh(); buffering.finish(); released = true; sourceRevision++; recoveryScope.cancel()
         player.removeListener(observer); listeners.clear(); spatializerMonitor.release()
-        player.release(); clearDash(); mutableVideoFrameRate.value = 0f
+        player.release(); clearDash(); mutableVideoFrameRate.value = 0f; telemetryCollector.reset()
         mutableState.value = mutableState.value.copy(playing = false, playWhenReady = false, phase = PlaybackPhase.Idle)
     }
 }

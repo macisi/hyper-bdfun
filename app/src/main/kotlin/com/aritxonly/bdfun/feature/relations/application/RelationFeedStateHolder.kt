@@ -26,6 +26,8 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
     val loading get() = state.value.loading
     val error get() = state.value.error
     val nextPage get() = state.value.nextPage
+    private var keyword: String? = null
+    fun setSearchKeyword(value: String) { keyword = value }
     private var retryReset = false
     private var closed = false
     fun close() { closed = true }
@@ -36,7 +38,8 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
         mutable.update { it.copy(loading = true, error = null) }
         retryReset = reset
         try {
-            val result = repository.users(mid, fans, page, frequent)
+            val result = keyword?.let { repository.searchFollowings(mid, it, page) }
+                ?: repository.users(mid, fans, page, frequent)
             currentCoroutineContext().ensureActive()
             if (!current()) return
             val rows = if (result is Outcome.Success && fans && isLoggedIn()) {

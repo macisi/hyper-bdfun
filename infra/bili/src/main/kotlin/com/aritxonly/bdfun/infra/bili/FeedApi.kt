@@ -68,74 +68,21 @@ import com.aritxonly.bdfun.infra.bili.parseBiliCountText as parseCountText
 import com.aritxonly.bdfun.infra.bili.parseBiliDurationText as parseDurationText
 import com.aritxonly.bdfun.infra.bili.biliQualityLabel as qualityLabel
 
-internal suspend fun BiliApiContext.recommend(freshIndex: Int = 1, web: Boolean = true): List<VideoItem> = withContext(Dispatchers.IO) {
-    // 首页状态页码从 1 开始；PiliPlus 的推荐刷新索引从 0 开始。
-    val requestIndex = (freshIndex - 1).coerceAtLeast(0)
-    var primaryError: Exception? = null
-    val primary = try {
-        if (web) webRecommend(requestIndex) else appRecommend(requestIndex)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        primaryError = e
-        emptyList()
-    }
-    if (primary.isNotEmpty()) {
-        log(
-            "FEED",
-            "source=${if (web) "web" else "app"} count=${primary.size} " +
-                "first=${primary.firstOrNull()?.bvid}",
-        )
-        prefetchVideoDimensions(primary)
-        return@withContext primary
-    }
+internal fun resolveRecommendRequestIndex(freshIndex: Int, isRefresh: Boolean): Int =
+    if (isRefresh) freshIndex.coerceAtLeast(0) else (freshIndex - 1).coerceAtLeast(0)
 
-    // 纯网络错误说明整个网络都不通，立刻报错，避免再用另一个接口白等一轮。
-    val netError = primaryError
-    if (netError is BiliException && netError.code == -1) throw netError
+internal fun buildWebRecommendParams(freshIndex: Int): Map<String, String> = mapOf(
+    "version" to "1",
+    "fresh_type" to "4",
+    "feed_version" to "V8",
+    "fresh_idx" to freshIndex.toString(),
+    "brush" to freshIndex.toString(),
+    "homepage_ver" to "1",
+    "ps" to "20",
+)
 
-    // Web 推荐失败/为空时用 App 推荐兜底，反之亦然；总比整页空白强。
-    val fallback = try {
-        if (web) appRecommend(requestIndex) else webRecommend(requestIndex)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        emptyList()
-    }
-    if (fallback.isNotEmpty()) {
-        log(
-            "FEED",
-            "source=${if (web) "web->app-fallback" else "app->web-fallback"} " +
-                "count=${fallback.size} first=${fallback.firstOrNull()?.bvid}",
-        )
-        prefetchVideoDimensions(fallback)
-        return@withContext fallback
-    }
-    if (primaryError != null) throw primaryError
-    emptyList()
-}
-
-internal suspend fun BiliApiContext.webRecommend(freshIndex: Int): List<VideoItem> {
-    val data = dataRequest(
-        "/x/web-interface/wbi/index/top/feed/rcmd",
-        mapOf(
-            "version" to "1",
-            "fresh_type" to "4",
-            "feed_version" to "V8",
-            "fresh_idx" to freshIndex.toString(),
-            "brush" to freshIndex.toString(),
-            "homepage_ver" to "1",
-            "ps" to "20",
-        ),
-        signed = true,
-    )
-    return mapFeedVideos(data, "item", this@webRecommend::parseFeedVideo)
-}
-
-internal suspend fun BiliApiContext.appRecommend(freshIndex: Int): List<VideoItem> {
-    // App 推荐域名是 app.bilibili.com；用 api.bilibili.com 会 404，随后悄悄退回 Web 推荐。
-    // 参数与请求头按 PiliPlus 的 rcmdVideoListApp 配置。
-    val params = mutableMapOf(
+internal fun buildAppRecommendParams(freshIndex: Int, isRefresh: Boolean = false): MutableMap<String, String> =
+    mutableMapOf(
         "build" to "8430300",
         "c_locale" to "zh_CN",
         "channel" to "master",
@@ -156,7 +103,7 @@ internal suspend fun BiliApiContext.appRecommend(freshIndex: Int): List<VideoIte
         "network" to "wifi",
         "platform" to "android",
         "player_net" to "1",
-        "pull" to if (freshIndex == 0) "true" else "false",
+        "pull" to if (isRefresh || freshIndex == 0) "true" else "false",
         "qn" to "32",
         "recsys_mode" to "0",
         "s_locale" to "zh_CN",
@@ -164,6 +111,81 @@ internal suspend fun BiliApiContext.appRecommend(freshIndex: Int): List<VideoIte
         "statistics" to BILI_APP_STATISTICS,
         "voice_balance" to "0",
     )
+
+internal suspend fun fetchRecommendWithFallback(
+    freshIndex: Int,
+    web: Boolean,
+    isRefresh: Boolean,
+    fetchWeb: suspend (Int) -> List<VideoItem>,
+    fetchApp: suspend (Int, Boolean) -> List<VideoItem>,
+    onResolved: (source: String, requestIndex: Int, items: List<VideoItem>) -> Unit = { _, _, _ -> },
+): List<VideoItem> {
+    val requestIndex = resolveRecommendRequestIndex(freshIndex, isRefresh)
+    var primaryError: Exception? = null
+    val primary = try {
+        if (web) fetchWeb(requestIndex) else fetchApp(requestIndex, isRefresh)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        primaryError = e
+        emptyList()
+    }
+    if (primary.isNotEmpty()) {
+        onResolved(if (web) "web" else "app", requestIndex, primary)
+        return primary
+    }
+
+    // 纯网络错误说明整个网络都不通，立刻报错，避免再用另一个接口白等一轮。
+    val netError = primaryError
+    if (netError is BiliException && netError.code == -1) throw netError
+
+    // Web 推荐失败/为空时用 App 推荐兜底，反之亦然；总比整页空白强。
+    val fallback = try {
+        if (web) fetchApp(requestIndex, isRefresh) else fetchWeb(requestIndex)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+    if (fallback.isNotEmpty()) {
+        onResolved(if (web) "web->app-fallback" else "app->web-fallback", requestIndex, fallback)
+        return fallback
+    }
+    if (primaryError != null) throw primaryError
+    return emptyList()
+}
+
+internal suspend fun BiliApiContext.recommend(
+    freshIndex: Int = 1,
+    web: Boolean = true,
+    isRefresh: Boolean = false,
+): List<VideoItem> = withContext(Dispatchers.IO) {
+    fetchRecommendWithFallback(
+        freshIndex = freshIndex,
+        web = web,
+        isRefresh = isRefresh,
+        fetchWeb = { idx -> webRecommend(idx) },
+        fetchApp = { idx, refresh -> appRecommend(idx, refresh) },
+        onResolved = { source, idx, items ->
+            log("FEED", "source=$source refresh=$isRefresh idx=$idx count=${items.size} first=${items.firstOrNull()?.bvid}")
+            prefetchVideoDimensions(items)
+        },
+    )
+}
+
+internal suspend fun BiliApiContext.webRecommend(freshIndex: Int): List<VideoItem> {
+    val data = dataRequest(
+        "/x/web-interface/wbi/index/top/feed/rcmd",
+        buildWebRecommendParams(freshIndex),
+        signed = true,
+    )
+    return mapFeedVideos(data, "item", this@webRecommend::parseFeedVideo)
+}
+
+internal suspend fun BiliApiContext.appRecommend(freshIndex: Int, isRefresh: Boolean = false): List<VideoItem> {
+    // App 推荐域名是 app.bilibili.com；用 api.bilibili.com 会 404，随后悄悄退回 Web 推荐。
+    // 参数与请求头按 PiliPlus 的 rcmdVideoListApp 配置。
+    val params = buildAppRecommendParams(freshIndex, isRefresh)
     // 与 PiliPlus 的 AccountManager 一致：带可用 access_key 并签名。
     signAppParams(params)
     val data = dataRequest(

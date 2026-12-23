@@ -154,10 +154,7 @@ internal class AppContainer(
         { oid, type, page -> api.commentsByOid(oid, type, page) },
         { oid, type, root, page -> api.repliesByOid(oid, type, root, page) },
     )
-    val feedRepository: FeedRepository = BiliFeedRepository(
-        { page -> api.recommend(page, settings.recommendWeb) },
-        { offset -> api.dynamicPage("all", offset) },
-    )
+    val feedRepository: FeedRepository = BiliFeedRepository(api) { settings.recommendWeb }
     private data class HomeSlot(val job: Job, val view: HomeFeedState)
     /** 首页推荐与视频页「相关推荐」共用同一份反馈实现。 */
     val recommendationActions: com.aritxonly.bdfun.core.domain.RecommendationActionsRepository =
@@ -246,9 +243,7 @@ internal class AppContainer(
             mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"))
         return com.aritxonly.bdfun.ui.InlinePlaybackRuntime(controller, controller::bindSurface)
     }
-    private val dynamicDetailRepository by lazy {
-        com.aritxonly.bdfun.infra.bili.BiliFeedDetailRepository(api)
-    }
+    private val dynamicDetailRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliFeedDetailRepository(api) }
     fun dynamicDetailStateHolder(initial: com.aritxonly.bdfun.data.FeedItem) =
         com.aritxonly.bdfun.feature.feed.application.FeedDetailStateHolder(dynamicDetailRepository, initial)
     private val privateChatDrafts = mutableMapOf<Triple<Long?, Long, Int>, String>()
@@ -357,7 +352,8 @@ internal class AppContainer(
             com.aritxonly.bdfun.ui.CommentDependencies(
                 com.aritxonly.bdfun.feature.comment.application.CommentStateFactory(
                     commentContentRepository, commentImageRepository, commentLikesStore, ::commentAiBlockConfig),
-                session, commentLikes, commentLikesStore.generationState, { keyword -> searchRepository.mentionUsers(keyword) }, { keyword -> searchRepository.users(keyword) }),
+                session, commentLikes, commentLikesStore.generationState, { keyword -> searchRepository.mentionUsers(keyword) }, { keyword -> searchRepository.users(keyword) },
+                { oid, type -> (commentRepository.comments(oid, type, 1) as? com.aritxonly.bdfun.core.common.Outcome.Success)?.value?.items.orEmpty() }),
             danmakuSegmentFeed)
     }
     fun close() { closed = true; homeSlot.close(); dynamicFeedSlots.close(); videoReadCache.close(); settings.close(); presentationScope.cancel() }

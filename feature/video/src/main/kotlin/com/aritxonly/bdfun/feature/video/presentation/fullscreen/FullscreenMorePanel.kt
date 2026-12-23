@@ -121,5 +121,13 @@ private fun FullscreenMoreSettings(playback: FullscreenPlaybackState, actions: F
         ) {
             actions.onColorAssistChanged((playback.colorAssist + 1) % 3)
         }
+        MoreIconSwitchRow(
+            label = "详细统计信息",
+            accentColor = accentColor,
+            checked = playback.statsVisible,
+            glyph = { StatsGlyph() },
+        ) {
+            actions.onStatsVisibleChanged(!playback.statsVisible)
+        }
     }
 }

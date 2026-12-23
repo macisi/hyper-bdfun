@@ -20,8 +20,7 @@ internal fun CommentRowMessage(item: CommentItem, onSeek: ((Int) -> Unit)? = nul
     val photo = LocalPhotoViewer.current
     val source = rememberPhotoViewerSource()
     val view = androidx.compose.ui.platform.LocalView.current
-    EmoteText(
-        content = EmoteTextContent(
+    val content = EmoteTextContent(
             text = item.message,
             extraEmotes = item.emotes,
             // 评论区 @ 不再用蓝色：普通用户灰、大会员主题色，和用户名同一套规则。
@@ -31,22 +30,19 @@ internal fun CommentRowMessage(item: CommentItem, onSeek: ((Int) -> Unit)? = nul
             vipMentions = remember(item.mentions) {
             item.mentions.filter { it.isVip }.map { it.name }.toSet()
         },
-        ),
-        style = EmoteTextStyle(
+        )
+    val textStyle = EmoteTextStyle(
             color = colors.onBackground,
             fontSize = CommentTypography.bodySize,
             lineHeight = CommentTypography.bodyLineHeight,
             fontWeight = FontWeight.Normal,
             mentionColor = colors.onBackgroundVariant,
             vipMentionColor = colors.primary,
-        ),
-        onMentionClick = { mid ->
-            if (mid > 0L) {
-                navigateToSpace(context, mid)
-            }
-        },
-        onSeek = onSeek,
-    )
+        )
+    val onMentionClick: (Long) -> Unit = { mid ->
+        if (mid > 0L) navigateToSpace(context, mid)
+    }
+    ExpandableCommentText(content, textStyle, onMentionClick, onSeek)
     if (item.pictures.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         CommentPictures(item.pictures) { index, rect, radius, origins ->

@@ -41,7 +41,11 @@ fun VideoPlayerLayout(
     val durationMs by observed.durationMs
     val bufferedMs by observed.bufferedMs
     val audioTrackInfo by playback.audioTrackInfo.collectAsState()
-    SideEffect { ui.audioTrackInfo.value = audioTrackInfo }
+    val telemetry by playback.telemetry.collectAsState()
+    SideEffect {
+        ui.audioTrackInfo.value = audioTrackInfo
+        ui.statsBridge.telemetry.value = telemetry
+    }
     val storyMode = LocalPortraitMode.current
     val freeformCanvas = presentation.freeform.isFreeformCanvas && !presentation.pictureInPicture
     val story = fullscreen && !freeformCanvas && storyMode?.active == true && !presentation.pictureInPicture
@@ -55,7 +59,7 @@ fun VideoPlayerLayout(
                 if (story || freeformCanvas) Modifier else playerInteractionModifier(
                     playback, ui, fullscreen, ports.page, ports.gestures, onToggleFullscreen,
                     presentation.fullscreenInfo.chapters, sponsor.segments,
-                ),
+                ) { fromMs, toMs -> onPlayerRewindSeek(ui, fullscreenInfo, actions, fromMs, toMs) },
             ),
     ) {
         PlayerSurface(
@@ -125,8 +129,6 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     val positionMs by observed.positionMs
     val durationMs by observed.durationMs
     val bufferedMs by observed.bufferedMs
-    val audioTrackInfo by playback.audioTrackInfo.collectAsState()
-    SideEffect { ui.audioTrackInfo.value = audioTrackInfo }
     val heatmap = remember(media.danmaku, durationMs) {
         com.aritxonly.bdfun.core.domain.buildDanmakuHeatmap(media.danmaku, durationMs)
     }
@@ -157,7 +159,22 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         )
     }
     val subtitleAspectRatio = aspectRatioOf(observed.videoWidth.value, observed.videoHeight.value)
+    BindRewindSubtitleLifecycle(
+        ui = ui,
+        mediaKey = "${media.bvid}_${media.danmakuCid}",
+        positionMs = positionMs,
+        onSelectSubtitle = actions.transport.onSubtitleSelected,
+    )
     PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio)
+    PlayerStatsOverlay(
+        visible = ui.statsBridge.statsVisible.value && !presentation.pictureInPicture,
+        fullscreen = fullscreen,
+        playback = playback,
+        bvid = media.bvid,
+        cid = media.danmakuCid,
+        qualityLabel = presentation.fullscreenInfo.qualityLabel,
+        onClose = { ui.statsBridge.statsVisible.value = false },
+    )
     PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
     PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
     PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
@@ -165,6 +182,21 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
     if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
 }
+
+private fun onPlayerRewindSeek(
+    ui: VideoPlayerUiStateHolder,
+    fullscreenInfo: FullscreenPlayerInfo,
+    actions: VideoPlayerActions,
+    fromMs: Long,
+    toMs: Long,
+) = triggerRewindSubtitleIfNeeded(
+    ui = ui,
+    fromPositionMs = fromMs,
+    toPositionMs = toMs,
+    subtitles = fullscreenInfo.subtitles,
+    selectedSubtitle = fullscreenInfo.selectedSubtitle,
+    onSelectSubtitle = actions.transport.onSubtitleSelected,
+)
 
 /** 给竖屏模式头像页上的播放器挂上长按加速；加速本身只在画面区域生效。 */
 @Composable

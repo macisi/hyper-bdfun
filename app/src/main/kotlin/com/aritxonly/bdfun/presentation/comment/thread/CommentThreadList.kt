@@ -13,11 +13,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
-import com.aritxonly.teakui.chrome.TeakMotion
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import com.aritxonly.teakui.chrome.TeakListDivider
 
 @Composable
 internal fun CommentThreadList(render: CommentThreadRender) {
+    CompositionLocalProvider(LocalCommentExpansion provides remember { CommentExpansionState() }) {
+        CommentThreadItems(render)
+    }
+}
+
+@Composable
+private fun CommentThreadItems(render: CommentThreadRender) {
     val content = render.content
     val allReplies = content.allReplies
     val end = content.end
@@ -44,7 +52,9 @@ internal fun CommentThreadList(render: CommentThreadRender) {
         ),
     ) {
         item(key = "thread-op") {
-            CommentThreadParentCard(content.comment, content.comment, runtime, callbacks)
+            CompositionLocalProvider(LocalCommentIndex provides -1) {
+                CommentThreadParentCard(content.comment, content.comment, runtime, callbacks)
+            }
         }
 
         item(key = "thread-head") {
@@ -52,10 +62,12 @@ internal fun CommentThreadList(render: CommentThreadRender) {
         }
 
         itemsIndexed(allReplies, key = { _, r -> r.rpid }) { index, reply ->
-            val placement = if (TeakMotion.enabled) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+            val placement = if (allowCommentPlacementAnimation()) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                 else Modifier
             Column(placement) {
-                CommentThreadReplyCard(reply, content.comment, runtime, callbacks)
+                CompositionLocalProvider(LocalCommentIndex provides index) {
+                    CommentThreadReplyCard(reply, content.comment, runtime, callbacks)
+                }
                 if (render.layout.flatList && index < allReplies.lastIndex) {
                     TeakListDivider(Modifier.fillMaxWidth(), horizontalInset = 12.dp)
                 }

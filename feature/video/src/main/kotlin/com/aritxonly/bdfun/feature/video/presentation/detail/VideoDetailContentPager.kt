@@ -58,9 +58,13 @@ private fun VideoScreenMetadata(
     val onlineText = content.metadata.onlineText
     val interactionState = content.interaction
     val metadata = slots.metadata()
+    val telemetry by ui.statsBridge.telemetry
+    val specBadges = androidx.compose.runtime.remember(telemetry, content.quality, content.read.playInfo) {
+        com.aritxonly.bdfun.core.application.buildInfuseSpecBadges(telemetry, content.quality, content.read.playInfo)
+    }
     VideoMetadataSection(
         VideoMetadataContent(detail, video, metaReady, upFollowers, upVideos, onlineCount, onlineText,
-            content.metadata.tags),
+            content.metadata.tags, specBadges),
         interactionState, description,
         actions,
         appearance = metadata.appearance, slots = metadata.slots,

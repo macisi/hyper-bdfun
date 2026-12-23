@@ -79,3 +79,8 @@ fun PipGlyphSmall(tint: Color = Color.White, sizeDp: androidx.compose.ui.unit.Dp
 fun CastGlyphSmall(tint: Color = Color.White, sizeDp: androidx.compose.ui.unit.Dp = 24.dp) {
     AppGlyph(teakIcons.ScreenMirroring, tint, size = sizeDp)
 }
+
+@Composable
+fun StatsGlyph(tint: Color = Color.White) {
+    AppGlyph(teakIcons.Info, tint, size = 22.dp)
+}

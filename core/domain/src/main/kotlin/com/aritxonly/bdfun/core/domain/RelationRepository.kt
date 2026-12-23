@@ -5,6 +5,8 @@ import com.aritxonly.bdfun.core.model.user.RelationPage
 
 interface RelationRepository {
     suspend fun users(mid: Long, fans: Boolean, page: Int, frequent: Boolean): Outcome<RelationPage>
+    suspend fun searchFollowings(mid: Long, keyword: String, page: Int): Outcome<RelationPage> =
+        Outcome.Failure(com.aritxonly.bdfun.core.common.AppError.Unknown("不支持搜索"))
     suspend fun attribute(mid: Long): Outcome<Int?>
 
     /**

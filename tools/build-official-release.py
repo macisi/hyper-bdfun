@@ -12,8 +12,11 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-FINGERPRINT = 'a34f7803b15c3ebba2e6c4c7bc9646ae14bffb15abad4fe58aaf2ca46566e5db'
-PACKAGE = 'com.aritxonly.bdfun'
+FINGERPRINT = os.environ.get(
+    'OFFICIAL_CERT_SHA256',
+    '87306a0e91d52e4e87d8dadd454fd4f0b3d617ae2a41440218f14b67d9b8e59b',
+)
+PACKAGE = 'com.macisi.hyperbdfun'
 
 
 def run(args, env, **kwargs):
@@ -32,8 +35,8 @@ def validate_signature(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--keystore', type=Path, default=Path(os.environ.get(
-        'ANDROID_KEYSTORE_PATH', str(Path.home() / 'Downloads/bdfun-release.jks'))))
-    parser.add_argument('--alias', default=os.environ.get('KEY_ALIAS', 'bdfun'))
+        'ANDROID_KEYSTORE_PATH', str(Path.home() / 'keys/hyper-bdfun-release.jks'))))
+    parser.add_argument('--alias', default=os.environ.get('KEY_ALIAS', 'hyper-bdfun'))
     parser.add_argument('--version', help='可选：preview-y.z 或 x.y.z，与 CI 的 releaseVersion 相同')
     parser.add_argument('--output', type=Path, default=ROOT / '.local/artifacts/official-release')
     args = parser.parse_args()
@@ -81,7 +84,7 @@ def main():
         parser.error('APK 实际包名不符合预期')
     output = args.output.expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
-    target = output / 'bdFun-official-release.apk'
+    target = output / 'hyper-bdfun-official-release.apk'
     shutil.copy2(source, target)
     (output / 'signature-verification.txt').write_text(verify)
     (output / 'SHA256SUMS.txt').write_text(hashlib.sha256(target.read_bytes()).hexdigest() + '  ' + target.name + '\n')

@@ -105,7 +105,7 @@ internal fun LibraryPageShell(
  * 关闭动画播完才卸载，避免透明层继续吞掉页面滑动。
  */
 @Composable
-private fun rememberLibrarySearchTransition(searching: Boolean): Pair<LibrarySearchTransition, Boolean> {
+internal fun rememberLibrarySearchTransition(searching: Boolean): Pair<LibrarySearchTransition, Boolean> {
     val transition = updateTransition(searching, label = "library-search")
     val progress by transition.animateFloat(
         transitionSpec = { TeakSearchTransitionDefaults.spec() },

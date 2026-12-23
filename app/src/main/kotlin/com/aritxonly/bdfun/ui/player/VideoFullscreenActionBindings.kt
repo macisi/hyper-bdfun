@@ -73,8 +73,11 @@ internal class VideoFullscreenActionBindings(
         touch()
         val pages = fullscreenInfo.pages
         val index = pages.indexOfFirst { it.cid == fullscreenInfo.currentCid }
-        val next = pages.getOrNull(index + 1)
-        if (next == null) {
+        val next = if (index >= 0) pages.getOrNull(index + 1) else null
+        val localNext = fullscreenInfo.localNext
+        if (localNext != null && (index < 0 || index + 1 >= fullscreenInfo.partCount)) {
+            actions.navigation.onRelatedClick(localNext)
+        } else if (next == null) {
             context.showToast(
                 if (pages.size <= 1) "下一集不存在" else "已经是最后一集",
             )
@@ -123,6 +126,15 @@ internal class VideoFullscreenActionBindings(
 
     private val onSeek: (Long) -> Unit = { target ->
         touch()
+        val fromMs = if (ui.fsScrubbing.value) ui.seekBaseMs.longValue else playback.currentPositionMs()
+        triggerRewindSubtitleIfNeeded(
+            ui = ui,
+            fromPositionMs = fromMs,
+            toPositionMs = target,
+            subtitles = fullscreenInfo.subtitles,
+            selectedSubtitle = fullscreenInfo.selectedSubtitle,
+            onSelectSubtitle = actions.transport.onSubtitleSelected,
+        )
         playback.setScrubbingMode(false)
         playback.seekTo(target)
     }
@@ -161,7 +173,10 @@ internal class VideoFullscreenActionBindings(
         actions.transport.onPageSelected(page)
     }
 
-    private val onSubtitleSelected: (SubtitleTrack?) -> Unit = actions.transport.onSubtitleSelected
+    private val onSubtitleSelected: (SubtitleTrack?) -> Unit = { track ->
+        clearRewindSubtitleManualOverride(ui)
+        actions.transport.onSubtitleSelected(track)
+    }
 
     private val onSendDanmaku: () -> Unit = {
         touch()
@@ -220,10 +235,20 @@ internal class VideoFullscreenActionBindings(
     }
 
     private val onSeekRelative: (Long) -> Unit = { delta ->
-        val target = (playback.refresh().positionMs + delta)
+        val fromMs = playback.refresh().positionMs
+        val target = (fromMs + delta)
             .coerceIn(0L, playback.refresh().durationMs.coerceAtLeast(0L))
+        if (delta < 0L) {
+            triggerRewindSubtitleIfNeeded(
+                ui = ui,
+                fromPositionMs = fromMs,
+                toPositionMs = target,
+                subtitles = fullscreenInfo.subtitles,
+                selectedSubtitle = fullscreenInfo.selectedSubtitle,
+                onSelectSubtitle = actions.transport.onSubtitleSelected,
+            )
+        }
         playback.seekTo(target)
-
     }
 
     fun create(): FullscreenActions = FullscreenActions(
@@ -266,6 +291,7 @@ internal class VideoFullscreenActionBindings(
             onColorAssistChanged = onColorAssistChanged,
             onSleepAtChanged = onSleepAtChanged,
             onBackgroundPlayChanged = onBackgroundPlayChanged,
+            onStatsVisibleChanged = { ui.statsBridge.statsVisible.value = it },
         ),
     )
 }

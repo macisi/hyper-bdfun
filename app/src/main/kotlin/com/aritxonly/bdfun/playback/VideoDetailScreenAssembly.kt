@@ -16,7 +16,7 @@ internal fun videoDetailScreenPorts(): VideoDetailScreenPorts {
                 VideoScreenLayout(frame.request, frame.presentation, frame.events, frame.pager, frame.inlineLayout,
                     frame.holders, frame.content, frame.actions, frame.scope)
             },
-            sheets = { ui, interaction, actions -> VideoDetailSheets(ui, interaction, actions) },
+            sheets = { input -> VideoDetailSheets(input) },
         ),
         localCollectionFor = { bvid ->
             val local = collection.takeIf { it.items.size > 1 && it.items.any { item -> item.bvid == bvid } }

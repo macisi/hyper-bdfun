@@ -1,7 +1,5 @@
 package com.aritxonly.bdfun.feature.home.application
 
-import com.aritxonly.bdfun.core.model.video.VideoItemExtras
-
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.*
 import com.aritxonly.bdfun.core.model.feed.FeedPage
@@ -28,12 +26,23 @@ class HomeFeedStateHolderTest {
                 categoryName = category,
             ),
         )
+
     private class Feed : FeedRepository {
         val requests = mutableListOf<Int>()
+        val refreshRequests = mutableListOf<Int>()
         var load: suspend (Int) -> Outcome<List<VideoItem>> = { Outcome.Success(emptyList()) }
-        override suspend fun recommend(page: Int): Outcome<List<VideoItem>> { requests += page; return load(page) }
+        var loadRefresh: (suspend (Int) -> Outcome<List<VideoItem>>)? = null
+        override suspend fun recommend(page: Int): Outcome<List<VideoItem>> {
+            requests += page
+            return load(page)
+        }
+        override suspend fun recommendRefresh(batch: Int): Outcome<List<VideoItem>> {
+            refreshRequests += batch
+            return loadRefresh?.invoke(batch) ?: load(batch)
+        }
         override suspend fun dynamics(offset: String): Outcome<FeedPage> = error("unused")
     }
+
     private val videoRepository = object : VideoRepository {
         override suspend fun videoDetail(bvid: String): Outcome<VideoDetail> = Outcome.Failure(AppError.Network("offline"))
         override suspend fun related(bvid: String): Outcome<List<VideoItem>> = Outcome.Success(emptyList())
@@ -47,6 +56,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("a", "b"), state.state.value.videos.map { it.bvid })
         assertFalse(state.state.value.loading)
     }
+
     @Test fun concurrentInitialRequestsShareOneLoad() = runBlocking {
         val pending = CompletableDeferred<Outcome<List<VideoItem>>>()
         val feed = Feed().apply { load = { pending.await() } }
@@ -57,6 +67,7 @@ class HomeFeedStateHolderTest {
         joinAll(first, second)
         assertEquals(listOf(1), feed.requests)
     }
+
     @Test fun refreshPrependsNewVideosRetainsOldOrderAndRequestsScroll() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("a"), item("b"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -65,15 +76,18 @@ class HomeFeedStateHolderTest {
         state.refresh()
         assertEquals(listOf("c", "d", "a", "b"), state.state.value.videos.map { it.bvid })
         assertEquals(2, state.state.value.refreshBoundary)
+        assertEquals(HomeFeedBannerKind.Updated(2), state.state.value.banner?.kind)
         feed.load = { Outcome.Success(listOf(item("d"))) }
         state.refresh()
         assertEquals(2, state.state.value.refreshBoundary)
+        assertEquals(HomeFeedBannerKind.NoNewContent, state.state.value.banner?.kind)
         state.dismissRecommendation(item("c"))
         state.commitDismissed()
         assertEquals(1, state.state.value.refreshBoundary)
         assertEquals(2L, state.state.value.scrollRevision)
         assertFalse(state.state.value.refreshing)
     }
+
     @Test fun paginationDeduplicatesAndRawEmptyPageEnds() = runBlocking {
         val feed = Feed().apply { load = { page -> Outcome.Success(when (page) {
             1 -> listOf(item("a"), item("b")); 2 -> listOf(item("b"), item("c")); else -> emptyList()
@@ -84,6 +98,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("a", "b", "c"), state.state.value.videos.map { it.bvid })
         assertTrue(state.state.value.endReached)
     }
+
     @Test fun failedPaginationCanRetryTheSamePage() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("a"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -97,6 +112,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf(1, 2, 2), feed.requests)
         assertEquals(listOf("a", "b"), state.state.value.videos.map { it.bvid })
     }
+
     @Test fun excludedOnlyPageDoesNotHideLaterPages() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("a"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -111,6 +127,7 @@ class HomeFeedStateHolderTest {
         state.loadMore()
         assertEquals(listOf("visible"), state.state.value.videos.map { it.bvid })
     }
+
     @Test fun failedCategoryResolutionKeepsUnrelatedUnknownVideoVisible() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("a"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -153,6 +170,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("known", "resolved", "last"), state.state.value.videos.map { it.bvid })
         assertEquals("音乐", state.state.value.videos[1].categoryName)
     }
+
     @Test fun refreshDiscardsLatePaginationWithoutLosingCurrentItems() = runBlocking {
         val pending = CompletableDeferred<Outcome<List<VideoItem>>>()
         val feed = Feed().apply { load = { page -> if (page == 1) Outcome.Success(listOf(item("old"))) else pending.await() } }
@@ -166,6 +184,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("new", "old"), state.state.value.videos.map { it.bvid })
         assertFalse(state.state.value.loadingMore)
     }
+
     @Test fun cancellationClearsLoadingAndAllowsNextAttempt() = runBlocking {
         val feed = Feed().apply { load = { awaitCancellation() } }
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -177,6 +196,7 @@ class HomeFeedStateHolderTest {
         state.ensureLoaded()
         assertEquals("retry", state.state.value.videos.single().bvid)
     }
+
     @Test fun emptySuccessfulPageHasAnExplicitEmptyState() = runBlocking {
         val feed = Feed()
         val state = HomeFeedStateHolder(feed, videoRepository)
@@ -196,6 +216,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf(1), feed.requests); assertTrue(state.state.value.videos.isEmpty())
         assertFalse(state.state.value.loading); assertEquals(0, state.state.value.refreshRequest)
     }
+
     @Test fun closeInvalidatesPendingRefreshWithoutScrollingOrPublishingError() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("kept"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository); state.ensureLoaded()
@@ -207,6 +228,7 @@ class HomeFeedStateHolderTest {
         assertNull(state.state.value.error); assertFalse(state.state.value.refreshing)
         assertEquals(0L, state.state.value.scrollRevision)
     }
+
     @Test fun closeInvalidatesPaginationAndLateDismissal() = runBlocking {
         val feed = Feed().apply { load = { Outcome.Success(listOf(item("kept"))) } }
         val state = HomeFeedStateHolder(feed, videoRepository); state.ensureLoaded()
@@ -218,6 +240,7 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("kept"), state.state.value.videos.map { it.bvid })
         assertFalse(state.state.value.loadingMore)
     }
+
     @Test fun cachedFirstScreenIsVisibleWhileNetworkWaitsAndSurvivesTimeout() = runBlocking {
         val saved = item("cached")
         val cache = object : HomeFeedCache {
@@ -236,4 +259,273 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf(saved), holder.state.value.videos)
     }
 
+    @Test fun refreshUsesSeparateBatchCursorAndAutoRetriesOnceOnAllDuplicates() = runBlocking {
+        var cacheWrites = 0
+        val cache = object : HomeFeedCache {
+            override suspend fun read() = Outcome.Success(emptyList<VideoItem>())
+            override suspend fun write(items: List<VideoItem>): Outcome<Unit> {
+                cacheWrites++
+                return Outcome.Success(Unit)
+            }
+        }
+        val feed = Feed().apply {
+            load = { page -> Outcome.Success(listOf(item("p$page"))) }
+            loadRefresh = { batch ->
+                Outcome.Success(
+                    when (batch) {
+                        1 -> listOf(item("p1")) // 0 unseen -> triggers single auto-retry (batch 2)
+                        2 -> listOf(item("p1"), item("r2"))
+                        else -> listOf(item("p1"), item("r2")) // batches 3 & 4 both yield 0 unseen
+                    },
+                )
+            }
+        }
+        val state = HomeFeedStateHolder(feed, videoRepository, cache = cache)
+        state.ensureLoaded()
+        assertEquals(listOf(1), feed.requests)
+        assertTrue(feed.refreshRequests.isEmpty())
+        assertEquals(1, cacheWrites)
+
+        // First refresh: batch 1 yields 0 new, auto-retries batch 2 -> finds r2!
+        state.refresh()
+        assertEquals(listOf(1, 2), feed.refreshRequests)
+        assertEquals(listOf("r2", "p1"), state.state.value.videos.map { it.bvid })
+        assertEquals(HomeFeedBannerKind.Updated(1), state.state.value.banner?.kind)
+        assertEquals(2, cacheWrites)
+
+        // Load-more still advances pagination cursor from page 1 -> page 2 independently of refreshBatch.
+        state.loadMore()
+        assertEquals(listOf(1, 2), feed.requests)
+        assertEquals(listOf("r2", "p1", "p2"), state.state.value.videos.map { it.bvid })
+
+        // Second refresh: batch 3 yields 0 new, auto-retries batch 4 -> still 0 new -> NoNewContent, no cache write.
+        state.refresh()
+        assertEquals(listOf(1, 2, 3, 4), feed.refreshRequests)
+        assertEquals(HomeFeedBannerKind.NoNewContent, state.state.value.banner?.kind)
+        assertEquals(2, cacheWrites)
+    }
+
+    @Test fun refreshFailurePublishesBannerOnlyWhenVideosExistAndClearBannerChecksId() = runBlocking {
+        val feed = Feed().apply {
+            load = { Outcome.Failure(AppError.Network("离线")) }
+        }
+        val emptyHolder = HomeFeedStateHolder(feed, videoRepository)
+        emptyHolder.refresh()
+        assertNotNull(emptyHolder.state.value.error)
+        assertNull(emptyHolder.state.value.banner)
+
+        feed.load = { Outcome.Success(listOf(item("seed"))) }
+        val holder = HomeFeedStateHolder(feed, videoRepository)
+        holder.ensureLoaded()
+        feed.loadRefresh = { Outcome.Failure(AppError.Network("刷新超时")) }
+        holder.refresh()
+
+        val banner = holder.state.value.banner
+        assertNotNull(banner)
+        assertEquals(HomeFeedBannerKind.RefreshError("刷新超时"), banner?.kind)
+
+        holder.clearBanner(banner!!.id + 100L)
+        assertEquals(banner, holder.state.value.banner)
+
+        holder.clearBanner(banner.id)
+        assertNull(holder.state.value.banner)
+    }
+
+    @Test fun coldStartDirectReplacesCacheWithinWindowWhenAtTop() = runBlocking {
+        var clock = 1_000L
+        val written = mutableListOf<List<String>>()
+        val cache = object : HomeFeedCache {
+            override suspend fun read() = Outcome.Success(listOf(item("cached1"), item("cached2")))
+            override suspend fun write(items: List<VideoItem>): Outcome<Unit> {
+                written += items.map { it.bvid }
+                return Outcome.Success(Unit)
+            }
+        }
+        val feed = Feed().apply {
+            load = {
+                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS // exact boundary 350ms <= window
+                Outcome.Success(listOf(item("cached1"), item("fresh1")))
+            }
+        }
+        val holder = HomeFeedStateHolder(feed, videoRepository, cache = cache, now = { clock })
+        holder.ensureLoaded(isAtTop = true)
+
+        assertEquals(listOf("cached1", "fresh1"), holder.state.value.videos.map { it.bvid })
+        assertTrue(holder.state.value.pendingFresh.isEmpty())
+        assertNull(holder.state.value.banner)
+        assertEquals(listOf(listOf("cached1", "fresh1")), written)
+    }
+
+    @Test fun coldStartDefersToPendingFreshAfterWindowOrScrolledAndApplyWritesCache() = runBlocking {
+        var clock = 1_000L
+        val written = mutableListOf<List<String>>()
+        val cache = object : HomeFeedCache {
+            override suspend fun read() = Outcome.Success(listOf(item("c1"), item("c2")))
+            override suspend fun write(items: List<VideoItem>): Outcome<Unit> {
+                written += items.map { it.bvid }
+                return Outcome.Success(Unit)
+            }
+        }
+        val feed = Feed().apply {
+            load = {
+                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS + 1L // 351ms > 350ms
+                Outcome.Success(listOf(item("c1"), item("n1"), item("n2")))
+            }
+        }
+        val holder = HomeFeedStateHolder(feed, videoRepository, cache = cache, now = { clock })
+        holder.ensureLoaded(isAtTop = true)
+
+        // Cached cards stay untouched to prevent mistap; unseen items wait in pendingFresh + banner.
+        assertEquals(listOf("c1", "c2"), holder.state.value.videos.map { it.bvid })
+        assertEquals(listOf("n1", "n2"), holder.state.value.pendingFresh.map { it.bvid })
+        assertEquals(HomeFeedBannerKind.PendingFresh(2), holder.state.value.banner?.kind)
+        assertTrue(written.isEmpty())
+
+        holder.applyPendingFresh()
+        assertEquals(listOf("n1", "n2", "c1", "c2"), holder.state.value.videos.map { it.bvid })
+        assertEquals(2, holder.state.value.refreshBoundary)
+        assertTrue(holder.state.value.pendingFresh.isEmpty())
+        assertNull(holder.state.value.banner)
+        assertEquals(listOf(listOf("n1", "n2", "c1", "c2")), written)
+
+        // Also defer even within <= 350ms when user is no longer at top (!isAtTop).
+        var fastClock = 5_000L
+        val scrolledFeed = Feed().apply {
+            load = {
+                fastClock += 50L
+                Outcome.Success(listOf(item("n3")))
+            }
+        }
+        val scrolledHolder = HomeFeedStateHolder(scrolledFeed, videoRepository, cache = cache, now = { fastClock })
+        scrolledHolder.ensureLoaded(isAtTop = false)
+        assertEquals(listOf("c1", "c2"), scrolledHolder.state.value.videos.map { it.bvid })
+        assertEquals(listOf("n3"), scrolledHolder.state.value.pendingFresh.map { it.bvid })
+        assertEquals(HomeFeedBannerKind.PendingFresh(1), scrolledHolder.state.value.banner?.kind)
+    }
+
+    @Test fun commitDismissedRemovesTargetDemotesOffscreenUnexposedSimilarAndRefreshAutoCommits() = runBlocking {
+        val v0 = item("v0", owner = 10, category = "游戏")
+        val v1 = item("v1", owner = 10, category = "数码") // visible (index 1 <= lastVisibleIndex 1) -> must stay in place
+        val v2 = item("v2", owner = 10, category = "影视") // offscreen same owner, unexposed -> demote
+        val v3 = item("v3", owner = 30, category = "生活") // offscreen unrelated -> stay before demoted
+        val v4 = item("v4", owner = 40, category = "游戏") // offscreen same category, BUT exposed -> stay before demoted
+        val v5 = item("v5", owner = 50, category = "游戏") // offscreen same category, unexposed -> demote
+        val v6 = item("v6", owner = 60, category = "美食") // pending dismiss on another card -> stay untouched until committed
+
+        val feed = Feed().apply { load = { Outcome.Success(listOf(v0, v1, v2, v3, v4, v5, v6)) } }
+        val holder = HomeFeedStateHolder(feed, videoRepository)
+        holder.ensureLoaded()
+        holder.open(v4) // marks v4 as exposed
+
+        holder.dismissRecommendation(v0)
+        holder.dismissRecommendation(v6)
+
+        // Commit only v0 while indices 0..1 are visible.
+        holder.commitDismissed(bvid = "v0", lastVisibleIndex = 1)
+        assertEquals(listOf("v1", "v3", "v4", "v6", "v2", "v5"), holder.state.value.videos.map { it.bvid })
+
+        // Starting refresh() auto-commits remaining pending dismissal (v6) before merging refresh items.
+        feed.loadRefresh = { Outcome.Success(listOf(v6, item("fresh", owner = 99, category = "科技"))) }
+        holder.refresh()
+        assertEquals(listOf("fresh", "v1", "v3", "v4", "v2", "v5"), holder.state.value.videos.map { it.bvid })
+    }
+
+    @Test fun windowCapEnforces240VideosAcrossRefreshAndLoadMore() = runBlocking {
+        val initial = (1..230).map { item("init-$it", owner = it.toLong(), category = "生活") }
+        val feed = Feed().apply {
+            load = { page ->
+                if (page == 1) Outcome.Success(initial)
+                else Outcome.Success((1..15).map { item("more-$page-$it", owner = (1000 + it).toLong(), category = "科技") })
+            }
+            loadRefresh = { batch ->
+                Outcome.Success((1..25).map { item("ref-$batch-$it", owner = (2000 + it).toLong(), category = "音乐") })
+            }
+        }
+        val holder = HomeFeedStateHolder(feed, videoRepository)
+        holder.ensureLoaded()
+        assertEquals(230, holder.state.value.videos.size)
+
+        holder.refresh()
+        assertEquals(MAX_HOME_FEED_VIDEOS, holder.state.value.videos.size)
+        assertEquals("ref-1-1", holder.state.value.videos.first().bvid)
+        assertEquals("init-215", holder.state.value.videos.last().bvid)
+        assertEquals(25, holder.state.value.refreshBoundary)
+
+        holder.loadMore()
+        assertEquals(MAX_HOME_FEED_VIDEOS, holder.state.value.videos.size)
+        assertEquals("more-2-15", holder.state.value.videos.last().bvid)
+        assertEquals(10, holder.state.value.refreshBoundary)
+    }
+
+    @Test fun refreshIfStaleRefreshesOnlyAtOrBeyondThreshold() = runBlocking {
+        var clock = 10_000L
+        val feed = Feed().apply {
+            load = { Outcome.Success(listOf(item("initial"))) }
+            loadRefresh = { batch -> Outcome.Success(listOf(item("fresh-$batch"))) }
+        }
+        val holder = HomeFeedStateHolder(feed, videoRepository, now = { clock })
+        holder.ensureLoaded()
+
+        clock += STALE_REFRESH_THRESHOLD_MS - 1L
+        holder.refreshIfStale()
+        assertTrue(feed.refreshRequests.isEmpty())
+
+        clock += 1L
+        holder.refreshIfStale()
+        assertEquals(listOf(1), feed.refreshRequests)
+        assertEquals(listOf("fresh-1", "initial"), holder.state.value.videos.map { it.bvid })
+
+        // Immediately checking again does not re-trigger because lastUpdatedAt moved to clock.
+        holder.refreshIfStale()
+        assertEquals(listOf(1), feed.refreshRequests)
+    }
+
+    @Test fun backgroundScopeResolvesCategoriesAsynchronouslyAndCachesThem() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val gate = CompletableDeferred<Unit>()
+            val requested = mutableListOf<String>()
+            val repository = object : VideoRepository by videoRepository {
+                override suspend fun videoDetail(bvid: String): Outcome<VideoDetail> {
+                    requested += bvid
+                    gate.await()
+                    val tname = if (bvid == "hidden") "游戏" else "音乐"
+                    return Outcome.Success(VideoDetail(
+                        bvid = bvid, aid = 1, title = "", cover = "", desc = "",
+                        owner = VideoDetailOwner("", "", 2, ""),
+                        counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+                        info = VideoDetailInfo(0, 0, 0, tname, emptyList()),
+                    ))
+                }
+            }
+            val seed = item("seed", owner = 1, category = "游戏")
+            val feed = Feed().apply { load = { Outcome.Success(listOf(seed)) } }
+            val holder = HomeFeedStateHolder(feed, repository, backgroundScope = scope)
+            holder.ensureLoaded()
+            holder.dismissRecommendation(seed, category = "游戏")
+            holder.commitDismissed()
+
+            feed.load = {
+                Outcome.Success(listOf(item("known", 2, "生活"), item("hidden", 3, ""), item("resolved", 4, "")))
+            }
+            // loadMore must NOT block waiting for gate!
+            holder.loadMore()
+            assertFalse(holder.state.value.loadingMore)
+            assertEquals(listOf("known", "hidden", "resolved"), holder.state.value.videos.map { it.bvid })
+
+            // Once background detail calls finish, excluded category is removed and resolved category is hydrated.
+            gate.complete(Unit)
+            assertEquals(listOf("known", "resolved"), holder.state.value.videos.map { it.bvid })
+            assertEquals("音乐", holder.state.value.videos[1].categoryName)
+            assertEquals(setOf("hidden", "resolved"), requested.toSet())
+
+            // Subsequent refresh seeing "hidden" again filters it immediately from category cache without re-querying.
+            feed.loadRefresh = { Outcome.Success(listOf(item("hidden", 3, ""), item("fresh", 5, "科技"))) }
+            holder.refresh()
+            assertEquals(listOf("fresh", "known", "resolved"), holder.state.value.videos.map { it.bvid })
+            assertEquals(2, requested.size)
+        } finally {
+            scope.cancel()
+        }
+    }
 }

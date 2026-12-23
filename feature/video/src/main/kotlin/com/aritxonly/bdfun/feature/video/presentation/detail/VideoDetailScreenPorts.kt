@@ -3,7 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector
-import com.aritxonly.bdfun.feature.video.application.VideoInteractionState
+import com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder
 import kotlinx.coroutines.CoroutineScope
 
 class VideoDetailScreenPorts(
@@ -20,9 +20,16 @@ class VideoDetailScreenPorts(
         { emptyList<com.aritxonly.bdfun.core.model.video.VideoItem>() to "" },
 )
 
+class VideoDetailSheetInput(
+    val ui: VideoDetailUiStateHolder,
+    val content: VideoScreenContent,
+    val metadata: VideoMetadataStateHolder,
+    val actions: VideoDetailViewActions,
+)
+
 class VideoDetailScreenSlots(
     val layout: @Composable (VideoDetailLayoutContent) -> Unit,
-    val sheets: @Composable (VideoDetailUiStateHolder, VideoInteractionState, VideoDetailViewActions) -> Unit,
+    val sheets: @Composable (VideoDetailSheetInput) -> Unit,
 )
 
 /** 同一帧的布局输入，避免跨模块Composable回调展开成过长的参数列表。 */

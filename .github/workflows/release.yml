@@ -46,8 +46,11 @@ jobs:
           if subprocess.run(['git', 'rev-parse', '--verify', 'refs/tags/v' + v], capture_output=True).returncode == 0:
               raise SystemExit('版本标签已存在，请使用新版本，避免覆盖已发布 APK')
           PYCODE
-      - name: 测试发布日志工具
-        run: python3 tools/test-release-notes-agent.py
+      - name: 测试发布与校验工具
+        run: |
+          python3 tools/test-release-notes-agent.py
+          python3 tools/test_16kb_alignment.py
+          python3 tools/test-official-release.py
       - name: 准备更新日志
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -90,6 +93,8 @@ jobs:
           done
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: 审计代码尺寸上限
+        run: bash ./gradlew :tools:kotlin-audit:checkKotlinSizes --stacktrace
       - name: 构建签名发布版 APK
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -98,13 +103,15 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         # 输入经环境变量传递，避免日志或版本内容成为 shell 代码。
-        run: bash ./gradlew :core:domain:test :infra:bili:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease "-PreleaseVersion=$RELEASE_VERSION" --stacktrace
+        run: bash ./gradlew checkLayering :core:domain:test :core:application:test :infra:bili:testDebugUnitTest :feature:home:testDebugUnitTest :feature:video:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease "-PreleaseVersion=$RELEASE_VERSION" --stacktrace
       - name: 校验签名并准备发布附件
         env:
           RELEASE_TAG: v${{ inputs.version }}
         run: |
           python3 tools/check-16kb-alignment.py app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/release-cert.txt"
+          grep -Fqi 'certificate SHA-256 digest: 87306a0e91d52e4e87d8dadd454fd4f0b3d617ae2a41440218f14b67d9b8e59b' "$RUNNER_TEMP/release-cert.txt"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging app/build/outputs/apk/release/app-release.apk | grep -q "^package: name='com.macisi.hyperbdfun' "
           mkdir -p release
           cp app/build/outputs/apk/release/app-release.apk "release/hyper-bdfun-${RELEASE_TAG}.apk"
           cp release-notes.md release/release-notes.md

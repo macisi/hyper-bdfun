@@ -15,5 +15,6 @@ fun interface PortraitFeedRepository {
 
 interface FeedRepository {
     suspend fun recommend(page: Int): Outcome<List<VideoItem>>
+    suspend fun recommendRefresh(batch: Int): Outcome<List<VideoItem>> = recommend(batch)
     suspend fun dynamics(offset: String): Outcome<FeedPage>
 }

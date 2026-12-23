@@ -59,11 +59,12 @@ private fun rememberPhotoDetailPainter(url: String, aspect: Double?, viewport: I
     val context = androidx.compose.ui.platform.LocalContext.current
     val request = remember(context, url, aspect, viewport) {
         val size = photoDetailWidth(aspect, viewport)
+        val longImage = aspect != null && aspect > 0.0 && aspect < 0.2
         coil3.request.ImageRequest.Builder(context)
             .data(biliImageThumbUrl(url, size))
             .size(
-                (viewport.width * 1.6f).toInt().coerceIn(1, 2560),
-                (viewport.height * 1.6f).toInt().coerceIn(1, 2560),
+                if (longImage) size else (viewport.width * 1.6f).toInt().coerceIn(1, 2560),
+                if (longImage) 8192 else (viewport.height * 1.6f).toInt().coerceIn(1, 2560),
             )
             .scale(coil3.size.Scale.FIT)
             .crossfade(false)
@@ -75,8 +76,10 @@ private fun rememberPhotoDetailPainter(url: String, aspect: Double?, viewport: I
 internal fun photoDetailWidth(aspect: Double?, viewport: IntSize): Int {
     val ratio = aspect?.takeIf { it.isFinite() && it > 0.0 }
     val fitWidth = if (ratio == null) viewport.width.toDouble() else minOf(viewport.width.toDouble(), viewport.height * ratio)
-    val budget = fitWidth * 1.6
-    val width = if (ratio == null) budget else minOf(budget, 2560 * ratio)
+    // 长图按更高的解码高度请求，避免适屏宽度只有几十像素。
+    val longImage = ratio != null && ratio < 0.2
+    val budget = fitWidth * if (longImage) 4.0 else 1.6
+    val width = if (ratio == null) budget else minOf(budget, (if (longImage) 8192 else 2560) * ratio)
     return (kotlin.math.ceil(width.coerceIn(240.0, 1920.0) / 240.0).toInt() * 240)
 }
 

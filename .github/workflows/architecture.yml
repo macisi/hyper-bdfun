@@ -135,7 +135,7 @@ jobs:
           "$signer" verify --verbose --print-certs signed/bdFun-pr-release.apk | tee "$RUNNER_TEMP/pr-cert.txt"
           # apksigner 37 输出的前缀是 "V2 Signer: certificate ..."，旧版是 "Signer #1 certificate ..."，
           # 只匹配指纹本身，两种格式都能过。
-          grep -Fqi 'certificate SHA-256 digest: a34f7803b15c3ebba2e6c4c7bc9646ae14bffb15abad4fe58aaf2ca46566e5db' "$RUNNER_TEMP/pr-cert.txt"
+          grep -Fqi 'certificate SHA-256 digest: 87306a0e91d52e4e87d8dadd454fd4f0b3d617ae2a41440218f14b67d9b8e59b' "$RUNNER_TEMP/pr-cert.txt"
           (cd signed && sha256sum bdFun-pr-release.apk > SHA256SUMS.txt)
       - name: Remove signing key
         if: always()

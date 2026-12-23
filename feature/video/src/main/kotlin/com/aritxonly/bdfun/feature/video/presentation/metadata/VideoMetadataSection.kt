@@ -24,11 +24,14 @@ data class VideoMetadataContent(
     val detail: VideoDetail?, val video: VideoItem, val metaReady: Boolean,
     val upFollowers: Long, val upVideos: Long, val onlineCount: Long, val onlineText: String,
     val tags: List<com.aritxonly.bdfun.core.model.video.VideoTag> = emptyList(),
+    val specBadges: List<com.aritxonly.bdfun.core.application.VideoSpecBadge> = emptyList(),
 )
 class VideoMetadataActions(
     val toggleFollow: () -> Unit, val toggleLike: () -> Unit, val toggleDislike: () -> Unit,
     val giveCoin: () -> Unit, val toggleFavorite: () -> Unit, val shareVideo: () -> Unit,
     val tripleAction: () -> Unit, val onOpenSpace: () -> Unit,
+    val onSpecBadgesClick: () -> Unit = {},
+    val onOpenAiSummary: () -> Unit = {},
 )
 class VideoDescriptionStateHolder {
     var expanded by mutableStateOf(false)
@@ -88,13 +91,17 @@ fun VideoMetadataSection(
         VideoMetadataTitle(content)
         Spacer(Modifier.height(4.dp))
         VideoMetadataStatistics(content, slots)
+        if (content.specBadges.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
+        }
         val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
         val descProgress = rememberManualProgress(
             if (description.expanded) 1f else 0f,
             durationMs = 420f,
         )
         Spacer(Modifier.height(2.dp))
-        VideoMetadataIdentifier(content, description, descProgress, slots)
+        VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
         VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
         Spacer(Modifier.height(8.dp))
         VideoMetadataInteractions(interaction, actions, appearance, slots)

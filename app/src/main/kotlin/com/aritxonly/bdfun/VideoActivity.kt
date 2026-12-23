@@ -28,7 +28,6 @@ open class VideoActivity : VendorTransitionActivity() {
     private val PlayerUiState get() = pageState.playerUi
     private val VideoOrientationLock get() = pageState.orientation
 
-
     // ---- 自己监听传感器决定横竖屏 ----
     private var splitSystemBars = false
     private val windowState = com.aritxonly.bdfun.ui.VideoActivityWindowStateHolder()
@@ -45,13 +44,7 @@ open class VideoActivity : VendorTransitionActivity() {
     private var pendingLandscape: Boolean? = null
     private var pendingSince = 0L
 
-    /**
-     * 系统方向锁的缓存值。
-     *
-     * 传感器回调一秒十几次，每次都 `Settings.System.getInt` 是一次跨进程查询，
-     * 这个开销**不能忽略**；所以改成 ContentObserver：值变化时才重新读，
-     * 回调里只做一次布尔读取。
-     */
+    /** 系统方向锁缓存：由 ContentObserver 监听变化，避免高频传感器回调跨进程查询。 */
     private var rotationLockedCached = false
     private var rotationLockObserver: android.database.ContentObserver? = null
 
@@ -187,18 +180,11 @@ open class VideoActivity : VendorTransitionActivity() {
         VideoPageBus.resumeIfPending()
         com.aritxonly.bdfun.ui.BackgroundPlayback.stopKeepAlive()
         // Split panes use the page theme under system bars; stacked/fullscreen video uses light icons.
-        runCatching {
-            syncVideoSystemBars()
-        }
+        runCatching { syncVideoSystemBars() }
         // 回前台重新读一次系统方向锁（用户可能刚在快捷开关里改过）；之后交给 ContentObserver。
         rotationLockedCached = readSystemRotationLocked()
         if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation()
-        if (autoRotateAllowed()) {
-            startOrientationTracking()
-        } else {
-            stopOrientationTracking()
-
-        }
+        if (autoRotateAllowed()) startOrientationTracking() else stopOrientationTracking()
     }
 
     override fun onPause() {
@@ -279,6 +265,12 @@ open class VideoActivity : VendorTransitionActivity() {
             title = current?.title.orEmpty(),
         )
         return com.aritxonly.bdfun.handoff.buildVideoHandoffActivityData(this, payload)
+    }
+
+    override fun onProvideAssistContent(outContent: android.app.assist.AssistContent) {
+        super.onProvideAssistContent(outContent)
+        com.aritxonly.bdfun.assist.populateVideoAssistContent(
+            outContent, pageState.assistSnapshot?.copy(positionMs = VideoPageBus.danmakuProgressMs.coerceAtLeast(0L)))
     }
 
     override fun onDestroy() {

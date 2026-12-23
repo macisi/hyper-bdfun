@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+data class VideoAiSummaryLoadState(
+    val cid: Long = 0L,
+    val summary: VideoAiSummary? = null,
+    val loading: Boolean = false,
+)
+
 data class VideoMetadataState(
     val followers: Long = 0, val videos: Long = 0,
     val onlineCount: Long = 0, val onlineText: String = "",
@@ -17,7 +23,12 @@ data class VideoMetadataState(
     val subtitleCues: List<SubtitleCue> = emptyList(),
     val tags: List<VideoTag> = emptyList(),
     val chapterCid: Long = 0, val chapters: List<VideoChapter> = emptyList(),
-)
+    val aiSummaryState: VideoAiSummaryLoadState = VideoAiSummaryLoadState(),
+) {
+    val aiSummaryCid: Long get() = aiSummaryState.cid
+    val aiSummary: VideoAiSummary? get() = aiSummaryState.summary
+    val aiSummaryLoading: Boolean get() = aiSummaryState.loading
+}
 
 class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) {
     private val mutableState = MutableStateFlow(VideoMetadataState())
@@ -27,6 +38,8 @@ class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) 
     private var subtitleRevision = 0L
     private var onlineRevision = 0L
     private var tagsRevision = 0L
+    private var aiSummaryRevision = 0L
+    private var aiSummaryLoadingCid = 0L
 
     suspend fun loadAuthor(mid: Long, loggedIn: Boolean, fallbackFollowed: Boolean, onRelation: (Boolean) -> Unit) {
         val version = ++authorRevision
@@ -56,7 +69,17 @@ class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) 
         val version = ++pageRevision
         // 旧字幕响应不能在切 P 后恢复旧字幕；列表仍等接口返回后再按旧行为重置。
         subtitleRevision++
-        mutableState.update { it.copy(chapterCid = cid, chapters = emptyList()) }
+        val resetAiSummary = state.value.chapterCid != cid &&
+            state.value.aiSummaryCid != cid &&
+            aiSummaryLoadingCid != cid
+        if (resetAiSummary) {
+            aiSummaryRevision++
+            aiSummaryLoadingCid = 0L
+        }
+        mutableState.update {
+            val next = it.copy(chapterCid = cid, chapters = emptyList())
+            if (resetAiSummary) next.copy(aiSummaryState = VideoAiSummaryLoadState()) else next
+        }
         val chapters = async { repository.chapters(aid, cid).valueOr(emptyList()) }
         val tracks = repository.subtitles(aid, cid).valueOr(emptyList())
         if (version == pageRevision) {
@@ -65,6 +88,46 @@ class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) 
         }
         val loadedChapters = chapters.await()
         if (version == pageRevision) mutableState.update { it.copy(chapterCid = cid, chapters = loadedChapters) }
+    }
+
+    suspend fun loadAiSummary(bvid: String, cid: Long, upMid: Long, force: Boolean = false) {
+        if (bvid.isBlank() || cid <= 0L) return
+        val current = state.value
+        if (!force && cid == current.aiSummaryCid && current.aiSummary != null) return
+        val version = ++aiSummaryRevision
+        aiSummaryLoadingCid = cid
+        mutableState.update {
+            val nextAi = if (it.aiSummaryCid == cid) {
+                it.aiSummaryState.copy(loading = true)
+            } else {
+                VideoAiSummaryLoadState(loading = true)
+            }
+            it.copy(aiSummaryState = nextAi)
+        }
+        try {
+            val summary = repository.aiSummary(bvid, cid, upMid).valueOr(VideoAiSummary(available = false))
+            if (version == aiSummaryRevision) {
+                aiSummaryLoadingCid = 0L
+                mutableState.update {
+                    it.copy(aiSummaryState = VideoAiSummaryLoadState(cid = cid, summary = summary, loading = false))
+                }
+            }
+        } finally {
+            if (version == aiSummaryRevision && state.value.aiSummaryLoading) {
+                aiSummaryLoadingCid = 0L
+                mutableState.update { it.copy(aiSummaryState = it.aiSummaryState.copy(loading = false)) }
+            }
+        }
+    }
+
+    suspend fun loadPreferredSubtitleCuesForExport(): Pair<List<SubtitleCue>, String> {
+        val current = state.value
+        if (current.subtitleCues.isNotEmpty()) {
+            return current.subtitleCues to current.selectedSubtitle?.label.orEmpty()
+        }
+        val track = pickPreferredRewindSubtitleTrack(current.subtitles) ?: return emptyList<SubtitleCue>() to ""
+        val cues = repository.subtitleCues(track.url).valueOr(emptyList())
+        return cues to if (cues.isNotEmpty()) track.label else ""
     }
 
     suspend fun selectSubtitle(track: SubtitleTrack?) {

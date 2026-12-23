@@ -66,7 +66,8 @@ internal fun CommentRow(item: CommentItem, disliked: Boolean, actions: CommentRo
                     actions.onLongPress(Rect(point, point), pointState)
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp)
+            .commentRowSpacing(),
     ) {
         CommentRowBody(item, disliked && !liked, liked, like, bounds, actions, menuState)
     }

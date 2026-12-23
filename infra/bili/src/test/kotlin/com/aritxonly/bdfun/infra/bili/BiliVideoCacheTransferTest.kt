@@ -11,6 +11,14 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
 class BiliVideoCacheTransferTest {
+    @Test fun longDownloadsKeepStallTimeoutsWithoutAnOverallDeadline() {
+        val client = defaultCacheTransferClient()
+        assertEquals(0, client.callTimeoutMillis)
+        assertTrue(client.connectTimeoutMillis > 0)
+        assertTrue(client.readTimeoutMillis > 0)
+        assertTrue(HttpClients.base.callTimeoutMillis > 0)
+    }
+
     @get:Rule val temp = TemporaryFolder()
     private fun client(response: (Request) -> Response) = OkHttpClient.Builder().addInterceptor { chain -> response(chain.request()) }.build()
     private fun response(request: Request, code: Int = 200, bytes: ByteArray = byteArrayOf(), length: String? = null): Response =

@@ -59,5 +59,5 @@ fun VideoDetailEntry(
         presentation.autoRotate, autoFullscreen = presentation.autoFullscreen)
     ports.slots.layout(VideoDetailLayoutContent(request, presentation, events, pager, inlineLayout,
         holders, content, actions, scope))
-    ports.slots.sheets(holders.ui, interaction, actions)
+    ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.metadata, actions))
 }

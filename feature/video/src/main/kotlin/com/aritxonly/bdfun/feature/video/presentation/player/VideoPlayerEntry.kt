@@ -15,11 +15,13 @@ fun VideoPlayerEntry(
     media: VideoMediaInput, presentation: VideoPlayerPresentation,
     actions: VideoPlayerActions, modifier: Modifier = Modifier, ports: PlayerEntryPorts,
     halfMoreOpen: MutableState<Boolean>,
+    statsBridge: VideoPlayerStatsBridge = remember { VideoPlayerStatsBridge() },
 ) {
-    val ui = remember(halfMoreOpen) {
+    val ui = remember(halfMoreOpen, statsBridge) {
         VideoPlayerUiStateHolder(
             ports.defaultSpeed(), ports.autoPlayNext(), ports.loopMode(), presentation.fullscreen, halfMoreOpen,
             initialAudioOnly = ports.initialAudioOnly(),
+            statsBridge = statsBridge,
         )
     }
     val slot = LocalPortraitSlot.current
@@ -61,8 +63,10 @@ fun VideoPlayerEntry(
     val visiblePresentation = if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {
         presentation.withQualityLabel(media.info?.qualities?.firstOrNull { it.id == visibleQualityId }?.label)
     }
-    VideoPlayerLayout(playback, observed, media, visiblePresentation, actions, ui, danmakuVisible, latencyMs, sponsor, modifier,
-        ports.render(playback, media, visiblePresentation, actions, ui), continuing)
+    androidx.compose.runtime.CompositionLocalProvider(LocalSponsorSegments provides sponsor.segments) {
+        VideoPlayerLayout(playback, observed, media, visiblePresentation, actions, ui, danmakuVisible, latencyMs, sponsor, modifier,
+            ports.render(playback, media, visiblePresentation, actions, ui), continuing)
+    }
 }
 
 private fun VideoPlayerPresentation.withQualityLabel(label: String?): VideoPlayerPresentation {

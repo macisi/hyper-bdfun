@@ -4,6 +4,16 @@
 
 ## Unreleased
 
+- 调整 将应用包名（`applicationId`）独立为 `com.macisi.hyperbdfun`（支持与原版 bdFun 共存安装），并补齐 `release.yml` 发版门禁（Kotlin 尺寸审计、模块分层校验、全量单元回归与包名/16KB 对齐校验）
+
+- 新增 同步上游特性：长评论超 6 行自动折叠并支持末行展开/收起模糊动效与邻行波浪间距、空降助手赞助片段在播放器拖动条与常显章节条的点阵可视化展示、关注列表实时搜索预览（200ms 防抖且仅提交时写入搜索历史）
+- 修复 同步上游 4 项问题：移除离线缓存下载器继承自普通 API 的 18 秒总超时以解决长视频缓存中断、提升长图预览解码上限解决长图模糊、升级评论图片上传接口解决无法发图的问题、修复从稍后再看进入详情播放时无法切换下一集的问题
+
+- 新增 视频 AI 总结与超级小爱上下文协同：视频详情页新增「AI 总结」澎湃半屏面板，支持 B 站官方 AI 视频总结与大纲时间点胶囊一键跳转；支持将视频元信息、官方大纲、章节、全量时间轴字幕、热评勘误与高能弹幕峰值打包为精简口令或完整 `.md` 文档（可选附带当前播放画面截图），支持一键复制、系统分享、跨窗口长按拖入小窗 AI / 笔记，并接入系统 `AssistContent` 为超级小爱识屏提供实时播放进度与结构化摘要
+- 新增 首页推荐流体验升级：接入澎湃毛玻璃顶部状态胶囊（`TeakGlass` + `Capsule`），支持冷启动防误触新推荐提醒（「有 N 条新推荐 · 点击查看」一键置顶应用）、下拉刷新更新条数 / 无新内容 / 失败轻提示、焦点恢复超时（15 分钟）静默刷新、首屏前 8 张封面预取、240 条滑窗上限，以及「不感兴趣」5 秒独立倒计时提交与屏外同类内容自动降权
+- 修复 首页推荐流刷新游标固定导致重复内容偏多、冷启动网络返回瞬间顶替已展示缓存引发误触，以及缺失分区补全阻塞首屏推荐加载的问题
+- 修复 后台直播及纯听视频播放时出现两个超级岛（除 Media3 媒体会话主岛外额外弹出「听视频」焦点胶囊）的问题，由媒体会话统一承载唯一超级岛并清理历史残留胶囊通知
+- 新增 跨端标杆影音交互升级：支持 Apple TV+ 风格「回退自动显示字幕」（回退 2–30 秒时自动拉起字幕并优先匹配中文轨，回看结束平滑淡出，手动切换字幕立即尊重用户选择）；以及 Infuse 风格「详情页音视频规格徽章条」与全屏/半屏「详细统计信息（Stats for Nerds）」实时硬解遥测浮层（支持一键复制完整诊断参数）
 - 优化 升级稳定版依赖并统一版本目录：升级 Media3 `1.11.2`、JetBrains Compose `1.13.0`、Material3 `1.5.0`、Coroutines `1.11.0`、AndroidX Core/Activity/Lifecycle/Window/Browser/Media/Collection/Annotation、Robolectric `4.18.1`、ZXing `3.6.0` 与 `kyant-shapes 1.2.1`，并将 `danmaku-engine` 与 `app` 中硬编码坐标收拢至 `libs.versions.toml`
 - 优化 全面对齐澎湃 OS 4（Miuix 0.9.5 + TeakUI）UI 控件与视觉规范：全量替换剩余 Material 3 交互控件（倍速滑杆 `Slider`、输入框 `OutlinedTextField`、按钮 `Button`/`TextButton`/`IconButton`）为 Miuix/TeakUI 原生控件；将弹幕面板静态开关 `DmSwitch`、直播弹幕长按操作弹窗、直播竖屏设置/弹幕浮层与特别关注小组件配置页迁移至 Miuix `Switch`、`HyperWindowDialog`、`HyperWindowBottomSheet` 与 `TeakActivityScaffold`；清除播完遮罩 Material 水波纹残留，并在 `:TeakUI` 抽象公共连续曲率 `HyperCornerShape` 完成全仓 G2 Squircle 统一
 - 新增 接入金标联盟官方 SharedView Kit（`sharedview-kit-1.0.0.5`）替代隐藏 `ActivityOptions.makeScaleUpDown` 私有反射，支持跨厂商一镜到底卡片转场与 `overrideViewAnimationTransition` 规范回退

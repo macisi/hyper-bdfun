@@ -197,6 +197,7 @@ private fun fullscreenPlaybackProjection(
         audioTrackInfo = ui.audioTrackInfo.value,
         audioPreference = ui.audioPreference.value,
         availableAudioPreferences = availableAudioPreferences,
+        statsVisible = ui.statsBridge.statsVisible.value,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(
             playing = playing,
@@ -347,12 +348,12 @@ internal fun PlayerSubtitleLayer(
 ) {
     val fsAudioOnly by ui.fsAudioOnly
     val fsSubtitlesOn by ui.fsSubtitlesOn
+    val rewindWindow by ui.rewindSubtitleWindow
+    val rewindActive = rewindWindow?.isActiveAt(positionMs) == true
     val fsPanel by ui.fsPanel
     val controlsVisible by ui.controlsVisible
-    // 字幕层：控件自动隐藏后仍然保留当前句
-    if (!fsAudioOnly && fsSubtitlesOn && fsPanel == FullscreenPanel.None &&
-        !fullscreenInfo.subtitleCues.isEmpty()
-    ) {
+    // 字幕层：控件自动隐藏后仍然保留当前句，回退窗口内临时拉起并在结束后渐隐收起。
+    if (!fsAudioOnly && (fsSubtitlesOn || rewindActive) && fsPanel == FullscreenPanel.None) {
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter,
@@ -365,10 +366,12 @@ internal fun PlayerSubtitleLayer(
                 controlsVisible = controlsVisible,
                 subtitleGuard = true,
             )
-            SubtitleOverlay(
+            RewindSubtitleOverlay(
                 cues = fullscreenInfo.subtitleCues,
                 positionMs = positionMs,
                 bottomPadding = insets.subtitleBottomPaddingDp.dp,
+                normalVisible = fsSubtitlesOn,
+                rewindActive = rewindActive,
             )
         }
     }

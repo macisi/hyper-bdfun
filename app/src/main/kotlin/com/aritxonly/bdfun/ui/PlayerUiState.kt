@@ -198,6 +198,7 @@ internal class VideoPagePresentationState(
     override var danmakuVotes: kotlinx.coroutines.flow.StateFlow<Map<Pair<Long, Long>, com.aritxonly.bdfun.core.domain.DanmakuVote>>? by mutableStateOf(null)
     override var danmakuLiker: (suspend (Long) -> com.aritxonly.bdfun.core.common.Outcome<Boolean>)? = null
     override var danmakuSender: (suspend (String, Int, Int, Int) -> Boolean)? = null
+    var assistSnapshot: com.aritxonly.bdfun.assist.VideoAssistSnapshot? = null
     var playerCollapseScroll: ((Float) -> Float)? = null
     val playerUi get() = this
     val orientation get() = Orientation(this)

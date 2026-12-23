@@ -41,15 +41,22 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
             VideoPlayerFlags(fullscreen, immersiveStatusBar, pictureInPicture,
                 presentation.autoFullscreen, presentation.autoExitFullscreen, presentation.freeform),
         )
+        val localItems = content.read.localItems
+        val localIndex = localItems.indexOfFirst { it.bvid == content.selection.bvid }
+        val localNext = if (localIndex >= 0) localItems.getOrNull(localIndex + 1) else null
         VideoPlayer(
             media = playerAssembly.media,
-            presentation = playerAssembly.presentation.copy(related = content.read.related),
+            presentation = playerAssembly.presentation.copy(
+                related = content.read.related,
+                fullscreenInfo = playerAssembly.presentation.fullscreenInfo.copy(localNext = localNext),
+            ),
             actions = VideoDetailPlayerActionBindings(scope, detail, pageUi, actions, metadataController, events).create(onAuthor = {
                 val mid = detail?.ownerMid?.takeIf { it > 0L } ?: video.ownerMid
                 if (mid > 0L) navigateToSpace(context, mid)
             }, onRelated = events.onPlayRelated),
             forceAutoPlay = events.forceAutoPlay,
             halfMoreOpen = pageUi.halfMoreOpen,
+            statsBridge = pageUi.statsBridge,
             modifier = Modifier.fillMaxSize(),
         )
     }

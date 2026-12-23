@@ -8,6 +8,7 @@ import com.aritxonly.bdfun.core.model.video.SubtitleCue
 import com.aritxonly.bdfun.core.model.video.SubtitleTrack
 import com.aritxonly.bdfun.core.model.video.VideoPage
 import com.aritxonly.bdfun.core.model.video.VideoChapter
+import com.aritxonly.bdfun.core.model.video.VideoItem
 
 enum class FullscreenPanel {
     None,
@@ -32,6 +33,7 @@ data class FullscreenPlayerInfo(
     val interaction: FullscreenInteractionInfo,
     val media: FullscreenMediaInfo,
     val chapters: List<VideoChapter> = emptyList(),
+    val localNext: VideoItem? = null,
 ) {
     val title get() = video.title
     val author get() = video.author
@@ -132,6 +134,7 @@ data class FullscreenPlaybackState(
     val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
         com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     val availableAudioPreferences: List<com.aritxonly.bdfun.core.domain.PlaybackAudioPreference> = emptyList(),
+    val statsVisible: Boolean = false,
 ) {
     val playing get() = transport.playing
     val positionMs get() = transport.positionMs
@@ -227,6 +230,7 @@ class FullscreenActions(
     val onBackgroundPlayChanged get() = preferences.onBackgroundPlayChanged
     val onSeekRelative get() = playback.onSeekRelative
     val onAudioPreferenceSelected get() = playback.onAudioPreferenceSelected
+    val onStatsVisibleChanged get() = preferences.onStatsVisibleChanged
 }
 
 data class FullscreenNavigationActions(
@@ -271,4 +275,5 @@ data class FullscreenPreferenceActions(
     val onColorAssistChanged: (Int) -> Unit,
     val onSleepAtChanged: (Long) -> Unit,
     val onBackgroundPlayChanged: (Boolean) -> Unit,
+    val onStatsVisibleChanged: (Boolean) -> Unit = {},
 )

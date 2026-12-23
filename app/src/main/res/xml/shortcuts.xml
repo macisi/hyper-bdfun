@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_search_long">
         <intent
             android:action="com.aritxonly.bdfun.action.SHORTCUT"
-            android:targetPackage="com.aritxonly.bdfun"
+            android:targetPackage="com.macisi.hyperbdfun"
             android:targetClass="com.aritxonly.bdfun.MainActivity">
             <extra
                 android:name="shortcut_target"
@@ -23,7 +23,7 @@
         android:shortcutLongLabel="@string/shortcut_live_long">
         <intent
             android:action="com.aritxonly.bdfun.action.SHORTCUT"
-            android:targetPackage="com.aritxonly.bdfun"
+            android:targetPackage="com.macisi.hyperbdfun"
             android:targetClass="com.aritxonly.bdfun.MainActivity">
             <extra
                 android:name="shortcut_target"
@@ -38,7 +38,7 @@
         android:shortcutLongLabel="@string/shortcut_watch_later_long">
         <intent
             android:action="com.aritxonly.bdfun.action.SHORTCUT"
-            android:targetPackage="com.aritxonly.bdfun"
+            android:targetPackage="com.macisi.hyperbdfun"
             android:targetClass="com.aritxonly.bdfun.MainActivity">
             <extra
                 android:name="shortcut_target"
@@ -53,7 +53,7 @@
         android:shortcutLongLabel="@string/shortcut_history_long">
         <intent
             android:action="com.aritxonly.bdfun.action.SHORTCUT"
-            android:targetPackage="com.aritxonly.bdfun"
+            android:targetPackage="com.macisi.hyperbdfun"
             android:targetClass="com.aritxonly.bdfun.MainActivity">
             <extra
                 android:name="shortcut_target"

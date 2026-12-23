@@ -4,9 +4,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.*
 import com.aritxonly.bdfun.core.common.messageOr
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.feature.home.application.HomeFeedStateHolder
 import com.aritxonly.bdfun.feature.home.application.HomeActionsStateHolder
+import com.aritxonly.bdfun.feature.home.application.HomeFeedBanner
+import com.aritxonly.bdfun.feature.home.application.HomeFeedStateHolder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 共享卡片在 app 模块，用 CompositionLocal 把“正在模糊”的 bvid 投影过去，避免加长 host 回调参数。 */
@@ -33,6 +36,7 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
      * key 是 bvid，value 是模糊封面上的提示（撤销失败时也用它显示错误）。
      */
     private val undoMessagesState = mutableStateMapOf<String, String>()
+    private val undoJobs = mutableMapOf<String, Job>()
     val undoMessages: Map<String, String> get() = undoMessagesState
     val blurredBvids: Set<String> get() = undoMessagesState.keys
     private val undoInFlight = mutableSetOf<String>()
@@ -59,6 +63,7 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     private var errorState by mutableStateOf(controller.state.value.error)
     private var loadMoreErrorState by mutableStateOf(controller.state.value.loadMoreError)
     private var filteredPageState by mutableStateOf(controller.state.value.filteredPage)
+    private var bannerState by mutableStateOf(controller.state.value.banner)
     private var previousState = controller.state.value
     val videos get() = videosState
     val loading get() = loadingState
@@ -66,6 +71,9 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     val loadingMore get() = loadingMoreState
     val endReached get() = endReachedState
     val refreshRequest get() = refreshRequestState
+    internal val banner: HomeFeedBanner? get() = bannerState
+    val isAtTop: Boolean
+        get() = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
     val error get() = errorState?.messageOr("网络请求失败")
         ?: if (videosState.isEmpty() && !loadingState) "推荐流为空" else null
     val loadMoreError get() = loadMoreErrorState?.messageOr("加载失败")
@@ -86,8 +94,7 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
             controller.state.collect { next ->
                 val scroll = next.scrollRevision != previousState.scrollRevision
                 val firstCardChanged = next.videos.isNotEmpty() && videosState.firstOrNull()?.bvid != next.videos[0].bvid
-                val atTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
-                if (scroll || (firstCardChanged && atTop)) gridState.requestScrollToItem(0)
+                if (scroll || (firstCardChanged && isAtTop)) gridState.requestScrollToItem(0)
                 previousState = next
                 videosState = next.videos
                 refreshBoundary = next.refreshBoundary
@@ -99,22 +106,42 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
                 errorState = next.error
                 loadMoreErrorState = next.loadMoreError
                 filteredPageState = next.filteredPage
+                bannerState = next.banner
             }
         }
     }
-    fun close() { controller.close(); actions.close() }
+    fun close() {
+        cancelUndoJobs()
+        controller.close()
+        actions.close()
+    }
     fun requestRefresh() = controller.requestRefresh()
+    fun applyPendingFresh() = controller.applyPendingFresh()
+    fun clearBanner(id: Long) = controller.clearBanner(id)
+    fun refreshIfStale() {
+        scope.launch { controller.refreshIfStale() }
+    }
     fun dismissRecommendation(video: VideoItem, creator: Boolean = false, category: String? = null) =
         controller.dismissRecommendation(video, creator, category)
 
-    /** 反馈成功：卡片留在原位并静态模糊；多张卡各自保留自己的提示，互不覆盖。 */
+    /** 反馈成功：卡片留在原位并静态模糊；5s 后提交移除并对屏外同类内容降权。 */
     fun markUndo(video: VideoItem, message: String = "将为您减少相关推荐") {
-        undoMessagesState[video.bvid] = message
+        val bvid = video.bvid
+        undoMessagesState[bvid] = message
+        undoJobs.remove(bvid)?.cancel()
+        undoJobs[bvid] = scope.launch {
+            delay(5_000L)
+            if (bvid in undoInFlight) return@launch
+            undoJobs.remove(bvid)
+            undoMessagesState.remove(bvid)
+            controller.commitDismissed(bvid, currentLastVisibleIndex())
+        }
     }
 
     /** 先撤回该卡的服务端反馈，成功后只恢复这一张；失败保留提示供重试。 */
     fun undoDismiss(bvid: String) {
         if (bvid !in undoMessagesState || bvid in undoInFlight) return
+        undoJobs.remove(bvid)?.cancel()
         undoInFlight += bvid
         scope.launch {
             try {
@@ -131,16 +158,40 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     }
 
     fun commitDismiss() {
+        cancelUndoJobs()
         undoMessagesState.clear()
         controller.commitDismissed()
+    }
+
+    private fun cancelUndoJobs() {
+        val active = undoJobs.values.toList()
+        undoJobs.clear()
+        active.forEach { it.cancel() }
+    }
+
+    private fun currentLastVisibleIndex(): Int {
+        val visible = gridState.layoutInfo.visibleItemsInfo
+        if (visible.isEmpty()) return Int.MAX_VALUE
+        val lastBvid = visible
+            .lastOrNull { it.key != "refresh-boundary" && it.key != "footer" }
+            ?.key as? String
+        if (lastBvid != null) {
+            val videoIndex = videosState.indexOfFirst { it.bvid == lastBvid }
+            if (videoIndex >= 0) return videoIndex
+        }
+        return visible.last().index
     }
 
     /** 底栏切页时关闭长按菜单，避免菜单留在新页面上并用旧锚点错位。 */
     fun dismissMenu() {
         menuState?.close()
     }
-    suspend fun ensureLoaded() = controller.ensureLoaded()
-    suspend fun refresh() = controller.refresh()
+    suspend fun ensureLoaded() = controller.ensureLoaded(isAtTop)
+    suspend fun refresh() {
+        cancelUndoJobs()
+        undoMessagesState.clear()
+        controller.refresh()
+    }
     suspend fun loadMore() = controller.loadMore()
 }
 
@@ -154,7 +205,7 @@ fun createHomeFeedState(
     cache: com.aritxonly.bdfun.core.domain.HomeFeedCache? = null,
     blockUser: (suspend (Long) -> com.aritxonly.bdfun.core.common.Outcome<Unit>)? = null,
 ): HomeFeedState {
-    val controller = HomeFeedStateHolder(feed, videos, optimizer, cache)
+    val controller = HomeFeedStateHolder(feed, videos, optimizer, cache, backgroundScope = scope)
     val feedback = HomeActionsStateHolder(videos, actions, controller, blockUser)
     return HomeFeedState(controller, feedback, scope, optimizer)
 }

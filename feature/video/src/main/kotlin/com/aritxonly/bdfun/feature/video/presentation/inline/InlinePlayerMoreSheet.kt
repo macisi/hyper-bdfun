@@ -155,4 +155,11 @@ private fun HalfMoreExtraSettings(
         glyph = { MirrorGlyph(colors.onBackground) },
         onToggle = settings.onMirror,
     )
+    HalfMoreSwitchRow(
+        accentColor = accentColor,
+        label = "详细统计信息",
+        checked = state.statsVisible,
+        glyph = { StatsGlyph(colors.onBackground) },
+        onToggle = settings.onStatsToggle,
+    )
 }

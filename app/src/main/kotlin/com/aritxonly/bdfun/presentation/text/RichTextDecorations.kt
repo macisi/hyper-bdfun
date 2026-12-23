@@ -73,6 +73,15 @@ internal fun AnnotatedString.Builder.appendRichTrailing(runtime: RichTextRenderC
     val fontSize = runtime.style.fontSize
     val trailingContent = runtime.decorations.trailingContent
     val trailingWidth = runtime.style.trailingWidth
+    val gap = runtime.decorations.endGap
+    if (gap != androidx.compose.ui.unit.TextUnit.Unspecified) {
+        // 将占位与末字连在一起，换行时不把箭头单独留在空行。
+        append("\u2060")
+        appendInlineContent("end-gap", "\uFFFC")
+        inline["end-gap"] = InlineTextContent(
+            Placeholder(gap, fontSize, PlaceholderVerticalAlign.Center),
+        ) {}
+    }
     if (trailingContent != null) {
         appendInlineContent("trailing", "赞")
         inline["trailing"] = InlineTextContent(

@@ -29,6 +29,7 @@ internal fun playerInteractionModifier(
     onToggleFullscreen: () -> Unit,
     chapters: List<VideoChapter> = emptyList(),
     sponsorSegments: List<SponsorSegment> = emptyList(),
+    onRewindSeek: (Long, Long) -> Unit = { _, _ -> },
 ): Modifier {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -45,6 +46,7 @@ internal fun playerInteractionModifier(
     }
     bindings.chapters = chapters
     bindings.sponsorSegments = sponsorSegments
+    bindings.onRewindSeek = onRewindSeek
     return if (panel == FullscreenPanel.None && !input && !audioOnly && !locked) {
         Modifier.playerGestures(
             bindings.create(),
@@ -69,6 +71,7 @@ private class VideoPlayerGestureBindings(
 ) {
     var chapters: List<VideoChapter> = emptyList()
     var sponsorSegments: List<SponsorSegment> = emptyList()
+    var onRewindSeek: (Long, Long) -> Unit = { _, _ -> }
     private val boundaryTracker = SeekBoundaryTickTracker()
     private var lastScrubPreviewMs = -1L
     private val activity = context as? Activity
@@ -201,6 +204,7 @@ private class VideoPlayerGestureBindings(
         seekCancelArmed = false
         seekBarAnchorRatio = -1f
         if (!canceled && seekPreviewMs >= 0L) {
+            onRewindSeek(seekBaseMs, seekPreviewMs)
             playback.setScrubbingMode(false)
             playback.seekTo(seekPreviewMs)
         }

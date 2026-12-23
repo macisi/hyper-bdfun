@@ -36,6 +36,7 @@ fun BoxScope.PlayerAlwaysProgress(
         (progressBarMode == 3 ||
             (progressBarMode == 1 && !fullscreen) ||
             (progressBarMode == 2 && fullscreen))
+    val segments = LocalSponsorSegments.current
     if (alwaysProgress) {
         // 位置/总长只在绘制阶段读取：每秒一次的值变化只重画这一条线，播放器整块不重组。
         Box(
@@ -43,6 +44,7 @@ fun BoxScope.PlayerAlwaysProgress(
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .height(2.dp)
+                .sponsorDots(segments) { ui.progressDurationMs.longValue }
                 .drawBehind {
                     val total = ui.progressDurationMs.longValue
                     if (total <= 0L) return@drawBehind

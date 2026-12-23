@@ -2,6 +2,13 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import com.aritxonly.bdfun.core.application.PlaybackTelemetry
+
+/** 详情页与播放器共享的实时媒体诊断/规格桥接。 */
+class VideoPlayerStatsBridge {
+    val telemetry: MutableState<PlaybackTelemetry> = mutableStateOf(PlaybackTelemetry())
+    val statsVisible: MutableState<Boolean> = mutableStateOf(false)
+}
 
 /** 页面瞬时控制；真实播放、请求和互动状态仍由各应用层容器发布。 */
 class VideoDetailUiStateHolder(
@@ -17,7 +24,9 @@ class VideoDetailUiStateHolder(
     val metaReady = mutableStateOf(false)
     val coinSheet = mutableStateOf(false)
     val favSheet = mutableStateOf(false)
+    val aiSummarySheet = mutableStateOf(false)
     val halfMoreOpen = mutableStateOf(false)
+    val statsBridge = VideoPlayerStatsBridge()
 }
 
 private class PublishedMutableState<T>(

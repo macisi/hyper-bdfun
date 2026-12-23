@@ -217,13 +217,16 @@ private fun FullscreenSeekTrack(
     } else {
         0f
     }
-    if (chapters.isNotEmpty() && durationMs > 0L) {
-        ChapterProgressTrack(chapters, durationMs, shown, bufferedRatio, seekPink,
-            Modifier.fillMaxWidth().height(thickness))
-    } else {
-        Box(Modifier.fillMaxWidth().height(thickness).clip(Capsule()).background(Color.White.copy(alpha = 0.3f)))
-        Box(Modifier.width(w * bufferedRatio).height(thickness).clip(Capsule()).background(Color.White.copy(alpha = 0.52f)))
-        Box(Modifier.width(w * shown).height(thickness).clip(Capsule()).background(seekPink))
+    val segments = LocalSponsorSegments.current
+    Box(Modifier.fillMaxWidth().height(thickness).sponsorDots(segments) { durationMs }) {
+        if (chapters.isNotEmpty() && durationMs > 0L) {
+            ChapterProgressTrack(chapters, durationMs, shown, bufferedRatio, seekPink,
+                Modifier.fillMaxWidth().height(thickness))
+        } else {
+            Box(Modifier.fillMaxWidth().height(thickness).clip(Capsule()).background(Color.White.copy(alpha = 0.3f)))
+            Box(Modifier.width(w * bufferedRatio).height(thickness).clip(Capsule()).background(Color.White.copy(alpha = 0.52f)))
+            Box(Modifier.width(w * shown).height(thickness).clip(Capsule()).background(seekPink))
+        }
     }
     val thumbSize = 17.6.dp
     val activeLook = if (kotlin.math.abs(dragLook) > 0.01f) dragLook else externalLook

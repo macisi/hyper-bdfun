@@ -92,6 +92,8 @@ internal suspend fun <T> transferResult(block: suspend () -> T): Outcome<T> = tr
 }
 
 internal fun defaultCacheTransferClient(): OkHttpClient = HttpClients.base.newBuilder()
+        // 长视频只限制连接和单次读取，避免继承普通 API 的 18 秒总时限。
+        .callTimeout(0, TimeUnit.MILLISECONDS)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)

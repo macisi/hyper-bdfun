@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 private val EmptyAudioTrackInfo = MutableStateFlow(PlaybackAudioTrackInfo())
+private val EmptyPlaybackTelemetry = MutableStateFlow(PlaybackTelemetry())
 
 enum class PlaybackPhase { Idle, Buffering, Ready, Ended }
 data class PlaybackFailure(val code: String, val message: String?)
@@ -39,6 +40,8 @@ data class PlaybackSource(
 interface PlaybackController {
     val state: StateFlow<PlaybackSnapshot>
     val audioTrackInfo: StateFlow<PlaybackAudioTrackInfo> get() = EmptyAudioTrackInfo
+    val telemetry: StateFlow<PlaybackTelemetry> get() = EmptyPlaybackTelemetry
+    fun sampleTelemetry(): PlaybackTelemetry = telemetry.value
     fun refresh(): PlaybackSnapshot
     /**
      * 只读当前播放位置：不读设置、不加锁、不发布状态。

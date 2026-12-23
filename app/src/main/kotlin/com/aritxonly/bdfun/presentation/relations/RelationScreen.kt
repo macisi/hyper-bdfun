@@ -25,12 +25,22 @@ internal fun RelationScreen(mid: Long, fans: Boolean, currentMid: Long?, setting
     createController: (Boolean) -> RelationFeedStateHolder, onBack: () -> Unit, onOpenSpace: (Long) -> Unit) {
     val order = rememberSaveable(mid, fans, saver = RelationOrderStateHolder.Saver) { RelationOrderStateHolder(false) }
     val controller = remember(mid, fans, order.frequent, currentMid) { createController(order.frequent) }
-    RelationPageContent(controller, order, fans, currentMid, settings, onBack, onOpenSpace)
+    var searching by rememberSaveable(mid, fans) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = searching) { searching = false }
+    val (transition, overlayVisible) = rememberLibrarySearchTransition(searching)
+    RelationPageContent(controller, order, fans, currentMid, settings, onBack, onOpenSpace,
+        onSearch = { searching = true }, searchTransition = transition,
+        searchOverlay = {
+            if (overlayVisible) RelationSearchPage(createController, controller, currentMid, settings, onOpenSpace,
+                onBack = { searching = false }, transition = transition)
+        })
 }
 
 @Composable
 private fun RelationPageContent(controller: RelationFeedStateHolder, order: RelationOrderStateHolder,
-    fans: Boolean, currentMid: Long?, settings: SettingsBindings, onBack: () -> Unit, onOpenSpace: (Long) -> Unit) {
+    fans: Boolean, currentMid: Long?, settings: SettingsBindings, onBack: () -> Unit, onOpenSpace: (Long) -> Unit,
+    onSearch: () -> Unit, searchTransition: LibrarySearchTransition,
+    searchOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     val context = LocalContext.current
     val parentScope = rememberCoroutineScope()
     val scope = remember(controller, parentScope) {
@@ -48,7 +58,12 @@ private fun RelationPageContent(controller: RelationFeedStateHolder, order: Rela
         onBack = onBack,
         options = ActivityPageOptions(
             title = title,
+            underlay = PageUnderlayOptions(progress = searchTransition.progress, alpha = searchTransition.underlayAlpha,
+                blur = searchTransition.blur, topBarAlpha = searchTransition.topBarAlpha),
         ),
+        slots = ActivityPageSlots(topBarActions = {
+            if (!fans) com.aritxonly.teakui.chrome.TeakTopGlassButton(onClick = onSearch) { LibrarySearchGlyph() }
+        }, topOverlay = searchOverlay),
 
     ) {
         val colors = MiuixTheme.colorScheme

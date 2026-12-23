@@ -18,18 +18,19 @@ import com.aritxonly.bdfun.feature.relations.application.*
 
 @Composable
 internal fun RelationFooter(controller: RelationFeedStateHolder, state: RelationFeedState, fans: Boolean,
-    scope: kotlinx.coroutines.CoroutineScope) {
+    scope: kotlinx.coroutines.CoroutineScope, searching: Boolean = false) {
     val colors = MiuixTheme.colorScheme
     LaunchedEffect(state.loading, state.error, state.nextPage) {
         if (!state.loading && state.error == null && state.nextPage != null) scope.launch { controller.fetch() }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (state.loading) {
+        if (state.loading || (searching && state.items.isEmpty() && state.error == null && state.nextPage != null)) {
             MiuixLoadingRow(verticalPadding = 0.dp)
             return@Column
         }
         Text(when {
             state.error != null -> "${state.error}\n点击重试"
+            searching && state.items.isEmpty() && state.nextPage == null -> "没有找到相关关注"
             state.items.isEmpty() -> if (fans) "还没有粉丝" else "还没有关注的人"
             state.nextPage != null -> "加载更多"
             else -> "已显示全部可见用户"

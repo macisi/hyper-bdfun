@@ -185,3 +185,16 @@ internal suspend fun BiliApiContext.chapters(aid: Long, cid: Long): List<com.ari
         com.aritxonly.bdfun.infra.bili.mapper.mapVideoChapters(data)
     }.getOrDefault(emptyList())
 }
+
+internal suspend fun BiliApiContext.aiSummary(bvid: String, cid: Long, upMid: Long): VideoAiSummary =
+    withContext(Dispatchers.IO) {
+        if (bvid.isBlank() || cid <= 0L) return@withContext VideoAiSummary(available = false)
+        cancellableCatching {
+            val data = dataRequest(
+                "/x/web-interface/view/conclusion/get",
+                mapOf("bvid" to bvid, "cid" to cid.toString(), "up_mid" to upMid.toString()),
+                signed = true,
+            )
+            mapVideoAiSummary(data)
+        }.getOrDefault(VideoAiSummary(available = false))
+    }

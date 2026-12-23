@@ -8,6 +8,7 @@ data class HalfMoreState(
     val backgroundPlay: Boolean,
     val subtitlesOn: Boolean,
     val sleepAtMs: Long,
+    val statsVisible: Boolean = false,
 )
 
 data class HalfMoreQuickActions(
@@ -30,4 +31,5 @@ data class HalfMoreSettingsActions(
     /** 关闭「更多」并打开 CDN 设置：只有这一刻才允许测速。 */
     val onCdnSettings: () -> Unit = {},
     val onSleepAt: (Long) -> Unit,
+    val onStatsToggle: () -> Unit = {},
 )

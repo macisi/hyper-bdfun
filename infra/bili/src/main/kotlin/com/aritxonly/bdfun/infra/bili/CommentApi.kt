@@ -167,6 +167,7 @@ internal suspend fun BiliApiContext.uploadCommentImage(uri: android.net.Uri): St
         val resolver = appContext.contentResolver
         val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@cancellableCatching null
         val mime = resolver.getType(uri) ?: "image/jpeg"
+        val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
         // 只读图片头拿宽高：整张解码一张几十兆的照片只为两个数字，很容易 OOM。
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -175,14 +176,16 @@ internal suspend fun BiliApiContext.uploadCommentImage(uri: android.net.Uri): St
         val body = okhttp3.MultipartBody.Builder()
             .setType(okhttp3.MultipartBody.FORM)
             .addFormDataPart(
-                "file",
-                "image",
+                "file_up",
+                "image.$extension",
                 bytes.toRequestBody(mime.toMediaTypeOrNull()),
             )
             .addFormDataPart("csrf", csrf)
+            .addFormDataPart("category", "daily")
+            .addFormDataPart("biz", "new_dyn")
             .build()
         val request = Request.Builder()
-            .url("$API/x/dynamic/feed/dyn_img/upload")
+            .url("$API/x/dynamic/feed/draw/upload_bfs")
             .header("User-Agent", UA)
             .header("Referer", "https://www.bilibili.com/")
             .header("Origin", "https://www.bilibili.com")
@@ -197,11 +200,12 @@ internal suspend fun BiliApiContext.uploadCommentImage(uri: android.net.Uri): St
         val data = json.optJSONObject("data") ?: return@cancellableCatching null
         val url = data.s("image_url").ifBlank { data.s("url") }
         if (url.isBlank()) return@cancellableCatching null
-        JSONObject().apply {
+        org.json.JSONArray().put(JSONObject().apply {
             put("img_src", url)
-            put("img_width", width)
-            put("img_height", height)
-        }.toString()
+            put("img_width", data.optInt("image_width", width))
+            put("img_height", data.optInt("image_height", height))
+            put("img_size", data.optDouble("img_size", bytes.size / 1024.0))
+        }).toString()
     }.getOrNull()
 }
 

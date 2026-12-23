@@ -46,8 +46,19 @@ class BiliPortraitFeedRepository(private val backend: BiliBackend) : PortraitFee
 class BiliFeedRepository(
     private val loadRecommendations: suspend (Int) -> List<VideoItem>,
     private val loadFeeds: suspend (String) -> FeedPage,
+    private val refreshRecommendations: suspend (Int) -> List<VideoItem> = loadRecommendations,
 ) : FeedRepository {
+    constructor(
+        backend: BiliBackend,
+        web: () -> Boolean,
+    ) : this(
+        loadRecommendations = { page -> backend.api.recommend(freshIndex = page, web = web(), isRefresh = false) },
+        loadFeeds = { offset -> backend.dynamicPage("all", offset) },
+        refreshRecommendations = { batch -> backend.api.recommend(freshIndex = batch, web = web(), isRefresh = true) },
+    )
+
     override suspend fun recommend(page: Int) = biliOutcome { loadRecommendations(page) }
+    override suspend fun recommendRefresh(batch: Int) = biliOutcome { refreshRecommendations(batch) }
     override suspend fun dynamics(offset: String) = biliOutcome { loadFeeds(offset) }
 }
 
