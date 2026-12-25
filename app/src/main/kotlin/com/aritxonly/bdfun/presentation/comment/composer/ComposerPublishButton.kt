@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ComposerPublishButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    Text(label, color = if (enabled) Color.White else colors.onBackgroundVariant, fontSize = 12.sp,
+    Text(label, color = if (enabled) colors.onPrimary else colors.onBackgroundVariant, fontSize = 12.sp,
         modifier = Modifier.teakPressScale(interaction).clip(Capsule())
             .background(if (enabled) colors.primary else colors.surfaceContainerHigh)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)

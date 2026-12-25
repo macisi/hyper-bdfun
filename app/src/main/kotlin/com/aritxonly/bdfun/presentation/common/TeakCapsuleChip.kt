@@ -43,7 +43,7 @@ internal fun TeakCapsuleChip(
     ) {
         Text(
             text = text,
-            color = if (selected) Color.White else colors.onBackgroundVariant,
+            color = if (selected) colors.onPrimary else colors.onBackgroundVariant,
             fontSize = fontSize,
             maxLines = 1,
         )

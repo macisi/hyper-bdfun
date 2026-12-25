@@ -49,7 +49,7 @@ internal fun LibraryGuest(onNeedLogin: () -> Unit) {
         ) {
             Text(
                 text = "登录",
-                color = Color.White,
+                color = colors.onPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,
             )

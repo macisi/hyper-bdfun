@@ -59,7 +59,7 @@ internal fun FeedCardPgc(item: FeedItem, onOpen: () -> Unit, onOpenVideo: (() ->
             ) {
                 Text(
                     text = item.pgcLabel.ifBlank { "剧集" },
-                    color = Color.White,
+                    color = colors.onPrimary,
                     fontSize = 9.sp,
                     lineHeight = 10.sp,
                     fontWeight = FontWeight.Normal,

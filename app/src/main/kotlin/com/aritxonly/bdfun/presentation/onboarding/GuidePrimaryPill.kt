@@ -40,7 +40,7 @@ internal fun GuidePrimaryPill(
     ) {
         Text(
             text = text,
-            color = if (enabled) Color.White else colors.onBackgroundVariant,
+            color = if (enabled) colors.onPrimary else colors.onBackgroundVariant,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
         )

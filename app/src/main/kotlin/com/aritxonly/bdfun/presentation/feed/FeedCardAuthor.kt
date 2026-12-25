@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -64,10 +65,10 @@ internal fun FeedCardAuthor(
                         .align(Alignment.BottomCenter)
                         .offset(y = 2.dp)
                         .clip(Capsule())
-                        .background(Color.White)
+                        .background(colors.surfaceContainer)
                         .padding(0.8.dp)
                         .clip(Capsule())
-                        .background(colors.primary)
+                        .background(BrandPink)
                         .padding(horizontal = 3.dp, vertical = 0.5.dp),
                 ) {
                     Text(

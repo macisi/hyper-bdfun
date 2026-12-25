@@ -41,7 +41,7 @@ internal fun LoginStatus(state: QrLoginState, onRefresh: () -> Unit) {
                 .clickable(onClick = onRefresh)
                 .padding(horizontal = 24.dp, vertical = 10.dp),
         ) {
-            Text(text = "刷新二维码", color = Color.White, fontSize = 14.sp)
+            Text(text = "刷新二维码", color = colors.onPrimary, fontSize = 14.sp)
         }
     }
 }

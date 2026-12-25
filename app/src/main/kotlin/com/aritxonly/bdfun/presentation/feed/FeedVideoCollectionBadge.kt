@@ -40,7 +40,7 @@ internal fun BoxScope.FeedVideoBadges(isCollection: Boolean, isCharge: Boolean) 
             FeedBadge(
                 text = "合集",
                 background = colors.primary.copy(alpha = 0.92f),
-                content = Color.White,
+                content = colors.onPrimary,
             )
         }
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.CompositionLocalProvider
@@ -96,7 +97,7 @@ internal fun LiveAvatar(
                         scaleY = scale
                         alpha = (1f - progress).coerceIn(0f, 1f) * 0.7f
                     }
-                    .border(1.dp, colors.primary, CircleShape),
+                    .border(1.dp, BrandPink, CircleShape),
             )
             AsyncImage(
                 model = rememberImageRequest(face),
@@ -107,11 +108,11 @@ internal fun LiveAvatar(
                     .clip(CircleShape)
                     .background(colors.surfaceContainerHigh),
             )
-            // 静态粉圈：和动态页选中 UP 头像同一套，1dp。
+            // 静态直播圈：与直播间/媒体强调色统一，深浅色均有清晰识别度。
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .border(1.dp, colors.primary, CircleShape),
+                    .border(1.dp, BrandPink, CircleShape),
             )
             // 「直播中」胶囊压在头像底边、粉圈之上。
             LiveBadge()
@@ -131,7 +132,7 @@ internal fun LiveAvatar(
     }
 }
 
-/** 头像底部的「直播中」胶囊：白边是往外加的一圈，不是往胶囊里描边。 */
+/** 头像底部的「直播中」胶囊：外描边跟随容器底色，避免深色模式下发白刺眼。 */
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.LiveBadge() {
     val colors = MiuixTheme.colorScheme
@@ -141,10 +142,10 @@ internal fun androidx.compose.foundation.layout.BoxScope.LiveBadge() {
             // 压在头像下沿、名字上方；比上一版贴底，但不会碰到名字。
             .offset(y = 2.dp)
             .clip(Capsule())
-            .background(Color.White)
+            .background(colors.surfaceContainer)
             .padding(1.5.dp)
             .clip(Capsule())
-            .background(colors.primary),
+            .background(BrandPink),
     ) {
         Box(Modifier.padding(horizontal = 5.dp)) {
             Text(

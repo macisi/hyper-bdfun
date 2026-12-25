@@ -54,7 +54,7 @@ internal fun MineGuest(cardShape: androidx.compose.ui.graphics.Shape, onLogin: (
         ) {
             Text(
                 text = "登录",
-                color = Color.White,
+                color = colors.onPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,
             )

@@ -80,7 +80,7 @@ internal fun LoginActionButton(label: String, enabled: Boolean, onClick: () -> U
     ) {
         Text(
             text = label,
-            color = if (enabled) Color.White else colors.onBackgroundVariant,
+            color = if (enabled) colors.onPrimary else colors.onBackgroundVariant,
             fontSize = 13.sp,
             fontWeight = FontWeight.Normal,
         )
