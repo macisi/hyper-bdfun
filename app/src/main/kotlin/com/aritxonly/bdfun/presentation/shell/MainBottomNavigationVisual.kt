@@ -33,7 +33,7 @@ internal fun rememberMainBottomNavigationVisual(
 
     val discWide = wideNavigation
     // 播放控件选「画中画」时由系统小窗接管，底栏不再多停一张唱片。
-    val liveDiscActive = BackgroundPlayback.state.value.liveRoomId != null
+    val liveDiscActive = BackgroundPlayback.liveActive
     val discVisible = !searchVisible && BackgroundPlayback.active &&
         (liveDiscActive || (settings.showDiscAfterVideo && settings.exitVideoControl == 1))
     val discSlot = rememberSpringFloat(

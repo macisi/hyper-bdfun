@@ -37,6 +37,7 @@ open class AndroidBackgroundPlayback(
     override fun updateFullscreen(owner: Any, value: Boolean) { session.setFullscreen(owner, value); sync() }
     val active get() = snapshot.active
     val detached get() = snapshot.detached
+    val liveActive get() = snapshot.liveRoomId != null
     override val playing get() = snapshot.playback.playing
     override val positionMs get() = snapshot.playback.positionMs
     override val durationMs get() = snapshot.playback.durationMs
