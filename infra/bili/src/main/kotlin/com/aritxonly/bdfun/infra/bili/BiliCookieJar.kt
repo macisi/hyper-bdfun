@@ -10,6 +10,10 @@ import java.util.concurrent.ConcurrentHashMap
 class BiliCookieJar(context: Context) : CookieJar {
     private val prefs: SharedPreferences = context.getSharedPreferences("bili_session", Context.MODE_PRIVATE)
     private val cookies = ConcurrentHashMap<String, Cookie>()
+    @Volatile
+    private var cachedRefreshToken: String = prefs.getString(KEY_OAUTH_REFRESH, null).orEmpty()
+    @Volatile
+    private var cachedExpiresAtSec: Long = prefs.getLong(KEY_OAUTH_EXPIRES_AT, 0L)
 
     init {
         prefs.getString(KEY_COOKIES, null)?.lineSequence()?.forEach { line ->
@@ -68,14 +72,68 @@ class BiliCookieJar(context: Context) : CookieJar {
     }
 
     internal fun replaceWebSession(values: Map<String, String>, verifiedMid: Long) {
+        val sameAccount = mid == verifiedMid
         val replacement = (values + ("DedeUserID" to verifiedMid.toString())).mapValues { (name, value) ->
             Cookie.Builder().name(name).value(value).domain("bilibili.com").path("/").build()
         }
-        val appAccess = cookies["access_key"]?.takeIf { mid == verifiedMid }
+        val appAccess = cookies["access_key"]?.takeIf { sameAccount }
         cookies.clear()
         cookies.putAll(replacement)
         if (appAccess != null) cookies[appAccess.name] = appAccess
-        persist()
+        if (!sameAccount) {
+            cachedRefreshToken = ""
+            cachedExpiresAtSec = 0L
+        }
+        prefs.edit()
+            .putString(KEY_COOKIES, encodeCookies())
+            .apply {
+                if (!sameAccount) {
+                    remove(KEY_OAUTH_REFRESH)
+                    remove(KEY_OAUTH_EXPIRES_AT)
+                }
+            }
+            .apply()
+    }
+
+    internal fun oauthRefreshToken(): String = cachedRefreshToken
+
+    internal fun oauthExpiresAtSec(): Long = cachedExpiresAtSec
+
+    internal fun saveOAuthTokenMetadata(refreshToken: String, expiresAtSec: Long) {
+        cachedRefreshToken = refreshToken
+        cachedExpiresAtSec = expiresAtSec
+        prefs.edit()
+            .putString(KEY_OAUTH_REFRESH, refreshToken)
+            .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
+            .apply()
+    }
+
+    internal fun saveOAuthExpiresAtSec(expiresAtSec: Long) {
+        cachedExpiresAtSec = expiresAtSec
+        prefs.edit().putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec).apply()
+    }
+
+    internal fun applyRefreshedOAuthSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        refreshedCookies: Map<String, String>,
+    ) {
+        if (accessKey.isNotBlank()) {
+            cookies["access_key"] = buildCookie("access_key", accessKey)
+        }
+        refreshedCookies.forEach { (name, value) ->
+            if (name.isNotBlank() && value.isNotBlank()) {
+                cookies[name] = buildCookie(name, value)
+            }
+        }
+        cachedRefreshToken = refreshToken
+        cachedExpiresAtSec = expiresAtSec
+        prefs.edit()
+            .putString(KEY_COOKIES, encodeCookies())
+            .putString(KEY_OAUTH_REFRESH, refreshToken)
+            .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
+            .apply()
     }
 
     fun value(name: String): String = cookies[name]?.value.orEmpty()
@@ -91,23 +149,35 @@ class BiliCookieJar(context: Context) : CookieJar {
 
     fun clear() {
         cookies.clear()
-        prefs.edit().remove(KEY_COOKIES).apply()
+        cachedRefreshToken = ""
+        cachedExpiresAtSec = 0L
+        prefs.edit()
+            .remove(KEY_COOKIES)
+            .remove(KEY_OAUTH_REFRESH)
+            .remove(KEY_OAUTH_EXPIRES_AT)
+            .apply()
+    }
+
+    private fun buildCookie(name: String, value: String, domain: String = "bilibili.com"): Cookie =
+        Cookie.Builder().name(name).value(value).domain(domain).path("/").build()
+
+    private fun encodeCookies(): String = cookies.values.joinToString("\n") {
+        listOf(
+            it.name,
+            it.value,
+            it.domain,
+            it.path,
+            if (it.expiresAt == Long.MAX_VALUE) "0" else it.expiresAt.toString(),
+        ).joinToString("\t")
     }
 
     private fun persist() {
-        val data = cookies.values.joinToString("\n") {
-            listOf(
-                it.name,
-                it.value,
-                it.domain,
-                it.path,
-                if (it.expiresAt == Long.MAX_VALUE) "0" else it.expiresAt.toString(),
-            ).joinToString("\t")
-        }
-        prefs.edit().putString(KEY_COOKIES, data).apply()
+        prefs.edit().putString(KEY_COOKIES, encodeCookies()).apply()
     }
 
     private companion object {
         const val KEY_COOKIES = "cookies_v1"
+        const val KEY_OAUTH_REFRESH = "oauth_refresh_v1"
+        const val KEY_OAUTH_EXPIRES_AT = "oauth_expires_at_v1"
     }
 }

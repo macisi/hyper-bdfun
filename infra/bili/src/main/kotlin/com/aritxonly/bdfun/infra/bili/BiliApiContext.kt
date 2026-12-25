@@ -174,6 +174,10 @@ internal class BiliApiContext(
     @Volatile
     internal var buvidRetryAt = 0L
 
+    internal val tokenRefreshMutex = Mutex()
+    @Volatile
+    internal var tokenRefreshRetryAtMs = 0L
+
     internal val webOnlyIm: Boolean get() = useWebIm(isLoggedIn, cookieJar.value("access_key"))
     val isLoggedIn: Boolean get() = cookieJar.hasSession
     val mid: Long get() = cookieJar.mid

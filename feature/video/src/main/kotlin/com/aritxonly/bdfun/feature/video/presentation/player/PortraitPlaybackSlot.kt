@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.application.PlaybackSourceRefresher
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.model.video.PlayInfo
@@ -99,7 +100,7 @@ class PortraitPlaybackSlot(
         ))
     }
 
-    internal fun prepare(next: PlaybackSource) {
+    internal fun prepare(next: PlaybackSource, refresher: PlaybackSourceRefresher? = null) {
         if (disposed) return
         val previous = source
         if (previous == null) player.addListener(listener)
@@ -111,7 +112,7 @@ class PortraitPlaybackSlot(
         }
         frame = null
         source = next
-        player.prepare(next)
+        player.prepare(next, refresher)
     }
 
     fun activate(bvid: String) {

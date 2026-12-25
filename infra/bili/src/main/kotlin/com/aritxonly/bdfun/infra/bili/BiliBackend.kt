@@ -60,6 +60,7 @@ open class BiliBackend(context: Context, debug: Boolean, log: (String, String) -
     suspend fun pgcSeason(seasonId: Long) = api.pgcSeason(seasonId)
     suspend fun pgcVideoDetail(epId: Long, seasonId: Long = 0L) = api.pgcVideoDetail(epId, seasonId)
     suspend fun nav() = api.nav()
+    suspend fun refreshOAuthTokenIfNeeded(): Boolean = api.refreshOAuthTokenIfNeeded()
     suspend fun qrGenerate() = api.qrGenerate()
     suspend fun qrPoll(key: String) = api.qrPoll(key)
     fun logout() = api.logout()

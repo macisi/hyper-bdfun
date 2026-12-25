@@ -36,6 +36,21 @@ data class PlaybackSource(
     val audioOnly: Boolean = false,
 )
 
+data class RefreshedPlaybackSource(
+    val source: PlaybackSource,
+    val onCommitted: () -> Unit = {},
+)
+
+fun interface PlaybackSourceRefresher {
+    suspend fun refresh(): RefreshedPlaybackSource?
+}
+
+fun PlaybackSource.isExpiredAt(nowEpochSec: Long): Boolean =
+    com.aritxonly.bdfun.core.domain.isAnyPlaybackUrlExpired(
+        listOf(videoUrl, audioUrl, dash?.manifest),
+        nowEpochSec = nowEpochSec,
+    )
+
 /** 前台、后台和系统媒体控件共享传输控制，不暴露 Media3 或 Android 类型。 */
 interface PlaybackController {
     val state: StateFlow<PlaybackSnapshot>
@@ -49,6 +64,9 @@ interface PlaybackController {
      */
     fun currentPositionMs(): Long = state.value.positionMs
     fun prepare(source: PlaybackSource)
+    fun prepare(source: PlaybackSource, refresher: PlaybackSourceRefresher?) {
+        prepare(source)
+    }
     /**
      * 只换视频档位：当前已经是同一内容的 DASH 自适应源时，直接改轨道选择。
      *

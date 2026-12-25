@@ -26,6 +26,8 @@ class VideoTransportActions(
     val onCacheVideo: (Quality) -> Unit,
     /** 选集缓存：一次把当前视频的全部分 P / 合集单集加入队列。 */
     val onCacheAll: (Quality) -> Unit = {},
+    /** 两阶段无感续期：拉取最新播放地址并在切源生效后提交状态。 */
+    val onRefreshPlayInfo: (suspend () -> Pair<PlayInfo, () -> Unit>?)? = null,
 )
 class VideoInteractionActions(
     val onLikeClick: () -> Unit, val onDislikeClick: () -> Unit, val onCommentClick: () -> Unit,

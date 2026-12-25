@@ -108,6 +108,15 @@ class VideoDetailViewActions(
         }
     }
 
+    suspend fun refreshPlayInfo(): Pair<com.aritxonly.bdfun.core.model.video.PlayInfo, () -> Unit>? {
+        val d = detail ?: return null
+        val cid = currentCid
+        val durationSec = d.pages.firstOrNull { it.cid == cid }?.duration?.takeIf { it > 0 } ?: d.duration
+        return detailController.refreshPlayInfo(
+            VideoStreamRequest(d, qualityId, cid, durationSec, settings.codecPreference, settings.cdnService),
+        )
+    }
+
     /** 切到多 P 视频的某一集：换 cid、重置进度、重新拉播放流。 */
     fun switchPage(page: com.aritxonly.bdfun.core.model.video.VideoPage) {
         val d = detail ?: return

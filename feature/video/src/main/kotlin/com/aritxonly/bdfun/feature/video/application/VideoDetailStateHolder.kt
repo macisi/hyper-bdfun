@@ -181,6 +181,19 @@ class VideoDetailStateHolder(
         return version == streamRevision
     }
 
+    /** 过期播放地址续期用：先拉新地址，等播放器无缝切源成功后再提交状态，避免 Compose 提前重建。 */
+    suspend fun refreshPlayInfo(request: VideoStreamRequest): Pair<PlayInfo, () -> Unit>? {
+        val version = streamRevision
+        val outcome = playback.playInfo(request)
+        if (version != streamRevision || outcome !is Outcome.Success) return null
+        val fresh = outcome.value
+        return fresh to {
+            if (version == streamRevision) {
+                publish { it.copy(playInfo = fresh, playError = null) }
+            }
+        }
+    }
+
     suspend fun switchEpisode(bvid: String, request: VideoStreamRequest, onDetail: (VideoDetail) -> Unit): Boolean {
         val selection = ++revision
         streamRevision++

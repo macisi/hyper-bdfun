@@ -367,6 +367,7 @@ internal class AppContainer(
     val sentHistory: SentHistoryStore? by lazy { context?.let { SentHistoryStore(it.applicationContext) } }
     init {
         if (api.isLoggedIn) presentationScope.launch { sessionController.refresh() }
+        if (api.isLoggedIn) presentationScope.launch { api.refreshOAuthTokenIfNeeded() }
         com.aritxonly.bdfun.core.application.observeRecommendationPlayback(
             recommendationOptimizer, playbackSession, presentationScope, android.os.SystemClock::elapsedRealtime)
         liveUpdateNotifier?.let { n -> presentationScope.launch { playbackSession.state.collect(n::onPlaybackSessionChanged) } }
