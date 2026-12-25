@@ -27,11 +27,15 @@ enum class HapticCue {
     TAP_LIGHT,
     TAB_SWITCH,
     SEARCH_INPUT,
+    SWITCH_TOGGLE,
     LIKE,
     COIN,
     FAVORITE,
     PULL_REFRESH_THRESHOLD,
     SEEK_BOUNDARY_TICK,
+    STEP_DETENT,
+    BOUNDARY_LIMIT,
+    HOLD_CONFIRM,
     TRIPLE_CHARGE_PULSE,
     TRIPLE_COMPLETE,
 }
@@ -54,6 +58,9 @@ object HapticWaveformPolicy {
         HapticCue.SEARCH_INPUT -> listOf(
             HapticPrimitiveStep(HapticPrimitive.LOW_TICK, 0.26f),
         )
+        HapticCue.SWITCH_TOGGLE -> listOf(
+            HapticPrimitiveStep(HapticPrimitive.TICK, 0.44f),
+        )
         HapticCue.LIKE -> listOf(
             HapticPrimitiveStep(HapticPrimitive.CLICK, 0.62f),
             HapticPrimitiveStep(HapticPrimitive.LOW_TICK, 0.35f, delayMs = 26),
@@ -72,6 +79,15 @@ object HapticWaveformPolicy {
         )
         HapticCue.SEEK_BOUNDARY_TICK -> listOf(
             HapticPrimitiveStep(HapticPrimitive.TICK, 0.58f),
+        )
+        HapticCue.STEP_DETENT -> listOf(
+            HapticPrimitiveStep(HapticPrimitive.TICK, 0.46f),
+        )
+        HapticCue.BOUNDARY_LIMIT -> listOf(
+            HapticPrimitiveStep(HapticPrimitive.THUD, 0.52f),
+        )
+        HapticCue.HOLD_CONFIRM -> listOf(
+            HapticPrimitiveStep(HapticPrimitive.CLICK, 0.64f),
         )
         HapticCue.TRIPLE_CHARGE_PULSE -> when (chargeStage.coerceIn(0, 3)) {
             0 -> listOf(HapticPrimitiveStep(HapticPrimitive.LOW_TICK, 0.28f))
@@ -93,11 +109,15 @@ object HapticWaveformPolicy {
         HapticCue.TAP_LIGHT -> HapticFallbackOneShot(10L, 48)
         HapticCue.TAB_SWITCH -> HapticFallbackOneShot(12L, 58)
         HapticCue.SEARCH_INPUT -> HapticFallbackOneShot(8L, 40)
+        HapticCue.SWITCH_TOGGLE -> HapticFallbackOneShot(12L, 64)
         HapticCue.LIKE -> HapticFallbackOneShot(22L, 128)
         HapticCue.COIN -> HapticFallbackOneShot(28L, 156)
         HapticCue.FAVORITE -> HapticFallbackOneShot(24L, 118)
         HapticCue.PULL_REFRESH_THRESHOLD -> HapticFallbackOneShot(20L, 120)
         HapticCue.SEEK_BOUNDARY_TICK -> HapticFallbackOneShot(14L, 88)
+        HapticCue.STEP_DETENT -> HapticFallbackOneShot(12L, 72)
+        HapticCue.BOUNDARY_LIMIT -> HapticFallbackOneShot(16L, 84)
+        HapticCue.HOLD_CONFIRM -> HapticFallbackOneShot(18L, 96)
         HapticCue.TRIPLE_CHARGE_PULSE -> when (chargeStage.coerceIn(0, 3)) {
             0 -> HapticFallbackOneShot(12L, 48)
             1 -> HapticFallbackOneShot(16L, 76)
@@ -170,5 +190,34 @@ class SeekBoundaryTickTracker(
         if (boundaryMs <= 0L) return false
         return (previousMs < boundaryMs && currentMs >= boundaryMs) ||
             (previousMs > boundaryMs && currentMs <= boundaryMs)
+    }
+}
+
+/** 亮度/音量手势拖动 0%/100% 端点撞壁检测：只在首次触底/触顶那一帧返回 true，离开边界后自动复位。 */
+class RatioBoundaryTracker(
+    private val minEdge: Float = 0.005f,
+    private val maxEdge: Float = 0.995f,
+) {
+    private var armedEdge: Int = 0
+
+    fun reset(initialRatio: Float) {
+        armedEdge = edgeOf(initialRatio)
+    }
+
+    fun onValue(ratio: Float): Boolean {
+        val edge = edgeOf(ratio)
+        if (edge == 0) {
+            armedEdge = 0
+            return false
+        }
+        if (edge == armedEdge) return false
+        armedEdge = edge
+        return true
+    }
+
+    private fun edgeOf(ratio: Float): Int = when {
+        ratio <= minEdge -> -1
+        ratio >= maxEdge -> 1
+        else -> 0
     }
 }

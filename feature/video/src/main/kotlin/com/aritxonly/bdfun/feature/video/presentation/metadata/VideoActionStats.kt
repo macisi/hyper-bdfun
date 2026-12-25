@@ -48,9 +48,9 @@ internal fun ActionStat(
     VideoActionLongPress(state, onLongPress)
     val fireClick = {
         when (kind) {
-            ActionKind.ThumbUp -> actionHaptics.like()
+            ActionKind.ThumbUp -> actionHaptics.like(positive = !active)
             ActionKind.Coin -> actionHaptics.coin()
-            ActionKind.Star -> actionHaptics.favorite()
+            ActionKind.Star -> actionHaptics.favorite(positive = !active)
             ActionKind.ThumbDown, ActionKind.Share -> actionHaptics.tap()
         }
         onClick()

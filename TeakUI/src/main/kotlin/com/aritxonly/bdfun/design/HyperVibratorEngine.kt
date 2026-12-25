@@ -41,7 +41,9 @@ private data class CachedEnvelopeCapabilities(
 private const val MAX_PORTABLE_ENVELOPE_POINTS = 16
 
 /**
- * 小米 X 轴线性马达波形执行器（四档渐进）：
+ * 小米 X 轴线性马达波形执行器（六档渐进）：
+ * 0A. 澎湃 OS 4 原生 MiHaptic / RichTap 2.0 HE JSON（`android.os.HapticPlayer`，用于情感/三连高潮波形）；
+ * 0B. 澎湃系统 HAL 预置线性马达库（`miui.util.HapticFeedbackUtil`，用于微触/齿轮刻度/边界）；
  * 1. API 36+ `BasicEnvelopeBuilder` PWLE 连续感知包络（硬件支持时）；
  * 2. `VibrationEffect.Composition` 原语组合；
  * 3. `AMPLITUDE_CONTROL` 连续多段 `createWaveform` 振幅包络；
@@ -59,6 +61,7 @@ object HyperVibratorEngine {
     fun clearCapabilityCache() {
         supportCache.clear()
         envelopeCapCache.clear()
+        HyperMiHapticBridge.clearCache()
     }
 
     fun play(
@@ -70,6 +73,7 @@ object HyperVibratorEngine {
         fallbackView: View? = null,
         fallbackConstant: Int = HapticFeedbackConstants.CLOCK_TICK,
         envelope: HyperEnvelopeSpec? = null,
+        miHaptic: HyperMiHapticSpec? = null,
     ) {
         val vibrator = defaultVibrator(context)
         if (vibrator == null) {
@@ -77,7 +81,11 @@ object HyperVibratorEngine {
             return
         }
         if (cancelExisting) {
+            HyperMiHapticBridge.stopDynamicIfActive()
             runCatching { vibrator.cancel() }
+        }
+        if (miHaptic != null && tryPlayMiHaptic(context, miHaptic, cancelExisting)) {
+            return
         }
         if (envelope != null && tryPlayEnvelope(vibrator, envelope)) {
             return
@@ -92,6 +100,26 @@ object HyperVibratorEngine {
             return
         }
         playOneShotOrView(vibrator, fallbackDurationMs, fallbackAmplitude, fallbackView, fallbackConstant)
+    }
+
+    private fun tryPlayMiHaptic(
+        context: Context,
+        spec: HyperMiHapticSpec,
+        cancelExisting: Boolean,
+    ): Boolean {
+        val heJson = spec.heJson
+        if (heJson != null && HyperMiHapticBridge.tryPlayHeJson(heJson, cancelExisting)) {
+            return true
+        }
+        val preset = spec.presetKey
+        if (preset != null && HyperMiHapticBridge.tryPlayPreset(context, preset)) {
+            return true
+        }
+        val fallbackPreset = spec.fallbackPresetKey
+        if (fallbackPreset != null && fallbackPreset != preset) {
+            return HyperMiHapticBridge.tryPlayPreset(context, fallbackPreset)
+        }
+        return false
     }
 
     private fun tryPlayEnvelope(vibrator: Vibrator, envelope: HyperEnvelopeSpec): Boolean {

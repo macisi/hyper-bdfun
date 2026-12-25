@@ -119,14 +119,10 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.dra
     }
 }
 
-/** 长按加速的触感反馈：交给系统默认的长按触感，不再自己写死时长/振幅。 */
+/** 长按加速的触感反馈：统一接入澎湃原生 HOLD 入档手感（兜底系统长按触感）。 */
 internal fun buzzDevice(context: Context) {
-    runCatching {
-        @Suppress("DEPRECATION")
-        val activity = context as? android.app.Activity
-        activity?.window?.decorView
-            ?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-    }
+    val decorView = (context as? android.app.Activity)?.window?.decorView
+    VideoActionHaptics(context, enabled = true, view = decorView).holdConfirm()
 }
 
 internal fun currentBrightness(activity: Activity?): Float {

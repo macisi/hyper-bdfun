@@ -148,7 +148,7 @@ internal fun PortraitRail(
         VideoActionHaptics(context, hapticsEnabled, view)
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        RailAction(info.likeCount, { haptics.like(); actions?.onLike?.invoke() }) {
+        RailAction(info.likeCount, { haptics.like(positive = !info.liked); actions?.onLike?.invoke() }) {
             ResourceGlyph(appearance.icons.likeFilled,
                 if (info.liked) accent else Color.White, size = 30.dp)
         }
@@ -158,7 +158,7 @@ internal fun PortraitRail(
         RailAction(info.coins, { haptics.coin(); coin() }) {
             ResourceGlyph(teakIcons.drawables.CoinsFilled, if (info.coined) accent else Color.White, size = 30.dp)
         }
-        RailAction(info.favoriteCount, { haptics.favorite(); panel(FullscreenPanel.Favorite); actions?.onRequestFavorites?.invoke() }) {
+        RailAction(info.favoriteCount, { haptics.favorite(positive = !info.favorited); panel(FullscreenPanel.Favorite); actions?.onRequestFavorites?.invoke() }) {
             ResourceGlyph(teakIcons.drawables.StarFilled, if (info.favorited) accent else Color.White, size = 30.dp)
         }
         RailAction(info.shareCount, { haptics.tap(); actions?.onShare?.invoke() }) { ResourceGlyph(appearance.icons.share, Color.White, size = 30.dp) }

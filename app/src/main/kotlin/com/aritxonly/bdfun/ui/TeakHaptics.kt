@@ -13,8 +13,10 @@ import com.aritxonly.bdfun.core.domain.HapticCue
 import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.core.domain.MiHapticHePolicy
 import com.aritxonly.bdfun.design.HyperEnvelopePoint
 import com.aritxonly.bdfun.design.HyperEnvelopeSpec
+import com.aritxonly.bdfun.design.HyperMiHapticSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
@@ -36,13 +38,23 @@ internal class TeakHaptics(private val view: View, private val enabled: Boolean)
 
     fun contextClick() = dispatch(HapticCue.TAP_LIGHT, HapticFeedbackConstants.CONTEXT_CLICK)
 
-    fun longPress() = dispatch(HapticCue.FAVORITE, HapticFeedbackConstants.LONG_PRESS)
+    fun switchToggle() = dispatch(HapticCue.SWITCH_TOGGLE, HapticFeedbackConstants.CLOCK_TICK)
 
-    fun like() = dispatch(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK)
+    fun stepDetent() = dispatch(HapticCue.STEP_DETENT, HapticFeedbackConstants.CLOCK_TICK)
+
+    fun boundaryLimit() = dispatch(HapticCue.BOUNDARY_LIMIT, HapticFeedbackConstants.GESTURE_END)
+
+    fun holdConfirm() = dispatch(HapticCue.HOLD_CONFIRM, HapticFeedbackConstants.LONG_PRESS)
+
+    fun longPress() = holdConfirm()
+
+    fun like(positive: Boolean = true) =
+        if (positive) dispatch(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK) else tap()
 
     fun coin() = dispatch(HapticCue.COIN, HapticFeedbackConstants.CONFIRM)
 
-    fun favorite() = dispatch(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM)
+    fun favorite(positive: Boolean = true) =
+        if (positive) dispatch(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM) else tap()
 
     fun pullRefreshThreshold() =
         dispatch(HapticCue.PULL_REFRESH_THRESHOLD, HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
@@ -63,9 +75,16 @@ internal class TeakHaptics(private val view: View, private val enabled: Boolean)
             fallbackView = view,
             fallbackConstant = fallbackConstant,
             envelope = cue.toHyperEnvelope(),
+            miHaptic = cue.toMiHapticSpec(),
         )
     }
 }
+
+private fun HapticCue.toMiHapticSpec(): HyperMiHapticSpec = HyperMiHapticSpec(
+    heJson = MiHapticHePolicy.heJsonFor(this),
+    presetKey = MiHapticHePolicy.presetKeyFor(this),
+    fallbackPresetKey = MiHapticHePolicy.fallbackPresetKeyFor(this),
+)
 
 private fun HapticCue.toHyperEnvelope(): HyperEnvelopeSpec? {
     val domain = HapticEnvelopePolicy.envelopeFor(this) ?: return null
@@ -116,5 +135,6 @@ internal fun Context.teakTapHaptic() {
         fallbackAmplitude = fallback.amplitude,
         fallbackView = decorView,
         fallbackConstant = HapticFeedbackConstants.KEYBOARD_TAP,
+        miHaptic = HapticCue.TAP_LIGHT.toMiHapticSpec(),
     )
 }

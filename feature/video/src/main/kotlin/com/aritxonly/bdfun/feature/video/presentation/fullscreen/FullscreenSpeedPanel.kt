@@ -86,7 +86,7 @@ private fun FineSpeedControl(
     fun commit(next: Float) {
         val snapped = snapPlaybackSpeed(next)
         if (kotlin.math.abs(snapped - clamped) >= 0.005f) {
-            haptics.seekTick()
+            haptics.stepDetent()
             onSpeedSelected(snapped)
         }
     }

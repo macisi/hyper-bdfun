@@ -39,9 +39,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.AudioQuickSeekAccumulator
 import com.aritxonly.bdfun.core.domain.formatAudioQuickSeekLabel
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.teakui.theme.LocalHapticsEnabled
 import kotlinx.coroutines.delay
 
 internal class AudioQuickSeekController(
@@ -80,12 +81,15 @@ internal class AudioQuickSeekController(
 
 @Composable
 internal fun rememberAudioQuickSeekController(onSeek: (Long) -> Unit): AudioQuickSeekController {
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val haptics = remember(context, hapticsEnabled, view) { VideoActionHaptics(context, hapticsEnabled, view) }
     val controller = remember(onSeek, haptics) {
         AudioQuickSeekController(
             accumulator = AudioQuickSeekAccumulator(),
             onSeek = onSeek,
-            onHaptic = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+            onHaptic = { haptics.stepDetent() },
         )
     }
     LaunchedEffect(controller.feedbackRevision) {

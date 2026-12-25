@@ -80,7 +80,6 @@ private fun rememberHomeTopBarActions(
     val searchChrome = shell.chrome.search
     return HomeTopBarActions(
         onQueryChange = {
-            if (it != input.query && it.isNotEmpty()) haptics.searchInput()
             input.changeQuery(it)
         },
         onSubmitSearch = {

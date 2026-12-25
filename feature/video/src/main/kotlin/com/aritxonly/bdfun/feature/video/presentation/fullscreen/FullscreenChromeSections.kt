@@ -190,7 +190,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             yOffset = (-7).dp,
             xOffset = (-7).dp,
             countYOffset = 8.dp,
-            onClick = { haptics.like(); actions.onLike() },
+            onClick = { haptics.like(positive = !info.liked); actions.onLike() },
         )
         Spacer(Modifier.width(16.dp))
         BadgeStatAction(
@@ -210,7 +210,7 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
             xOffset = 0.dp,
             countYOffset = 8.dp,
             onClick = {
-                haptics.favorite()
+                haptics.favorite(positive = !info.favorited)
                 onPanelChanged(FullscreenPanel.Favorite)
                 actions.onRequestFavorites()
             },
@@ -290,7 +290,6 @@ fun UpFollowChip(
     onClick: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
-    val tapFeedback = com.aritxonly.teakui.theme.rememberTeakTapFeedback()
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
@@ -304,7 +303,10 @@ fun UpFollowChip(
             .clip(Capsule())
             // 已关注也要保持半透明，不能是一块实色底盖在视频上。
             .background(if (followed && !consistentColors) colors.surfaceContainerHigh.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f))
-            .clickable(interactionSource = null, indication = null) { tapFeedback(); onClick() },
+            .clickable(interactionSource = null, indication = null) {
+                if (!followed) haptics.switchToggle() else haptics.tap()
+                onClick()
+            },
     ) {
         avatar(
             authorFace,

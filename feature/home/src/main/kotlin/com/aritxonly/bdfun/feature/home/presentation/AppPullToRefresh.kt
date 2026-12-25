@@ -20,8 +20,10 @@ import com.aritxonly.bdfun.core.domain.HapticCue
 import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.core.domain.MiHapticHePolicy
 import com.aritxonly.bdfun.design.HyperEnvelopePoint
 import com.aritxonly.bdfun.design.HyperEnvelopeSpec
+import com.aritxonly.bdfun.design.HyperMiHapticSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.chrome.TeakLoadingLabelStyle
@@ -77,6 +79,11 @@ fun AppPullToRefresh(
                         fallbackView = view,
                         fallbackConstant = HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE,
                         envelope = envelope,
+                        miHaptic = HyperMiHapticSpec(
+                            heJson = MiHapticHePolicy.heJsonFor(HapticCue.PULL_REFRESH_THRESHOLD),
+                            presetKey = MiHapticHePolicy.presetKeyFor(HapticCue.PULL_REFRESH_THRESHOLD),
+                            fallbackPresetKey = MiHapticHePolicy.fallbackPresetKeyFor(HapticCue.PULL_REFRESH_THRESHOLD),
+                        ),
                     )
                 }
             }

@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.core.domain.RatioBoundaryTracker
 import com.aritxonly.bdfun.core.domain.SeekBoundaryTickTracker
 import com.aritxonly.bdfun.core.domain.computeHorizontalSeekDeltaMs
 import com.aritxonly.bdfun.core.domain.isSeekCancelArmed
@@ -73,6 +74,7 @@ private class VideoPlayerGestureBindings(
     var sponsorSegments: List<SponsorSegment> = emptyList()
     var onRewindSeek: (Long, Long) -> Unit = { _, _ -> }
     private val boundaryTracker = SeekBoundaryTickTracker()
+    private val verticalEdgeTracker = RatioBoundaryTracker()
     private var lastScrubPreviewMs = -1L
     private val activity = context as? Activity
     private val PlayerUiState get() = page
@@ -141,6 +143,7 @@ private class VideoPlayerGestureBindings(
             } else {
                 currentVolumeRatio(audio)
             }
+            verticalEdgeTracker.reset(dragBase)
             if (leftSide) {
                 brightnessTip = dragBase
             } else {
@@ -151,6 +154,9 @@ private class VideoPlayerGestureBindings(
 
     private val onDrag: (Boolean, Float) -> Unit = { leftSide, totalDy ->
         val next = (dragBase - totalDy / 1200f).coerceIn(0f, 1f)
+        if (options.hapticsEnabled() && verticalEdgeTracker.onValue(next)) {
+            VideoActionHaptics(context, enabled = true, view = activity?.window?.decorView).boundaryLimit()
+        }
         if (leftSide) {
             applyBrightness(activity, next)
             brightnessTip = next
@@ -186,7 +192,7 @@ private class VideoPlayerGestureBindings(
         if (nextArmed != seekCancelArmed) {
             seekCancelArmed = nextArmed
             if (nextArmed && options.hapticsEnabled()) {
-                VideoActionHaptics(context, enabled = true).seekTick()
+                VideoActionHaptics(context, enabled = true, view = activity?.window?.decorView).boundaryLimit()
             }
         }
     }

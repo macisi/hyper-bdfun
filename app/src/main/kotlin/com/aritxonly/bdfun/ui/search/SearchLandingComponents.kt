@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +60,7 @@ internal fun HistoryPill(
     showCheck: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberTeakHaptics()
     Box(
         modifier = modifier
             .height(if (roomy) 36.dp else 32.dp)
@@ -73,7 +71,7 @@ internal fun HistoryPill(
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick?.let { longPress ->
-                    { haptics.performHapticFeedback(HapticFeedbackType.LongPress); longPress() }
+                    { haptics.holdConfirm(); longPress() }
                 },
             )
             .padding(

@@ -40,7 +40,11 @@ object HapticEnvelopePolicy {
     fun envelopeFor(cue: HapticCue, chargeStage: Int = 0): HapticEnvelopeSpec? = when (cue) {
         HapticCue.TAP_LIGHT,
         HapticCue.TAB_SWITCH,
-        HapticCue.SEARCH_INPUT -> null
+        HapticCue.SEARCH_INPUT,
+        HapticCue.SWITCH_TOGGLE,
+        HapticCue.STEP_DETENT,
+        HapticCue.BOUNDARY_LIMIT,
+        HapticCue.HOLD_CONFIRM -> null
 
         HapticCue.LIKE -> HapticEnvelopeSpec(
             initialSharpness = 0.72f,

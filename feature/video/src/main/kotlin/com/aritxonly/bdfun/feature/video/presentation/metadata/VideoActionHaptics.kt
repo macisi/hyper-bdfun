@@ -9,8 +9,10 @@ import com.aritxonly.bdfun.core.domain.HapticCue
 import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.core.domain.MiHapticHePolicy
 import com.aritxonly.bdfun.design.HyperEnvelopePoint
 import com.aritxonly.bdfun.design.HyperEnvelopeSpec
+import com.aritxonly.bdfun.design.HyperMiHapticSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 
@@ -30,19 +32,29 @@ internal class VideoActionHaptics(
 
     fun tap() = play(HapticCue.TAP_LIGHT, HapticFeedbackConstants.KEYBOARD_TAP)
 
-    fun like() = play(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK)
+    fun switchToggle() = play(HapticCue.SWITCH_TOGGLE, HapticFeedbackConstants.CLOCK_TICK)
+
+    fun like(positive: Boolean = true) =
+        if (positive) play(HapticCue.LIKE, HapticFeedbackConstants.CONTEXT_CLICK) else tap()
 
     fun coin() = play(HapticCue.COIN, HapticFeedbackConstants.CONFIRM)
 
-    fun favorite() = play(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM)
+    fun favorite(positive: Boolean = true) =
+        if (positive) play(HapticCue.FAVORITE, HapticFeedbackConstants.CONFIRM) else tap()
 
     fun seekTick() = play(HapticCue.SEEK_BOUNDARY_TICK, HapticFeedbackConstants.CLOCK_TICK)
+
+    fun stepDetent() = play(HapticCue.STEP_DETENT, HapticFeedbackConstants.CLOCK_TICK)
+
+    fun boundaryLimit() = play(HapticCue.BOUNDARY_LIMIT, HapticFeedbackConstants.GESTURE_END)
+
+    fun holdConfirm() = play(HapticCue.HOLD_CONFIRM, HapticFeedbackConstants.LONG_PRESS)
 
     /** 按住三连蓄力期间递增节奏微震。 */
     fun pulseVibrate(chargeStage: Int = 0) =
         play(HapticCue.TRIPLE_CHARGE_PULSE, HapticFeedbackConstants.CLOCK_TICK, chargeStage)
 
-    /** 三连触发完成瞬间：QUICK_RISE + CLICK + THUD 组合重击。 */
+    /** 三连触发完成瞬间：MiHaptic 连续上冲+峰值重击+余韵衰减（兜底 QUICK_RISE + CLICK + THUD）。 */
     fun strongVibrate() =
         play(HapticCue.TRIPLE_COMPLETE, HapticFeedbackConstants.LONG_PRESS, cancelExisting = true)
 
@@ -66,6 +78,11 @@ internal class VideoActionHaptics(
             fallbackView = view,
             fallbackConstant = fallbackConstant,
             envelope = cue.toHyperEnvelope(chargeStage),
+            miHaptic = HyperMiHapticSpec(
+                heJson = MiHapticHePolicy.heJsonFor(cue, chargeStage),
+                presetKey = MiHapticHePolicy.presetKeyFor(cue),
+                fallbackPresetKey = MiHapticHePolicy.fallbackPresetKeyFor(cue),
+            ),
         )
     }
 
