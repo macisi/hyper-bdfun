@@ -67,7 +67,7 @@ internal fun RelationSearchPage(createController: (Boolean) -> RelationFeedState
                         RelationSearchResults(query, createController, baseController, currentMid, onOpenSpace)
                     }
                 }
-                ProgressiveTopBarMaterial(scrollProgress = scroll.materialProgress, modifier = Modifier.align(Alignment.TopCenter)) {
+                FloatingStatusBarChrome(scrollProgress = scroll.materialProgress, modifier = Modifier.align(Alignment.TopCenter)) {
                     HomeTopBar(content = HomeTopBarContent(profile = null),
                         search = HomeTopBarSearch(active = true, query = draft, placeholder = "搜索关注"),
                         actions = HomeTopBarActions(onSearch = {}, onOpenMessages = {}, onOpenProfile = {},

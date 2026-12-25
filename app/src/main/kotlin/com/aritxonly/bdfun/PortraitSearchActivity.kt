@@ -22,7 +22,7 @@ import com.aritxonly.bdfun.ui.SearchOverlay
 import com.aritxonly.bdfun.ui.TeakBareTheme
 import com.aritxonly.teakui.chrome.LocalTopBarScrollProgress
 import com.aritxonly.teakui.chrome.LocalTeakPageScrollState
-import com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial
+import com.aritxonly.bdfun.ui.FloatingStatusBarChrome
 import com.aritxonly.teakui.chrome.rememberTeakPageScrollState
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -83,8 +83,8 @@ private fun PortraitSearch(settings: SettingsBindings, dismiss: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // 顶栏最后画、盖在正文上：材质进度取自正文滚动，静止时返回键只有箭头。
-        ProgressiveTopBarMaterial(scrollProgress = pageScroll.materialProgress) {
+        // 顶栏最后画、盖在正文上：状态栏柔和渐隐进度取自正文滚动。
+        FloatingStatusBarChrome(scrollProgress = pageScroll.materialProgress) {
             HomeTopBar(
                 content = HomeTopBarContent(profile = null),
                 search = HomeTopBarSearch(

@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.library.application.*
 import com.aritxonly.teakui.chrome.LocalTeakPageScrollState
-import com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial
+import com.aritxonly.bdfun.ui.FloatingStatusBarChrome
 import com.aritxonly.teakui.chrome.rememberTeakPageScrollState
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.material.LocalTeakBackdrop
@@ -104,7 +104,8 @@ internal fun LibrarySearchPage(
                         LibrarySearchResults(content, actions, topInset = statusTop + SearchBarHeight + 6.dp)
                     }
                 }
-                ProgressiveTopBarMaterial(scrollProgress = scrollState.materialProgress,
+                FloatingStatusBarChrome(
+                    scrollProgress = scrollState.materialProgress,
                     modifier = Modifier.align(Alignment.TopCenter),
                 ) {
                     // 顶栏自己带状态栏避让，和首页搜索态完全同一棵树。

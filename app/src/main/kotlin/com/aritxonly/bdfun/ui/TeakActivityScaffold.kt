@@ -161,6 +161,16 @@ private fun androidx.compose.foundation.layout.BoxScope.BackgroundDiscOverlay(
  * 开始页 / 引导页要整屏铺自己的背景和顶栏，用这个。
  */
 @Composable
+internal fun WithOfficialMiuixGlass(content: @Composable () -> Unit) {
+    val base = com.aritxonly.teakui.material.LocalTeakMaterialSpec.current
+    val spec = androidx.compose.runtime.remember(base) { base.copy(useOfficialMiuixGlass = true) }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.aritxonly.teakui.material.LocalTeakMaterialSpec provides spec,
+        content = content,
+    )
+}
+
+@Composable
 fun TeakBareTheme(
     settings: SettingsBindings,
     content: @Composable (dark: Boolean, materialColors: androidx.compose.material3.ColorScheme) -> Unit,
@@ -190,9 +200,11 @@ fun TeakBareTheme(
         hapticsEnabled = settings.vibrationEnabled,
             predictiveBackEnabled = settings.predictiveBackEnabled,
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(
-            com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
-            LocalRichTextDependencies provides com.aritxonly.bdfun.AppGraph.richTextDependencies,
-        ) { content(dark, androidx.compose.material3.MaterialTheme.colorScheme) }
+        WithOfficialMiuixGlass {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
+                LocalRichTextDependencies provides com.aritxonly.bdfun.AppGraph.richTextDependencies,
+            ) { content(dark, androidx.compose.material3.MaterialTheme.colorScheme) }
+        }
     }
 }

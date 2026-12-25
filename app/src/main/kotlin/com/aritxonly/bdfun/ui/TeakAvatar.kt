@@ -21,25 +21,52 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.aritxonly.teakui.material.GlassMaterialRecipe
+import com.aritxonly.teakui.material.TeakGlassDefaults
+import com.aritxonly.teakui.material.TeakGlassSurface
+import com.aritxonly.teakui.systemMaterial
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 顶部头像：圆形裁切 + 细圈；未登录给占位图标。 */
+/** 顶部头像：圆形裁切 + 悬浮玻璃占位，与中右浮岛材质对称。 */
 @Composable
 fun TeakAvatar(
     faceUrl: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
+    recipe: GlassMaterialRecipe? = null,
+    backdrop: Backdrop? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
-    val surface = Modifier.clip(CircleShape).background(colors.surfaceContainer)
+    if (faceUrl.isNullOrBlank() && backdrop != null) {
+        TeakGlassSurface(
+            modifier = modifier.size(size).systemMaterial(),
+            shape = CircleShape,
+            neutralChrome = true,
+            flatBackgroundAlpha = TeakGlassDefaults.flatBackgroundAlpha(),
+            recipe = recipe,
+            backdrop = backdrop,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(neoFloatingGlassVeil(isDark)).clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = teakIcons.ContactsCircle,
+                    contentDescription = "未登录",
+                    tint = colors.onBackground.copy(alpha = 0.85f),
+                    modifier = Modifier.size(size * 0.58f),
+                )
+            }
+        }
+        return
+    }
+    val surface = Modifier.systemMaterial().clip(CircleShape).background(colors.surfaceContainer)
         .border(0.5.dp, if (isDark) Color(0x1FFFFFFF) else Color(0x12000000), CircleShape)
     Box(
-        modifier = modifier
-            .size(size)
-            .then(surface)
-            .clickable { onClick() },
+        modifier = modifier.size(size).then(surface).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         if (!faceUrl.isNullOrBlank()) {

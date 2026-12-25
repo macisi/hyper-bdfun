@@ -1,12 +1,16 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,15 +21,21 @@ import com.aritxonly.teakui.material.TeakGlassSurface
 import com.aritxonly.teakui.systemMaterial
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val DetailActionBarShape = ContinuousCornerShape(23.dp)
+
 @Composable
 internal fun DetailActionBar(content: @Composable RowScope.() -> Unit) {
-    val shape = ContinuousCornerShape(23.dp)
-    val recipe = TeakGlassRecipes.floatingNavigation(LocalTeakMaterialSpec.current.fineTuning)
+    val fineTuning = LocalTeakMaterialSpec.current.fineTuning
+    val recipe = remember(fineTuning) { TeakGlassRecipes.floatingNavigation(fineTuning) }
+    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
     TeakGlassSurface(
         modifier = Modifier.width(164.dp).height(46.dp).systemMaterial(),
-        shape = shape, recipe = recipe, backdrop = LocalTeakBackdrop.current,
+        shape = DetailActionBarShape, recipe = recipe, backdrop = LocalTeakBackdrop.current,
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxSize().background(neoFloatingGlassVeil(isDark)).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             content()
         }
     }

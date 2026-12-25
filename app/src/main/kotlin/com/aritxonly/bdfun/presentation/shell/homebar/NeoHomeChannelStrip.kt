@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,14 +20,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.material.TeakGlassDefaults
 import com.aritxonly.teakui.material.TeakGlassSurface
+import com.aritxonly.teakui.systemMaterial
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val ChannelCapsuleShape = Capsule()
+
+internal fun neoFloatingGlassVeil(isDark: Boolean): Color =
+    if (isDark) Color(0x6B1C1C1E) else Color(0x8AFFFFFF)
 
 @Composable
 internal fun NeoHomeChannelStrip(
@@ -55,9 +63,10 @@ internal fun NeoGlassChannelCapsule(
     itemHorizontalPadding: androidx.compose.ui.unit.Dp = 11.dp,
 ) {
     val selectedIndex = selected.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
     TeakGlassSurface(
-        modifier = modifier.height(TeakChromeDefaults.currentTopBarButtonSize),
-        shape = Capsule(),
+        modifier = modifier.height(TeakChromeDefaults.currentTopBarButtonSize).systemMaterial(),
+        shape = ChannelCapsuleShape,
         neutralChrome = true,
         flatBackgroundAlpha = TeakGlassDefaults.flatBackgroundAlpha(),
         recipe = recipe,
@@ -67,6 +76,7 @@ internal fun NeoGlassChannelCapsule(
         Row(
             modifier = Modifier
                 .fillMaxHeight()
+                .background(neoFloatingGlassVeil(isDark))
                 .horizontalScroll(rememberScrollState())
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -92,8 +102,11 @@ private fun NeoChannelPillItem(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
     val pillColor by animateColorAsState(
-        targetValue = if (selected) colors.surfaceContainerHigh else Color.Transparent,
+        targetValue = if (selected) {
+            if (isDark) Color(0x28FFFFFF) else Color(0x14000000)
+        } else Color.Transparent,
         animationSpec = tween(180),
         label = "channel_pill_bg",
     )
@@ -105,7 +118,7 @@ private fun NeoChannelPillItem(
     Box(
         modifier = Modifier
             .fillMaxHeight()
-            .clip(Capsule())
+            .clip(ChannelCapsuleShape)
             .background(pillColor)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(horizontal = horizontalPadding),

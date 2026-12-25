@@ -5,11 +5,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
@@ -43,6 +48,7 @@ fun BoxScope.ScrollTopButton(settings: SettingsBindings, bottomObstruction: andr
         settings.isScrollTopPageEnabled(page)
     val shown = enabled && action != null && ScrollTopBus.scrolled
     val glyphColor = teakGlassGlyphColor()
+    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val start = settings.scrollTopSide == 0
     val navigationBottom = rememberNavigationBarBottom()
@@ -64,8 +70,13 @@ fun BoxScope.ScrollTopButton(settings: SettingsBindings, bottomObstruction: andr
             onClick = { action?.invoke() },
             modifier = Modifier.size(40.dp),
         ) {
-            // 图标统一走 AppGlyph（ICON-16 预设），不再手绘箭头。
-            AppGlyph(teakIcons.drawables.ArrowUp, glyphColor, size = 18.dp)
+            Box(
+                modifier = Modifier.fillMaxSize().background(neoFloatingGlassVeil(isDark)),
+                contentAlignment = Alignment.Center,
+            ) {
+                // 图标统一走 AppGlyph（ICON-16 预设），不再手绘箭头。
+                AppGlyph(teakIcons.drawables.ArrowUp, glyphColor, size = 18.dp)
+            }
         }
     }
 }

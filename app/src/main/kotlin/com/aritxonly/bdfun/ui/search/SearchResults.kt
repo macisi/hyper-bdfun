@@ -155,7 +155,9 @@ private fun SearchResultsChrome(
     onApplyFilters: (SearchFilterState) -> Unit,
 ) {
     if (wideResultsBar != null) {
-        com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial() {
+        com.aritxonly.bdfun.ui.FloatingStatusBarChrome(
+            scrollProgress = com.aritxonly.teakui.chrome.LocalTopBarScrollProgress.current ?: 1f,
+        ) {
             Box(Modifier.statusBarsPadding()) { wideResultsBar { if (showHeader) header(headerMotion) } }
         }
         SearchFilterMorphHost(

@@ -51,8 +51,10 @@ fun CommentReplyBar(
     if (snapshot.showMentionPicker && !expandedVideoStyle) {
         CommentMentionPicker(page.dependencies.comments.searchUsers, actions::selectMention, actions::closeMentionPicker)
     }
-    val material = CommentComposerMaterial(
-        TeakGlassRecipes.floatingNavigation(LocalTeakMaterialSpec.current.fineTuning), LocalTeakBackdrop.current)
+    val fineTuning = LocalTeakMaterialSpec.current.fineTuning
+    val recipe = remember(fineTuning) { TeakGlassRecipes.floatingNavigation(fineTuning) }
+    val backdrop = LocalTeakBackdrop.current
+    val material = remember(recipe, backdrop) { CommentComposerMaterial(recipe, backdrop) }
     key(controller) {
         val preview = remember(snapshot.pendingPreview) { snapshot.pendingPreview?.let(Uri::parse) }
         val content = CommentComposerContent(snapshot, preview, page.replyTarget.name, page.replyTarget.message, presentation.focusRequester)

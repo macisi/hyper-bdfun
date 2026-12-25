@@ -11,7 +11,12 @@ import androidx.compose.ui.unit.dp
 
 
 @Composable
-internal fun HomeTopBarLeft(content: HomeTopBarContent, search: HomeTopBarSearch, actions: HomeTopBarActions) {
+internal fun HomeTopBarLeft(
+    content: HomeTopBarContent,
+    search: HomeTopBarSearch,
+    actions: HomeTopBarActions,
+    material: HomeTopBarMaterial? = null,
+) {
     val searchActive = search.active
     val profile = content.profile
     val onCancelSearch = actions.onCancelSearch
@@ -28,7 +33,13 @@ internal fun HomeTopBarLeft(content: HomeTopBarContent, search: HomeTopBarSearch
                 revealed = true,
             )
         } else {
-            TeakAvatar(faceUrl = profile?.face, onClick = onOpenProfile, size = TeakChromeDefaults.currentTopBarButtonSize)
+            TeakAvatar(
+                faceUrl = profile?.face,
+                onClick = onOpenProfile,
+                size = TeakChromeDefaults.currentTopBarButtonSize,
+                recipe = material?.recipe,
+                backdrop = material?.backdrop,
+            )
         }
     }
 }

@@ -9,8 +9,8 @@ import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.BottomSearchFrame
 import com.aritxonly.bdfun.ui.BottomSearchTransition
 import com.aritxonly.teakui.chrome.LocalTopBarScrollProgress
+import com.aritxonly.bdfun.ui.FloatingStatusBarChrome
 import com.aritxonly.teakui.chrome.TeakPageMaterialFrom
-import com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 
 @Composable
@@ -27,7 +27,9 @@ internal fun MainBottomSearchLayer(settings: SettingsBindings, shell: MainShellS
                 ) {
                     if (!((state.bottomSubmitted != null || state.searchReturnTarget != null) && com.aritxonly.bdfun.ui.useSingleRowSearchResults())) {
                         TeakPageMaterialFrom(shell.backdrops.search) {
-                            ProgressiveTopBarMaterial { MainHomeBarContent(settings, shell, bottomSearch = true) }
+                            FloatingStatusBarChrome(scrollProgress = shell.chrome.search.materialProgress) {
+                                MainHomeBarContent(settings, shell, bottomSearch = true)
+                            }
                         }
                     }
                 }

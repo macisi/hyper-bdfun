@@ -42,7 +42,9 @@ internal fun HomeTopBar(
     val wide = with(density) { windowSize.width.toDp() >= 600.dp }
     val searchWidth = with(density) { (windowSize.width.toDp() * 0.45f).coerceIn(280.dp, 480.dp) }
     val advancedMaterial = LocalTeakMaterialSpec.current
-    val recipe = TeakGlassRecipes.floatingNavigation(advancedMaterial.fineTuning)
+    val recipe = remember(advancedMaterial.fineTuning) {
+        TeakGlassRecipes.floatingNavigation(advancedMaterial.fineTuning)
+    }
     val backdrop = LocalTeakBackdrop.current
     val searchInteraction = remember { MutableInteractionSource() }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -80,7 +82,7 @@ private fun HomeTopBarWideTabsRow(
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Box(Modifier.align(Alignment.CenterStart)) {
-            HomeTopBarLeft(content, search, actions)
+            HomeTopBarLeft(content, search, actions, material)
         }
         NeoHomeChannelStrip(
             tabs = tabs,
@@ -104,7 +106,7 @@ private fun HomeTopBarMainRow(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HomeTopBarLeft(content, search, actions)
+        HomeTopBarLeft(content, search, actions, material)
         Spacer(Modifier.width(8.dp))
         if (tabs != null) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

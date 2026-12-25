@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import com.aritxonly.bdfun.ui.FloatingStatusBarChrome
 import com.aritxonly.teakui.chrome.TeakTopOverlay
 import com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial
 import androidx.compose.ui.Alignment
@@ -27,7 +28,7 @@ internal fun SpaceWideTopChrome(
             TeakTopOverlay(revealed = state.headerProgress > 0f,
                 onBack = onBack, glyphColor = glyph)
         }
-        ProgressiveTopBarMaterial(scrollProgress = state.contentProgress, modifier = Modifier.weight(1f)) {
+        FloatingStatusBarChrome(scrollProgress = state.contentProgress, modifier = Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoxWithConstraints(Modifier.weight(1f)) {

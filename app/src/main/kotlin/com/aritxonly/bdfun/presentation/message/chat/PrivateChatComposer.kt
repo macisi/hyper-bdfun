@@ -40,8 +40,10 @@ internal fun BoxScope.PrivateChatComposer(content: PrivateChatComposerContent, a
         { expanded = true; actions.onToggleEmoji(); if (content.showEmoji) keyboard?.show() else keyboard?.hide() },
         actions.onPickEmoji, actions.onPickImage, actions.onClearImage, actions.onSend,
     )
-    val material = PrivateChatComposerMaterial(
-        TeakGlassRecipes.floatingNavigation(LocalTeakMaterialSpec.current.fineTuning), LocalTeakBackdrop.current)
+    val fineTuning = LocalTeakMaterialSpec.current.fineTuning
+    val recipe = remember(fineTuning) { TeakGlassRecipes.floatingNavigation(fineTuning) }
+    val backdrop = LocalTeakBackdrop.current
+    val material = remember(recipe, backdrop) { PrivateChatComposerMaterial(recipe, backdrop) }
     CommentEditorSheet(
         expanded = expanded, showEmoji = content.showEmoji,
         bottomRaise = if (AppGraph.settings.bottomBarRaise) TeakChromeDefaults.RaisedBottomBarExtra else 0.dp,
