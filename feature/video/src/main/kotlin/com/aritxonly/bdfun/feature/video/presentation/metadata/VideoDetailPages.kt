@@ -18,7 +18,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.videoDetailPages(
         return
     }
     if (detail.pages.size > 1) {
-        item(key = "pages-card") {
+        item(key = "pages-card", contentType = "video_pages") {
             // 左上“分P” + 右上箭头；点开整页 sheet 选集。
             Box(
                 modifier = Modifier

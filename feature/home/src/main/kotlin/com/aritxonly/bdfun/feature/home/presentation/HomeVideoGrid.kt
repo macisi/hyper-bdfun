@@ -61,13 +61,13 @@ internal fun HomeVideoGrid(
             homeVideoItems(state, largeCards, autoPlay, ui, onOpenVideo, host, videos)
         } else {
             homeVideoItems(state, largeCards, autoPlay, ui, onOpenVideo, host, videos.subList(0, boundary))
-            item(key = "refresh-boundary", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "refresh-boundary", span = { GridItemSpan(maxLineSpan) }, contentType = "refresh_boundary") {
                 HomeRefreshBoundary(state::requestRefresh)
             }
             homeVideoItems(state, largeCards, autoPlay, ui, onOpenVideo, host, videos.subList(boundary, videos.size))
         }
         if (state.videos.isNotEmpty()) {
-            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { HomeFeedFooter(state, scope) }
+            item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "home_footer") { HomeFeedFooter(state, scope) }
         }
     }
 

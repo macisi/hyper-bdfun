@@ -16,6 +16,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
     val controller = runtime.controller.tools
@@ -31,22 +32,22 @@ internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
         }
     }
     LaunchedEffect(state.query) { list.scrollToItem(0) }
-    LazyVerticalGrid(columns = GridCells.Adaptive(360.dp), state = list, modifier = Modifier.weight(1f),
+    LazyVerticalGrid(columns = GridCells.Adaptive(360.dp), state = list, modifier = Modifier.weight(1f).imeNestedScroll(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        items(state.videos, key = { it.bvid }) { video ->
+        items(state.videos, key = { it.bvid }, contentType = { "space_video" }) { video ->
             SearchResultRow(video, { navigateToVideo(context, video) })
         }
-        if (state.loading) item(span = { GridItemSpan(maxLineSpan) }) {
+        if (state.loading) item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_loading") {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 TeakLoading(size = 32.dp)
             }
         }
-        if (!state.loading && state.videos.isEmpty() && state.message == null) item(span = { GridItemSpan(maxLineSpan) }) {
+        if (!state.loading && state.videos.isEmpty() && state.message == null) item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_empty") {
             Text(if (state.page > 0) "没有找到相关视频" else "输入关键词，搜索这个 UP 的视频",
                 color = MiuixTheme.colorScheme.onBackgroundVariant, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
         }
-        state.message?.let { error -> item(span = { GridItemSpan(maxLineSpan) }) {
+        state.message?.let { error -> item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_error") {
             Column(Modifier.padding(16.dp)) {
                 Text(error, color = MiuixTheme.colorScheme.onBackgroundVariant)
                 TextButton(

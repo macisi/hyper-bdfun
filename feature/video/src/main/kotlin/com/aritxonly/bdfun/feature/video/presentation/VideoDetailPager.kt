@@ -162,7 +162,7 @@ private fun VideoDetailPagerContent(
                             bottom = 32.dp,
                         ),
                     ) {
-                        item(key = "meta") { metadata() }
+                        item(key = "meta", contentType = "video_meta") { metadata() }
                         tail()
                     }
                 } else {

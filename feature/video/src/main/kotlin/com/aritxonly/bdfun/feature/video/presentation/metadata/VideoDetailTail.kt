@@ -20,7 +20,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.videoDetailTail(
     videoDetailPages(detail, metaReady, currentCid, onPage, slots, maxSheetHeight)
     videoDetailCollection(detail, metaReady, currentCid, onPage, slots, maxSheetHeight, subscription)
     if (error != null) {
-        item(key = "error") {
+        item(key = "error", contentType = "video_error") {
             Text(
                 text = error,
                 modifier = Modifier.padding(16.dp),

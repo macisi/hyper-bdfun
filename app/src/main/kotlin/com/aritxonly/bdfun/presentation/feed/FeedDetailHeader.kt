@@ -15,11 +15,11 @@ internal fun LazyListScope.dynamicDetailHeader(snapshot: FeedDetailUiState, acti
     val detail = snapshot.detail
     val liked = snapshot.liked
     val likeCount = snapshot.likeCount
-    item(key = "detail-big-title") {
+    item(key = "detail-big-title", contentType = "detail_title") {
         // 评论列表左右只留 4dp，标题要和其它页面一样落到「16dp 内容边距 + 10dp 标题边距」。
         TeakLargeTitle(title = "动态详情", modifier = Modifier.padding(start = 12.dp))
     }
-    item(key = "detail-dynamic") {
+    item(key = "detail-dynamic", contentType = "detail_dynamic") {
         Box(modifier = Modifier.padding(bottom = 4.dp)) {
             FeedCard(
                 item = detail.copy(

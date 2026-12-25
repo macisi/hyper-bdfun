@@ -72,7 +72,7 @@ internal fun MessageFeedList(
                 bottom = 40.dp,
             ),
         ) {
-            if (tabs.isNotEmpty()) item(key = "tabs") {
+            if (tabs.isNotEmpty()) item(key = "tabs", contentType = "msg_feed_tabs") {
                 // 内容与 tab 之间拉开 5dp，避免紧贴。
                 Box(Modifier.padding(bottom = 9.dp)) {
                     TeakPagerTabs(
@@ -82,7 +82,7 @@ internal fun MessageFeedList(
                     )
                 }
             }
-            itemsIndexed(pageItems, key = { _, item -> "message_${item.id}" }) { index, item ->
+            itemsIndexed(pageItems, key = { _, item -> "message_${item.id}" }, contentType = { _, _ -> "msg_feed_item" }) { index, item ->
                 val sectionStart = index == 0 || kind == MessageFeedKind.Like &&
                     item.presentation.latestLike != pageItems[index - 1].presentation.latestLike
                 if (kind == MessageFeedKind.Like && sectionStart && item.presentation.latestLike) {
@@ -96,7 +96,7 @@ internal fun MessageFeedList(
             }
             // 首次加载由整屏居中图标负责，footer 只在已有内容或失败时出现。
             if (!(loadingByTab[key] == true && pageItems.isEmpty())) {
-                item(key = if (pageItems.isEmpty()) "initial-footer" else "footer") {
+                item(key = if (pageItems.isEmpty()) "initial-footer" else "footer", contentType = "msg_feed_footer") {
                     MessagePageFooter(
                         loading = loadingByTab[key] == true && pageItems.isNotEmpty(),
                         error = errorByTab[key],

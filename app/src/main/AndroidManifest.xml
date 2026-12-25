@@ -43,6 +43,13 @@
 
         <activity
             android:name=".TermsActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density"
@@ -54,14 +61,6 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
-        </activity>
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density"
-            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -88,6 +87,7 @@
         <activity
             android:name=".LibraryActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false" />
         <activity
             android:name=".MessageActivity"
@@ -142,7 +142,10 @@
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustNothing"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density" />
-        <activity android:name=".RelationActivity" android:exported="false" />
+        <activity
+            android:name=".RelationActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
         <activity android:name=".BangumiRankBoardActivity" android:exported="false" />
         <activity
             android:name=".LiveRoomActivity"
@@ -155,6 +158,7 @@
         <activity
             android:name=".SpaceActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density" />
         <activity
             android:name=".FeedDetailActivity"
@@ -164,10 +168,12 @@
         <activity
             android:name=".HistoryActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false" />
         <activity
             android:name=".WatchLaterActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false" />
         <activity
             android:name=".CacheActivity"

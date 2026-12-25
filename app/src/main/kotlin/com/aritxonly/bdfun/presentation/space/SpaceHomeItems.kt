@@ -23,7 +23,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceHomeItems(
     val allVideos = content.snapshot.videos.items
     val ui = content.ui
     val tabEnterModifier = Modifier
-    item(key = "home-videos-title") {
+    item(key = "home-videos-title", contentType = "space_section_header") {
         SpaceSectionHeader(
             title = "视频（${(space?.videoCount ?: 0).takeIf { it > 0 } ?: allVideos.size}）",
             onMore = {
@@ -36,7 +36,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceHomeItems(
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp),
         )
     }
-    item(key = "home-videos") {
+    item(key = "home-videos", contentType = "space_home_videos") {
         Column(
             modifier = Modifier
                 .then(tabEnterModifier)

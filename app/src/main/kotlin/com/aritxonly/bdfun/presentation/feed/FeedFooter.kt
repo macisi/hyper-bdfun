@@ -24,7 +24,7 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
     state: FeedState, actions: FeedActions,
 ) {
     if (state.type == "up" && state.filterMid == null && state.items.isEmpty() && !state.refreshing && !state.loading && state.error == null) {
-        item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
+        item(key = "empty", span = StaggeredGridItemSpan.FullLine, contentType = "feed_empty") {
             val colors = MiuixTheme.colorScheme
             Text(
                 "选择一位 UP 主查看动态",
@@ -34,14 +34,14 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
         }
     }
     if (state.hasMore && state.items.isNotEmpty() && !state.activeLoading && !state.refreshing && state.error == null) {
-        item(key = "more", span = StaggeredGridItemSpan.FullLine) {
+        item(key = "more", span = StaggeredGridItemSpan.FullLine, contentType = "feed_more") {
             val colors = MiuixTheme.colorScheme
             Text("加载更多", color = colors.primary, modifier = Modifier
                 .fillMaxWidth().clickable { actions.loadMore() }.padding(16.dp))
         }
     }
     state.error?.let { message ->
-        item(key = "error", span = StaggeredGridItemSpan.FullLine) {
+        item(key = "error", span = StaggeredGridItemSpan.FullLine, contentType = "feed_error") {
             val colors = MiuixTheme.colorScheme
             Column(
                 modifier = Modifier
@@ -68,7 +68,7 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
         }
     }
     if (state.activeLoading) {
-        item(key = "loading", span = StaggeredGridItemSpan.FullLine) {
+        item(key = "loading", span = StaggeredGridItemSpan.FullLine, contentType = "feed_loading") {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                 TeakLoading(size = 34.dp)
             }

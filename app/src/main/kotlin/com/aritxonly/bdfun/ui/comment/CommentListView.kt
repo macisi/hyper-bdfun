@@ -6,7 +6,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -108,6 +110,7 @@ internal fun CommentListView(
 
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentListBody(
     state: CommentListViewState, layout: CommentListViewLayout, actions: CommentListViewActions,
@@ -126,7 +129,7 @@ private fun CommentListBody(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().imeNestedScroll(),
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,
@@ -135,7 +138,7 @@ private fun CommentListBody(
             ),
         ) {
             layout.header?.invoke(this)
-            item(key = "comment-count") {
+            item(key = "comment-count", contentType = "comment_sort") {
                 CommentSortRow(
                     total = state.total.takeIf { layout.showCommentCount },
                     sortHot = state.sortHot,
@@ -151,7 +154,7 @@ private fun CommentListBody(
             if (state.loading && state.comments.isEmpty() && layout.showLoading) {
                 commentSkeletonItems()
             }
-            itemsIndexed(state.comments, key = { _, item -> item.rpid }) { index, item ->
+            itemsIndexed(state.comments, key = { _, item -> item.rpid }, contentType = { _, item -> commentItemContentType(item) }) { index, item ->
                 val placement = if (allowCommentPlacementAnimation()) {
                     Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                 } else Modifier

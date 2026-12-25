@@ -189,7 +189,7 @@ internal fun CommentListCard(
 internal fun androidx.compose.foundation.lazy.LazyListScope.commentSkeletonItems() {
     // 统一改用 Miuix 加载动画。评论区上方已经有 tab/播放器偏移，不能再按整窗高度居中，
     // 固定一块偏上的区域即可，否则图标会落到屏幕下半部分。
-    item(key = "comment-loading") {
+    item(key = "comment-loading", contentType = "comment_loading") {
         androidx.compose.foundation.layout.Box(
             modifier = androidx.compose.ui.Modifier
                 .fillMaxWidth()
@@ -209,7 +209,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.commentListFooter(
     val loading = state.loading
     val error = state.error
     if (loadingMore && showLoading) {
-        item(key = "loading-more") {
+        item(key = "loading-more", contentType = "comment_loading_more") {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
@@ -220,7 +220,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.commentListFooter(
     }
 
     if (comments.isEmpty() && !loading && error == null) {
-        item(key = "empty") {
+        item(key = "empty", contentType = "comment_empty") {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 60.dp),
                 contentAlignment = Alignment.Center,
@@ -235,7 +235,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.commentListFooter(
     }
 
     error?.let { message ->
-        item(key = "error") {
+        item(key = "error", contentType = "comment_error") {
             Text(
                 text = message,
                 modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp),

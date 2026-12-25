@@ -6,11 +6,14 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -124,6 +127,7 @@ internal fun LiveChatList(
     LiveChatActionHost(actionTarget, muteState, context) { actionTarget = null }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.LiveChatMessageListBox(
     visibleMessages: List<LiveChatMessage>,
@@ -138,11 +142,11 @@ private fun androidx.compose.foundation.layout.BoxScope.LiveChatMessageListBox(
 ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
+        modifier = Modifier.fillMaxSize().imeNestedScroll(),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        items(visibleMessages, key = { it.id }) { message ->
+        items(visibleMessages, key = { it.id }, contentType = { "live_chat_row" }) { message ->
             LiveChatRow(message = message, anchorUid = anchorUid, onLongPress = { onMessageLongPress(message) })
         }
     }

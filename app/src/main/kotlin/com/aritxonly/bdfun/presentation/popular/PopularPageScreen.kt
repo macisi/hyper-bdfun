@@ -93,7 +93,7 @@ internal fun PopularPage(
                     }
                     error?.let { message ->
                         if (videos.isEmpty()) {
-                            item(key = "popular-error", span = { GridItemSpan(maxLineSpan) }) {
+                            item(key = "popular-error", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_error") {
                                 PopularStatus("$message · 点击重试", colors.onBackgroundVariant) {
                                     scope.launch { state.retry() }
                                 }
@@ -106,7 +106,7 @@ internal fun PopularPage(
                         precomputedKeys = videoKeys,
                     )
                     if (loadedOnce && !loading && videos.isEmpty() && error == null) {
-                        item(key = "popular-empty", span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "popular-empty", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_empty") {
                             PopularStatus("暂时没有热门内容", colors.onBackgroundVariant)
                         }
                     }

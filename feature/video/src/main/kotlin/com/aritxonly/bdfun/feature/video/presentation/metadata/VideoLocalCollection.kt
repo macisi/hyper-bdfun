@@ -14,7 +14,7 @@ internal fun LazyListScope.videoLocalCollection(
     slots: VideoDetailTailSlots, maxHeight: Dp, onSelect: (VideoItem) -> Unit,
 ) {
     if (!ready || detail == null || items.size < 2) return
-    item(key = "local-collection-card") {
+    item(key = "local-collection-card", contentType = "video_local_collection") {
         val episodes = items.mapIndexed { index, video ->
             VideoEpisode(bvid = video.bvid, aid = video.aid,
                 cid = video.cid.takeIf { it > 0 } ?: -(index + 1L),

@@ -38,6 +38,9 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
     val backdrop = shell.backdrops.main
     val wideNavigation = shell.backdrops.wideNavigation
     val floatingBottomSpacing = if (isWideFoldTopBar()) 0.dp else 4.dp
+    androidx.activity.compose.ReportDrawnWhen {
+        !homeFeed.loading || homeFeed.videos.isNotEmpty() || homeFeed.error != null
+    }
     TeakRootLayerPage(
         backdrop = backdrop,
         modifier = modifier

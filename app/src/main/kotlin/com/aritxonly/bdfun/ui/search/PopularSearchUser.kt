@@ -31,7 +31,7 @@ internal fun LazyGridScope.popularSearchUserItems(
     users: List<SearchUser>, onOpenUser: (SearchUser) -> Unit, onOpenVideo: (VideoItem) -> Unit,
 ) {
     // 首项始终存在且 key 不变：UP 异步到达时，顶部自然展开，已滚动的用户仍由视频 key 锚定。
-    item(key = "popular-users", span = { GridItemSpan(maxLineSpan) }) {
+    item(key = "popular-users", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_search_user") {
         Column(
             modifier = Modifier.padding(top = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

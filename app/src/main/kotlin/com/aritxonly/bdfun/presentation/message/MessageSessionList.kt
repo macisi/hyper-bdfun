@@ -65,18 +65,18 @@ internal fun MessageSessionList(
                 bottom = 40.dp,
             ),
         ) {
-            item(key = "header") {
+            item(key = "header", contentType = "msg_header") {
                 TeakLargeTitle(title = title)
             }
 
-            if (pageType == 1) item(key = "shortcuts") { MessageShortcutGroup(snapshot.unread, events) }
-            item(key = "menus") {
+            if (pageType == 1) item(key = "shortcuts", contentType = "msg_shortcuts") { MessageShortcutGroup(snapshot.unread, events) }
+            item(key = "menus", contentType = "msg_menus") {
                 MessageSessionTabs(ui)
             }
             if (!loggedIn) {
-                item(key = "login") { MessageLoginPrompt(events.onNeedLogin) }
+                item(key = "login", contentType = "msg_login") { MessageLoginPrompt(events.onNeedLogin) }
             } else {
-                itemsIndexed(visibleSessions, key = { _, session -> session.id }) { _, session ->
+                itemsIndexed(visibleSessions, key = { _, session -> session.id }, contentType = { _, _ -> "msg_session" }) { _, session ->
                     val anchor = remember { CardBoundsHolder() }
                     Box(Modifier.padding(bottom = 4.dp)
                         .onGloballyPositioned { anchor.attach(it) }
@@ -97,7 +97,7 @@ internal fun MessageSessionList(
                         })
                     }
                 }
-                item(key = "footer") {
+                item(key = "footer", contentType = "msg_footer") {
                     if (!(snapshot.loading && visibleSessions.isEmpty())) {
                         MessagePageFooter(snapshot.loading, snapshot.error, snapshot.inboxCursor != null, visibleSessions.isEmpty(), onLoad = onLoad)
                     }

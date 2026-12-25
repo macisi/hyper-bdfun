@@ -88,12 +88,12 @@ internal fun BangumiPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "pgc-banner", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "pgc-banner", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_banner") {
                 BangumiBanner(bannerItems) { seasonId -> openBangumi(context, seasonId) }
             }
             bangumiFollowSection(state, context, startPadding, followingSectionTitle, endPadding)
             rankUi.error?.let { error ->
-                item(key = "pgc-rank-retry", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "pgc-rank-retry", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_rank_retry") {
                     com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState(error) { scope.launch { rankState.refresh() } }
                 }
             }
@@ -110,11 +110,11 @@ internal fun BangumiPage(
                 endPadding = endPadding,
             )
             if (state.cards.isNotEmpty()) {
-                item(key = "pgc-recommend-title", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "pgc-recommend-title", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_recommend_title") {
                     BangumiSectionTitle("推荐")
                 }
             }
-            items(state.cards, key = { it.seasonId }) { item ->
+            items(state.cards, key = { it.seasonId }, contentType = { "pgc_card" }) { item ->
                 BangumiCardItem(item) { openBangumi(context, item.seasonId) }
             }
             bangumiPageStateItems(state, scope)

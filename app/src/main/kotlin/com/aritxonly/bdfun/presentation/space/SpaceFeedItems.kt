@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.ui.FeedCard
 import com.aritxonly.bdfun.ui.TeakLoading
+import com.aritxonly.bdfun.ui.feedItemContentType
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
     content: SpaceScreenContent, actions: SpaceScreenActions,
@@ -22,7 +23,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
     val loading = content.snapshot.profile.loading || !content.banner.ready
     val tabEnterModifier = Modifier
     if (dynamics.isEmpty() && loading) {
-        item(key = "dynamic-loading") {
+        item(key = "dynamic-loading", contentType = "space_loading") {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -33,9 +34,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
             }
         }
     } else if (dynamics.isEmpty()) {
-        item(key = "dynamic-empty") { SpaceEmpty("暂无动态") }
+        item(key = "dynamic-empty", contentType = "space_empty") { SpaceEmpty("暂无动态") }
     } else {
-        items(dynamics, key = { "dynamic-${it.id}" }) { item ->
+        items(dynamics, key = { "dynamic-${it.id}" }, contentType = ::feedItemContentType) { item ->
             // 每张卡独立锚点：省略号从自己的图标长出来，和首页动态完全同一套菜单。
             val cardMenu = androidx.compose.runtime.remember(item.id) {
                 com.aritxonly.teakui.navigation.TeakMorphMenuState()
@@ -63,7 +64,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
             )
         }
         if (dynamicLoading) {
-            item(key = "dynamic-loading-more") { SpaceLoadingRow() }
+            item(key = "dynamic-loading-more", contentType = "space_loading_more") { SpaceLoadingRow() }
         }
     }
 }

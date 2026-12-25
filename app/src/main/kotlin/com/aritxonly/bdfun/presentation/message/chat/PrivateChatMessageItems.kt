@@ -10,12 +10,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.message.MessageSession
+import com.aritxonly.bdfun.ui.chatMessageContentType
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.privateChatMessageItems(
     content: com.aritxonly.bdfun.feature.message.application.PrivateChatUiState, session: MessageSession, previews: ChatVideoPreviews,
 ) {
-    itemsIndexed(content.messages.asReversed(), key = { _, message -> message.id }) { reversedIndex, message ->
+    itemsIndexed(
+        content.messages.asReversed(),
+        key = { _, message -> message.id },
+        contentType = { _, message -> chatMessageContentType(message) },
+    ) { reversedIndex, message ->
         val originalIndex = content.messages.lastIndex - reversedIndex
         val previous = content.messages.getOrNull(originalIndex - 1)
         val showTime = previous == null ||
@@ -43,7 +48,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.privateChatMessageIt
 internal fun androidx.compose.foundation.lazy.LazyListScope.privateChatHistoryItem(
     content: com.aritxonly.bdfun.feature.message.application.PrivateChatUiState, onHistory: () -> Unit,
 ) {
-    item(key = "history") {
+    item(key = "history", contentType = "chat_history") {
         Text(if (content.historyLoading) "加载中…" else content.historyError?.let { "$it · 点击重试" }
             ?: if (content.historyCursor != null) "加载更早的消息" else "没有更早的消息了",
             color = MiuixTheme.colorScheme.onBackgroundVariant, fontSize = 12.sp, textAlign = TextAlign.Center,

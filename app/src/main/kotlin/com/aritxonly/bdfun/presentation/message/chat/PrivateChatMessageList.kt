@@ -1,8 +1,10 @@
 package com.aritxonly.bdfun
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -11,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.message.MessageSession
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PrivateChatMessageList(
     content: com.aritxonly.bdfun.feature.message.application.PrivateChatUiState, session: MessageSession,
@@ -24,7 +27,8 @@ internal fun PrivateChatMessageList(
         reverseLayout = true,
         modifier = Modifier
             .fillMaxSize()
-            .imePadding(),
+            .imePadding()
+            .imeNestedScroll(),
         contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,

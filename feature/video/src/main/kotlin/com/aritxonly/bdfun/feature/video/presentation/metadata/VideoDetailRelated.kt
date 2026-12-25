@@ -21,6 +21,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.videoDetailRelated(
     itemsIndexed(
         items = related,
         key = { _, item -> "related-${item.bvid}" },
+        contentType = { _, _ -> "video_related" },
     ) { index, relatedItem ->
         val isFirst = index == 0
         val isLast = index == related.lastIndex

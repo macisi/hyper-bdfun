@@ -29,6 +29,15 @@ class MainActivity : BdFunActivity() {
         AppGraph.ensure(applicationContext)
         incomingLinks = AppGraph.incomingVideoLinks()
         settings = AppGraph.settings
+        val hasExternalPayload = intent?.data != null || intent?.getStringExtra(Intent.EXTRA_TEXT) != null
+        val isSystemEntry = com.aritxonly.bdfun.widget.SystemEntryRouter.isSystemEntryIntent(intent)
+        if (savedInstanceState == null &&
+            shouldLaunchOnboarding(settings.onboardingAcked, hasExternalPayload, isSystemEntry)
+        ) {
+            startActivity(Intent(this, TermsActivity::class.java))
+            finish()
+            return
+        }
         // App 内深浅色不一定跟随系统：首帧窗口背景按用户设置先铺好，避免深色模式闪白。
         runCatching {
             val dark = when (settings.darkMode) {
@@ -206,3 +215,9 @@ internal fun shouldInspectClipboardDescription(
     if (classificationComplete && urlConfidence <= 0f) return false
     return true
 }
+
+internal fun shouldLaunchOnboarding(
+    onboardingAcked: Boolean,
+    hasExternalPayload: Boolean,
+    isSystemEntry: Boolean,
+): Boolean = !onboardingAcked && !hasExternalPayload && !isSystemEntry

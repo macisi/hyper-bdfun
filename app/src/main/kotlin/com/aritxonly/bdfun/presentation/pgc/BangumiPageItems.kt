@@ -52,7 +52,7 @@ internal fun LazyGridScope.bangumiFollowSection(
     title: String = "最近追番",
     endPadding: androidx.compose.ui.unit.Dp = sidePadding,
 ) {
-    item(key = "pgc-follow", span = { GridItemSpan(maxLineSpan) }) {
+    item(key = "pgc-follow", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_follow") {
         Column {
             BangumiSectionTitle(title)
             if (state.following.isNotEmpty()) {
@@ -62,7 +62,7 @@ internal fun LazyGridScope.bangumiFollowSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalPadding = 1.dp,
                 ) {
-                    items(state.following, key = { it.seasonId }) { item ->
+                    items(state.following, key = { it.seasonId }, contentType = { "pgc_follow_card" }) { item ->
                         Box(Modifier.width(104.dp)) {
                             BangumiCardItem(item) { openBangumi(context, item.seasonId) }
                         }
@@ -79,13 +79,13 @@ internal fun LazyGridScope.bangumiPageStateItems(
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
     if (state.cards.isEmpty() && state.loading) {
-        item(key = "pgc-loading", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "pgc-loading", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_loading") {
             com.aritxonly.teakui.chrome.TeakLoadingArea()
         }
     }
     state.error?.let { message ->
         if (state.cards.isNotEmpty()) return@let
-        item(key = "pgc-error", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "pgc-error", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_error") {
             DiscoverErrorState(message) {
                 state.retry()
                 scope.launch { state.refresh() }

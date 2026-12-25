@@ -2,7 +2,9 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +26,7 @@ internal fun CommentThreadList(render: CommentThreadRender) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentThreadItems(render: CommentThreadRender) {
     val content = render.content
@@ -42,6 +45,7 @@ private fun CommentThreadItems(render: CommentThreadRender) {
         modifier = Modifier
             .fillMaxSize()
             .then(if (fullscreen) Modifier.padding(top = headerHeight) else Modifier)
+            .imeNestedScroll()
             .nestedScroll(playerCollapseConnection),
         contentPadding = PaddingValues(
             start = horizontalPadding,
@@ -51,17 +55,21 @@ private fun CommentThreadItems(render: CommentThreadRender) {
             bottom = 88.dp,
         ),
     ) {
-        item(key = "thread-op") {
+        item(key = "thread-op", contentType = "thread_op") {
             CompositionLocalProvider(LocalCommentIndex provides -1) {
                 CommentThreadParentCard(content.comment, content.comment, runtime, callbacks)
             }
         }
 
-        item(key = "thread-head") {
+        item(key = "thread-head", contentType = "thread_head") {
             CommentThreadSortRow(content, callbacks.onToggleSort, flatList = render.layout.flatList)
         }
 
-        itemsIndexed(allReplies, key = { _, r -> r.rpid }) { index, reply ->
+        itemsIndexed(
+            allReplies,
+            key = { _, r -> r.rpid },
+            contentType = { _, r -> if (r.extras.pictures.isNotEmpty()) "thread_reply_pic" else "thread_reply_text" },
+        ) { index, reply ->
             val placement = if (allowCommentPlacementAnimation()) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                 else Modifier
             Column(placement) {
@@ -75,7 +83,7 @@ private fun CommentThreadItems(render: CommentThreadRender) {
         }
 
         if (loading) {
-            item(key = "thread-loading") {
+            item(key = "thread-loading", contentType = "thread_loading") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

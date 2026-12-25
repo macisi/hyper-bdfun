@@ -82,6 +82,7 @@ internal fun RelationSearchPage(createController: (Boolean) -> RelationFeedState
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RelationSearchResults(keyword: String, createController: (Boolean) -> RelationFeedStateHolder,
     baseController: RelationFeedStateHolder, currentMid: Long?, onOpenSpace: (Long) -> Unit) {
@@ -93,11 +94,11 @@ private fun RelationSearchResults(keyword: String, createController: (Boolean) -
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { list.scrollToItem(0); controller.fetch(reset = true) }
     TrackTeakPageScroll(list)
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().imeNestedScroll(), contentPadding = PaddingValues(
         start = 16.dp, end = 16.dp,
         top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HomeTopBarHeight + 6.dp,
         bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
-        itemsIndexed(state.items, key = { _, user -> user.mid }) { index, user ->
+        itemsIndexed(state.items, key = { _, user -> user.mid }, contentType = { _, _ -> "relation_user" }) { index, user ->
             if (user.attribute == null && user.mid != currentMid) LaunchedEffect(controller, user.mid, state.loading) {
                 if (!state.loading) controller.resolveMissingRelation(user.mid)
             }
@@ -113,6 +114,6 @@ private fun RelationSearchResults(keyword: String, createController: (Boolean) -
                 if (index < state.items.lastIndex) TeakListDivider(Modifier.fillMaxWidth())
             }
         }
-        item("footer") { RelationFooter(controller, state, false, scope, searching = true) }
+        item("footer", contentType = "relation_footer") { RelationFooter(controller, state, false, scope, searching = true) }
     }
 }

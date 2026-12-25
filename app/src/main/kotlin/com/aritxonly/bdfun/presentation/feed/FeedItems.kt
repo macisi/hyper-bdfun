@@ -11,7 +11,7 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
     state: FeedState, feedItems: List<FeedItem>, actions: FeedActions, media: FeedMedia,
     liveMids: Set<Long>,
 ) {
-    items(feedItems, key = { it.id }, contentType = { if (it.video != null) "video" else "dynamic" }) { item ->
+    items(feedItems, key = { it.id }, contentType = ::feedItemContentType) { item ->
         // 逐项订阅点赞状态：别的卡片被点赞时，这张卡的值没变，就不会被带着重组。
         val likedNow by remember(state, item.id, item.liked) {
             derivedStateOf(structuralEqualityPolicy()) { state.liked[item.id] ?: item.liked }

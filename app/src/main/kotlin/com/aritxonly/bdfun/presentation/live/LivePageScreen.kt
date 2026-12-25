@@ -76,7 +76,7 @@ internal fun LivePage(
             ) {
                 liveFollowSection(state) { navigateToLiveRoom(context, it) }
                 liveAreaSection(state, scope)
-                items(state.cards, key = { it.roomId }) { live ->
+                items(state.cards, key = { it.roomId }, contentType = { "live_card" }) { live ->
                     LiveGridCard(live, modifier = Modifier.contentSwitchItem()) {
                         navigateToLiveRoom(context, live.roomId)
                     }

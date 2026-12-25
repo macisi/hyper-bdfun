@@ -84,7 +84,7 @@ internal fun FeedGrid(
                 showSkeleton = state.items.isEmpty() && state.loading,
                 showFooter = true,
             ) {
-                if (!wide) item(key = "avatar-card", span = StaggeredGridItemSpan.FullLine) {
+                if (!wide) item(key = "avatar-card", span = StaggeredGridItemSpan.FullLine, contentType = "avatar_card") {
                     FeedAvatarCard(
                         state = state,
                         ring = ring,

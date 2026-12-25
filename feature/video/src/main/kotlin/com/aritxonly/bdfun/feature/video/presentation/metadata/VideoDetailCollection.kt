@@ -18,7 +18,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.videoDetailCollectio
         return
     }
     if (detail.episodes.size > 1) {
-        item(key = "collection-card") {
+        item(key = "collection-card", contentType = "video_collection") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

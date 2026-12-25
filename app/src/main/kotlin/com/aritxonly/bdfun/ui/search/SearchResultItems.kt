@@ -49,7 +49,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchResultSta
     // 首个结果页的加载交给结果列表自己的骨架，这里只保留错误提示。
     error?.let { message ->
         if (results.isEmpty() && users.isEmpty()) {
-            item(key = "error", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            item(key = "error", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "search_error") {
                 Text(
                     text = message,
                     color = pageColors.onBackgroundVariant,
@@ -96,7 +96,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
     // 但不能把 index 写进 key：删掉一项后后面所有 key 都会变，懒网格会当成整页换数据，
     // 既没有补位动画，删除粒子也会把后面的项全部误判成「被删」。
     val stableKeys = precomputedKeys ?: stableVideoKeys(videos, keyPrefix)
-    itemsIndexed(items = videos, key = { index, _ -> stableKeys[index] }) { _, video ->
+    itemsIndexed(items = videos, key = { index, _ -> stableKeys[index] }, contentType = { _, _ -> "video_row" }) { _, video ->
         val animateRemoval = if (particleState != null) Modifier.animateItem() else Modifier
         val oneTake = rememberOneTakeAnchor()
         // 页面没显式接线时读取本地形变菜单：搜索、收藏、空间等共用这一行自动获得同一套效果。
@@ -175,7 +175,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultSkel
     count: Int = 6,
     keyPrefix: String = "video-skeleton",
 ) {
-    item(key = keyPrefix, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+    item(key = keyPrefix, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "video_skeleton") {
         com.aritxonly.teakui.chrome.TeakLoadingArea()
     }
 }
@@ -189,7 +189,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultFoot
     modifier: Modifier = Modifier,
 ) {
     if (loadingMore) {
-        item(key = "video-loading-more", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "video-loading-more", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "video_loading_more") {
             Box(
                 modifier = modifier.fillMaxWidth().padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
@@ -203,7 +203,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultFoot
             }
         }
     } else if (end) {
-        item(key = "video-end", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "video-end", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "video_end") {
             Box(
                 modifier = modifier.fillMaxWidth().padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
@@ -228,7 +228,7 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchVideoResu
     }
     videoResultRows(results, "r", onOpenVideo, precomputedKeys = precomputedKeys)
     if (loadedOnce && !loading && results.isEmpty() && error == null) {
-        item(key = "empty-videos", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "empty-videos", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "search_empty_videos") {
             Text(
                 text = "没有找到相关视频",
                 color = pageColors.onBackgroundVariant,
@@ -257,15 +257,15 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchUserResul
     val loadedOnce = content.loadedOnce
     val error = content.error
     if (loading && users.isEmpty()) {
-        item(key = "search-user-loading", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "search-user-loading", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "search_user_loading") {
             com.aritxonly.teakui.chrome.TeakLoadingArea()
         }
     }
-    itemsIndexed(items = users, key = { index, user -> "u$index-" + user.mid }) { _, user ->
+    itemsIndexed(items = users, key = { index, user -> "u$index-" + user.mid }, contentType = { _, _ -> "search_user" }) { _, user ->
         SearchUserRow(user = user, onClick = { onOpenUser(user) })
     }
     if (loadedOnce && !loading && users.isEmpty() && error == null) {
-        item(key = "empty-users", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "empty-users", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "search_empty_users") {
             Text(
                 text = "没有找到相关用户",
                 color = pageColors.onBackgroundVariant,
@@ -291,11 +291,11 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchPgcResult
     if (loading && items.isEmpty()) {
         videoResultSkeleton(count = 5, keyPrefix = "pgc-skeleton-$label")
     }
-    itemsIndexed(items = items, key = { index, item -> "pgc-$label-$index-" + item.seasonId }) { _, item ->
+    itemsIndexed(items = items, key = { index, item -> "pgc-$label-$index-" + item.seasonId }, contentType = { _, _ -> "search_pgc" }) { _, item ->
         SearchPgcRow(item)
     }
     if (loadedOnce && !loading && items.isEmpty()) {
-        item(key = "empty-pgc-$label", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "empty-pgc-$label", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "search_empty_pgc") {
             Text(
                 text = "没有找到相关$label",
                 color = pageColors.onBackgroundVariant,

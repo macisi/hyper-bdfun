@@ -67,7 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 internal fun LazyGridScope.liveFollowSection(state: LivePageStateHolder, onOpenRoom: (Long) -> Unit) {
     if (state.followers.isEmpty()) return
-    item(key = "live-follow", span = { GridItemSpan(maxLineSpan) }) {
+    item(key = "live-follow", span = { GridItemSpan(maxLineSpan) }, contentType = "live_follow") {
         Column(Modifier.fillMaxWidth()) {
             // 和番剧页小节标题同一份实现（DiscoverSectionTitle：20sp Bold）。
             DiscoverSectionTitle("正在直播")
@@ -82,7 +82,7 @@ internal fun LazyGridScope.liveFollowSection(state: LivePageStateHolder, onOpenR
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(14.dp),
                 ) {
-                    items(state.followers, key = { it.roomId }) { user ->
+                    items(state.followers, key = { it.roomId }, contentType = { "live_follow_avatar" }) { user ->
                         LiveAvatar(name = user.name, face = user.face, onClick = { onOpenRoom(user.roomId) })
                     }
                 }
@@ -97,7 +97,7 @@ internal fun LazyGridScope.liveAreaSection(
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
     if (state.areas.isEmpty()) return
-    item(key = "live-areas", span = { GridItemSpan(maxLineSpan) }) {
+    item(key = "live-areas", span = { GridItemSpan(maxLineSpan) }, contentType = "live_areas") {
         Column {
             Spacer(Modifier.height(if (state.followers.isEmpty()) 0.dp else 4.dp))
             LiveAreaChips(state, scope)
@@ -151,13 +151,13 @@ internal fun LazyGridScope.livePageStateItems(
     loggedIn: Boolean,
 ) {
     if (state.cards.isEmpty() && state.loading) {
-        item(key = "live-loading", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "live-loading", span = { GridItemSpan(maxLineSpan) }, contentType = "live_loading") {
             com.aritxonly.teakui.chrome.TeakLoadingArea()
         }
     }
     state.error?.let { message ->
         if (state.cards.isNotEmpty()) return@let
-        item(key = "live-error", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "live-error", span = { GridItemSpan(maxLineSpan) }, contentType = "live_error") {
             DiscoverErrorState(message) {
                 state.retry()
                 scope.launch { state.refresh() }
@@ -165,7 +165,7 @@ internal fun LazyGridScope.livePageStateItems(
         }
     }
     if (!loggedIn && state.followers.isEmpty()) {
-        item(key = "live-login", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "live-login", span = { GridItemSpan(maxLineSpan) }, contentType = "live_login") {
             val context = LocalContext.current
             Box(
                 modifier = Modifier
