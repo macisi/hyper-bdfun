@@ -152,6 +152,9 @@ internal fun parseOAuthRefreshPayload(root: JSONObject): ParsedOAuthRefreshPaylo
 }
 
 internal suspend fun BiliApiContext.refreshOAuthTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
+    if (isLoggedIn && cookieJar.value("access_key").isBlank()) {
+        if (ensureAppAccessKeyFromWebSession()) return@withContext true
+    }
     val nowMs = System.currentTimeMillis()
     if (nowMs < tokenRefreshRetryAtMs) return@withContext false
     val store = BiliCookieOAuthTokenStore(cookieJar)

@@ -81,13 +81,13 @@ internal fun buildWebRecommendParams(freshIndex: Int): Map<String, String> = map
     "ps" to "20",
 )
 
-internal fun buildAppRecommendParams(freshIndex: Int, isRefresh: Boolean = false): MutableMap<String, String> =
+internal fun buildAppRecommendParams(idx: Long, isRefresh: Boolean = false): MutableMap<String, String> =
     mutableMapOf(
-        "build" to "8430300",
+        "build" to HdClientIdentity.build.toString(),
         "c_locale" to "zh_CN",
         "channel" to "master",
         "column" to "2",
-        "device" to "phone",
+        "device" to HdClientIdentity.device,
         "device_name" to "android",
         "device_type" to "0",
         "disable_rcmd" to "0",
@@ -98,19 +98,37 @@ internal fun buildAppRecommendParams(freshIndex: Int, isRefresh: Boolean = false
         "fourk" to "1",
         "guidance" to "1",
         "https_url_req" to "1",
-        "idx" to freshIndex.toString(),
-        "mobi_app" to "android_i",
+        "idx" to idx.coerceAtLeast(0L).toString(),
+        "mobi_app" to HdClientIdentity.mobiApp,
         "network" to "wifi",
         "platform" to "android",
         "player_net" to "1",
-        "pull" to if (isRefresh || freshIndex == 0) "true" else "false",
+        "pull" to if (isRefresh || idx <= 0L) "true" else "false",
         "qn" to "32",
         "recsys_mode" to "0",
         "s_locale" to "zh_CN",
         "splash_id" to "",
-        "statistics" to BILI_APP_STATISTICS,
+        "statistics" to HdClientIdentity.statistics,
         "voice_balance" to "0",
     )
+
+internal fun buildAppRecommendParams(freshIndex: Int, isRefresh: Boolean = false): MutableMap<String, String> =
+    buildAppRecommendParams(freshIndex.toLong(), isRefresh)
+
+/**
+ * 已登录且请求 App 推荐时，若缺少 access_key 则先尝试从 Web 会话静默换取；
+ * 仍缺少 access_key 时退回 Web 推荐，避免已登录用户收到匿名游客的 App 推荐流。
+ */
+internal suspend fun resolveEffectiveRecommendWebMode(
+    requestedWeb: Boolean,
+    isLoggedIn: Boolean,
+    hasAccessKey: () -> Boolean,
+    tryExchangeAccessKey: suspend () -> Boolean,
+): Boolean {
+    if (requestedWeb || !isLoggedIn || hasAccessKey()) return requestedWeb
+    tryExchangeAccessKey()
+    return !hasAccessKey()
+}
 
 internal suspend fun fetchRecommendWithFallback(
     freshIndex: Int,
@@ -160,14 +178,25 @@ internal suspend fun BiliApiContext.recommend(
     web: Boolean = true,
     isRefresh: Boolean = false,
 ): List<VideoItem> = withContext(Dispatchers.IO) {
+    val effectiveWeb = resolveEffectiveRecommendWebMode(
+        requestedWeb = web,
+        isLoggedIn = isLoggedIn,
+        hasAccessKey = { cookieJar.value("access_key").isNotBlank() },
+        tryExchangeAccessKey = { ensureAppAccessKeyFromWebSession() },
+    )
     fetchRecommendWithFallback(
         freshIndex = freshIndex,
-        web = web,
+        web = effectiveWeb,
         isRefresh = isRefresh,
         fetchWeb = { idx -> webRecommend(idx) },
         fetchApp = { idx, refresh -> appRecommend(idx, refresh) },
         onResolved = { source, idx, items ->
-            log("FEED", "source=$source refresh=$isRefresh idx=$idx count=${items.size} first=${items.firstOrNull()?.bvid}")
+            log(
+                "FEED",
+                "source=$source requestedWeb=$web effectiveWeb=$effectiveWeb refresh=$isRefresh " +
+                    "idx=$idx hasAccessKey=${cookieJar.value("access_key").isNotBlank()} " +
+                    "count=${items.size} first=${items.firstOrNull()?.bvid}",
+            )
             prefetchVideoDimensions(items)
         },
     )
@@ -183,26 +212,39 @@ internal suspend fun BiliApiContext.webRecommend(freshIndex: Int): List<VideoIte
 }
 
 internal suspend fun BiliApiContext.appRecommend(freshIndex: Int, isRefresh: Boolean = false): List<VideoItem> {
-    // App 推荐域名是 app.bilibili.com；用 api.bilibili.com 会 404，随后悄悄退回 Web 推荐。
-    // 参数与请求头按 PiliPlus 的 rcmdVideoListApp 配置。
-    val params = buildAppRecommendParams(freshIndex, isRefresh)
-    // 与 PiliPlus 的 AccountManager 一致：带可用 access_key 并签名。
+    // 先确保 buvid3 已就绪，再构造请求头，避免冷启动首刷带上空 buvid。
+    ensureBuvid()
+    val currentMid = mid
+    val cursorIdx = appFeedCursor.nextIdx(freshIndex, isRefresh, currentMid)
+    val params = buildAppRecommendParams(cursorIdx, isRefresh)
     signAppParams(params)
     val data = dataRequest(
         "/x/v2/feed/index",
         params,
         base = APP,
-        userAgent = BILI_APP_HD_UA,
+        userAgent = HdClientIdentity.userAgent,
         headers = appRecommendHeaders(),
     )
     val mapped = mapAppRecommendations(data, ::cleanHtml)
-    log("FEED", "app-raw=${mapped.rawCount} kept=${mapped.items.size}")
+    appFeedCursor.record(
+        minIdx = mapped.minIdx,
+        maxIdx = mapped.maxIdx,
+        isRefresh = isRefresh,
+        isInitial = !isRefresh && freshIndex == 0,
+        currentMid = currentMid,
+    )
+    log(
+        "FEED",
+        "app-raw=${mapped.rawCount} kept=${mapped.items.size} reqIdx=$cursorIdx " +
+            "minIdx=${mapped.minIdx} maxIdx=${mapped.maxIdx}",
+    )
     return mapped.items
 }
 
 internal suspend fun BiliApiContext.portraitBatch(
     cursor: Long, page: Int, sessionId: String, seedAid: Long,
 ) = withContext(Dispatchers.IO) {
+    ensureBuvid()
     // Story 以 display_id 翻页。进入新的视频流时重新生成会话，不复用平板首页的固定请求头。
     val params = mutableMapOf(
         "build" to "8430300", "mobi_app" to "android", "platform" to "android",
@@ -219,21 +261,22 @@ internal suspend fun BiliApiContext.portraitBatch(
     batch
 }
 
-internal fun BiliApiContext.appRecommendHeaders(): Map<String, String> = mapOf(
-    "buvid" to cookieJar.value("buvid3"),
-    "fp_local" to APP_RECOMMEND_FP,
-    "fp_remote" to APP_RECOMMEND_FP,
-    "session_id" to "11111111",
-    "env" to "prod",
-    "app-key" to "android_hd",
-    "x-bili-trace-id" to BILI_APP_TRACE_ID,
-    "x-bili-aurora-eid" to "",
-    "x-bili-aurora-zone" to "",
-    "bili-http-engine" to "cronet",
-)
-
-private const val APP_RECOMMEND_FP =
-    "1111111111111111111111111111111111111111111111111111111111111111"
+internal fun BiliApiContext.appRecommendHeaders(): Map<String, String> {
+    val buvid = cookieJar.value("buvid3")
+    val fp = appRecommendSession.fingerprint(buvid)
+    return mapOf(
+        "buvid" to buvid,
+        "fp_local" to fp,
+        "fp_remote" to fp,
+        "session_id" to appRecommendSession.sessionId,
+        "env" to "prod",
+        "app-key" to HdClientIdentity.mobiApp,
+        "x-bili-trace-id" to appRecommendSession.traceId(),
+        "x-bili-aurora-eid" to encodeAuroraEid(mid),
+        "x-bili-aurora-zone" to "",
+        "bili-http-engine" to "cronet",
+    )
+}
 
 internal suspend fun BiliApiContext.dislikeRecommendation(video: VideoItem, reason: RecommendationReason) {
     if (video.appRecommendation) {

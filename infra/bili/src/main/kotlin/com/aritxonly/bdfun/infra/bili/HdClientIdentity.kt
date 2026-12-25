@@ -4,6 +4,8 @@ package com.aritxonly.bdfun.infra.bili
 internal object HdClientIdentity {
     const val mobiApp = "android_hd"
     const val build = 2001100
+    const val device = "android"
+    const val statistics = """{"appId":5,"platform":3,"version":"2.0.1","abtest":""}"""
     const val userAgent = "Mozilla/5.0 BiliDroid/2.0.1 (bbcallen@gmail.com) os/android model/android_hd mobi_app/android_hd build/2001100 channel/master innerVer/2001100 osVer/15 network/2"
 
     fun qrParams(signer: AppRequestSigner, authCode: String? = null): Map<String, String> {

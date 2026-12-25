@@ -38,6 +38,9 @@ class BiliWebLoginRepository(private val backend: BiliBackend) {
                     ?: throw BiliException(-101, "网页尚未登录")
             }
             backend.cookieJar.replaceWebSession(cookies, profile.mid)
+            backend.api.appFeedCursor.reset()
+            backend.api.resetWebTokenExchangeCooldown()
+            backend.api.ensureAppAccessKeyFromWebSession(force = true)
             profile
         }
     }

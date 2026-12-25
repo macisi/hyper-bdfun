@@ -11,10 +11,23 @@ import com.aritxonly.bdfun.infra.bili.parseBiliDurationText as parseDurationText
 import org.json.JSONObject
 import org.json.JSONArray
 
-internal class AppRecommendationMapping(val items: List<VideoItem>, val rawCount: Int)
+internal class AppRecommendationMapping(
+    val items: List<VideoItem>,
+    val rawCount: Int,
+    val minIdx: Long? = null,
+    val maxIdx: Long? = null,
+)
 
 internal fun mapAppRecommendations(data: JSONObject, cleanHtml: (String) -> String): AppRecommendationMapping {
-    val out = data.optJSONArray("items").objects().mapNotNull { raw ->
+    val rawItems = data.optJSONArray("items").objects()
+    var minIdx: Long? = null
+    var maxIdx: Long? = null
+    val out = rawItems.mapNotNull { raw ->
+        val itemIdx = raw.optLong("idx", 0L)
+        if (itemIdx > 0L) {
+            minIdx = minIdx?.let { minOf(it, itemIdx) } ?: itemIdx
+            maxIdx = maxIdx?.let { maxOf(it, itemIdx) } ?: itemIdx
+        }
         val args = raw.optJSONObject("args")
             ?: cancellableCatching { JSONObject(raw.optString("args")) }.getOrNull()
             ?: JSONObject()
@@ -69,8 +82,8 @@ internal fun mapAppRecommendations(data: JSONObject, cleanHtml: (String) -> Stri
             ),
         )
     }
-    val rawCount = data.optJSONArray("items")?.length() ?: 0
-    return AppRecommendationMapping(out, rawCount)
+    val rawCount = rawItems.size
+    return AppRecommendationMapping(out, rawCount, minIdx, maxIdx)
 }
 
 internal fun mapFeedVideos(data: JSONObject, key: String, parseVideo: (JSONObject) -> VideoItem?): List<VideoItem> =

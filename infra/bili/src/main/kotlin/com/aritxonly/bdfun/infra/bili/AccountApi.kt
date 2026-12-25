@@ -136,12 +136,17 @@ internal fun BiliApiContext.saveTvLogin(data: JSONObject) {
         val expiresAtSec = if (expiresInSec > 0L) (System.currentTimeMillis() / 1000L) + expiresInSec else 0L
         cookieJar.saveOAuthTokenMetadata(refreshToken, expiresAtSec)
     }
+    webTokenExchangeRetryAtMs = 0L
+    appFeedCursor.reset()
 }
 
 internal fun BiliApiContext.logout() {
     cookieJar.clear()
     wbiSigner.clear()
     buvidRetryAt = 0L
+    tokenRefreshRetryAtMs = 0L
+    webTokenExchangeRetryAtMs = 0L
+    appFeedCursor.reset()
 }
 
 // ---------------------------------------------------------------- feed
