@@ -44,6 +44,7 @@ import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackDynamicRange
 import com.aritxonly.bdfun.core.application.PlaybackTelemetry
 import com.aritxonly.bdfun.core.application.formatStatsForNerdsClipboard
+import com.aritxonly.bdfun.core.domain.SurfaceJankSnapshot
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
@@ -58,12 +59,15 @@ internal fun BoxScope.PlayerStatsOverlay(
     cid: Long,
     qualityLabel: String,
     onClose: () -> Unit,
+    surfaceJankProvider: () -> SurfaceJankSnapshot? = { null },
 ) {
     var sampled by remember(playback) { mutableStateOf(playback.telemetry.value) }
+    var surfaceJank by remember(playback) { mutableStateOf<SurfaceJankSnapshot?>(null) }
     LaunchedEffect(visible, playback) {
         if (!visible) return@LaunchedEffect
         while (true) {
             sampled = playback.sampleTelemetry()
+            surfaceJank = surfaceJankProvider()
             delay(1_000L)
         }
     }
@@ -81,6 +85,7 @@ internal fun BoxScope.PlayerStatsOverlay(
             cid = cid,
             qualityLabel = qualityLabel,
             telemetry = sampled,
+            surfaceJank = surfaceJank,
             fullscreen = fullscreen,
             onClose = onClose,
         )
@@ -93,6 +98,7 @@ private fun StatsOverlayCard(
     cid: Long,
     qualityLabel: String,
     telemetry: PlaybackTelemetry,
+    surfaceJank: SurfaceJankSnapshot?,
     fullscreen: Boolean,
     onClose: () -> Unit,
 ) {
@@ -118,7 +124,13 @@ private fun StatsOverlayCard(
         StatsOverlayHeader(
             copied = copied,
             onCopy = {
-                val report = formatStatsForNerdsClipboard(bvid, cid, qualityLabel, telemetry)
+                val base = formatStatsForNerdsClipboard(bvid, cid, qualityLabel, telemetry)
+                val report = if (surfaceJank != null && surfaceJank.hasSamples) {
+                    "$base\nSurface Jank: ${surfaceJank.totalJankFrames}/${surfaceJank.totalFrames} " +
+                        "(app=${surfaceJank.appJankFrames}, composer=${surfaceJank.composerJankFrames}, other=${surfaceJank.otherJankFrames})"
+                } else {
+                    base
+                }
                 context.getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText("bdfun-stats", report))
                 copied = true
@@ -131,6 +143,7 @@ private fun StatsOverlayCard(
             cid = cid,
             qualityLabel = qualityLabel,
             telemetry = telemetry,
+            surfaceJank = surfaceJank,
             fullscreen = fullscreen,
         )
     }
@@ -181,9 +194,12 @@ private fun StatsOverlayMetrics(
     cid: Long,
     qualityLabel: String,
     telemetry: PlaybackTelemetry,
+    surfaceJank: SurfaceJankSnapshot?,
     fullscreen: Boolean,
 ) {
-    val lines = remember(bvid, cid, qualityLabel, telemetry) { buildMetricLines(bvid, cid, qualityLabel, telemetry) }
+    val lines = remember(bvid, cid, qualityLabel, telemetry, surfaceJank) {
+        buildMetricLines(bvid, cid, qualityLabel, telemetry, surfaceJank)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,6 +237,7 @@ private fun buildMetricLines(
     cid: Long,
     qualityLabel: String,
     telemetry: PlaybackTelemetry,
+    surfaceJank: SurfaceJankSnapshot?,
 ): List<Pair<String, String>> {
     val res = if (telemetry.videoWidth > 0 && telemetry.videoHeight > 0) {
         "${telemetry.videoWidth}x${telemetry.videoHeight}"
@@ -251,6 +268,12 @@ private fun buildMetricLines(
         add("Codec" to "${telemetry.videoCodecRaw.ifBlank { telemetry.videoCodec }.ifBlank { "-" }} · $vBitrate")
         add("Decoder" to "${telemetry.videoDecoderName.ifBlank { "-" }} ($hw)")
         add("Dropped" to "${telemetry.droppedFrames} frames · ${String.format(Locale.US, "%.2fx", telemetry.playbackSpeed)}")
+        if (surfaceJank != null && surfaceJank.hasSamples) {
+            add(
+                "Surface" to "${surfaceJank.totalJankFrames}/${surfaceJank.totalFrames} jank " +
+                    "(app ${surfaceJank.appJankFrames} · comp ${surfaceJank.composerJankFrames})",
+            )
+        }
         add("Audio" to telemetry.audio.summaryText().ifBlank { "-" })
         if (telemetry.audioDecoderName.isNotBlank()) add("ADec" to telemetry.audioDecoderName)
         add("Network" to String.format(Locale.US, "%s · Ahead %.1fs · %.1f MB", bw, ahead, mb))

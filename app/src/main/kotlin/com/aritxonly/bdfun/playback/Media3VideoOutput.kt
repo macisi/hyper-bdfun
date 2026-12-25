@@ -23,6 +23,8 @@ import com.aritxonly.bdfun.R
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.domain.HDR_HEADROOM_SYSTEM_DEFAULT
 import com.aritxonly.bdfun.core.domain.SurfaceBlurRegionSpec
+import com.aritxonly.bdfun.core.domain.SurfaceJankSnapshot
+import com.aritxonly.bdfun.core.domain.SurfaceJankTracker
 import com.aritxonly.bdfun.core.domain.WindowOverlayBlurRequest
 import com.aritxonly.bdfun.core.domain.projectAllToSurfaceBlurRegions
 import com.aritxonly.bdfun.core.domain.sanitizeDesiredHdrHeadroom
@@ -56,6 +58,8 @@ internal class Media3VideoOutput(
     private var appliedBlurSpecs: List<SurfaceBlurRegionSpec> = emptyList()
     private var requestedHdrHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT
     private var appliedHdrHeadroom: Float = Float.NaN
+    private val surfaceJankTracker = SurfaceJankTracker()
+    private var detachSurfaceJankListener: (() -> Unit)? = null
 
     private val surfaceLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         syncSurfaceBlurRegions()
@@ -123,6 +127,9 @@ internal class Media3VideoOutput(
         syncSurfaceHdrHeadroom()
     }
 
+    override fun surfaceJankSnapshot(): SurfaceJankSnapshot? =
+        surfaceJankTracker.snapshot().takeIf { it.hasSamples }
+
     override fun captureThirdSize(): Bitmap? {
         if (visibleMode == PlaybackVideoOutputMode.DolbyVision) return null
         val surfaceView = visible?.videoSurfaceView as? SurfaceView ?: return null
@@ -163,6 +170,8 @@ internal class Media3VideoOutput(
         trackedHolder = surfaceView.holder
         surfaceView.addOnLayoutChangeListener(surfaceLayoutListener)
         surfaceView.holder.addCallback(holderCallback)
+        surfaceJankTracker.reset()
+        detachSurfaceJankListener = attachVideoSurfaceJankListener(surfaceView, surfaceJankTracker)
         syncSurfaceFrameRate()
         syncSurfaceHdrHeadroom()
         syncSurfaceBlurRegions()
@@ -202,6 +211,9 @@ internal class Media3VideoOutput(
 
     private fun remove(playerView: PlayerView?) {
         if (playerView == null) return
+        detachSurfaceJankListener?.invoke()
+        detachSurfaceJankListener = null
+        surfaceJankTracker.reset()
         trackedSurfaceView?.let { surfaceView ->
             surfaceView.removeOnLayoutChangeListener(surfaceLayoutListener)
             if (appliedBlurSpecs.isNotEmpty()) {

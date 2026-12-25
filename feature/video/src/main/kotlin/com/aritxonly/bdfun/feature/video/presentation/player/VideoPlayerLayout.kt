@@ -201,6 +201,7 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         cid = media.danmakuCid,
         qualityLabel = presentation.fullscreenInfo.qualityLabel,
         onClose = { ui.statsBridge.statsVisible.value = false },
+        surfaceJankProvider = { ui.playerViewRef.value?.surfaceJankSnapshot() },
     )
     PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
     PlayerManualPlayOverlay(observed, presentation, ui, story, ports.picture.playIcon, fsActions.onPlayPause)

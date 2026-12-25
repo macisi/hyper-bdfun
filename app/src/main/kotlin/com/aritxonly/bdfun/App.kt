@@ -14,6 +14,7 @@ import com.aritxonly.teakui.theme.TeakUiStyle
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.TeakUITheme
 import com.aritxonly.bdfun.data.SettingsStore
+import com.aritxonly.bdfun.data.registerProcessMemoryBudgetGuard
 import com.aritxonly.bdfun.di.trimAppImageMemory
 import com.aritxonly.bdfun.infra.bili.trimBiliMemoryCaches
 import com.aritxonly.bdfun.infra.bili.warmupBiliNetworkAsync
@@ -31,6 +32,14 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         warmupBiliNetworkAsync()
+        registerProcessMemoryBudgetGuard(this) {
+            @Suppress("DEPRECATION")
+            val trimLevel = ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            dispatchAppTrimMemory(
+                level = trimLevel,
+                onTrimImage = { trimAppImageMemory(this, it) },
+            )
+        }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
