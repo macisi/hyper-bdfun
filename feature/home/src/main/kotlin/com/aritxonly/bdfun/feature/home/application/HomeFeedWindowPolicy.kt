@@ -4,6 +4,26 @@ import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.domain.RecommendationExclusions
 import com.aritxonly.bdfun.core.model.video.VideoItem
 
+internal data class HomeFeedUiState(
+    val videos: List<VideoItem> = emptyList(),
+    val carryOver: List<VideoItem> = emptyList(),
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val loadingMore: Boolean = false,
+    val error: AppError? = null,
+    val refreshBoundary: Int? = null,
+    val pendingFresh: List<VideoItem> = emptyList(),
+    val banner: HomeFeedBanner? = null,
+    val meta: HomeFeedPagingMeta = HomeFeedPagingMeta(),
+) : com.aritxonly.bdfun.core.application.UiState {
+    val loadMoreError: AppError? get() = meta.loadMoreError
+    val endReached: Boolean get() = meta.endReached
+    val filteredPage: Boolean get() = meta.filteredPage
+    val empty: Boolean get() = meta.empty
+    val refreshRequest: Int get() = meta.refreshRequest
+    val scrollRevision: Long get() = meta.scrollRevision
+}
+
 internal data class HomeFeedPagingMeta(
     val loadMoreError: AppError? = null,
     val endReached: Boolean = false,
@@ -51,8 +71,11 @@ fun trimVideosWithBoundary(
     refreshBoundary: Int? = null,
     maxVideos: Int = MAX_HOME_FEED_VIDEOS,
     keepHead: Boolean = true,
+    alignmentColumns: Int = 1,
 ): HomeFeedWindowSlice {
-    val limit = maxVideos.coerceAtLeast(1)
+    val rawLimit = maxVideos.coerceAtLeast(1)
+    val cols = alignmentColumns.coerceAtLeast(1)
+    val limit = if (cols > 1 && rawLimit >= cols) (rawLimit / cols) * cols else rawLimit
     if (videos.size <= limit) {
         return HomeFeedWindowSlice(videos, refreshBoundary?.takeIf { it in 1 until videos.size })
     }

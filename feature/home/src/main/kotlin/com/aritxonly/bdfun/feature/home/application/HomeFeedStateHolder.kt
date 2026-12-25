@@ -9,25 +9,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
 
-internal data class HomeFeedUiState(
-    val videos: List<VideoItem> = emptyList(),
-    val loading: Boolean = true,
-    val refreshing: Boolean = false,
-    val loadingMore: Boolean = false,
-    val error: AppError? = null,
-    val refreshBoundary: Int? = null,
-    val pendingFresh: List<VideoItem> = emptyList(),
-    val banner: HomeFeedBanner? = null,
-    val meta: HomeFeedPagingMeta = HomeFeedPagingMeta(),
-) : UiState {
-    val loadMoreError: AppError? get() = meta.loadMoreError
-    val endReached: Boolean get() = meta.endReached
-    val filteredPage: Boolean get() = meta.filteredPage
-    val empty: Boolean get() = meta.empty
-    val refreshRequest: Int get() = meta.refreshRequest
-    val scrollRevision: Long get() = meta.scrollRevision
-}
-
 /** 这是首页状态模板：不可变 UiState + StateFlow，界面事件只调用这里的动作。 */
 internal class HomeFeedStateHolder(
     private val feed: FeedRepository,
@@ -37,6 +18,7 @@ internal class HomeFeedStateHolder(
     private val requestTimeoutMs: Long = 12_000,
     private val backgroundScope: CoroutineScope? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    alignmentColumns: Int = 1,
 ) : StateHolder<HomeFeedUiState> {
     private val mutable = MutableStateFlow(HomeFeedUiState())
     override val state: StateFlow<HomeFeedUiState> = mutable.asStateFlow()
@@ -56,6 +38,7 @@ internal class HomeFeedStateHolder(
     private var generation = 0L
     private var closed = false
     private var resetOnRefresh = false
+    private var alignmentColumns = alignmentColumns.coerceAtLeast(1)
 
     private data class Batch(val items: List<VideoItem>, val rawEmpty: Boolean)
     private data class PendingDismiss(
@@ -67,6 +50,13 @@ internal class HomeFeedStateHolder(
     private fun current(ticket: Long, mode: RecommendationTicket?) =
         !closed && ticket == generation && (mode == null || optimizer?.valid(mode) == true)
 
+    fun setAlignmentColumns(columns: Int) {
+        val normalized = columns.coerceAtLeast(1)
+        if (closed || alignmentColumns == normalized) return
+        alignmentColumns = normalized
+        mutable.update { it.realignForColumns(normalized, exclusions) }
+    }
+
     fun modeChanged() {
         if (closed) return
         generation++
@@ -77,7 +67,8 @@ internal class HomeFeedStateHolder(
         interactedBeforeInitialNetwork = false
         mutable.update {
             it.copy(loading = false, refreshing = false, loadingMore = false,
-                pendingFresh = emptyList(), banner = null, meta = it.meta.copy(endReached = false))
+                carryOver = emptyList(), pendingFresh = emptyList(), banner = null,
+                meta = it.meta.copy(endReached = false))
         }
         if (mutable.value.videos.isEmpty()) requestRefresh()
     }
@@ -135,7 +126,9 @@ internal class HomeFeedStateHolder(
         val stillPendingIds = pendingDismisses.keys.toSet()
         val exposedSnapshot = synchronized(exposedBvids) { exposedBvids.toSet() }
         mutable.update { old ->
-            old.commitDismissedWithDemotion(exclusions, dismissedVideos, exposedSnapshot, lastVisibleIndex, stillPendingIds)
+            old.commitDismissedWithDemotionAligned(
+                exclusions, dismissedVideos, exposedSnapshot, lastVisibleIndex, stillPendingIds, alignmentColumns,
+            )
         }
     }
 
@@ -167,11 +160,12 @@ internal class HomeFeedStateHolder(
             if (!hadCached) {
                 val saved = (cache?.read() as? Outcome.Success)?.value.orEmpty().filter(exclusions::accepts)
                 if (current(ticket, mode) && saved.isNotEmpty()) {
-                    val slice = trimVideosWithBoundary(saved, null)
+                    val aligned = alignSection(saved, alignmentColumns, flush = false)
+                    val slice = trimVideosWithBoundary(aligned.shown, null, alignmentColumns = alignmentColumns)
                     cacheShownAt = now()
                     interactedBeforeInitialNetwork = false
                     hadCached = true
-                    mutable.update { it.copy(videos = slice.videos, loading = false) }
+                    mutable.update { it.copy(videos = slice.videos, carryOver = aligned.carryOver, loading = false) }
                 }
             } else if (cacheShownAt == 0L) { cacheShownAt = now(); interactedBeforeInitialNetwork = false }
             when (val result = recommendations(1, ticket, mode)) {
@@ -201,10 +195,12 @@ internal class HomeFeedStateHolder(
             }
             return
         }
-        val same = currentVideos.size == distinct.size && currentVideos.indices.all { currentVideos[it].bvid == distinct[it].bvid }
-        val slice = trimVideosWithBoundary(if (same) currentVideos else distinct, null)
+        val aligned = alignSection(distinct, alignmentColumns, flush = false)
+        val shown = aligned.shown
+        val same = currentVideos.size == shown.size && currentVideos.indices.all { currentVideos[it].bvid == shown[it].bvid }
+        val slice = trimVideosWithBoundary(if (same) currentVideos else shown, null, alignmentColumns = alignmentColumns)
         mutable.update {
-            it.copy(videos = slice.videos, pendingFresh = emptyList(), banner = null,
+            it.copy(videos = slice.videos, carryOver = aligned.carryOver, pendingFresh = emptyList(), banner = null,
                 meta = it.meta.copy(endReached = false, empty = false))
         }
         if (if (currentVideos.isEmpty()) slice.videos.isNotEmpty() else unseen.isNotEmpty()) cache?.write(slice.videos)
@@ -214,7 +210,7 @@ internal class HomeFeedStateHolder(
         if (closed) return
         var cacheItems: List<VideoItem> = emptyList()
         mutable.update { old ->
-            val applied = old.applyPendingFreshVideos(exclusions)
+            val applied = old.applyPendingFreshVideosAligned(exclusions, alignmentColumns)
             if (applied.freshCount > 0) cacheItems = applied.state.videos
             applied.state
         }
@@ -272,7 +268,7 @@ internal class HomeFeedStateHolder(
             val reset = resetOnRefresh
             if (reset) { page = 1; synchronized(exposedBvids) { exposedBvids.clear() } }
             resetOnRefresh = false
-            val applied = old.applyRefreshedVideos(items, reset, ::newBanner)
+            val applied = old.applyRefreshedVideosAligned(items, reset, alignmentColumns, exclusions, ::newBanner)
             freshCount = applied.freshCount
             cacheItems = applied.state.videos
             applied.state
@@ -302,9 +298,9 @@ internal class HomeFeedStateHolder(
                 is Outcome.Success -> if (current(ticket, mode)) {
                     page = next
                     mutable.update {
-                        it.applyAppendedPageVideos(
+                        it.applyAppendedPageVideosAligned(
                             result.value.items, result.value.rawEmpty, initialVideos, initialIds,
-                            optimizer?.state?.value?.enabled == true, exclusions.isEmpty,
+                            optimizer?.state?.value?.enabled == true, exclusions, alignmentColumns,
                         )
                     }
                 }
@@ -361,8 +357,11 @@ internal class HomeFeedStateHolder(
                 val resolved = resolveMissingCategories(targets)
                 if (current(ticket, mode) && resolved.any { it.categoryName.isNotBlank() }) {
                     mutable.update { state ->
-                        state.copy(videos = hydrateCachedCategories(state.videos, resolvedCategories),
-                            pendingFresh = hydrateCachedCategories(state.pendingFresh, resolvedCategories)).filterExcluded(exclusions)
+                        state.copy(
+                            videos = hydrateCachedCategories(state.videos, resolvedCategories),
+                            carryOver = hydrateCachedCategories(state.carryOver, resolvedCategories),
+                            pendingFresh = hydrateCachedCategories(state.pendingFresh, resolvedCategories),
+                        ).filterExcludedAligned(exclusions, alignmentColumns)
                     }
                 }
             } finally {

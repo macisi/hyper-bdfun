@@ -47,6 +47,7 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     internal fun exposureTicket() = controller.exposureTicket()
     internal fun expose(video: VideoItem, ticket: com.aritxonly.bdfun.core.application.RecommendationTicket) = controller.expose(video, ticket)
     internal fun open(video: VideoItem) = controller.open(video)
+    internal fun setAlignmentColumns(columns: Int) = controller.setAlignmentColumns(columns)
     /**
      * 逐字段投影：以前所有 getter 共用一个 `mutableStateOf` 快照，翻页时
      * `loadingMore` 一翻转就会让读 `videos` 的网格、读 `refreshing` 的顶栏一起失效。

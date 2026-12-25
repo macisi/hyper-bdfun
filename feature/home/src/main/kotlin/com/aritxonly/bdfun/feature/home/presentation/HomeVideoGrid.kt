@@ -7,10 +7,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.homeLargeCardColumns
@@ -26,6 +28,20 @@ internal fun HomeVideoGrid(
     scope: kotlinx.coroutines.CoroutineScope, onOpenVideo: (VideoItem) -> Unit, host: HomePresentationHost,
 ) {
     val smallestWidthDp = LocalConfiguration.current.smallestScreenWidthDp
+    val density = LocalDensity.current
+    val columnCount = remember(width, height, largeCards, smallestWidthDp, density) {
+        when {
+            largeCards -> homeLargeCardColumns(width.value, height.value, smallestWidthDp)
+            width >= 560.dp -> with(density) {
+                val availPx = (width - 24.dp).roundToPx().coerceAtLeast(0)
+                val spacingPx = 10.dp.roundToPx()
+                val minPx = 172.dp.roundToPx()
+                ((availPx + spacingPx) / (minPx + spacingPx)).coerceAtLeast(1)
+            }
+            else -> 2
+        }
+    }
+    SideEffect { state.setAlignmentColumns(columnCount) }
     // 列定义与内边距只在宽度/样式变化时重建，避免每次重组都让整张网格重新测量。
     val columns = remember(width, height, largeCards, smallestWidthDp, host) {
         when {
