@@ -37,12 +37,13 @@ fun BindPlayerSystemBars(
     immersiveStatusBar: Boolean,
     ui: VideoPlayerUiStateHolder,
     portraitVideo: Boolean = false,
+    autoRotate: Boolean = true,
 ) {
     val activity = LocalContext.current as? Activity
     val tablet = isTabletDevice(LocalConfiguration.current.smallestScreenWidthDp)
     var inlineOrientation by ui.inlineOrientation
     val story = LocalPortraitMode.current?.active == true
-    DisposableEffect(fullscreen, immersiveStatusBar, portraitVideo, tablet, story) {
+    DisposableEffect(fullscreen, immersiveStatusBar, portraitVideo, tablet, story, autoRotate) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
         if (fullscreen) {
@@ -60,8 +61,10 @@ fun BindPlayerSystemBars(
             // 竖屏视频：保持竖屏全屏，铺满整屏；横屏视频仍走原来的横屏全屏。
             activity?.requestedOrientation = if (portraitVideo) {
                 ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            } else {
+            } else if (autoRotate) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
         } else {
             if (immersiveStatusBar) {

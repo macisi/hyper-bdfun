@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.aritxonly.bdfun.core.domain.hotDanmakuReservationLeadMs
 import com.aritxonly.bdfun.core.domain.DanmakuRuleMatcher
@@ -54,7 +55,7 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
         if (feed != null && owned) {
             snapshotFlow { positionMs().coerceAtLeast(0L) }
                 .distinctUntilChanged { old, new -> old / 10_000L == new / 10_000L }
-                .collect { feed.ensure(cid, it) }
+                .collectLatest { feed.ensure(cid, it) }
         }
     }
     // 发送弹幕用的页面进度也要跟着换集归零，避免刚切过去就带上上一集的时间。

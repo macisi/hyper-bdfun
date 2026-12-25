@@ -126,7 +126,7 @@ private fun CommentListBody(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,

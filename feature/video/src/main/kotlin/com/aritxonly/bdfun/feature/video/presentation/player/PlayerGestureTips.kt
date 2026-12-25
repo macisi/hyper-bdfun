@@ -26,6 +26,7 @@ internal fun GestureIconTip(
     brightness: Boolean,
     value: Float,
     modifier: Modifier = Modifier,
+    accentColor: Color = Color(0xFFFB7299),
 ) {
 
     Row(
@@ -49,7 +50,7 @@ internal fun GestureIconTip(
                     .fillMaxWidth(value.coerceIn(0f, 1f))
                     .height(4.dp)
                     .clip(Capsule())
-                    .background(Color(0xFFFB7299)),
+                    .background(accentColor),
             )
         }
     }

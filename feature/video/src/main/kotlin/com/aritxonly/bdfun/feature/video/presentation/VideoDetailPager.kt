@@ -13,10 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -118,35 +124,51 @@ private fun VideoDetailPagerContent(
     val splitPanes = state.splitPanes
     val statusBarTop = state.statusBarTop
     val playerBlockHeight = state.playerBlockHeight
-    HorizontalPager(
+    val baseViewConfig = LocalViewConfiguration.current
+    val pagerViewConfig = remember(baseViewConfig) {
+        object : ViewConfiguration by baseViewConfig {
+            override val touchSlop: Float = baseViewConfig.touchSlop * 1.6f
+        }
+    }
+    val flingBehavior = PagerDefaults.flingBehavior(
         state = pager,
-        // 内层合集横滑到边界时，剩余惯性留给列表自己的回弹效果。
-        pageNestedScrollConnection = androidx.compose.runtime.remember {
-            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {}
-        },
-        // 两页都保持 compose：切到简介再回来，评论列表不重载
-        beyondViewportPageCount = 1,
-        // 只有两页：到边后再往外滑不要任何回弹动画
-        overscrollEffect = null,
-        // 允许左右滑动；tab 直接读 pager.currentPage，会跟着一起动
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(collapseConnection),
-    ) { page ->
-        if (page == 0) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = (if (splitPanes || state.paneLayout.isTheaterWindow) statusBarTop else playerBlockHeight) + 52.dp,
-                    bottom = 32.dp,
-                ),
-            ) {
-                item(key = "meta") { metadata() }
-                tail()
+        snapPositionalThreshold = 0.35f,
+        snapAnimationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 900f),
+    )
+    CompositionLocalProvider(LocalViewConfiguration provides pagerViewConfig) {
+        HorizontalPager(
+            state = pager,
+            flingBehavior = flingBehavior,
+            // 内层合集横滑到边界时，剩余惯性留给列表自己的回弹效果。
+            pageNestedScrollConnection = androidx.compose.runtime.remember {
+                object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {}
+            },
+            // 两页都保持 compose：切到简介再回来，评论列表不重载
+            beyondViewportPageCount = 1,
+            // 只有两页：到边后再往外滑不要任何回弹动画
+            overscrollEffect = null,
+            // 允许左右滑动；tab 直接读 pager.currentPage，会跟着一起动
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(collapseConnection),
+        ) { page ->
+            CompositionLocalProvider(LocalViewConfiguration provides baseViewConfig) {
+                if (page == 0) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = (if (splitPanes || state.paneLayout.isTheaterWindow) statusBarTop else playerBlockHeight) + 52.dp,
+                            bottom = 32.dp,
+                        ),
+                    ) {
+                        item(key = "meta") { metadata() }
+                        tail()
+                    }
+                } else {
+                    comments(commentsWidth)
+                }
             }
-        } else {
-            comments(commentsWidth)
         }
     }
 }

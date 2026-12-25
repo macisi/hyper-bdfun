@@ -53,7 +53,7 @@ fun BindPlayerPresentationSetup(
     val fullscreenInfo = presentation.fullscreenInfo
     val fullscreen = presentation.fullscreen
     // 全屏新 UI 的本地状态：二级面板、听视频、镜像、循环、画面尺寸、定时关闭等
-    BindPlayerOrientation(fullscreen, ui, ports.page, portraitVideo)
+    BindPlayerOrientation(fullscreen, ui, ports.page, portraitVideo, presentation.autoRotate)
     var fsAutoPlayNext by ui.fsAutoPlayNext
     LaunchedEffect(fsAutoPlayNext) {
         ports.settings.autoPlayNextChanged(fsAutoPlayNext)

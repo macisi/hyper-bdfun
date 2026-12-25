@@ -80,8 +80,8 @@ fun BindPlayerDanmakuClock(
                     val predicted = lastMs + (deltaMs * rate).toLong()
                     val actual = playback.currentPositionMs()
                     val error = actual - predicted
-                    lastMs = if (abs(error) > 2_500L) {
-                        // 拖动进度条等大跳变：直接回同步。
+                    lastMs = if (abs(error) > 600L) {
+                        // 拖动进度条等跳变：直接回同步。
                         actual
                     } else {
                         // 小偏差每次最多修正 4ms，避免画面一卡一卡。

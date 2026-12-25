@@ -31,6 +31,7 @@ fun BindPlayerObserver(
     val latestQuality by rememberUpdatedState(quality)
     val slot = LocalPortraitSlot.current
     val portraitMode = LocalPortraitMode.current
+    val activity = LocalContext.current as? android.app.Activity
     DisposableEffect(playback) {
         slot?.attach()
         val listener = object : PlaybackController.Listener {
@@ -43,6 +44,7 @@ fun BindPlayerObserver(
             }
 
             override fun onPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && activity != null) page.pauseOtherPages(activity)
                 onPlayStateChanged(isPlaying)
                 if (isPlaying && portraitMode?.active == true) {
                     portraitMode.consecutiveFailures = 0

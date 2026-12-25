@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -19,16 +20,20 @@ internal enum class MainTabShortcut {
 internal class MainTabRequestStateHolder {
     var pendingShortcut by mutableStateOf<MainTabShortcut?>(null)
         private set
+    var requestSeq by mutableIntStateOf(0)
+        private set
 
     val pendingHome: Boolean
         get() = pendingShortcut == MainTabShortcut.HOME
 
     fun requestHome() {
         pendingShortcut = MainTabShortcut.HOME
+        requestSeq++
     }
 
     fun request(target: MainTabShortcut) {
         pendingShortcut = target
+        requestSeq++
     }
 
     fun consumeHome() {

@@ -15,6 +15,7 @@ interface PlayerPageHost {
     var seekAction: ((positionMs: Long) -> Unit)?
     fun registerPause(owner: Any?, hook: (Boolean) -> Unit)
     fun unregisterPause(hook: (Boolean) -> Unit)
+    fun pauseOtherPages(owner: Any) {}
     /** 被后台/其他页面暂停时登记续播动作，回到本页由 Activity 显式调用。 */
     fun setPendingResume(action: (() -> Unit)?)
     fun resumeIfPending()

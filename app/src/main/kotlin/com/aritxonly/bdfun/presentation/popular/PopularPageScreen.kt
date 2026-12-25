@@ -185,6 +185,9 @@ private fun rememberPopularVideoMorphItems(
                         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
+                com.aritxonly.teakui.navigation.TeakMorphMenuItem(text = "保存封面", enabled = video.cover.isNotBlank()) {
+                    com.aritxonly.bdfun.ui.saveVideoCover(context, scope, video.cover)
+                },
                 com.aritxonly.teakui.navigation.TeakMorphMenuItem(
                     text = "拉黑 ${video.ownerName}",
                     enabled = video.ownerMid > 0L,

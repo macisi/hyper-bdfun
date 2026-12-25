@@ -54,7 +54,22 @@ internal fun rememberVideoCardMorphMenuHandler(
     }
 }
 
-/** 热门 / 搜索 / 空间等页面通用的两项：稍后再看 + 分享。 */
+internal fun saveVideoCover(
+    context: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    coverUrl: String,
+) {
+    if (coverUrl.isBlank()) {
+        context.showToast("当前视频没有封面")
+        return
+    }
+    scope.launch {
+        val (saved, _) = ImageSaver.save(context, listOf(coverUrl))
+        context.showToast(if (saved > 0) "封面已保存至相册" else "保存封面失败")
+    }
+}
+
+/** 热门 / 搜索 / 空间等页面通用的三项：稍后再看 + 保存封面 + 分享。 */
 @Composable
 internal fun rememberVideoShareMorphItems(): (VideoItem) -> List<TeakMorphMenuItem> {
     val context = LocalContext.current
@@ -71,6 +86,9 @@ internal fun rememberVideoShareMorphItems(): (VideoItem) -> List<TeakMorphMenuIt
                             else "已添加至稍后再看",
                         )
                     }
+                },
+                TeakMorphMenuItem("保存封面", enabled = video.cover.isNotBlank()) {
+                    saveVideoCover(context, scope, video.cover)
                 },
                 TeakMorphMenuItem("分享") {
                     panel.open("${video.title}\nhttps://www.bilibili.com/video/${video.bvid}", video.aid)

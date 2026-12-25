@@ -53,17 +53,12 @@ fun BoxScope.PlayerStatusOverlays(
     fullscreen: Boolean,
     playIcon: Int,
     buffering: @Composable (Modifier) -> Unit,
+    accentColor: Color = Color(0xFFFB7299),
 ) {
     val showBuffering by ui.showBuffering
-    // 超过 1.5s 仍缓冲才显示小电视；首帧前的封面由页面组装层显示。
-
-    // 播放中加载：粉色矢量小电视 + 三点省略号 + 正在缓冲...
-    if (showBuffering) {
-        buffering(Modifier.align(Alignment.Center))
-    }
-
+    if (showBuffering) buffering(Modifier.align(Alignment.Center))
     PlayerBoostOverlay(ui, fullscreen, playIcon)
-    PlayerGestureTips(ui)
+    PlayerGestureTips(ui, accentColor)
 }
 
 @Composable
@@ -98,23 +93,11 @@ private fun BoxScope.PlayerBoostOverlay(ui: VideoPlayerUiStateHolder, fullscreen
 }
 
 @Composable
-private fun BoxScope.PlayerGestureTips(ui: VideoPlayerUiStateHolder) {
+private fun BoxScope.PlayerGestureTips(ui: VideoPlayerUiStateHolder, accentColor: Color) {
     val brightnessTip by ui.brightnessTip
     val volumeTip by ui.volumeTip
-    brightnessTip?.let { value ->
-        GestureIconTip(
-            brightness = true,
-            value = value,
-            modifier = Modifier.align(Alignment.Center),
-        )
-    }
-    volumeTip?.let { value ->
-        GestureIconTip(
-            brightness = false,
-            value = value,
-            modifier = Modifier.align(Alignment.Center),
-        )
-    }
+    brightnessTip?.let { value -> GestureIconTip(true, value, Modifier.align(Alignment.Center), accentColor) }
+    volumeTip?.let { value -> GestureIconTip(false, value, Modifier.align(Alignment.Center), accentColor) }
 }
 
 @Composable
@@ -125,6 +108,7 @@ internal fun PlayerSeekFeedback(
     chapters: List<VideoChapter> = emptyList(),
     thumbnail: @Composable (Long, Modifier) -> Boolean,
     filmstrip: (@Composable (Long, Boolean, Modifier) -> Boolean)? = null,
+    accentColor: Color = Color(0xFFFB7299),
 ) {
     val gesturePosition by ui.seekPreviewMs
     val barPosition by ui.fsBarPreviewMs
@@ -135,19 +119,19 @@ internal fun PlayerSeekFeedback(
     val previewMs = if (gesturePosition >= 0L) gesturePosition else if (scrubbing) barPosition else -1L
     if (previewMs < 0L || durationMs <= 0L) return
 
-    PlayerSeekFeedbackOverlay(
-        previewMs = previewMs,
-        durationMs = durationMs,
-        deltaText = formatSeekDelta(previewMs - seekBaseMs),
-        chapterTitle = findChapterTitleAt(chapters, previewMs),
-        cancelArmed = cancelArmed,
-        isBarScrub = scrubbing && gesturePosition < 0L && barAnchorRatio in 0f..1f,
-        barAnchorRatio = barAnchorRatio,
-        fullscreen = fullscreen,
-        thumbnail = thumbnail,
-        filmstrip = filmstrip,
-    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalSeekAccentColor provides accentColor) {
+        PlayerSeekFeedbackOverlay(
+            previewMs = previewMs, durationMs = durationMs,
+            deltaText = formatSeekDelta(previewMs - seekBaseMs),
+            chapterTitle = findChapterTitleAt(chapters, previewMs),
+            cancelArmed = cancelArmed, isBarScrub = scrubbing && gesturePosition < 0L && barAnchorRatio in 0f..1f,
+            barAnchorRatio = barAnchorRatio, fullscreen = fullscreen,
+            thumbnail = thumbnail, filmstrip = filmstrip,
+        )
+    }
 }
+
+private val LocalSeekAccentColor = androidx.compose.runtime.staticCompositionLocalOf { Color(0xFFFB7299) }
 
 @Composable
 private fun PlayerSeekFeedbackOverlay(
@@ -363,7 +347,7 @@ private fun SeekDeltaBadge(deltaText: String, cancelArmed: Boolean) {
     ) {
         Text(
             text = deltaText,
-            color = if (cancelArmed) Color(0xFFFF8A8E) else Color(0xFFFB7299),
+            color = if (cancelArmed) Color(0xFFFF8A8E) else LocalSeekAccentColor.current,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
         )

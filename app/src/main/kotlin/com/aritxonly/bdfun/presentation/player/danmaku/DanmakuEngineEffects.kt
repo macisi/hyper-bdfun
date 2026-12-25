@@ -74,7 +74,7 @@ internal fun BindDanmakuEngineEffects(renderView: DanmakuRenderView, window: Dan
         }
     }
 
-    BindDanmakuEngineClock(engine, playing, positionMs)
+    BindDanmakuEngineClock(engine, playing, positionMs, danmakuCid)
 }
 
 /**

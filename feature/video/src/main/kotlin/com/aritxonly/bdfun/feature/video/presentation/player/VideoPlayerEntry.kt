@@ -55,14 +55,15 @@ fun VideoPlayerEntry(
     val playing by observed.playing
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
-    BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, story || observed.portraitVideo.value)
+    BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, story || observed.portraitVideo.value, presentation.autoRotate)
     val outputTarget by playback.videoOutputTarget.collectAsState()
     BindPlayerWindowBrightness(media.bvid)
     BindPlayerHdrWindow(outputTarget?.mode ?: PlaybackVideoOutputMode.Standard)
     val visibleQualityId = outputTarget?.qualityId
-    val visiblePresentation = if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {
+    val autoPlayEnabled = ports.engine.settings.autoPlay()
+    val visiblePresentation = (if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {
         presentation.withQualityLabel(media.info?.qualities?.firstOrNull { it.id == visibleQualityId }?.label)
-    }
+    }).copy(autoPlay = autoPlayEnabled)
     androidx.compose.runtime.CompositionLocalProvider(LocalSponsorSegments provides sponsor.segments) {
         VideoPlayerLayout(playback, observed, media, visiblePresentation, actions, ui, danmakuVisible, latencyMs, sponsor, modifier,
             ports.render(playback, media, visiblePresentation, actions, ui), continuing)

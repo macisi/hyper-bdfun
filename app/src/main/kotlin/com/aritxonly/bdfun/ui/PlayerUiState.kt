@@ -208,7 +208,7 @@ internal class VideoPagePresentationState(
     override fun unregisterPause(hook: (Boolean) -> Unit) = pauses.unregister(hook)
     fun pauseFor(owner: Any) = pauses.pauseFor(owner)
     fun pauseAll(allowResume: Boolean = true) = pauses.pauseAll(allowResume)
-    fun pauseOtherPages(owner: Any) = pauses.pauseOthers(owner)
+    override fun pauseOtherPages(owner: Any) = pauses.pauseOthers(owner)
     private var pendingResume: (() -> Unit)? = null
     override fun setPendingResume(action: (() -> Unit)?) { pendingResume = action }
     override fun resumeIfPending() {

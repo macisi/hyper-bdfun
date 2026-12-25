@@ -26,6 +26,7 @@ fun BindPlayerSource(
     progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository, resumePlayback: () -> Boolean,
 ) {
     val slot = LocalPortraitSlot.current
+    val activity = LocalContext.current as? android.app.Activity
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val bvid = media.bvid
     val info = media.playbackInfo(ui)
@@ -85,15 +86,14 @@ fun BindPlayerSource(
         val localResume = if (resumePlayback() && previousKey != mediaKey && resumePositionMs <= 0L) {
             progress.resumeFor(bvid, presentation.fullscreenInfo.currentCid)
         } else 0L
-        // 进度读写也可能挂起，准备播放前再确认旧详情页是否已回到前台。
-        if (!playback.refresh().playWhenReady && !lifecycle.awaitPlaybackWindow()) return@LaunchedEffect
+        val effectiveAutoPlay = awaitEffectiveAutoPlay(activity, lifecycle, playback, autoPlay()) ?: return@LaunchedEffect
         ui.preparedMediaKey.value = mediaKey
         ui.preparedVideoUrl.value = if (audioOnly && dash == null && !audioUrl.isNullOrBlank()) null else url
         ui.preparedAudioUrl.value = audioUrl
         val next = buildNextPlaybackSource(
             bvid, url, audioUrl, mediaKey, playback.userAgent,
             if (resumePositionMs > 0L) resumePositionMs else localResume,
-            autoPlay(), speed, info?.fallbackUrl?.takeIf { it.isNotBlank() }, dash, quality?.videoTarget(), audioOnly,
+            effectiveAutoPlay, speed, info?.fallbackUrl?.takeIf { it.isNotBlank() }, dash, quality?.videoTarget(), audioOnly,
         )
         if (audioOnly) playback.setVideoEnabled(false)
         if (slot != null) slot.prepare(next) else playback.prepare(next)
@@ -159,6 +159,19 @@ private fun buildNextPlaybackSource(
 
 private fun VideoMediaInput.playbackInfo(ui: VideoPlayerUiStateHolder) =
     if (ui.usingFallback.value && ui.compatibilityUrl != null) info?.copy(fallbackUrl = ui.compatibilityUrl) else info
+
+private suspend fun awaitEffectiveAutoPlay(
+    activity: android.app.Activity?,
+    lifecycle: Lifecycle,
+    playback: PlaybackController,
+    autoPlay: Boolean,
+): Boolean? {
+    if (activity?.isFinishing == true || activity?.isDestroyed == true) return null
+    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+        !playback.refresh().playWhenReady && !lifecycle.awaitPlaybackWindow()) return null
+    if (activity?.isFinishing == true || activity?.isDestroyed == true) return null
+    return autoPlay && (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || playback.refresh().playWhenReady)
+}
 
 private suspend fun Lifecycle.awaitPlaybackWindow(): Boolean =
     currentStateFlow.first { it == Lifecycle.State.RESUMED || it == Lifecycle.State.DESTROYED } ==

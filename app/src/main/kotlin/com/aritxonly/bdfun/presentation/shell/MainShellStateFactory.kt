@@ -57,9 +57,10 @@ internal fun rememberMainShellState(background: Color): MainShellState {
         rememberDynamicBadge(AppGraph.session.identity, dynamicEntered)
     } else 0
 
+    val bottom = remember { BottomSearchShellStateHolder(ui, appScope, { searchChrome.reset() }) { AppGraph.settings.animationsEnabled } }
     BindMainSessionRefresh()
     // 视频页收起态点「回首页」或桌面快捷方式跳转：主壳在组合期内消费一次跨页请求。
-    HandleMainTabShortcutRequests(ui, tabPagerState)
+    HandleMainTabShortcutRequests(ui, bottom, tabPagerState)
     // 首页数据放在 App 层：进视频/搜索/设置再返回时不会重新拉取，滚动位置也保留。
     val homeFeed = AppGraph.homeFeedState
     // 动态页每个分类独立状态；顶栏和滚动跟踪跟随当前分类。
@@ -78,7 +79,6 @@ internal fun rememberMainShellState(background: Color): MainShellState {
 
     val windowWidthDp = LocalWindowInfo.current.containerSize.width / LocalDensity.current.density
     val wideNavigation = isWideFoldTopBar() && windowWidthDp >= 600f
-    val bottom = remember { BottomSearchShellStateHolder(ui, appScope, { searchChrome.reset() }) { AppGraph.settings.animationsEnabled } }
     // 角标检查、选中页变化没有改变页面依赖时，复用主壳，避免三个常驻页一起重组。
     val chrome = remember(homeChrome, liveChrome, bangumiChrome, cinemaChrome, popularChrome, dynamicChrome, searchChrome, mineChrome, mineList) {
         MainShellChrome(homeChrome, liveChrome, bangumiChrome, cinemaChrome, popularChrome, dynamicChrome, searchChrome, mineChrome, mineList)
@@ -100,13 +100,15 @@ internal fun rememberMainShellState(background: Color): MainShellState {
 @Composable
 private fun HandleMainTabShortcutRequests(
     ui: MainShellUiStateHolder,
+    bottom: BottomSearchShellStateHolder,
     tabPagerState: MainTabMotion,
 ) {
     val requests = AppGraph.mainTabRequests
-    LaunchedEffect(requests.pendingShortcut) {
+    LaunchedEffect(requests.pendingShortcut, requests.requestSeq) {
         when (requests.pendingShortcut) {
             MainTabShortcut.HOME -> {
                 ui.closeSearch()
+                bottom.closeImmediately()
                 ui.dynamicTabRequested = false
                 ui.cancelTabTransition()
                 tabPagerState.scrollToPage(0)
@@ -115,6 +117,7 @@ private fun HandleMainTabShortcutRequests(
             }
             MainTabShortcut.LIVE -> {
                 ui.closeSearch()
+                bottom.closeImmediately()
                 ui.dynamicTabRequested = false
                 ui.cancelTabTransition()
                 tabPagerState.scrollToPage(0)
@@ -122,6 +125,7 @@ private fun HandleMainTabShortcutRequests(
                 requests.consumeShortcut()
             }
             MainTabShortcut.SEARCH -> {
+                bottom.closeImmediately()
                 ui.dynamicTabRequested = false
                 ui.cancelTabTransition()
                 tabPagerState.scrollToPage(0)

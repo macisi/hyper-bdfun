@@ -26,7 +26,11 @@ internal fun LazyGridScope.libraryModeGridItems(
     videoResultRows(
         videos = rows,
         historyEntries = precomputedHistoryEntries
-            ?: if (layout.mode == 1) content.historyEntries.associateBy { it.bvid to it.cid } else emptyMap(),
+            ?: when (layout.mode) {
+                1 -> content.historyEntries.associateBy { it.bvid to it.cid }
+                2 -> content.watchLaterEntries.associateBy { it.bvid to it.cid }
+                else -> emptyMap()
+            },
         keyPrefix = "library-${layout.mode}-",
         precomputedKeys = precomputedKeys,
         // 队列必须在点击时、跳转前就准备好：一镜到底会由系统动画自己起 VideoActivity，

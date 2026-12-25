@@ -105,8 +105,12 @@ private fun LibraryGridBody(
     // 只对「用户手动删除」炸：切页签/收藏夹/历史分类是整页换内容，generation 一变只重置基线。
     val rowKeys = remember(rows) { rows.map { it.bvid } }
     val stableRowKeys = remember(rows, layout.mode) { stableVideoKeys(rows, "library-${layout.mode}-") }
-    val historyEntryMap = remember(layout.mode, content.historyEntries) {
-        if (layout.mode == 1) content.historyEntries.associateBy { it.bvid to it.cid } else emptyMap()
+    val historyEntryMap = remember(layout.mode, content.historyEntries, content.watchLaterEntries) {
+        when (layout.mode) {
+            1 -> content.historyEntries.associateBy { it.bvid to it.cid }
+            2 -> content.watchLaterEntries.associateBy { it.bvid to it.cid }
+            else -> emptyMap()
+        }
     }
     // 用重新布局前的可见项筛选，排除预载及此前滚出屏幕的旧锚点。
     val visibleRemovals = remember(layout.removal?.seq, layout.mode) {

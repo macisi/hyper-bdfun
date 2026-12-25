@@ -58,4 +58,15 @@ class VideoExitOwnershipTest {
         pauses.pauseFor(owner)
         assertEquals(0, calls)
     }
+    @Test fun pauseOthersSilencesPriorPagesWhilePreservingActiveOwner() {
+        val v1 = Any()
+        val v2 = Any()
+        val v3 = Any()
+        val paused = mutableListOf<String>()
+        pauses.register(v1) { paused += "v1:$it" }
+        pauses.register(v2) { paused += "v2:$it" }
+        pauses.register(v3) { paused += "v3:$it" }
+        pauses.pauseOthers(v3)
+        assertEquals(listOf("v1:true", "v2:true"), paused)
+    }
 }

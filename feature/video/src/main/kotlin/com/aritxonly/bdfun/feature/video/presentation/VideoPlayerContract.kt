@@ -15,6 +15,8 @@ data class VideoPlayerPresentation(
     val fullscreenInfo: FullscreenPlayerInfo, val fullscreen: Boolean,
     val resumePositionMs: Long, val immersiveStatusBar: Boolean, val pictureInPicture: Boolean,
     val autoFullscreen: Boolean = false, val autoExitFullscreen: Boolean = false,
+    val autoRotate: Boolean = true,
+    val autoPlay: Boolean = true,
     val related: List<VideoItem> = emptyList(),
     val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
 )

@@ -68,9 +68,13 @@ internal fun LibraryPagerPage(
     runtime: LibraryRuntime, data: LibraryUiState, interaction: LibraryInteractionState, progress: State<Float>, mode: Int,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val allowTransfer = mode == 0
     val morphMenu = rememberVideoCardMorphMenuHandler { video ->
         buildList {
+            add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("保存封面", enabled = video.cover.isNotBlank()) {
+                saveVideoCover(context, scope, video.cover)
+            })
             add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("删除", danger = true) {
                 runtime.sheetAction("delete", video)
             })

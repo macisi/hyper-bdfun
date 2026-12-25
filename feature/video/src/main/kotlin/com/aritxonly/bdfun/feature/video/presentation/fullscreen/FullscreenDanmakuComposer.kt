@@ -160,7 +160,7 @@ private fun ComposerInputRow(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp, tint = if (text.isBlank()) Color.Black.copy(alpha = 0.25f) else Color(0xFFFB7299))
+                AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp, tint = if (text.isBlank()) Color.Black.copy(alpha = 0.25f) else top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary)
             }
         }
     }
@@ -183,7 +183,7 @@ private fun ComposerTextField(
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal,
         ),
-        cursorBrush = SolidColor(Color(0xFFFB7299)),
+        cursorBrush = SolidColor(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { onSubmit() }),
         modifier = modifier
@@ -279,10 +279,10 @@ internal fun ComposerSettingRow(label: String, contentColor: Color, content: @Co
 @Composable
 internal fun ComposerChip(text: String, contentColor: Color, selected: Boolean, onClick: () -> Unit) {
 
-    val pink = Color(0xFFFB7299)
+    val accent = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
     Text(
         text = text,
-        color = if (selected) pink else contentColor.copy(alpha = 0.8f),
+        color = if (selected) accent else contentColor.copy(alpha = 0.8f),
         fontSize = 12.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier

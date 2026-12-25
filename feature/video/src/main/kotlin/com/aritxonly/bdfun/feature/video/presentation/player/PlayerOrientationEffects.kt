@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 fun BindPlayerOrientation(
     fullscreen: Boolean, ui: VideoPlayerUiStateHolder, page: PlayerPageHost,
     portraitVideo: Boolean = false,
+    autoRotate: Boolean = true,
 ) {
     val activity = LocalContext.current as? Activity
     var fsLockHint by ui.fsLockHint
@@ -24,15 +25,17 @@ fun BindPlayerOrientation(
             fsLockHint = false
         }
     }
-    LaunchedEffect(fsLocked, fullscreen, portraitVideo) {
+    LaunchedEffect(fsLocked, fullscreen, portraitVideo, autoRotate) {
         page.orientationLocked = (fsLocked || portraitVideo) && fullscreen
         if (fsLocked && fullscreen) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
         } else if (fullscreen) {
             activity?.requestedOrientation = if (portraitVideo) {
                 ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            } else {
+            } else if (autoRotate) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
         }
     }

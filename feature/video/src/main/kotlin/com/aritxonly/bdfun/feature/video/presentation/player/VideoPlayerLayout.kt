@@ -136,8 +136,8 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         com.aritxonly.bdfun.core.domain.availableAudioPreferences(media.info, playback.supportsDolbyAudio)
     }
     if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return
-    PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering)
-    PlayerZoomResetOverlay(ui, fullscreen)
+    PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering, ports.picture.accentColor)
+    PlayerZoomResetOverlay(ui, fullscreen, ports.picture.accentColor)
     androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
         PlayerFullscreenOverlay(
             media, presentation, ui, fsActions, playing, positionMs, durationMs, bufferedMs, ports,
@@ -156,6 +156,7 @@ private fun BoxScope.VideoPlayerStandardOverlays(
             chapters = presentation.fullscreenInfo.chapters,
             thumbnail = ports.feedback.seekThumbnail,
             filmstrip = ports.feedback.seekFilmstrip,
+            accentColor = ports.picture.accentColor,
         )
     }
     val subtitleAspectRatio = aspectRatioOf(observed.videoWidth.value, observed.videoHeight.value)
@@ -176,6 +177,7 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         onClose = { ui.statsBridge.statsVisible.value = false },
     )
     PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
+    PlayerManualPlayOverlay(observed, presentation, ui, story, ports.picture.playIcon, fsActions.onPlayPause)
     PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
     PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
     ports.inlineMore()

@@ -39,7 +39,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
             VideoPlayerContent(video, detail, playInfo, activeQuality, danmaku, selectionState,
                 interactionState, metadataState, content.loggedIn, danmakuCid = content.read.danmakuCid),
             VideoPlayerFlags(fullscreen, immersiveStatusBar, pictureInPicture,
-                presentation.autoFullscreen, presentation.autoExitFullscreen, presentation.freeform),
+                presentation.autoFullscreen, presentation.autoExitFullscreen, presentation.freeform,
+                autoRotate = presentation.autoRotate),
         )
         val localItems = content.read.localItems
         val localIndex = localItems.indexOfFirst { it.bvid == content.selection.bvid }

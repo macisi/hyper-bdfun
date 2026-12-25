@@ -12,7 +12,7 @@ import com.aritxonly.bdfun.BrandPink
 
 @Composable
 internal fun HistoryCoverProgress(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.12f))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.dp).background(BrandPink))
+    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.28f))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(BrandPink))
     }
 }

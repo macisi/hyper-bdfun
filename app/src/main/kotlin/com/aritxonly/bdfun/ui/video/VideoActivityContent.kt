@@ -299,6 +299,7 @@ private fun VideoActivityStackOverlay(
     onDismiss: () -> Unit, onSetTransitioning: (Boolean) -> Unit, onFinishDismiss: () -> Unit,
     onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
 ) {
+    val page = LocalVideoPageState.current
     VideoBrowsingStack(
         visible = visible, animateSelection = !fullscreen, session = session, largeCards = largeCards,
         onDismiss = onDismiss, onRemove = navigation.onRemoveVisit,
@@ -307,6 +308,7 @@ private fun VideoActivityStackOverlay(
                 onFinishDismiss()
                 navigation.onOpenRelated(item, true)
             } else if (!transitioning) {
+                page.pauseAll(allowResume = false)
                 onSetTransitioning(true)
                 onStackSelect(item, bounds, onFinishDismiss)
             }
@@ -360,6 +362,7 @@ private fun rememberRelatedVideoTransition(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val page = LocalVideoPageState.current
     return action@{ item, bounds, radius, fromPlaybackEnd ->
         if (opening) return@action
         val from = browsing.state.value.current?.key
@@ -371,6 +374,7 @@ private fun rememberRelatedVideoTransition(
             onOpen(next)
         } else {
             opening = true
+            page.pauseAll(allowResume = true)
             TeakOneTake.openBrowsingVideo(
                 activity, bounds, radius, next, useNativeReturn = true,
                 // 播完推荐叠在黑色播放器上，普通相关推荐则叠在详情页底色上。

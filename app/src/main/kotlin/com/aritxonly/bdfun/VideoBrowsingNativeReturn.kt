@@ -13,6 +13,7 @@ internal fun VideoActivity.returnToTransitionParent(
     parent.browsing.stateHolder.restore(snapshot)
     // 厂商在恢复父页焦点前就开始合成退出动画。
     parent.syncOneTakeWindowBackground()
+    pauseForExit()
     finish()
     return true
 }
@@ -25,11 +26,15 @@ internal fun VideoActivity.discardTransitionParents() {
         if (parent.isDestroyed) break
         link = parent.browsing.transitionParent
         parent.browsing.transitionParent = null
-        if (!parent.isFinishing) parent.finishWithoutVendorTransition()
+        if (!parent.isFinishing) {
+            parent.pauseForExit()
+            parent.finishWithoutVendorTransition()
+        }
     }
 }
 
 internal fun VideoActivity.finishBrowsingReplacement() {
     discardTransitionParents()
+    pauseForExit()
     finishWithoutVendorTransition()
 }

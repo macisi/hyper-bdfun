@@ -144,15 +144,15 @@ private fun MineVideoPreviews(section: MinePreviewSection, history: Boolean, nav
                     AsyncImage(rememberImageRequest(entry.cover), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize())
                     VideoChargeBadge(video.isCharge)
-                    val progress = if (history) entry.historyProgress() else null
-                    if (progress != null || entry.duration > 0) {
+                    val progress = entry.historyProgress()
+                    if (progress.fraction != null || entry.duration > 0) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
                             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))))
-                        Text(progress?.label ?: formatDuration(entry.duration), color = Color.White,
+                        Text(if (history) progress.label else formatDuration(entry.duration), color = Color.White,
                             fontSize = 10.sp, lineHeight = 11.sp,
                             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 4.dp))
                     }
-                    progress?.fraction?.let { fraction ->
+                    progress.fraction?.takeIf { history || it > 0f }?.let { fraction ->
                         HistoryCoverProgress(fraction, Modifier.align(Alignment.BottomStart))
                     }
                 }

@@ -27,7 +27,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
-fun BoxScope.PlayerZoomResetOverlay(ui: VideoPlayerUiStateHolder, fullscreen: Boolean) {
+fun BoxScope.PlayerZoomResetOverlay(
+    ui: VideoPlayerUiStateHolder,
+    fullscreen: Boolean,
+    accentColor: Color = Color(0xFFFB7299),
+) {
     val zoomScope = rememberCoroutineScope()
     var videoScale by ui.videoScale
     var videoRotation by ui.videoRotation
@@ -67,7 +71,7 @@ fun BoxScope.PlayerZoomResetOverlay(ui: VideoPlayerUiStateHolder, fullscreen: Bo
         ) {
             Text(
                 text = "取消缩放",
-                color = Color(0xFFFB7299),
+                color = accentColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
             )

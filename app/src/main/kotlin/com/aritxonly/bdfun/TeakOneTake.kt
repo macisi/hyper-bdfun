@@ -93,6 +93,7 @@ object TeakOneTake {
         ) { source ->
             Intent(source, VideoActivity::class.java).apply {
                 source.intent?.extras?.let { putExtras(it) }
+                putExtra("fromVideoPage", true)
                 VideoBrowsingHandoff.attach(this, snapshot)
             }
         }

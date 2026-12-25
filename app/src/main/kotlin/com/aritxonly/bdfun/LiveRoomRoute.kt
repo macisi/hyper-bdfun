@@ -315,5 +315,7 @@ private fun LiveRoomWindowEffects(activity: ComponentActivity, playing: Boolean)
 private fun toggleLiveFullscreen(activity: ComponentActivity) {
     activity.requestedOrientation = if (activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    } else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    } else if (AppGraph.settings.autoRotate) {
+        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    } else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 }

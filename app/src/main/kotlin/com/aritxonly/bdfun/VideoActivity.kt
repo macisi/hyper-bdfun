@@ -234,10 +234,14 @@ open class VideoActivity : VendorTransitionActivity() {
      * 不取消交接的话，页面销毁时播放器会被交给唱片，声音继续（关闭小窗后仍在播 / 与新视频叠在一起）。
      * 被新视频页替换时只 finish：新页面可能与它同任务，不能连任务一起移除。
      */
-    private fun closePictureInPicturePage(removeTask: Boolean) {
-        if (isFinishing || isDestroyed) return
+    internal fun pauseForExit() {
         com.aritxonly.bdfun.ui.BackgroundPlayback.cancelHandOff()
         VideoPageBus.pauseFor(this)
+    }
+
+    private fun closePictureInPicturePage(removeTask: Boolean) {
+        if (isFinishing || isDestroyed) return
+        pauseForExit()
         if (removeTask) finishAndRemoveTask() else finish()
     }
 
@@ -246,8 +250,7 @@ open class VideoActivity : VendorTransitionActivity() {
         if (com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
                 !AppGraph.settings.continueAfterVideoExit,
                 isFinishing, isChangingConfigurations)) {
-            com.aritxonly.bdfun.ui.BackgroundPlayback.cancelHandOff()
-            VideoPageBus.pauseFor(this)
+            pauseForExit()
         }
         super.onStop()
     }

@@ -90,6 +90,24 @@ internal class BottomSearchShellStateHolder(
             bottomSubmitted = null
         }
     }
+    fun closeImmediately() {
+        searchReturnTarget = null
+        searchHadResults = false
+        searchFocusRequested = false
+        showBottomSearch = false
+        bottomQuery = ""
+        bottomSubmitted = null
+        appScope.launch {
+            bottomSearchProgress.snapTo(0f)
+            bottomUnderlayAlpha.snapTo(1f)
+            bottomContentAlpha.snapTo(0f)
+            bottomMaskAlpha.snapTo(0f)
+            bottomTabBarProgress.snapTo(0f)
+            bottomBlurProgress.snapTo(0f)
+            bottomTopBarAlpha.snapTo(0f)
+            bottomWindowAlpha.snapTo(0f)
+        }
+    }
     fun open() {
         searchReturnTarget = null
         searchHadResults = false

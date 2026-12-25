@@ -37,6 +37,9 @@ internal fun rememberRelatedVideoMorphItems(): (VideoItem) -> List<TeakMorphMenu
                         toast(context, if (result is Outcome.Failure) "添加失败，请稍后重试" else "已添加至稍后再看")
                     }
                 },
+                TeakMorphMenuItem(text = "保存封面", enabled = video.cover.isNotBlank()) {
+                    saveVideoCover(context, scope, video.cover)
+                },
                 TeakMorphMenuItem(text = "不感兴趣", danger = true) {
                     scope.launch {
                         val result = AppGraph.recommendationActions.dislike(video, RecommendationReason(1, ""))
