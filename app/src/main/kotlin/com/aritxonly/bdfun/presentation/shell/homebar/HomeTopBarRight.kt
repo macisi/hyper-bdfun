@@ -7,7 +7,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.aritxonly.teakui.material.TeakGlassIconButton
-import com.aritxonly.bdfun.BrandPink
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun HomeTopBarRight(
@@ -29,7 +29,7 @@ internal fun HomeTopBarRight(
             Icon(
                 teakIcons.Messages,
                 contentDescription = "消息",
-                tint = BrandPink,
+                tint = MiuixTheme.colorScheme.onBackground,
                 modifier = Modifier.size(TeakChromeDefaults.currentTopBarIconSize),
             )
         }

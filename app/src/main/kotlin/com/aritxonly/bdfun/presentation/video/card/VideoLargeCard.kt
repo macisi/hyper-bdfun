@@ -63,8 +63,6 @@ internal fun VideoLargeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(teakContainerShape(14.dp))
-                .background(colors.surfaceContainer)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {

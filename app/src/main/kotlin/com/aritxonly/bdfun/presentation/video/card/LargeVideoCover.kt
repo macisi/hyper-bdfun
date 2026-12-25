@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.aritxonly.bdfun.design.BdFunPalette
 
 /** 大卡封面底部压暗；常量复用，避免每次重组重建 Brush。 */
 private val LargeCoverScrim = Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color(0x73000000), 1f to Color(0xAA000000))
@@ -32,14 +32,7 @@ internal fun LargeVideoCover(
     onToggleMute: (() -> Unit)? = null,
 ) {
     VideoCoverFrame(video, imageSize = 1080, blurred = blurred, undoMessage = undoMessage, media = media) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(50.dp)
-                .background(LargeCoverScrim),
-        )
-        LargeCoverMetrics(video)
+        LargeCoverMetrics(video, shiftLeft = onToggleMute != null)
         VideoCoverBadges(video)
         if (onToggleMute != null) {
             LargeCoverMuteButton(muted, onToggleMute)
@@ -49,8 +42,8 @@ internal fun LargeVideoCover(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .height(2.dp)
-                    .background(MiuixTheme.colorScheme.primary),
+                    .height(3.dp)
+                    .background(BdFunPalette.MediaAccent),
             )
         }
     }
@@ -62,9 +55,10 @@ private fun BoxScope.LargeCoverMuteButton(muted: Boolean, onToggleMute: () -> Un
     Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 6.dp, bottom = 4.dp)
-            .size(30.dp)
+            .padding(end = 8.dp, bottom = 8.dp)
+            .size(28.dp)
             .clip(CircleShape)
+            .background(Color(0xB809090B))
             .clickable(interactionSource = null, indication = null) { onToggleMute() },
         contentAlignment = Alignment.Center,
     ) {
@@ -72,7 +66,7 @@ private fun BoxScope.LargeCoverMuteButton(muted: Boolean, onToggleMute: () -> Un
             imageVector = if (muted) teakIcons.VolumeOff else teakIcons.VolumeUp,
             contentDescription = if (muted) "大卡自动播放静音" else "大卡自动播放声音",
             tint = Color.White,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
     }
 }

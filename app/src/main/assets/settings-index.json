@@ -4,7 +4,7 @@
     "route": "settings/appearance",
     "groups": [
       {
-        "title": "主题与风格",
+        "title": "外观主题",
         "settings": [
           {
             "pref_name": "dark_mode",
@@ -23,30 +23,6 @@
               {
                 "title": "深色",
                 "value": 2
-              }
-            ]
-          },
-          {
-            "pref_name": "color_style",
-            "type": "dropdown",
-            "title": "色彩风格",
-            "default": 0,
-            "options": [
-              {
-                "title": "AC 粉",
-                "value": 0
-              },
-              {
-                "title": "Hyper 蓝",
-                "value": 1
-              },
-              {
-                "title": "XM 橙",
-                "value": 2
-              },
-              {
-                "title": "OP 绿",
-                "value": 3
               }
             ]
           }

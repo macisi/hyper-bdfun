@@ -33,8 +33,8 @@ fun TeakAvatar(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
-    val surface = Modifier.clip(CircleShape).background(colors.surfaceContainerHigh)
-        .border(1.dp, if (isDark) Color(0x22FFFFFF) else Color(0x66FFFFFF), CircleShape)
+    val surface = Modifier.clip(CircleShape).background(colors.surfaceContainer)
+        .border(0.5.dp, if (isDark) Color(0x1FFFFFFF) else Color(0x12000000), CircleShape)
     Box(
         modifier = modifier
             .size(size)
@@ -53,7 +53,7 @@ fun TeakAvatar(
             Icon(
                 imageVector = teakIcons.ContactsCircle,
                 contentDescription = "未登录",
-                tint = colors.onBackgroundVariant,
+                tint = colors.onBackground.copy(alpha = 0.85f),
                 modifier = Modifier.size(size * 0.58f),
             )
         }

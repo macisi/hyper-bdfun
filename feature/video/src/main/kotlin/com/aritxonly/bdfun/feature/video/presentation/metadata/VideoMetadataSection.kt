@@ -84,15 +84,13 @@ fun VideoMetadataSection(
         modifier = Modifier
             // 元信息文字密集，滚动到标签栏玻璃下面时复用整块合成结果。
             .reuseMediaCardLayer(maxPixels = 1_500_000f)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        VideoMetadataAuthor(content, interaction, actions, appearance, slots)
-        Spacer(Modifier.height(10.dp))
         VideoMetadataTitle(content)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         VideoMetadataStatistics(content, slots)
         if (content.specBadges.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
         }
         val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
@@ -100,10 +98,12 @@ fun VideoMetadataSection(
             if (description.expanded) 1f else 0f,
             durationMs = 420f,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
         VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
+        VideoMetadataAuthor(content, interaction, actions, appearance, slots)
+        Spacer(Modifier.height(12.dp))
         VideoMetadataInteractions(interaction, actions, appearance, slots)
     }
 }

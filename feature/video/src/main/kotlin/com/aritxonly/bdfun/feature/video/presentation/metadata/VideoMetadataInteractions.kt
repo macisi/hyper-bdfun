@@ -1,14 +1,23 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.design.HyperCornerShape
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.video.application.VideoInteractionState, actions: VideoMetadataActions, appearance: VideoMetadataAppearance, slots: VideoMetadataSlots) {
+    val colors = MiuixTheme.colorScheme
+    val stripShape = HyperCornerShape(18.dp)
     val liked = interaction.liked
     val disliked = interaction.disliked
     val likedCount = interaction.likeCount
@@ -18,7 +27,11 @@ internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.
     val favoriteCount = interaction.favoriteCount
     val shareCount = interaction.shareCount
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(stripShape)
+            .background(colors.surfaceContainer)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         ActionStat(
@@ -34,7 +47,7 @@ internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.
             onLongPress = { actions.tripleAction() },
         )
         ActionStat(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.75f).graphicsLayer { alpha = if (disliked) 0.95f else 0.55f },
             label = "不喜欢",
             value = 0,
             kind = ActionKind.ThumbDown,

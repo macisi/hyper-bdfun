@@ -202,7 +202,7 @@ internal suspend fun BiliApiContext.relation(mid: Long): Int? = withContext(Disp
 
 internal suspend fun BiliApiContext.relationUsers(mid: Long, fans: Boolean, page: Int = 1, frequent: Boolean = false): RelationPage =
     withContext(Dispatchers.IO) {
-        require(mid > 0 && page > 0)
+        require(mid > 0 && page > 0) { "无效的用户或页码" }
         val params = relationListParams(mid, fans, page, frequent)
         val data = if (fans) {
             cancellableCatching { dataRequest("/x/relation/fans", params) }

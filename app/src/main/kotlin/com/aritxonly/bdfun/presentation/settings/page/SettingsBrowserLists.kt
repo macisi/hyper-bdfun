@@ -44,7 +44,7 @@ internal fun SettingsCategoryList(session: SettingsBrowserSession, modifier: Mod
     val cardGap = 4.dp
     if (!session.navigation.searching) TrackTeakPageScroll(list, chrome)
     LazyColumn(modifier, state = list, contentPadding = settingsListPadding()) {
-        item { TeakLargeTitle("设置", pageState = chrome) }
+        item { key(MiuixTheme.colorScheme.onBackground) { TeakLargeTitle("设置", pageState = chrome) } }
         session.seperation.forEach { group ->
             val entries = group.entries.mapNotNull { entry ->
                 session.categories.firstOrNull { it.route == entry.route }?.let { entry to it }
@@ -100,7 +100,7 @@ internal fun SettingsCategoryContent(session: SettingsBrowserSession, values: Ma
         return
     }
     LazyColumn(modifier, state = list, contentPadding = settingsListPadding()) {
-        item { TeakLargeTitle(category.name) }
+        item { key(MiuixTheme.colorScheme.onBackground) { TeakLargeTitle(category.name) } }
         items(category.groups) { group -> SettingsIndexedGroup(group, session, values, runtime, controller) }
         // 首页频道不再单开一页：在本分类里用一个小标题直接展开开关和顺序。
         if (category.route == "settings/feeds") {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -24,9 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.material.TeakGlassRecipes
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.material.LocalTeakMaterialSpec
-import com.aritxonly.teakui.TeakSegmentedBar
 
-val HomeTopBarHeight: Dp = 64.dp
+val HomeTopBarHeight: Dp = 60.dp
 
 @Composable
 internal fun HomeTopBar(
@@ -82,14 +82,9 @@ private fun HomeTopBarWideTabsRow(
         Box(Modifier.align(Alignment.CenterStart)) {
             HomeTopBarLeft(content, search, actions)
         }
-        TeakSegmentedBar(
-            options = tabs.options,
-            scrollable = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600,
-            maxVisibleItems = 3,
-            selected = tabs.selected.coerceIn(0, tabs.options.lastIndex),
-            itemWidth = 64.dp,
-            onSelect = tabs.onSelect,
-            position = tabs.position,
+        NeoHomeChannelStrip(
+            tabs = tabs,
+            material = material,
             modifier = Modifier.align(Alignment.Center),
         )
         Box(Modifier.align(Alignment.CenterEnd)) {
@@ -110,22 +105,13 @@ private fun HomeTopBarMainRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeTopBarLeft(content, search, actions)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         if (tabs != null) {
-            // HyperOS 4：首页不再有顶部搜索框，中间位置让给和动态页同款的分段控件。
-            // 用居中容器而不是 weight，避免左右图标宽度变化时 tab 跟着抖。
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                TeakSegmentedBar(
-                    options = tabs.options,
-                    scrollable = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600,
-                    maxVisibleItems = 3,
-                    selected = tabs.selected.coerceIn(0, tabs.options.lastIndex),
-                    itemWidth = 64.dp,
-                    onSelect = tabs.onSelect,
-                    position = tabs.position,
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                NeoHomeChannelStrip(
+                    tabs = tabs,
+                    material = material,
+                    modifier = Modifier.wrapContentWidth(),
                 )
             }
         } else if (wide) {
@@ -138,7 +124,7 @@ private fun HomeTopBarMainRow(
         } else {
             HomeSearchSurface(search, actions, material)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         HomeTopBarRight(content, search, actions, material)
     }
 }

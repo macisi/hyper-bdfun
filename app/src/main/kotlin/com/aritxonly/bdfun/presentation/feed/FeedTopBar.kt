@@ -41,12 +41,17 @@ fun FeedTopBar(
                 .padding(vertical = 8.dp),
         ) {
             val options = remember(tabs) { tabs.map { it.title } }
-            TeakSegmentedBar(
+            val materialSpec = com.aritxonly.teakui.material.LocalTeakMaterialSpec.current
+            val recipe = remember(materialSpec) {
+                com.aritxonly.teakui.material.TeakGlassRecipes.floatingNavigation(materialSpec.fineTuning)
+            }
+            NeoGlassChannelCapsule(
                 options = options,
                 selected = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
-                itemWidth = 64.dp,
-                position = position,
                 onSelect = onSelect,
+                recipe = recipe,
+                backdrop = com.aritxonly.teakui.material.LocalTeakBackdrop.current,
+                itemHorizontalPadding = 16.dp,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }

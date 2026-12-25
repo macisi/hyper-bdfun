@@ -53,7 +53,7 @@ internal fun HomeVideoGrid(
         overscrollEffect = null,
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val videos = state.videos
         val boundary = state.refreshBoundary?.takeIf { it in 1 until videos.size }

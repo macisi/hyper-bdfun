@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.foundation.layout.padding
@@ -57,9 +56,8 @@ internal fun GridVideoContent(
     )
 
     val density = LocalDensity.current
-    val titleHeight = with(density) { maxOf(TitleBlockHeight, 18.sp.toDp() * 2 + 4.dp) }
-    val ownerHeight = with(density) { maxOf(22.dp, 20.sp.toDp()) }
-    Column(modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 8.dp)) {
+    val ownerHeight = with(density) { maxOf(18.dp, 16.sp.toDp()) }
+    Column(modifier = Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 2.dp)) {
         Box(Modifier.fillMaxWidth()) {
             // 撤销态保留整块正常文字（透明）占位，卡片高度和正常态逐像素一致，
             // 不会因为 UP 行被替换成固定高度而缩卡。
@@ -70,30 +68,27 @@ internal fun GridVideoContent(
                     // 透明占位不参与无障碍语义，读屏只会读到上面的“撤销”。
                     .then(if (undoOnly) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
-                Box(Modifier.fillMaxWidth().height(titleHeight)) {
-                    Text(
-                        text = video.title,
-                        color = colors.onBackground,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            fontSize = 13.5.sp * gridStyle.textScale,
-                            lineHeight = 18.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            fontWeight = FontWeight.Normal,
-                        ),
-                        modifier = Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true),
-                    )
-                }
+                Text(
+                    text = video.title,
+                    color = colors.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        fontSize = 13.5.sp * gridStyle.textScale, lineHeight = 18.5.sp,
+                        letterSpacing = (-0.15).sp, fontWeight = FontWeight.Medium,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 if (showPublishDate && video.pubdate > 0L) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(com.aritxonly.bdfun.core.common.formatDate(video.pubdate),
                         color = colors.onBackgroundVariant,
                         fontSize = 11.sp * gridStyle.textScale, maxLines = 1)
                 }
                 if (showOwner) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(4.dp))
                     GridVideoOwnerRow(video, onMoreClick, moreMorphState, onMoreMorphTrigger, ownerHeight)
                 }
             }
@@ -157,26 +152,41 @@ private fun GridVideoOwnerRow(
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VideoOwnerBadges(video)
+                val metaStyle = TextStyle(
+                    fontSize = 11.5.sp * gridStyle.textScale,
+                    lineHeight = 15.sp,
+                    fontFeatureSettings = "tnum",
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                )
                 Text(
                     text = video.ownerName,
                     color = colors.onBackgroundVariant,
-                    fontSize = 11.sp * gridStyle.textScale,
-                    lineHeight = 14.sp,
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    style = metaStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (video.play > 0) {
+                    Text(
+                        text = " · ${formatCount(video.play)}",
+                        color = colors.onBackgroundVariant,
+                        style = metaStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
         if (onMoreClick != null || moreMorphState != null) {
-            VideoCardMoreButton(
-                onClick = onMoreClick ?: {},
-                touchSize = 20.dp,
-                iconSize = 14.dp,
-                morphState = moreMorphState,
-                onMorphTrigger = onMoreMorphTrigger,
-            )
+            Box(Modifier.graphicsLayer { alpha = 0.65f }) {
+                VideoCardMoreButton(
+                    onClick = onMoreClick ?: {},
+                    touchSize = 20.dp,
+                    iconSize = 14.dp,
+                    morphState = moreMorphState,
+                    onMorphTrigger = onMoreMorphTrigger,
+                )
+            }
         }
     }
 }

@@ -49,14 +49,6 @@ private fun OnboardingAppearanceCard(settings: OnboardingBasicSettings, actions:
             selected = settings.darkMode.coerceIn(0, 2),
             onSelected = { actions.setDarkMode(it) },
         )
-        TeakSettingsDropdownRow(
-            title = "色彩风格",
-            options = listOf("AC 粉", "Hyper 蓝"),
-            selected = settings.colorStyle.coerceIn(0, 1),
-            onSelected = {
-                actions.setColorStyle(it)
-            },
-        )
     }
 }
 

@@ -31,7 +31,16 @@ internal fun IndexedSettingComponent(entry: Setting, value: SettingValue?, runti
                 }
             }
         }
-        "dropdown", "select" -> IndexedDropdown(entry, value ?: entry.default, runtime, controller)
+        "dropdown", "select" -> {
+            if (entry.prefName == "dark_mode") {
+                val mode = (value as? SettingValue.Number)?.value ?: 0
+                NeoThemeModePicker(mode = mode) { next ->
+                    updateIndexedSetting(controller, runtime, entry.prefName, SettingValue.Number(next))
+                }
+            } else {
+                IndexedDropdown(entry, value ?: entry.default, runtime, controller)
+            }
+        }
         "cdn_dropdown" -> CdnIndexedDropdown(entry, runtime)
         "font_scale" -> GlobalFontScaleRow(runtime.settings.fontScale, { runtime.settings.fontScale = it }, entry.title)
         "extension" -> runtime.extensions[entry.prefName]?.invoke(entry)

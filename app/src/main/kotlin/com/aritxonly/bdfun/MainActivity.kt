@@ -40,7 +40,7 @@ class MainActivity : BdFunActivity() {
             }
             window.setBackgroundDrawable(
                 android.graphics.drawable.ColorDrawable(
-                    if (dark) android.graphics.Color.BLACK else 0xFFF3F3F3.toInt(),
+                    if (dark) 0xFF000000.toInt() else 0xFFF3F3F3.toInt(),
                 ),
             )
         }

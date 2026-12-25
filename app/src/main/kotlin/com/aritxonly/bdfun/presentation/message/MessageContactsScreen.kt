@@ -35,13 +35,13 @@ internal fun MessageContactsScreen(initialGroup: Int, onBack: () -> Unit) {
     val scope = rememberMessageTaskScope(controller, controller::close)
     val state by controller.state.collectAsStateWithLifecycle()
     val list = key(controller) { rememberLazyListState() }
-    val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val navigate = messageRouteAction()
     val title = if (initialGroup == 2) "黑名单" else "联系人"
     LaunchedEffect(controller) { controller.load() }
     MessageResumeEffect(scope) { controller.load() }
     TeakActivityScaffold(settings = AppGraph.settings, onBack = onBack, options = ActivityPageOptions(title = title, titleAlwaysVisible = true, backRevealed = true, limitContentWidth = LocalMessageNavigation.current == null)) {
+        val colors = MiuixTheme.colorScheme
         val barHeight = teakPinnedTitleBarHeight(TeakChromeDefaults.TopOverlayHeight)
         var manualRefresh by remember { androidx.compose.runtime.mutableStateOf(false) }
         LaunchedEffect(state.loading) { if (!state.loading) manualRefresh = false }

@@ -48,7 +48,7 @@ internal fun LargeVideoContent(
         label = "large_undo_fade",
     )
 
-    Column(modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp)) {
+    Column(modifier = Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 4.dp)) {
         Box(Modifier.fillMaxWidth()) {
             // 撤销态保留整块正常文字（透明）占位，卡片高度和正常态完全一致。
             Column(
@@ -61,35 +61,42 @@ internal fun LargeVideoContent(
                 Text(
                     text = video.title,
                     color = colors.onBackground,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = 15.sp,
+                        lineHeight = 20.5.sp,
+                        letterSpacing = (-0.2).sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.heightIn(min = 38.dp),
+                    modifier = Modifier.heightIn(min = 21.dp),
                 )
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    VideoOwnerBadges(video)
-                    Text(
-                        text = video.ownerName,
-                        color = colors.onBackgroundVariant,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(interactionSource = null, indication = null) {
-                                navigateToSpace(context, video.ownerMid)
-                            },
-                    )
+                    val metaStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum")
+                    Row(
+                        modifier = Modifier.weight(1f).clickable(interactionSource = null, indication = null) {
+                            navigateToSpace(context, video.ownerMid)
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(video.ownerName, color = colors.onBackgroundVariant, style = metaStyle,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (video.play > 0) {
+                            Text(" · ${formatCount(video.play)}观看", color = colors.onBackgroundVariant,
+                                style = metaStyle, maxLines = 1, softWrap = false)
+                        }
+                    }
                     if (onMoreClick != null || moreMorphState != null) {
-                        VideoCardMoreButton(
-                            onClick = onMoreClick ?: {},
-                            touchSize = 22.dp,
-                            iconSize = 15.dp,
-                            morphState = moreMorphState,
-                            onMorphTrigger = onMoreMorphTrigger,
-                        )
+                        Box(Modifier.graphicsLayer { alpha = 0.65f }) {
+                            VideoCardMoreButton(
+                                onClick = onMoreClick ?: {},
+                                touchSize = 22.dp,
+                                iconSize = 15.dp,
+                                morphState = moreMorphState,
+                                onMorphTrigger = onMoreMorphTrigger,
+                            )
+                        }
                     }
                 }
             }

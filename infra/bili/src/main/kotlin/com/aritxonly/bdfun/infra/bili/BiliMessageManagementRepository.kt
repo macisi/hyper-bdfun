@@ -9,10 +9,12 @@ import org.json.JSONObject
 
 class BiliMessageManagementRepository(private val backend: BiliBackend) : MessageManagementRepository {
     override suspend fun contacts(group: Int, query: String, page: Int) = biliOutcome {
-        val result = if (group < 2 && query.isBlank()) backend.relationUsers(backend.mid, group == 1, page)
+        val mid = backend.mid
+        if (!backend.isLoggedIn || mid <= 0L) throw BiliException(-101, "请先登录")
+        val result = if (group < 2 && query.isBlank()) backend.relationUsers(mid, group == 1, page)
         else {
             val data = backend.api.dataRequest(if (group == 2) "/x/relation/blacks" else "/x/relation/followings/search",
-                mapOf("vmid" to backend.mid.toString(), "pn" to page.toString(), "ps" to "20", "name" to query,
+                mapOf("vmid" to mid.toString(), "pn" to page.toString(), "ps" to "20", "name" to query,
                     "order" to "desc", "order_type" to "attention", "gaia_source" to "main_web", "web_location" to "333.999"), signed = true)
             com.aritxonly.bdfun.infra.bili.mapper.mapRelationPage(data, null, { true }, page)
         }

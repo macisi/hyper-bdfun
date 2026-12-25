@@ -25,11 +25,7 @@ internal fun rememberMainBottomNavigationVisual(
         if (tabBarCovered) 0f else 1f,
         UiSwapDurationMs,
     )
-    val barSelectedColor = if (settings.colorStyle == 1) {
-        if (dark) Color.White else Color(0xFF1B1C1F)
-    } else {
-        BrandPink
-    }
+    val barSelectedColor = if (dark) Color(0xFFF5F5F5) else Color(0xFF141414)
 
     val discWide = wideNavigation
     // 播放控件选「画中画」时由系统小窗接管，底栏不再多停一张唱片。

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.chrome.TeakGlassBackButton
 
 import androidx.compose.animation.Crossfade
@@ -27,7 +28,7 @@ internal fun HomeTopBarLeft(content: HomeTopBarContent, search: HomeTopBarSearch
                 revealed = true,
             )
         } else {
-            TeakAvatar(faceUrl = profile?.face, onClick = onOpenProfile, size = 38.dp)
+            TeakAvatar(faceUrl = profile?.face, onClick = onOpenProfile, size = TeakChromeDefaults.currentTopBarButtonSize)
         }
     }
 }

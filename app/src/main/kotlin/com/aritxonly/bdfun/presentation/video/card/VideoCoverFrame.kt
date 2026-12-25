@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,13 +18,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.design.HyperCornerShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -49,10 +54,15 @@ internal fun VideoCoverFrame(
     val fading by remember { derivedStateOf { blurProgress > 0f } }
     val metricsVisible by remember { derivedStateOf { blurProgress < 0.99f } }
     val notice = undoMessage ?: lastNotice
+    val isDark = colors.background.luminance() < 0.5f
+    val hairline = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    val coverShape = HyperCornerShape(12.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
+            .clip(coverShape)
+            .border(0.5.dp, hairline, coverShape)
             .background(colors.surfaceContainerHigh),
     ) {
         AsyncImage(

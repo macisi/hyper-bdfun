@@ -69,8 +69,6 @@ internal fun VideoGridCard(
     ) {
         Column(
             modifier = Modifier
-                .clip(FeedCardShape)
-                .background(colors.surfaceContainer)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
