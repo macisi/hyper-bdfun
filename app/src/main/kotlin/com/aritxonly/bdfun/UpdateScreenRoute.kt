@@ -1,9 +1,6 @@
 package com.aritxonly.bdfun
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -11,43 +8,118 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.domain.update.AppVersion
+import com.aritxonly.bdfun.core.domain.update.UpdateDownloadMode
+import com.aritxonly.bdfun.core.domain.update.UpdateDownloadState
 import com.aritxonly.bdfun.feature.update.application.UpdateStateHolder
 import com.aritxonly.bdfun.infra.bili.update.GithubUpdateRepository
+import com.aritxonly.bdfun.infra.storage.update.UpdateApkInstaller
 import com.aritxonly.bdfun.infra.storage.update.UpdateDownloader
+import com.aritxonly.bdfun.infra.storage.update.UpdateInstallResult
 import com.aritxonly.bdfun.presentation.update.UpdatePage
+import com.aritxonly.bdfun.presentation.update.UpdatePageActions
 import kotlinx.coroutines.launch
 
-/** Activity 和设置右栏共用同一页面装配，权限请求仍由所在 Activity 持有。 */
+/** Activity 和设置右栏共用同一页面装配，安装权限回调仍由所在 Activity 持有。 */
 @Composable
 internal fun UpdateScreenRoute() {
     val context = LocalContext.current
-    val controller = remember { UpdateStateHolder(GithubUpdateRepository(),
-        AppVersion(BuildConfig.VERSION_NAME.removeSuffix("-debug"), BuildConfig.VERSION_CODE)) }
+    val controller = remember {
+        UpdateStateHolder(
+            GithubUpdateRepository(),
+            AppVersion(BuildConfig.VERSION_NAME.removeSuffix("-debug"), BuildConfig.VERSION_CODE),
+        )
+    }
     val downloader = remember { UpdateDownloader(context.applicationContext) }
     val state by controller.state.collectAsStateWithLifecycle()
     val download by downloader.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val downloadLatest = { controller.state.value.release?.let { downloader.start(it.version.name, it.apk) }; Unit }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) downloadLatest()
-        else Toast.makeText(context, "请允许通知权限，以显示下载进度后再重试", Toast.LENGTH_SHORT).show()
+    val launchInstall = rememberUpdateInstallerLauncher()
+    var lastAutoInstalledPath by remember { mutableStateOf<String?>(null) }
+
+    val startDownload: (UpdateDownloadMode) -> Unit = { mode ->
+        val release = controller.state.value.release
+        if (release != null) {
+            lastAutoInstalledPath = null
+            downloader.start(scope, release, controller.state.value.mirrorPrefixes, mode)
+        }
     }
+
+    LaunchedEffect(download) {
+        val ready = download as? UpdateDownloadState.ReadyToInstall ?: return@LaunchedEffect
+        if (lastAutoInstalledPath != ready.filePath) {
+            lastAutoInstalledPath = ready.filePath
+            launchInstall(ready.filePath)
+        }
+    }
+
     BackHandler(state.history) { controller.showHistory(false) }
     LaunchedEffect(Unit) { controller.check() }
-    UpdatePage(BuildConfig.VERSION_NAME, state, download,
+
+    val actions = UpdatePageActions(
         onCheck = { scope.launch { controller.check() } },
-        onDownload = {
-            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) downloadLatest()
-            else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        onDownload = { startDownload(state.downloadMode) },
+        onRetryDirect = {
+            controller.setDownloadMode(UpdateDownloadMode.DIRECT_GITHUB)
+            startDownload(UpdateDownloadMode.DIRECT_GITHUB)
         },
+        onCancelDownload = { downloader.cancel() },
+        onInstall = { (download as? UpdateDownloadState.ReadyToInstall)?.let { launchInstall(it.filePath) } },
+        onSelectDownloadMode = { controller.setDownloadMode(it) },
         onHistory = {
             controller.showHistory(!state.history)
             if (!state.history && state.releases.isEmpty()) scope.launch { controller.check() }
         },
+        onBrowser = { url -> openExternalUrl(context, url) },
+    )
+    UpdatePage(
+        current = BuildConfig.VERSION_NAME,
+        state = state,
+        download = download,
+        actions = actions,
         animationsEnabled = AppGraph.settings.animationsEnabled,
-        onBrowser = { url ->
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            catch (_: Exception) { Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show() }
-        })
+    )
+}
+
+@Composable
+private fun rememberUpdateInstallerLauncher(): (String) -> Unit {
+    val context = LocalContext.current
+    var pendingInstallPath by remember { mutableStateOf<String?>(null) }
+    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val path = pendingInstallPath ?: return@rememberLauncherForActivityResult
+        pendingInstallPath = null
+        if (context.packageManager.canRequestPackageInstalls()) {
+            val res = UpdateApkInstaller.install(context, path)
+            if (res is UpdateInstallResult.Failed) Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "需要允许「安装未知应用」权限后才能安装更新", Toast.LENGTH_SHORT).show()
+        }
+    }
+    return { path ->
+        when (val result = UpdateApkInstaller.install(context, path)) {
+            UpdateInstallResult.Launched -> Unit
+            is UpdateInstallResult.NeedsPermission -> {
+                pendingInstallPath = path
+                Toast.makeText(context, "请开启「允许安装未知应用」以完成更新", Toast.LENGTH_SHORT).show()
+                try {
+                    unknownSourcesLauncher.launch(result.settingsIntent)
+                } catch (_: Exception) {
+                    pendingInstallPath = null
+                    Toast.makeText(context, "无法打开安装权限设置页", Toast.LENGTH_SHORT).show()
+                }
+            }
+            is UpdateInstallResult.Failed -> Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+private fun openExternalUrl(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: Exception) {
+        Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show()
+    }
 }

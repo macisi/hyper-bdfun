@@ -1,0 +1,53 @@
+name: 刷新更新清单（update-meta）
+
+on:
+  workflow_dispatch:
+    inputs:
+      mirror_prefixes:
+        description: '可选：自定义公益加速前缀（英文逗号分隔的 https:// 域名，留空使用默认列表）'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-meta-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-manifest:
+    name: 生成并推送 update-manifest.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 检出脚本
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/generate-update-manifest.py
+            tools/test-update-manifest.py
+          sparse-checkout-cone-mode: false
+      - name: 校验清单生成脚本
+        run: python3 tools/test-update-manifest.py
+      - name: 生成并推送 update-meta 分支
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          UPDATE_MIRROR_PREFIXES: ${{ inputs.mirror_prefixes }}
+        run: |
+          python3 tools/generate-update-manifest.py \
+            --repo "$GH_REPO" \
+            --output "$RUNNER_TEMP/update-manifest.json"
+          mkdir -p "$RUNNER_TEMP/update-meta-repo"
+          cp "$RUNNER_TEMP/update-manifest.json" "$RUNNER_TEMP/update-meta-repo/update-manifest.json"
+          cd "$RUNNER_TEMP/update-meta-repo"
+          git init -b update-meta
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update-manifest.json
+          git commit -m "chore(update-meta): refresh update manifest"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          git push --force origin update-meta
+          curl -fsSL "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" || true

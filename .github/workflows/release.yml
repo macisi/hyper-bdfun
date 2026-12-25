@@ -78,6 +78,7 @@ jobs:
           python3 tools/test-release-notes-agent.py
           python3 tools/test_16kb_alignment.py
           python3 tools/test-official-release.py
+          python3 tools/test-update-manifest.py
       - name: 准备更新日志
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
@@ -210,3 +211,31 @@ jobs:
           gh release create "$RELEASE_TAG" release/*.apk release/SHA256SUMS.txt release/mapping.txt \
             --notes-file release/release-notes.md \
             --title "hyper-bdfun $RELEASE_TAG" "${args[@]}"
+      - name: 检出清单生成脚本
+        uses: actions/checkout@v4
+        with:
+          path: manifest-tools
+          sparse-checkout: |
+            tools/generate-update-manifest.py
+          sparse-checkout-cone-mode: false
+      - name: 生成并发布 update-meta 更新清单
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          python3 manifest-tools/tools/generate-update-manifest.py \
+            --repo "$GH_REPO" \
+            --local-sha256-file release/SHA256SUMS.txt \
+            --output "$RUNNER_TEMP/update-manifest.json"
+          mkdir -p "$RUNNER_TEMP/update-meta-repo"
+          cp "$RUNNER_TEMP/update-manifest.json" "$RUNNER_TEMP/update-meta-repo/update-manifest.json"
+          cd "$RUNNER_TEMP/update-meta-repo"
+          git init -b update-meta
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update-manifest.json
+          git commit -m "chore(update-meta): refresh manifest for ${RELEASE_TAG}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          git push --force origin update-meta
+          curl -fsSL "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" || true

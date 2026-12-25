@@ -1023,6 +1023,13 @@
             "title": "编译时间",
             "storage": "none",
             "default": ""
+          },
+          {
+            "pref_name": "auto_check_update",
+            "type": "switch",
+            "title": "启动时自动检查更新",
+            "subtitle": "每日最多自动检查一次新版本",
+            "default": true
           }
         ]
       },

@@ -162,4 +162,6 @@ private fun otherBindings(repository: SettingsRepository) = mapOf(
         { repository.message.commentAiBlockStrength = (it as SettingValue.Number).value }),
     "comment_ai_block_reply_mode" to IndexedSettingBinding({ SettingValue.Number(repository.message.commentAiBlockReplyMode) },
         { repository.message.commentAiBlockReplyMode = (it as SettingValue.Number).value }),
+    "auto_check_update" to IndexedSettingBinding({ SettingValue.Flag(repository.general.autoCheckUpdate) },
+        { repository.general.autoCheckUpdate = (it as SettingValue.Flag).value }),
 )

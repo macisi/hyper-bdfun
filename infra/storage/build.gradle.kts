@@ -17,12 +17,11 @@ kotlin { jvmToolchain(21) }
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:common"))
-    implementation(libs.coroutines.core)
-    testImplementation(libs.junit)
-    testImplementation(libs.json.jvm)
-}
-
-dependencies {
     implementation(project(":core:navigation"))
     implementation(project(":core:model"))
+    implementation(libs.androidx.core)
+    implementation(libs.coroutines.core)
+    implementation(libs.okhttp)
+    testImplementation(libs.junit)
+    testImplementation(libs.json.jvm)
 }

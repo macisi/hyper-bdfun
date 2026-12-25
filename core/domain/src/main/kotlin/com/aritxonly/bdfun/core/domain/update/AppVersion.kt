@@ -16,8 +16,15 @@ data class AppVersion(val name: String, val code: Int) {
     }
 }
 
-data class UpdateRelease(val version: AppVersion, val notes: String, val page: String, val apk: String?,
-    val prerelease: Boolean = version.name.startsWith("preview-"))
+data class UpdateRelease(
+    val version: AppVersion,
+    val notes: String,
+    val page: String,
+    val apk: String?,
+    val prerelease: Boolean = version.name.startsWith("preview-"),
+    val sha256: String? = null,
+    val apkSize: Long? = null,
+)
 
 fun releaseNoteLines(markdown: String): List<String> = markdown.lineSequence().map { line ->
     line.trim().removeSuffix("\\").replace(Regex("^[-*+]\\s+"), "")

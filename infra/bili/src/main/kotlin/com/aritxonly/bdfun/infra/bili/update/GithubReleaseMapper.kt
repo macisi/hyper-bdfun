@@ -12,9 +12,15 @@ internal fun githubRelease(item: JSONObject): UpdateRelease? {
     val assets = item.optJSONArray("assets") ?: JSONArray()
     val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
         .filter { it.optString("name").endsWith(".apk") && !it.optString("name").contains("debug", true) }
-    val apk = apks.singleOrNull()?.optString("browser_download_url")?.takeIf {
-        it.startsWith("https://github.com/macisi/hyper-bdfun/releases/download/")
-    }
-    return UpdateRelease(version, item.optString("body"), item.getString("html_url"), apk,
-        item.optBoolean("prerelease") || version.name.startsWith("preview-"))
+    val apkAsset = apks.singleOrNull()
+    val apk = apkAsset?.optString("browser_download_url")?.takeIf { UpdateMirrorPolicy.isOfficialApkUrl(it) }
+    val apkSize = apkAsset?.optLong("size", -1L)?.takeIf { it > 0L }
+    return UpdateRelease(
+        version = version,
+        notes = item.optString("body"),
+        page = item.getString("html_url"),
+        apk = apk,
+        prerelease = item.optBoolean("prerelease") || version.name.startsWith("preview-"),
+        apkSize = apkSize,
+    )
 }

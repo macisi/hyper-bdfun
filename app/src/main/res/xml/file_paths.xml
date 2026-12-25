@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="bdFunLogs" path="bdFun-logs/" />
     <cache-path name="aiContext" path="ai-context/" />
+    <cache-path name="updateApks" path="update-apks/" />
 </paths>

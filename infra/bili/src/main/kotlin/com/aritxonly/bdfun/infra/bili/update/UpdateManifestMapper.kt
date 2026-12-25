@@ -1,0 +1,43 @@
+package com.aritxonly.bdfun.infra.bili.update
+
+import com.aritxonly.bdfun.core.domain.update.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal fun parseUpdateManifest(rawJson: String, sourceLabel: String): UpdateCatalog {
+    val root = JSONObject(rawJson)
+    val mirrorsJson = root.optJSONArray("mirrorPrefixes") ?: JSONArray()
+    val rawMirrors = (0 until mirrorsJson.length()).mapNotNull { idx ->
+        mirrorsJson.optString(idx).takeIf { it.isNotBlank() }
+    }
+    val mirrorPrefixes = UpdateMirrorPolicy.normalizeMirrorPrefixes(rawMirrors)
+    val releasesJson = root.optJSONArray("releases") ?: JSONArray()
+    val releases = (0 until releasesJson.length()).mapNotNull { idx ->
+        manifestRelease(releasesJson.optJSONObject(idx))
+    }.sortedByDescending { it.version.code }
+    return UpdateCatalog(
+        releases = releases,
+        mirrorPrefixes = mirrorPrefixes,
+        sourceLabel = sourceLabel,
+    )
+}
+
+private fun manifestRelease(item: JSONObject?): UpdateRelease? {
+    if (item == null) return null
+    val rawTag = item.optString("tag").ifBlank { item.optString("version") }.trim()
+    if (rawTag.isEmpty()) return null
+    val version = AppVersion.parse(rawTag) ?: AppVersion(rawTag.removePrefix("v"), -1)
+    val apk = item.optString("apkUrl").takeIf { UpdateMirrorPolicy.isOfficialApkUrl(it) }
+    val sha256 = UpdateMirrorPolicy.normalizeSha256(item.optString("sha256"))
+    val apkSize = item.optLong("apkSize", -1L).takeIf { it > 0L }
+    val prerelease = item.optBoolean("prerelease", false) || version.name.startsWith("preview-")
+    return UpdateRelease(
+        version = version,
+        notes = item.optString("notes"),
+        page = item.optString("pageUrl"),
+        apk = apk,
+        prerelease = prerelease,
+        sha256 = sha256,
+        apkSize = apkSize,
+    )
+}
