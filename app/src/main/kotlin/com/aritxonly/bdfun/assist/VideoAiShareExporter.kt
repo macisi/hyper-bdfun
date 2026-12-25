@@ -99,7 +99,7 @@ fun copyAiContextToClipboard(context: Context, text: String): Boolean {
     return runCatching {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             ?: return false
-        clipboard.setPrimaryClip(ClipData.newPlainText("bdFun Neo AI 视频上下文", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("HyperBili AI 视频上下文", text))
         true
     }.getOrDefault(false)
 }
@@ -156,7 +156,7 @@ fun buildAiDragClipData(
     bundle: VideoAiContextBundle,
     mdUri: Uri?,
 ): ClipData {
-    val label = bundle.fileName.ifBlank { "bdFun Neo AI 视频上下文" }
+    val label = bundle.fileName.ifBlank { "HyperBili AI 视频上下文" }
     if (mdUri == null) {
         return ClipData.newPlainText(label, bundle.plainText)
     }

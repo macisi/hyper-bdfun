@@ -170,14 +170,14 @@ private const val ABOUT_BACKGROUND_SPEED = 0.12f
 private const val ABOUT_COLOR_CROSSFADE_SECONDS = 12f
 
 private val LightPalettes = listOf(
-    listOf(Color(0xFFD6E8FF), Color(0xFFDFE0FF), Color(0xFFE8DBFF), Color(0xFFC7DCFF)).map(::strengthen),
-    listOf(Color(0xFFCDE6FF), Color(0xFFD8D9FF), Color(0xFFE3D5FF), Color(0xFFCFE2FF)).map(::strengthen),
-    listOf(Color(0xFFE4DAFF), Color(0xFFCCDFFF), Color(0xFFE9EEFF), Color(0xFFD0C9FF)).map(::strengthen),
+    listOf(Color(0xFFE8EFFB), Color(0xFFF4ECEB), Color(0xFFECEFF4), Color(0xFFF5F5F7)).map(::strengthen),
+    listOf(Color(0xFFECEFF4), Color(0xFFE8EFFB), Color(0xFFF5F5F7), Color(0xFFF4ECEB)).map(::strengthen),
+    listOf(Color(0xFFF4ECEB), Color(0xFFF5F5F7), Color(0xFFE8EFFB), Color(0xFFECEFF4)).map(::strengthen),
 )
 
-// 深色光斑以深海蓝、靛青与灰紫为底，多层叠加时仍保留柔和的极光色差。
+// 深色光斑收敛为澎湃 OS 4 的银灰、夜蓝与克制朱红暖雾，去掉旧紫调。
 private val DarkPalettes = listOf(
-    listOf(Color(0xFF2B3B54), Color(0xFF353456), Color(0xFF284352), Color(0xFF3E3359)),
-    listOf(Color(0xFF2C3E58), Color(0xFF3B355C), Color(0xFF2A4254), Color(0xFF313954)),
-    listOf(Color(0xFF36365A), Color(0xFF2B3D57), Color(0xFF41345C), Color(0xFF2E3B52)),
+    listOf(Color(0xFF1A202C), Color(0xFF261A1B), Color(0xFF171A22), Color(0xFF211D1E)),
+    listOf(Color(0xFF171A22), Color(0xFF211D1E), Color(0xFF1A202C), Color(0xFF261A1B)),
+    listOf(Color(0xFF211D1E), Color(0xFF1A202C), Color(0xFF261A1B), Color(0xFF171A22)),
 )

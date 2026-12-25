@@ -71,6 +71,14 @@ internal fun WelcomePage(onNext: () -> Unit) {
                     )
                     Spacer(Modifier.height(12.dp))
                     WelcomePageTitle(ui, radius, diameter, glint, accent)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "生于澎湃，回归视频",
+                        fontSize = 15.sp,
+                        letterSpacing = 1.2.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
             GuideArrowButton(backdrop = backdrop, onClick = onNext)
@@ -84,7 +92,7 @@ private fun WelcomePageTitle(
     ui: OnboardingHeroPresentationStateHolder, radius: Float, diameter: Float, glint: Color, accent: Color,
 ) {
     Text(
-        text = "bdFun Neo",
+        text = "HyperBili",
         modifier = Modifier
             .onGloballyPositioned { coords ->
                 val measured = coords.positionInParent().y +

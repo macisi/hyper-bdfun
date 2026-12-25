@@ -12,6 +12,7 @@ import com.aritxonly.bdfun.feature.settings.application.IndexedSettingsStateHold
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import com.aritxonly.teakui.chrome.TeakLargeTitle
 import com.aritxonly.teakui.chrome.centeredListWidth
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun SettingsAboutContent(session: SettingsBrowserSession, values: Map<String, SettingValue>,
@@ -25,7 +26,7 @@ internal fun SettingsAboutContent(session: SettingsBrowserSession, values: Map<S
     Box(modifier) {
         SettingsAboutFloatingBackground(Modifier.matchParentSize(), { 1f - progress }, runtime.settings.animationsEnabled)
         Column(Modifier.fillMaxSize().centeredListWidth().verticalScroll(scroll).padding(settingsListPadding())) {
-            TeakLargeTitle(category.name)
+            key(MiuixTheme.colorScheme.onBackground) { TeakLargeTitle(category.name) }
             category.groups.forEach { group ->
                 SettingsIndexedGroup(group, session, values, runtime, controller,
                     containerAlpha = .5f + progress * .5f, topSpacing = com.aritxonly.teakui.theme.TeakUiStyle.design.contentInset(12.dp))

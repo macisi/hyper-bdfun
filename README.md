@@ -1,19 +1,21 @@
-# hyper-bdfun（bdFun Neo）
+# HyperBili
 
 <p align="center">
-  <img src="docs/icon.png" width="260" alt="hyper-bdfun">
+  <img src="docs/icon.png" width="380" alt="HyperBili">
 </p>
 
 <p align="center">
-  <a href="https://github.com/macisi/hyper-bdfun/releases"><img src="https://img.shields.io/github/v/release/macisi/hyper-bdfun?include_prereleases&label=release&color=5B52F0&style=flat-square" alt="release"></a>
-  <img src="https://img.shields.io/badge/Xiaomi-HyperOS%204%20Only-FF6900?style=flat-square" alt="HyperOS 4 Only">
+  <a href="https://github.com/macisi/hyper-bdfun/releases"><img src="https://img.shields.io/github/v/release/macisi/hyper-bdfun?include_prereleases&label=release&color=141414&style=flat-square" alt="release"></a>
+  <img src="https://img.shields.io/badge/Xiaomi-HyperOS%204%20Only-E64B3B?style=flat-square" alt="HyperOS 4 Only">
   <img src="https://img.shields.io/badge/Android-17%20(API%2037)%20%7C%20arm64--v8a-3DDC84?logo=android&logoColor=white&style=flat-square" alt="Android 17">
-  <img src="https://img.shields.io/github/license/macisi/hyper-bdfun?label=license&color=FFA500&style=flat-square" alt="license">
+  <img src="https://img.shields.io/github/license/macisi/hyper-bdfun?label=license&color=757575&style=flat-square" alt="license">
   <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white&style=flat-square" alt="kotlin">
   <img src="https://img.shields.io/badge/Compose-Jetpack-4285F4?logo=jetpackcompose&logoColor=white&style=flat-square" alt="compose">
 </p>
 
-**hyper-bdfun**（桌面显示名称 **`bdFun Neo`**）是基于优秀第三方哔哩哔哩客户端 [QxTeak/bdFun](https://github.com/QxTeak/bdFun) 维护的 **小米澎湃 OS 专属（HyperOS Only）Fork 版本**，使用 Kotlin + Jetpack Compose 编写，专注于在**小米澎湃 OS（HyperOS 4 / Android 17 / arm64-v8a）**设备上压榨系统级动效、材质、刷新率调度与音视频硬件直通体验。
+> **生于澎湃，回归视频** —— 面向小米澎湃 OS 4（HyperOS 4）打造的「系统自带感」第三方 B 站客户端。
+
+**HyperBili**（仓库名 `hyper-bdfun`）是基于优秀第三方哔哩哔哩客户端 [QxTeak/bdFun](https://github.com/QxTeak/bdFun) 维护的 **小米澎湃 OS 专属（HyperOS Only）Fork 版本**，使用 Kotlin + Jetpack Compose 编写，专注于在 **小米澎湃 OS 4（Android 17 / `arm64-v8a`）** 设备上呈现贴近系统原生的极简视觉、流畅材质与硬件直通播放体验。
 
 > ⚠️ **HyperOS Only 声明**：本分支/仓库已剥离老版本 Android 与非澎湃 OS 兼容兜底逻辑，`minSdk` 锁定为 **Android 17（API 37）** 且仅构建 **`arm64-v8a`**，**仅适用于小米 / Redmi 澎湃 OS（HyperOS 4+）真机环境**。如需通用 Android 版本，请使用上游 [QxTeak/bdFun](https://github.com/QxTeak/bdFun)。
 >
@@ -22,42 +24,34 @@
 ## 界面预览
 
 <p align="center">
-  <img src="docs/preview/shot-1.png" height="340" alt="界面预览 1">
-  <img src="docs/preview/shot-2.png" height="340" alt="界面预览 2">
-  <img src="docs/preview/shot-3.png" height="340" alt="界面预览 3">
-  <img src="docs/preview/shot-4.png" height="340" alt="界面预览 4">
+  <img src="docs/preview/shot-1.png" height="340" alt="首页推荐（浅色）">
+  <img src="docs/preview/shot-2.png" height="340" alt="直播频道">
+  <img src="docs/preview/shot-3.png" height="340" alt="番剧频道">
+  <img src="docs/preview/shot-4.png" height="340" alt="动态流（深色玻璃）">
 </p>
 <p align="center">
-  <img src="docs/preview/shot-5.png" height="340" alt="界面预览 5">
-  <img src="docs/preview/shot-6.png" height="340" alt="界面预览 6">
-  <img src="docs/preview/shot-7.png" height="340" alt="界面预览 7">
-  <img src="docs/preview/shot-8.png" height="340" alt="界面预览 8">
+  <img src="docs/preview/shot-5.png" height="340" alt="系统风格设置">
+  <img src="docs/preview/shot-6.png" height="340" alt="外观与显示">
+  <img src="docs/preview/shot-7.png" height="340" alt="关于 HyperBili">
+  <img src="docs/preview/shot-8.png" height="340" alt="首页推荐（深色 OLED）">
 </p>
 
 围绕 **HyperOS 4 / Android 17** 深度定制与重构：
 
 ### 相对上游 bdFun 的澎湃 OS 专属特性
 
+- **原生系统视觉，不抢画面**：
+  - 全新 **HyperBili** 多层柔光玻璃图标（珠光瓷白底 + 斜置暖珊瑚玻璃片 + 暖金 HDR 光晕小电视 + 磨砂播放晶棱），提供 Release / Debug（`DEV` 徽标）与 HyperOS 单色主题图标；
+  - 对齐澎湃 OS 4 系统应用（计算器 / 时钟 / 笔记 / 设置）的 `#F3F3F3` / `#000000` 层次、极简黑白与悬浮玻璃胶囊，移除无意义纯色换肤；设置页独立对齐系统设置 `#4A80F7` 控件规范与双预览浅/深色切换器。
+- **系统级手感与极致轻量**：
+  - R8 Full Mode 深度裁剪与懒加载启动管线，单 DEX 极简包体（Release APK `~12 MB`），真机冷启动 1 秒级；
+  - 原生 `WindowBlur`、全链路预测性返回（`PredictiveBackHandler`）、一镜到底转场（`OneTake`）、超级岛胶囊通知、小米线性马达震动反馈与 Android 17 原生接力（`Handoff`）。
+- **专注看与听，零拷贝播放管线**：
+  - 无框高清信息流、纯时长胶囊、`tnum` 对齐播放量；视频与直播均支持「听视频」真实关断视频轨与 **±15s 快捷跳转**；
+  - 统一 `SurfaceView` 零拷贝渲染（支持 **HDR / Dolby Vision**、**Dolby Atmos** 与 **Hi-Res FLAC**）、**LTPO VRR** 自适应帧率、**DSP AudioOffload**、`HttpEngine` HTTP/3、`3 帧 Filmstrip` 胶片条预览、`0.05×` 精细倍速与深色 Ambient Mode。
 - **视频 AI 总结与超级小爱协同**：
-  - 视频详情页「AI 总结」澎湃半屏面板支持 B 站官方 AI 总结与大纲时间点一键跳转；
-  - 支持将元信息、大纲、章节、全量时间轴字幕、热评勘误与高能弹幕峰值打包为精简口令或完整 `.md` 文档（可选附当前画面截图），支持一键复制、分享与拖拽至小窗 AI / 笔记，并接入系统 `AssistContent` 超级小爱识屏。
-- **极致轻量与冷启动优化**：
-  - 采用 **`bdFun Neo`** 独立澎湃蓝紫极光视觉与单色主题图标（Debug 版 `DEV` 徽标独立区分，支持与原版并存）；
-  - R8 Full Mode 深度裁剪实现单 DEX 极简包体（Release APK `12 MB`），默认启用首页窄带玻璃采样 `HomeGlassBands` 与懒加载启动管线，真机冷启动 `~430 ms`。
-- **HyperOS 4 系统级视觉与交互**：
-  - 独立浮层全量迁移澎湃 OS 4 原生 `WindowBlur`，补全全屏/直播/浮层全链路预测返回（`PredictiveBackHandler`）与一镜到底转场（`OneTake`）；
-  - 接入 **超级岛（Super Island）** 实时活动胶囊通知、小米线性马达波形震动反馈（点赞/投币/三连/进度边界）、自由小窗适配与 Android 17 原生接力（`Handoff`）。
-- **零拷贝播放管线与极速起播优化**：
-  - 统一 `SurfaceView` 零拷贝渲染通道，支持 **HDR / Dolby Vision** 直通与硬解隧道播放（Tunneled Playback）；
-  - **LTPO VRR** 自适应帧率投票 + 120Hz 高刷弹幕调度；
-  - `HttpEngine` HTTP/3 网络栈 + `Media3 DefaultPreloadManager` 同线程 `playbackLooper` 零拷贝移交 + 拖动 `CLOSEST_SYNC` 关键帧快切（松手恢复 `EXACT`）+ `MediaCodec` 异步队列。
-- **高解析音频与真·省流后台播放**：
-  - 完整解析并支持 **杜比全景声（Dolby Atmos, `30250`）** 与 **Hi-Res FLAC（`30251`）**，提供实时音轨徽标、画质面板编码参数展示与**不断帧原位手动切音轨**；
-  - 支持硬件 **DSP AudioOffload** 与 `Spatializer` 空间音频协商；
-  - 视频与直播均支持「纯听/后台听」真实关断视频轨、退回首页音频无缝交棒与悬浮唱片入口。
-- **对标 YouTube 的播放器拖动与视觉体验**：
-  - 支持 **3 帧 Filmstrip 胶片条预览**、**弹幕高能波峰曲线**、章节边界轻磁吸吸附、相对差值胶囊、上滑取消拖动、时长自适应横滑灵敏度；
-  - 新增 **`0.05×` 精细倍速滑块**与深色模式**竖屏 Ambient Mode 封面主色光晕**（零额外网络请求、省电模式自动关闭）。
+  - 视频详情页「AI 总结」澎湃半屏面板支持官方 AI 总结与大纲时间点一键跳转；
+  - 支持打包元信息、大纲、章节、全量时间轴字幕、热评勘误与高能弹幕峰值为精简口令或 `.md` 文档，支持一键复制、分享与拖拽至小窗 AI / 笔记，并接入系统 `AssistContent` 超级小爱识屏。
 
 ## 安装
 

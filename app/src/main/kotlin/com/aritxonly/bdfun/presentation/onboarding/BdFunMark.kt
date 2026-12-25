@@ -106,7 +106,7 @@ internal fun BdFunMark(
 private fun OnboardingMarkImage(markSize: Dp, breath: androidx.compose.runtime.State<Float>) {
     Image(
         painter = painterResource(R.drawable.ic_launcher_foreground),
-        contentDescription = "bdFun Neo",
+        contentDescription = "HyperBili",
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .size(markSize * 1.42f)

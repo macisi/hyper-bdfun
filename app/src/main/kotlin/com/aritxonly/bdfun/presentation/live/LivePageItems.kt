@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.presentation.live
 
 import com.aritxonly.teakui.teakContainerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import com.aritxonly.bdfun.design.HyperCornerShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
@@ -183,75 +187,65 @@ internal fun LazyGridScope.livePageStateItems(
     }
 }
 
-/** 直播卡片：结构同首页视频卡片，统计行换成「xx人看过」+ 直播内容。 */
+/** 直播卡片：与首页视频卡统一无框规范（12dp 圆角封面 + 光学细描边 + 紧贴标题 + 单行主播·看过）。 */
 @Composable
 internal fun LiveGridCard(live: LiveCard, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    val density = LocalDensity.current
-    val titleHeight = with(density) { maxOf(36.dp, 18.sp.toDp() * 2 + 4.dp) }
-    val ownerHeight = with(density) { maxOf(22.dp, 20.sp.toDp()) }
+    val coverShape = HyperCornerShape(12.dp)
+    val isDark = colors.background.luminance() < 0.5f
+    val hairline = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    val metaStyle = TextStyle(
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
     Column(
         modifier = modifier
             .reuseMediaCardLayer()
-            .clip(FeedCardShape)
-            .background(colors.surfaceContainer)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(colors.surfaceContainerHigh)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                .clip(coverShape)
+                .border(0.5.dp, hairline, coverShape)
+                .background(colors.surfaceContainerHigh),
+        ) {
             AsyncImage(
                 model = rememberImageRequest(live.cover),
                 contentDescription = live.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D000000)))),
-            )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(start = 6.dp, end = 6.dp, bottom = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (live.watchedText.isNotBlank()) {
-                    Text(live.watchedText, color = Color.White, fontSize = 10.sp, lineHeight = 11.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                if (live.areaName.isNotBlank()) {
-                    Text(live.areaName, color = Color.White, fontSize = 10.sp, lineHeight = 11.sp)
+            if (live.areaName.isNotBlank()) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp)
+                        .clip(HyperCornerShape(6.dp)).background(Color(0xB809090B))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(live.areaName, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, lineHeight = 12.sp, maxLines = 1)
                 }
             }
         }
-        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 7.dp, bottom = 8.dp)) {
-            Box(Modifier.fillMaxWidth().height(titleHeight)) { Text(
+        Column(Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 2.dp)) {
+            Text(
                 text = live.title,
                 color = colors.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 13.5.sp,
-                lineHeight = 18.sp,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true),
-            ) }
-            Spacer(Modifier.height(5.dp))
-            // 主播名前缀「主播」：和首页卡片的「UP」标签同一个组件，只换文字。
-            Row(Modifier.height(ownerHeight), verticalAlignment = Alignment.CenterVertically) {
-                AnchorBadge()
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = live.uname,
-                    color = colors.onBackgroundVariant,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                style = TextStyle(
+                    fontSize = 13.5.sp, lineHeight = 18.5.sp, letterSpacing = (-0.15).sp,
+                    fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(live.uname, color = colors.onBackgroundVariant, style = metaStyle,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (live.watchedText.isNotBlank()) {
+                    Text(" · ${live.watchedText}", color = colors.onBackgroundVariant, style = metaStyle, maxLines = 1, softWrap = false)
+                }
             }
         }
     }

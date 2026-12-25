@@ -27,15 +27,15 @@ internal fun qrBitmap(text: String, size: Int): Bitmap {
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
 }
 
-/** 把二维码写进系统相册（Pictures/bdFun Neo），Android 10+ 不需要存储权限。 */
+/** 把二维码写进系统相册（Pictures/HyperBili），Android 10+ 不需要存储权限。 */
 internal fun saveQrToGallery(context: android.content.Context, bitmap: Bitmap): Boolean {
-    val name = "bdfun_neo_qr_${System.currentTimeMillis()}.png"
+    val name = "hyperbili_qr_${System.currentTimeMillis()}.png"
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, name)
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         put(
             MediaStore.Images.Media.RELATIVE_PATH,
-            Environment.DIRECTORY_PICTURES + "/bdFun Neo",
+            Environment.DIRECTORY_PICTURES + "/HyperBili",
         )
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }

@@ -17,8 +17,8 @@ import com.aritxonly.bdfun.feature.onboarding.application.*
 import com.aritxonly.teakui.chrome.TeakLargeTitle
 import com.aritxonly.teakui.chrome.TeakPageScrollState
 import com.aritxonly.teakui.settings.TeakSettingsCard
-import com.aritxonly.teakui.settings.TeakSettingsDropdownRow
 import com.aritxonly.teakui.settings.TeakSettingsSwitchRow
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun BasicPage(settings: OnboardingBasicSettings, actions: OnboardingActions, onBack: () -> Unit, onStart: () -> Unit) {
@@ -30,9 +30,14 @@ internal fun BasicPage(settings: OnboardingBasicSettings, actions: OnboardingAct
             Spacer(Modifier.height(4.dp))
             TeakLargeTitle(title = "基础设置", pageState = guideState, topSpacer = 0.dp)
             Spacer(Modifier.height(8.dp))
-            OnboardingAppearanceCard(settings, actions)
-            OnboardingLayoutCard(settings, actions)
-            OnboardingPlaybackCard(settings, actions)
+            MiuixTheme(
+                colors = hyperSettingsColors(MiuixTheme.colorScheme),
+                textStyles = hyperSettingsTextStyles(MiuixTheme.textStyles),
+            ) {
+                OnboardingAppearanceCard(settings, actions)
+                OnboardingLayoutCard(settings, actions)
+                OnboardingPlaybackCard(settings, actions)
+            }
             Spacer(Modifier.height(24.dp))
         }
         GuidePrimaryPill(text = "继续", modifier = Modifier.widthIn(max = 336.dp).fillMaxWidth(), onClick = onStart)
@@ -43,11 +48,9 @@ internal fun BasicPage(settings: OnboardingBasicSettings, actions: OnboardingAct
 @Composable
 private fun OnboardingAppearanceCard(settings: OnboardingBasicSettings, actions: OnboardingActions) {
     TeakSettingsCard(title = "外观", modifier = Modifier.fillMaxWidth()) {
-        TeakSettingsDropdownRow(
-            title = "主题",
-            options = listOf("跟随系统", "浅色", "深色"),
-            selected = settings.darkMode.coerceIn(0, 2),
-            onSelected = { actions.setDarkMode(it) },
+        NeoThemeModePicker(
+            mode = settings.darkMode.coerceIn(0, 2),
+            onSelectMode = actions::setDarkMode,
         )
     }
 }

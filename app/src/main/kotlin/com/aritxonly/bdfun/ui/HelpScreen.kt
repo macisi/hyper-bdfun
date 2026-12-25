@@ -42,11 +42,11 @@ fun HelpScreen() {
                 )
                 HelpQaRow(
                     question = "为什么功能这么少？",
-                    answer = "bdFun Neo 无意对标其他任何第三方哔哩哔哩客户端，仅为个人学习研究项目，一切功能与视觉上的设计，均从个人角度出发，以简洁美观为核心，提供所见即所得的直观体验。",
+                    answer = "HyperBili 无意对标其他任何第三方哔哩哔哩客户端，仅为个人学习研究项目，一切功能与视觉上的设计，均从个人角度出发，以简洁美观为核心，提供所见即所得的直观体验。",
                 )
                 HelpQaRow(
                     question = "可以加入从动态页顶部头像处进入直播间吗？",
-                    answer = "bdFun Neo 一直具有这个功能，只需要长按该主播头像。",
+                    answer = "HyperBili 一直具有这个功能，只需要长按该主播头像。",
                 )
                 HelpFeedbackRow()
             }
