@@ -2,9 +2,7 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,7 +24,6 @@ internal fun CommentThreadList(render: CommentThreadRender) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentThreadItems(render: CommentThreadRender) {
     val content = render.content
@@ -45,7 +42,6 @@ private fun CommentThreadItems(render: CommentThreadRender) {
         modifier = Modifier
             .fillMaxSize()
             .then(if (fullscreen) Modifier.padding(top = headerHeight) else Modifier)
-            .imeNestedScroll()
             .nestedScroll(playerCollapseConnection),
         contentPadding = PaddingValues(
             start = horizontalPadding,

@@ -6,13 +6,12 @@ import com.aritxonly.teakui.chrome.TeakScrollContainer
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import com.aritxonly.teakui.chrome.LocalTeakPageScrollState
 import com.aritxonly.teakui.chrome.TeakPageScrollState
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchLanding(
     history: List<String>,
@@ -63,7 +61,7 @@ internal fun SearchLanding(
     TeakScrollContainer(listState, Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().imeNestedScroll(),
+        modifier = Modifier.fillMaxSize().dismissImeOnScroll(),
         contentPadding = PaddingValues(
             start = TeakUiStyle.design.contentInset(16.dp),
             // 顶栏高度放进列表留白：列表本身铺满窗口，滚上去的内容由顶栏做渐进模糊。

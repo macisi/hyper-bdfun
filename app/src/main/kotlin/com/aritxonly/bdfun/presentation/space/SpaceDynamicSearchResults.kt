@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.space.application.filterSpaceDynamics
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import com.aritxonly.bdfun.ui.feedItemContentType
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -19,7 +20,6 @@ internal class SpaceDynamicSearchUiState {
     var retry by mutableIntStateOf(0)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.SpaceDynamicSearchResults(runtime: SpaceScreenRuntime, query: String) {
     val controller = runtime.controller.tools.dynamics
@@ -44,7 +44,7 @@ internal fun ColumnScope.SpaceDynamicSearchResults(runtime: SpaceScreenRuntime, 
             colors = ButtonDefaults.textButtonColorsPrimary(),
         )
     }
-    LazyColumn(Modifier.weight(1f).imeNestedScroll(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    LazyColumn(Modifier.weight(1f).dismissImeOnScroll(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (feeds.isEmpty()) item(contentType = "space_empty") {
             Text(if (state.complete) "没有匹配的动态" else "暂未找到匹配动态", Modifier.padding(16.dp))

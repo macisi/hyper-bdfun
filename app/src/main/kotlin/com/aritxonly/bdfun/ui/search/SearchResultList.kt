@@ -2,10 +2,8 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.chrome.TeakScrollContainer
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Composable
@@ -21,10 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.data.SearchUser
 import com.aritxonly.bdfun.data.VideoItem
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import kotlinx.coroutines.flow.drop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchResultList(
     page: Int, presentation: SearchResultsPresentation,
@@ -61,7 +59,7 @@ internal fun SearchResultList(
     LazyVerticalGrid(
         columns = if (wide) BoundedVideoGridCells(280.dp, 420.dp) else GridCells.Fixed(1),
         state = listState,
-        modifier = Modifier.fillMaxSize().imeNestedScroll(),
+        modifier = Modifier.fillMaxSize().dismissImeOnScroll(),
         contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,

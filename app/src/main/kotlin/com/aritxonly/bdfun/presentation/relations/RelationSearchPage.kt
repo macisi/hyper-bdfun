@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.relations.application.RelationFeedStateHolder
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import com.aritxonly.teakui.chrome.*
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.material.LocalTeakBackdrop
@@ -82,7 +83,6 @@ internal fun RelationSearchPage(createController: (Boolean) -> RelationFeedState
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RelationSearchResults(keyword: String, createController: (Boolean) -> RelationFeedStateHolder,
     baseController: RelationFeedStateHolder, currentMid: Long?, onOpenSpace: (Long) -> Unit) {
@@ -94,7 +94,7 @@ private fun RelationSearchResults(keyword: String, createController: (Boolean) -
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { list.scrollToItem(0); controller.fetch(reset = true) }
     TrackTeakPageScroll(list)
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize().imeNestedScroll(), contentPadding = PaddingValues(
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().dismissImeOnScroll(), contentPadding = PaddingValues(
         start = 16.dp, end = 16.dp,
         top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HomeTopBarHeight + 6.dp,
         bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {

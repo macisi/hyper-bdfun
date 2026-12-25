@@ -6,9 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,7 +108,6 @@ internal fun CommentListView(
 
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentListBody(
     state: CommentListViewState, layout: CommentListViewLayout, actions: CommentListViewActions,
@@ -129,7 +126,7 @@ private fun CommentListBody(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().imeNestedScroll(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,

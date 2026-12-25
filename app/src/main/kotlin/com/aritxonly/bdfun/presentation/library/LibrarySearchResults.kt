@@ -2,11 +2,9 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -21,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.library.application.*
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -29,7 +28,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 搜索结果：和媒体库默认页完全同一套视频行与宽屏有界网格，不再单独维护
  * 一份 2 列封面卡，这样「搜到的东西」看起来就是本页原本的列表。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibrarySearchResults(
     content: LibrarySearchContent, actions: LibrarySearchActions, topInset: Dp,
@@ -47,7 +45,7 @@ internal fun LibrarySearchResults(
         LazyVerticalGrid(
             state = gridState,
             columns = if (wide) BoundedVideoGridCells(280.dp, 420.dp) else GridCells.Fixed(1),
-            modifier = Modifier.fillMaxSize().imeNestedScroll(),
+            modifier = Modifier.fillMaxSize().dismissImeOnScroll(),
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.input.dismissImeOnScroll
 import com.aritxonly.bdfun.ui.SearchResultRow
 import com.aritxonly.bdfun.ui.TeakLoading
 import kotlinx.coroutines.launch
@@ -16,7 +17,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
     val controller = runtime.controller.tools
@@ -32,7 +32,7 @@ internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
         }
     }
     LaunchedEffect(state.query) { list.scrollToItem(0) }
-    LazyVerticalGrid(columns = GridCells.Adaptive(360.dp), state = list, modifier = Modifier.weight(1f).imeNestedScroll(),
+    LazyVerticalGrid(columns = GridCells.Adaptive(360.dp), state = list, modifier = Modifier.weight(1f).dismissImeOnScroll(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         items(state.videos, key = { it.bvid }, contentType = { "space_video" }) { video ->
