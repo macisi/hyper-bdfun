@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 @Composable
@@ -53,9 +54,11 @@ fun VideoPlayerLayout(
     rememberStoryBoostActions(playback, ui, ports, storyMode, story)
     if (!story && !freeformCanvas) BindRelatedWait(ui, actions.navigation)
     val playerViewRef by ui.playerViewRef
+    val outputTarget by playback.videoOutputTarget.collectAsState()
+    val directSurface = outputTarget?.mode == PlaybackVideoOutputMode.DolbyVision
     val blurRegistry = rememberVideoSurfaceBlurRegistry(
         output = playerViewRef,
-        enabled = !presentation.pictureInPicture && !ui.fsAudioOnly.value && !freeformCanvas,
+        enabled = !directSurface && !presentation.pictureInPicture && !ui.fsAudioOnly.value && !freeformCanvas,
     )
     CompositionLocalProvider(LocalVideoSurfaceBlurRegistry provides blurRegistry) {
         Box(

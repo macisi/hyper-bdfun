@@ -6,7 +6,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -58,7 +57,6 @@ fun VideoPlayerEntry(
     BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, story || observed.portraitVideo.value, presentation.autoRotate)
     val outputTarget by playback.videoOutputTarget.collectAsState()
     BindPlayerWindowBrightness(media.bvid)
-    BindPlayerHdrWindow(outputTarget?.mode ?: PlaybackVideoOutputMode.Standard)
     val visibleQualityId = outputTarget?.qualityId
     val autoPlayEnabled = ports.engine.settings.autoPlay()
     val visiblePresentation = (if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {

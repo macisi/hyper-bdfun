@@ -11,24 +11,50 @@ class HdrAndTunnelingPolicyTest {
         assertEquals(1f, sdr.danmakuAlphaScale, 0f)
     }
 
-    @Test fun hdrAndDolbyVisionControlHeadroomByViewportAndInteraction() {
+    @Test fun hdrAndDolbyVisionAlwaysKeepSystemDefaultHeadroomWithoutSdrClamping() {
         val inlineHdr = decideHdrWindow(isHdr = true, fullscreen = false, interacting = false)
         assertTrue(inlineHdr.hdrColorMode)
-        assertEquals(INLINE_HDR_HEADROOM, inlineHdr.desiredHdrHeadroom, 0.001f)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, inlineHdr.desiredHdrHeadroom, 0f)
         assertEquals(HDR_DANMAKU_ALPHA_SCALE, inlineHdr.danmakuAlphaScale, 0.001f)
 
+        val inlineDv = decideHdrWindow(isHdr = false, isDolbyVision = true, fullscreen = false, interacting = false)
+        assertTrue(inlineDv.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, inlineDv.desiredHdrHeadroom, 0f)
+        assertEquals(DOLBY_VISION_DANMAKU_ALPHA_SCALE, inlineDv.danmakuAlphaScale, 0.001f)
+
         val fsControls = decideHdrWindow(isHdr = true, fullscreen = true, interacting = true)
-        assertEquals(INTERACTING_HDR_HEADROOM, fsControls.desiredHdrHeadroom, 0.001f)
+        assertTrue(fsControls.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, fsControls.desiredHdrHeadroom, 0f)
 
         val fsIdleHdr = decideHdrWindow(isHdr = true, fullscreen = true, interacting = false)
-        assertEquals(FULLSCREEN_HDR_HEADROOM, fsIdleHdr.desiredHdrHeadroom, 0.001f)
+        assertTrue(fsIdleHdr.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, fsIdleHdr.desiredHdrHeadroom, 0f)
 
         val fsIdleDv = decideHdrWindow(isHdr = true, isDolbyVision = true, fullscreen = true, interacting = false)
-        assertEquals(FULLSCREEN_DOLBY_VISION_HEADROOM, fsIdleDv.desiredHdrHeadroom, 0.001f)
+        assertTrue(fsIdleDv.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, fsIdleDv.desiredHdrHeadroom, 0f)
         assertEquals(DOLBY_VISION_DANMAKU_ALPHA_SCALE, fsIdleDv.danmakuAlphaScale, 0.001f)
 
-        val panelCapped = decideHdrWindow(isHdr = true, fullscreen = true, interacting = false, panelMaxHdrSdrRatio = 2.0f)
-        assertEquals(2.0f, panelCapped.desiredHdrHeadroom, 0.001f)
+        // 即使设备 DisplayManager 上报 highestHdrSdrRatio == 1.0f（缺省 HDR 亮度曲线机型），
+        // 也绝不能把 desiredHdrHeadroom 压回 1.0f 锁死成 SDR。
+        val sdrFloorPanelDv = decideHdrWindow(
+            isHdr = false,
+            isDolbyVision = true,
+            fullscreen = true,
+            interacting = false,
+            panelMaxHdrSdrRatio = 1.0f,
+        )
+        assertTrue(sdrFloorPanelDv.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, sdrFloorPanelDv.desiredHdrHeadroom, 0f)
+
+        val lowRatioPanelHdr = decideHdrWindow(
+            isHdr = true,
+            fullscreen = false,
+            interacting = true,
+            panelMaxHdrSdrRatio = 2.0f,
+        )
+        assertTrue(lowRatioPanelHdr.hdrColorMode)
+        assertEquals(HDR_HEADROOM_SYSTEM_DEFAULT, lowRatioPanelHdr.desiredHdrHeadroom, 0f)
     }
 
     @Test fun headroomSanitizerNeverEmitsIllegalZeroToOneValues() {
@@ -37,11 +63,6 @@ class HdrAndTunnelingPolicyTest {
         assertEquals(0f, sanitizeDesiredHdrHeadroom(Float.NaN), 0f)
         assertEquals(1.0f, sanitizeDesiredHdrHeadroom(0.4f), 0f)
         assertEquals(10_000f, sanitizeDesiredHdrHeadroom(99_999f), 0f)
-
-        for (step in 0..10) {
-            val v = interpolateHdrHeadroom(INLINE_HDR_HEADROOM, FULLSCREEN_DOLBY_VISION_HEADROOM, step / 10f)
-            assertTrue("headroom=$v must be in [1.0, 10000.0]", v in 1.0f..10_000.0f)
-        }
     }
 
     @Test fun tunneledPlaybackRespectsSettingSpeedLoudnessAndFallbackGuards() {

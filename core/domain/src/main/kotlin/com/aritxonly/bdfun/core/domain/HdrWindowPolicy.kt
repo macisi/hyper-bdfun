@@ -2,22 +2,12 @@ package com.aritxonly.bdfun.core.domain
 
 import kotlin.math.abs
 
-/** 恢复系统自动 HDR Headroom（对应 `Window.setDesiredHdrHeadroom(0f)`）。 */
+/** 恢复系统自动 HDR Headroom（对应 `Window.setDesiredHdrHeadroom(0f)`），放开 HBM HDR / 杜比视界满血亮度激发。 */
 const val HDR_HEADROOM_SYSTEM_DEFAULT = 0f
 
 /** Android `Window.setDesiredHdrHeadroom` 允许的非零合法区间 `[1.0f, 10000.0f]`。 */
 const val HDR_HEADROOM_SDR_FLOOR = 1.0f
 const val HDR_HEADROOM_MAX_LIMIT = 10_000.0f
-
-/** 半屏详情以 SDR 评论列表和浅/深色背景为主，收敛窗口 HDR 余量避免进退页亮度骤跳。 */
-const val INLINE_HDR_HEADROOM = 1.6f
-
-/** 全屏呼出白色控制栏/弹幕输入/面板时适度收窄余量，缓解暗场 HDR 下白色图标刺眼。 */
-const val INTERACTING_HDR_HEADROOM = 1.8f
-
-/** 全屏沉浸观看 HDR10/HLG 与杜比视界时的目标窗口余量。 */
-const val FULLSCREEN_HDR_HEADROOM = 2.5f
-const val FULLSCREEN_DOLBY_VISION_HEADROOM = 2.8f
 
 /** HDR/杜比视界下对 SDR 纯白弹幕施加的柔和亮度衰减系数，避免暗部场景弹幕刺眼。 */
 const val HDR_DANMAKU_ALPHA_SCALE = 0.82f
@@ -38,9 +28,11 @@ data class HdrWindowDecision(
 /**
  * 计算播放器窗口的 HDR 色彩模式、目标 `desiredHdrHeadroom` 与弹幕防刺眼系数。
  *
- * 注意：Android `WindowManager.LayoutParams.setDesiredHdrHeadroom` 要求参数必须为 `0.0f`
- * 或在 `[1.0f, 10000.0f]` 闭区间内，传 `(0f, 1f)` 会抛 `IllegalArgumentException`。
+ * HDR10 / HLG / 杜比视界无论半屏还是全屏都保持 [HDR_HEADROOM_SYSTEM_DEFAULT]（`0f`），
+ * 交由系统 HBM / DVS 管线按面板原生 HDR/SDR 曲线激发峰值亮度，避免主动限帽导致画面失去 HDR 效果
+ * 或在 `highestHdrSdrRatio == 1.0f` 的机型上被压回 SDR；白字弹幕防刺眼则由 [danmakuAlphaScale] 独立控制。
  */
+@Suppress("UNUSED_PARAMETER")
 fun decideHdrWindow(
     isHdr: Boolean,
     isDolbyVision: Boolean = false,
@@ -55,22 +47,10 @@ fun decideHdrWindow(
             danmakuAlphaScale = 1f,
         )
     }
-    val rawTarget = when {
-        !fullscreen -> INLINE_HDR_HEADROOM
-        interacting -> INTERACTING_HDR_HEADROOM
-        isDolbyVision -> FULLSCREEN_DOLBY_VISION_HEADROOM
-        else -> FULLSCREEN_HDR_HEADROOM
-    }
-    val capped = if (panelMaxHdrSdrRatio.isFinite() && panelMaxHdrSdrRatio >= HDR_HEADROOM_SDR_FLOOR) {
-        minOf(rawTarget, panelMaxHdrSdrRatio)
-    } else {
-        rawTarget
-    }
-    val safeHeadroom = sanitizeDesiredHdrHeadroom(capped)
     val alphaScale = if (isDolbyVision) DOLBY_VISION_DANMAKU_ALPHA_SCALE else HDR_DANMAKU_ALPHA_SCALE
     return HdrWindowDecision(
         hdrColorMode = true,
-        desiredHdrHeadroom = safeHeadroom,
+        desiredHdrHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT,
         danmakuAlphaScale = alphaScale,
     )
 }
@@ -79,14 +59,6 @@ fun decideHdrWindow(
 fun sanitizeDesiredHdrHeadroom(value: Float): Float {
     if (!value.isFinite() || value <= 0f) return HDR_HEADROOM_SYSTEM_DEFAULT
     return value.coerceIn(HDR_HEADROOM_SDR_FLOOR, HDR_HEADROOM_MAX_LIMIT)
-}
-
-/** 在两个合法 HDR Headroom 档位之间线性插值，防止进出全屏或开关面板瞬间亮度跳变。 */
-fun interpolateHdrHeadroom(from: Float, to: Float, fraction: Float): Float {
-    val t = fraction.coerceIn(0f, 1f)
-    val start = if (from <= 0f) HDR_HEADROOM_SDR_FLOOR else sanitizeDesiredHdrHeadroom(from)
-    val end = if (to <= 0f) HDR_HEADROOM_SDR_FLOOR else sanitizeDesiredHdrHeadroom(to)
-    return sanitizeDesiredHdrHeadroom(start + (end - start) * t)
 }
 
 /**

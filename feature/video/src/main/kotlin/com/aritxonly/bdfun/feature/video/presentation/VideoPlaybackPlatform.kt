@@ -48,9 +48,6 @@ interface VideoOutput {
         requests: List<com.aritxonly.bdfun.core.domain.WindowOverlayBlurRequest>,
     ) {}
 
-    /** 下发视频 SurfaceView 层 HDR Headroom（API 35+ SurfaceView.setDesiredHdrHeadroom）。 */
-    fun updateSurfaceHdrHeadroom(desiredHeadroom: Float) {}
-
     /** 返回视频 Surface 合成器级掉帧遥测（API 37.2+ SurfaceView.registerOnJankDataListener）；无数据时返回 null。 */
     fun surfaceJankSnapshot(): com.aritxonly.bdfun.core.domain.SurfaceJankSnapshot? = null
 

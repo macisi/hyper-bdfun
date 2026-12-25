@@ -22,14 +22,6 @@ internal fun applyVideoSurfaceBlurRegions(
     runCatching { SurfaceBlurApi37.setBlurRegions(surfaceView, specs) }
 }
 
-internal fun applyVideoSurfaceHdrHeadroom(
-    surfaceView: SurfaceView,
-    headroom: Float,
-) {
-    if (Build.VERSION.SDK_INT < 35) return
-    runCatching { SurfaceHdrApi35.setDesiredHdrHeadroom(surfaceView, headroom) }
-}
-
 internal fun attachVideoSurfaceJankListener(
     surfaceView: SurfaceView,
     tracker: SurfaceJankTracker,
@@ -107,12 +99,5 @@ private object SurfaceJankApi37_2 {
             },
         )
         return { runCatching { registration.removeAfter(0L) } }
-    }
-}
-
-@RequiresApi(35)
-private object SurfaceHdrApi35 {
-    fun setDesiredHdrHeadroom(surfaceView: SurfaceView, headroom: Float) {
-        surfaceView.setDesiredHdrHeadroom(headroom)
     }
 }

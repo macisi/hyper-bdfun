@@ -21,13 +21,11 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.aritxonly.bdfun.R
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
-import com.aritxonly.bdfun.core.domain.HDR_HEADROOM_SYSTEM_DEFAULT
 import com.aritxonly.bdfun.core.domain.SurfaceBlurRegionSpec
 import com.aritxonly.bdfun.core.domain.SurfaceJankSnapshot
 import com.aritxonly.bdfun.core.domain.SurfaceJankTracker
 import com.aritxonly.bdfun.core.domain.WindowOverlayBlurRequest
 import com.aritxonly.bdfun.core.domain.projectAllToSurfaceBlurRegions
-import com.aritxonly.bdfun.core.domain.sanitizeDesiredHdrHeadroom
 import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.Media3VideoHandoffOutput
@@ -56,8 +54,6 @@ internal class Media3VideoOutput(
     private var appliedFixed = false
     private var requestedBlurRequests: List<WindowOverlayBlurRequest> = emptyList()
     private var appliedBlurSpecs: List<SurfaceBlurRegionSpec> = emptyList()
-    private var requestedHdrHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT
-    private var appliedHdrHeadroom: Float = Float.NaN
     private val surfaceJankTracker = SurfaceJankTracker()
     private var detachSurfaceJankListener: (() -> Unit)? = null
 
@@ -68,20 +64,16 @@ internal class Media3VideoOutput(
     private val holderCallback = object : SurfaceHolder.Callback {
         override fun surfaceCreated(holder: SurfaceHolder) {
             appliedSurface = null
-            appliedHdrHeadroom = Float.NaN
             syncSurfaceFrameRate()
-            syncSurfaceHdrHeadroom()
             syncSurfaceBlurRegions()
         }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             syncSurfaceFrameRate()
-            syncSurfaceHdrHeadroom()
             syncSurfaceBlurRegions()
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             appliedSurface = null
             appliedHz = Float.NaN
-            appliedHdrHeadroom = Float.NaN
             appliedBlurSpecs = emptyList()
         }
     }
@@ -120,13 +112,6 @@ internal class Media3VideoOutput(
         syncSurfaceBlurRegions()
     }
 
-    override fun updateSurfaceHdrHeadroom(desiredHeadroom: Float) {
-        val safe = sanitizeDesiredHdrHeadroom(desiredHeadroom)
-        if (requestedHdrHeadroom == safe) return
-        requestedHdrHeadroom = safe
-        syncSurfaceHdrHeadroom()
-    }
-
     override fun surfaceJankSnapshot(): SurfaceJankSnapshot? =
         surfaceJankTracker.snapshot().takeIf { it.hasSamples }
 
@@ -144,7 +129,6 @@ internal class Media3VideoOutput(
         requestedSurfaceHz = 0f
         requestedFixedSource = false
         requestedBlurRequests = emptyList()
-        requestedHdrHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
         controller.detachVideoOutput(this)
         remove(visible)
         visible = null
@@ -173,7 +157,6 @@ internal class Media3VideoOutput(
         surfaceJankTracker.reset()
         detachSurfaceJankListener = attachVideoSurfaceJankListener(surfaceView, surfaceJankTracker)
         syncSurfaceFrameRate()
-        syncSurfaceHdrHeadroom()
         syncSurfaceBlurRegions()
     }
 
@@ -189,16 +172,10 @@ internal class Media3VideoOutput(
         surfaceFrameRateApplier(surface, requestedSurfaceHz, requestedFixedSource)
     }
 
-    private fun syncSurfaceHdrHeadroom() {
-        val surfaceView = trackedSurfaceView ?: return
-        if (appliedHdrHeadroom == requestedHdrHeadroom) return
-        appliedHdrHeadroom = requestedHdrHeadroom
-        applyVideoSurfaceHdrHeadroom(surfaceView, requestedHdrHeadroom)
-    }
-
     private fun syncSurfaceBlurRegions() {
         val surfaceView = trackedSurfaceView ?: return
-        val specs = if (requestedBlurRequests.isEmpty()) {
+        // 杜比视界必须走纯净硬件直通表面，禁止附着 SurfaceControl 模糊区域触发 GPU 合成破坏 RPU/DVS。
+        val specs = if (visibleMode == PlaybackVideoOutputMode.DolbyVision || requestedBlurRequests.isEmpty()) {
             emptyList()
         } else {
             val bounds = readViewWindowBounds(surfaceView) ?: return
@@ -219,9 +196,6 @@ internal class Media3VideoOutput(
             if (appliedBlurSpecs.isNotEmpty()) {
                 applyVideoSurfaceBlurRegions(surfaceView, emptyList())
             }
-            if (!appliedHdrHeadroom.isNaN() && appliedHdrHeadroom != HDR_HEADROOM_SYSTEM_DEFAULT) {
-                applyVideoSurfaceHdrHeadroom(surfaceView, HDR_HEADROOM_SYSTEM_DEFAULT)
-            }
         }
         trackedHolder?.let { holder ->
             holder.removeCallback(holderCallback)
@@ -235,7 +209,6 @@ internal class Media3VideoOutput(
         appliedSurface = null
         appliedHz = Float.NaN
         appliedBlurSpecs = emptyList()
-        appliedHdrHeadroom = Float.NaN
         playerView.player = null
         view.removeView(playerView)
     }

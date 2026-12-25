@@ -119,7 +119,6 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
     )
     BindPlayerWindowHdrHeadroom(
         outputMode = outputMode,
-        ui = ui,
         fullscreen = fullscreen,
     )
     com.aritxonly.bdfun.playback.BindVideoPipParams(

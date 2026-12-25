@@ -12,7 +12,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.aritxonly.bdfun.core.domain.isTabletDevice
-import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 
 /**
  * 全屏期间由我们这一侧写进窗口的朝向：
@@ -107,23 +106,6 @@ internal fun BindPlayerWindowBrightness(videoKey: String) {
             if (window.attributes.screenBrightness != originalBrightness) {
                 window.attributes = window.attributes.apply { screenBrightness = originalBrightness }
             }
-        }
-    }
-}
-
-@Composable
-internal fun BindPlayerHdrWindow(outputMode: PlaybackVideoOutputMode) {
-    val window = (LocalContext.current as? Activity)?.window ?: return
-    if (outputMode == PlaybackVideoOutputMode.Standard) return
-    DisposableEffect(window) {
-        val previousColorMode = window.colorMode
-        val previousFormat = window.attributes.format
-        // HDR 输出沿用系统或视频手势设定的亮度，只切换色彩和像素格式。
-        window.colorMode = ActivityInfo.COLOR_MODE_HDR
-        window.setFormat(android.graphics.PixelFormat.RGBA_1010102)
-        onDispose {
-            window.colorMode = previousColorMode
-            window.setFormat(previousFormat)
         }
     }
 }
