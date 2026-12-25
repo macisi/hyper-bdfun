@@ -74,6 +74,7 @@ private fun BoxScope.PlayerBoostOverlay(ui: VideoPlayerUiStateHolder, fullscreen
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = safeTop + 12.dp)
+                .videoSurfaceBlurRegion(cornerRadius = 999.dp, blurRadius = 18.dp)
                 .clip(Capsule())
                 .background(Color.Black.copy(alpha = 0.50f))
                 .padding(horizontal = 14.dp, vertical = 8.dp),

@@ -6,8 +6,11 @@ import android.os.Vibrator
 import android.view.HapticFeedbackConstants
 import android.view.View
 import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperEnvelopePoint
+import com.aritxonly.bdfun.design.HyperEnvelopeSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 
@@ -62,6 +65,18 @@ internal class VideoActionHaptics(
             cancelExisting = cancelExisting,
             fallbackView = view,
             fallbackConstant = fallbackConstant,
+            envelope = cue.toHyperEnvelope(chargeStage),
+        )
+    }
+
+    private fun HapticCue.toHyperEnvelope(chargeStage: Int): HyperEnvelopeSpec? {
+        val domain = HapticEnvelopePolicy.envelopeFor(this, chargeStage) ?: return null
+        val wave = HapticEnvelopePolicy.toAmplitudeWaveform(domain)
+        return HyperEnvelopeSpec(
+            initialSharpness = domain.initialSharpness,
+            points = domain.points.map { HyperEnvelopePoint(it.intensity, it.sharpness, it.durationMs) },
+            waveformTimingsMs = wave.timingsMs,
+            waveformAmplitudes = wave.amplitudes,
         )
     }
 

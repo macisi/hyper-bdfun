@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.design.rememberHyperScrollFeedback
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.feature.video.application.PortraitFeedStateHolder
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
@@ -65,6 +66,7 @@ internal fun PortraitVideoPager(
     }
     // 拖动时只移动已预热的纹理。松手落定后再交接详情、手势和媒体会话。
     val page = pager.settledPage
+    val scrollFeedback = rememberHyperScrollFeedback()
     LaunchedEffect(mode.active, video.bvid) {
         if (!mode.active && items.getOrNull(shown)?.bvid != video.bvid) {
             shown = 0
@@ -79,6 +81,7 @@ internal fun PortraitVideoPager(
         LaunchedEffect(page, items.size) {
             if (shown != page) {
                 val target = items.getOrNull(page) ?: return@LaunchedEffect
+                scrollFeedback.onSnapToItem(isVertical = true)
                 mode.foreground?.pause()
                 mode.manualPause = false
                 mode.selected = mode.prepared[target.bvid]?.takeIf { it.playable }

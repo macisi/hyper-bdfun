@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
@@ -44,6 +45,7 @@ fun VideoPageStrip(
 ) {
     val colors = MiuixTheme.colorScheme
     val stripState = rememberLazyListState()
+    BindLazyScrollLimitFeedback(stripState, isVertical = false)
     val leftAlpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (stripState.canScrollBackward) 1f else 0f,
         animationSpec = androidx.compose.animation.core.tween(180),

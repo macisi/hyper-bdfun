@@ -43,6 +43,14 @@ interface VideoOutput {
     /** 下发视频 Surface 帧率投票（[fixedSource] 为 true 时采用 FIXED_SOURCE + 无缝切换，<=0 时清除）。 */
     fun updateSurfaceFrameRate(frameRateHz: Float, fixedSource: Boolean) {}
 
+    /** 下发基于硬件合成层的视频 SurfaceView 模糊区域（API 37+ SurfaceView.setBlurRegions）。 */
+    fun updateSurfaceBlurRegions(
+        requests: List<com.aritxonly.bdfun.core.domain.WindowOverlayBlurRequest>,
+    ) {}
+
+    /** 下发视频 SurfaceView 层 HDR Headroom（API 35+ SurfaceView.setDesiredHdrHeadroom）。 */
+    fun updateSurfaceHdrHeadroom(desiredHeadroom: Float) {}
+
     /** 换输出表面前先解绑，避免旧视图把新表面清掉。 */
     fun release()
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.homeLargeCardColumns
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
@@ -45,6 +46,7 @@ internal fun HomeVideoGrid(
             bottom = 104.dp,
         )
     }
+    BindLazyScrollLimitFeedback(state.gridState, isVertical = true)
     LazyVerticalGrid(
         columns = columns,
         state = state.gridState,

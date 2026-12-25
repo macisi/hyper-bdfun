@@ -54,6 +54,13 @@ internal fun FullscreenCommentPanel(
                     scaleY = scale
                     translationX = (1f - progress) * 30.dp.toPx() + back * 72.dp.toPx()
                 }
+                .videoSurfaceBlurRegion(
+                    topStartRadius = 28.dp,
+                    topEndRadius = 0.dp,
+                    bottomEndRadius = 0.dp,
+                    bottomStartRadius = 28.dp,
+                    blurRadius = 28.dp,
+                )
                 .teakVideoOverlaySurface(HyperCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 // 空白处的点击不能穿透到底下的画面，否则点列表边缘会顺手收起面板。
                 .clickable(interactionSource = null, indication = null) {}

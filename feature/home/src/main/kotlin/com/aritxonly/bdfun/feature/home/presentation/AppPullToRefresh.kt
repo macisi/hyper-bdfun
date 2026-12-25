@@ -17,8 +17,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperEnvelopePoint
+import com.aritxonly.bdfun.design.HyperEnvelopeSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.chrome.TeakLoadingLabelStyle
@@ -57,6 +60,15 @@ fun AppPullToRefresh(
                         HyperPrimitiveStep(step.primitive.toCompositionId(), step.scale, step.delayMs)
                     }
                     val fallback = HapticWaveformPolicy.fallbackOneShotFor(HapticCue.PULL_REFRESH_THRESHOLD)
+                    val envelope = HapticEnvelopePolicy.envelopeFor(HapticCue.PULL_REFRESH_THRESHOLD)?.let { domain ->
+                        val wave = HapticEnvelopePolicy.toAmplitudeWaveform(domain)
+                        HyperEnvelopeSpec(
+                            initialSharpness = domain.initialSharpness,
+                            points = domain.points.map { HyperEnvelopePoint(it.intensity, it.sharpness, it.durationMs) },
+                            waveformTimingsMs = wave.timingsMs,
+                            waveformAmplitudes = wave.amplitudes,
+                        )
+                    }
                     HyperVibratorEngine.play(
                         context = context,
                         steps = steps,
@@ -64,6 +76,7 @@ fun AppPullToRefresh(
                         fallbackAmplitude = fallback.amplitude,
                         fallbackView = view,
                         fallbackConstant = HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE,
+                        envelope = envelope,
                     )
                 }
             }

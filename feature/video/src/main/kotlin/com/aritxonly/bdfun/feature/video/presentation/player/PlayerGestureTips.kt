@@ -31,6 +31,7 @@ internal fun GestureIconTip(
 
     Row(
         modifier = modifier
+            .videoSurfaceBlurRegion(cornerRadius = 999.dp, blurRadius = 18.dp)
             .clip(Capsule())
             .background(Color.Black.copy(alpha = 0.50f))
             .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -61,6 +62,7 @@ internal fun GestureTip(label: String, modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
+            .videoSurfaceBlurRegion(cornerRadius = 999.dp, blurRadius = 18.dp)
             .clip(Capsule())
             .background(Color.Black.copy(alpha = 0.50f))
             .padding(horizontal = 12.dp, vertical = 7.dp),

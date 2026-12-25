@@ -10,8 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import com.aritxonly.bdfun.core.domain.HapticCue
+import com.aritxonly.bdfun.core.domain.HapticEnvelopePolicy
 import com.aritxonly.bdfun.core.domain.HapticPrimitive
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
+import com.aritxonly.bdfun.design.HyperEnvelopePoint
+import com.aritxonly.bdfun.design.HyperEnvelopeSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
@@ -59,8 +62,20 @@ internal class TeakHaptics(private val view: View, private val enabled: Boolean)
             fallbackAmplitude = fallback.amplitude,
             fallbackView = view,
             fallbackConstant = fallbackConstant,
+            envelope = cue.toHyperEnvelope(),
         )
     }
+}
+
+private fun HapticCue.toHyperEnvelope(): HyperEnvelopeSpec? {
+    val domain = HapticEnvelopePolicy.envelopeFor(this) ?: return null
+    val wave = HapticEnvelopePolicy.toAmplitudeWaveform(domain)
+    return HyperEnvelopeSpec(
+        initialSharpness = domain.initialSharpness,
+        points = domain.points.map { HyperEnvelopePoint(it.intensity, it.sharpness, it.durationMs) },
+        waveformTimingsMs = wave.timingsMs,
+        waveformAmplitudes = wave.amplitudes,
+    )
 }
 
 private fun HapticPrimitive.toCompositionId(): Int = when (this) {

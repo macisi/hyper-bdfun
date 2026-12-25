@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
@@ -151,10 +152,12 @@ internal fun BindPlayerWindowHdrHeadroom(
 ) {
     val activity = LocalContext.current.findHostActivity() ?: return
     val window = activity.window
+    val videoOutput by ui.playerViewRef
     val controller = remember(window) { PlayerWindowHdrController(window) }
     val panelMaxHdrRatio = remember(window) { resolveDisplayMaxHdrSdrRatio(window) }
     DisposableEffect(controller) { onDispose(controller::restore) }
-    LaunchedEffect(controller, outputMode, ui, fullscreen, panelMaxHdrRatio) {
+    LaunchedEffect(controller, outputMode, ui, fullscreen, panelMaxHdrRatio, videoOutput) {
+        controller.attachVideoOutput(videoOutput)
         if (outputMode == PlaybackVideoOutputMode.Standard) {
             controller.restore()
             return@LaunchedEffect
@@ -225,8 +228,18 @@ internal class PlayerWindowHdrController(private val window: Window) {
     private var previousColorMode = ActivityInfo.COLOR_MODE_DEFAULT
     private var previousHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
     private var hdrSessionActive = false
+    private var videoOutput: VideoOutput? = null
     var appliedHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT
         private set
+
+    fun attachVideoOutput(output: VideoOutput?) {
+        if (videoOutput === output) return
+        videoOutput?.updateSurfaceHdrHeadroom(HDR_HEADROOM_SYSTEM_DEFAULT)
+        videoOutput = output
+        if (hdrSessionActive) {
+            output?.updateSurfaceHdrHeadroom(appliedHeadroom)
+        }
+    }
 
     fun enableHdrColorMode() {
         runCatching {
@@ -251,6 +264,7 @@ internal class PlayerWindowHdrController(private val window: Window) {
         if (Build.VERSION.SDK_INT >= 35) {
             WindowHdrApi35.setDesiredHdrHeadroom(window, safe)
         }
+        videoOutput?.updateSurfaceHdrHeadroom(safe)
     }
 
     fun restore() {
@@ -264,6 +278,7 @@ internal class PlayerWindowHdrController(private val window: Window) {
                 window.colorMode = previousColorMode
             }
         }
+        videoOutput?.updateSurfaceHdrHeadroom(HDR_HEADROOM_SYSTEM_DEFAULT)
         ownedColorMode = false
         hdrSessionActive = false
         previousHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT

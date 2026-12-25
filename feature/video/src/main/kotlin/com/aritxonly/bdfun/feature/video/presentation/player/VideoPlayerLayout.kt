@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -51,62 +52,87 @@ fun VideoPlayerLayout(
     val story = fullscreen && !freeformCanvas && storyMode?.active == true && !presentation.pictureInPicture
     rememberStoryBoostActions(playback, ui, ports, storyMode, story)
     if (!story && !freeformCanvas) BindRelatedWait(ui, actions.navigation)
-    Box(
-        modifier = modifier
-            .background(Color.Black)
-            .onGloballyPositioned { ui.danmakuHit.coordinates = it }
-            .then(
-                if (story || freeformCanvas) Modifier else playerInteractionModifier(
-                    playback, ui, fullscreen, ports.page, ports.gestures, onToggleFullscreen,
-                    presentation.fullscreenInfo.chapters, sponsor.segments,
-                ) { fromMs, toMs -> onPlayerRewindSeek(ui, fullscreenInfo, actions, fromMs, toMs) },
-            ),
-    ) {
-        PlayerSurface(
-            playback, media, presentation, ui, danmakuVisible && !freeformCanvas, btLatencyMs,
-            if (freeformCanvas) null else sponsor.prompt,
-            picture = ports.picture,
-            slots = ports.surface,
-        ) { segment ->
-            playback.seekTo(segment.endMs)
-            sponsor.dismiss(segment)
-        }
+    val playerViewRef by ui.playerViewRef
+    val blurRegistry = rememberVideoSurfaceBlurRegistry(
+        output = playerViewRef,
+        enabled = !presentation.pictureInPicture && !ui.fsAudioOnly.value && !freeformCanvas,
+    )
+    CompositionLocalProvider(LocalVideoSurfaceBlurRegistry provides blurRegistry) {
+        Box(
+            modifier = modifier
+                .background(Color.Black)
+                .onGloballyPositioned { ui.danmakuHit.coordinates = it }
+                .then(
+                    if (story || freeformCanvas) Modifier else playerInteractionModifier(
+                        playback, ui, fullscreen, ports.page, ports.gestures, onToggleFullscreen,
+                        presentation.fullscreenInfo.chapters, sponsor.segments,
+                    ) { fromMs, toMs -> onPlayerRewindSeek(ui, fullscreenInfo, actions, fromMs, toMs) },
+                ),
+        ) {
+            PlayerSurface(
+                playback, media, presentation, ui, danmakuVisible && !freeformCanvas, btLatencyMs,
+                if (freeformCanvas) null else sponsor.prompt,
+                picture = ports.picture,
+                slots = ports.surface,
+            ) { segment ->
+                playback.seekTo(segment.endMs)
+                sponsor.dismiss(segment)
+            }
 
-        // 自动跳过：进入片段即跳到结尾；不写 dismissed，用户拖回片段时会再次生效。
-        val autoSkip = sponsor.autoSkip
-        LaunchedEffect(autoSkip) {
-            autoSkip?.let { playback.seekTo(it.endMs) }
-        }
+            // 自动跳过：进入片段即跳到结尾；不写 dismissed，用户拖回片段时会再次生效。
+            val autoSkip = sponsor.autoSkip
+            LaunchedEffect(autoSkip) {
+                autoSkip?.let { playback.seekTo(it.endMs) }
+            }
 
-        // 新视频/分 P 首帧未出来时保持黑屏加载，不再先闪一下封面；
-        // 换 CDN 和清晰度仍由播放器保留上一帧。
+            // 新视频/分 P 首帧未出来时保持黑屏加载，不再先闪一下封面；
+            // 换 CDN 和清晰度仍由播放器保留上一帧。
 
-        BindPlayerOverlayBackHandling(ui, fullscreen && !freeformCanvas)
+            BindPlayerOverlayBackHandling(ui, fullscreen && !freeformCanvas)
 
-        val fsActions = ports.fullscreenActions
-        if (story) {
-            val ended by observed.ended
-            LaunchedEffect(ended) { if (ended) playback.seekToAndPlay(0L) }
-        }
-        if (freeformCanvas) {
-            PlayerStatusOverlays(ui, false, ports.picture.playIcon, ports.feedback.buffering)
-            HyperFreeformOverlay(
-                freeform = presentation.freeform,
-                transport = HyperFreeformTransport(playing, positionMs, durationMs, bufferedMs),
-                accentColor = ports.picture.accentColor,
-                playIcon = ports.picture.playIcon,
-                chapters = presentation.fullscreenInfo.chapters,
-                sponsorSegments = sponsor.segments,
-                onPlayPause = fsActions.onPlayPause,
-                onSeek = fsActions.onSeek,
+            val fsActions = ports.fullscreenActions
+            if (story) {
+                val ended by observed.ended
+                LaunchedEffect(ended) { if (ended) playback.seekToAndPlay(0L) }
+            }
+            if (freeformCanvas) {
+                PlayerFreeformContent(
+                    playing = playing, positionMs = positionMs, durationMs = durationMs, bufferedMs = bufferedMs,
+                    presentation = presentation, ui = ui, sponsor = sponsor, ports = ports, fsActions = fsActions,
+                )
+                return@Box
+            }
+            VideoPlayerStandardOverlays(
+                playback, observed, media, presentation, actions, ui,
+                danmakuVisible, sponsor, ports, continuing, story,
             )
-            return@Box
         }
-        VideoPlayerStandardOverlays(
-            playback, observed, media, presentation, actions, ui,
-            danmakuVisible, sponsor, ports, continuing, story,
-        )
     }
+}
+
+@Composable
+private fun BoxScope.PlayerFreeformContent(
+    playing: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    bufferedMs: Long,
+    presentation: VideoPlayerPresentation,
+    ui: VideoPlayerUiStateHolder,
+    sponsor: PlayerSponsorPresentation,
+    ports: PlayerRenderPorts,
+    fsActions: FullscreenActions,
+) {
+    PlayerStatusOverlays(ui, false, ports.picture.playIcon, ports.feedback.buffering)
+    HyperFreeformOverlay(
+        freeform = presentation.freeform,
+        transport = HyperFreeformTransport(playing, positionMs, durationMs, bufferedMs),
+        accentColor = ports.picture.accentColor,
+        playIcon = ports.picture.playIcon,
+        chapters = presentation.fullscreenInfo.chapters,
+        sponsorSegments = sponsor.segments,
+        onPlayPause = fsActions.onPlayPause,
+        onSeek = fsActions.onSeek,
+    )
 }
 
 @Composable

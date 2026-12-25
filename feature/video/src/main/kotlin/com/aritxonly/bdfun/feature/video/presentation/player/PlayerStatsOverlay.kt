@@ -105,11 +105,13 @@ private fun StatsOverlayCard(
         }
     }
     val shape = HyperCornerShape(14.dp)
+    val surfaceBlurActive = LocalVideoSurfaceBlurRegistry.current != null
     Column(
         modifier = Modifier
             .widthIn(min = 240.dp, max = if (fullscreen) 340.dp else 296.dp)
+            .videoSurfaceBlurRegion(cornerRadius = 14.dp, blurRadius = 20.dp)
             .clip(shape)
-            .background(Color.Black.copy(alpha = 0.78f))
+            .background(Color.Black.copy(alpha = if (surfaceBlurActive) 0.62f else 0.78f))
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {

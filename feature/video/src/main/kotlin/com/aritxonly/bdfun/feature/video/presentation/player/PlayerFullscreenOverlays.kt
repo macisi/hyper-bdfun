@@ -278,8 +278,13 @@ internal fun BoxScope.PlayerLockOverlay(ui: VideoPlayerUiStateHolder, fullscreen
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.50f), CircleShape),
-                contentAlignment = Alignment.Center) { LockGlyph(locked = fsLocked) }
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .videoSurfaceBlurRegion(cornerRadius = 22.dp, blurRadius = 16.dp)
+                    .background(Color.Black.copy(alpha = 0.50f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { LockGlyph(locked = fsLocked) }
         }
     }
 
