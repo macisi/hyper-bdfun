@@ -19,8 +19,6 @@ import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import com.itgsa.animation.sharedview.ViewAnimationConfig
-import com.itgsa.animation.sharedview.ViewAnimationExtras
-import com.itgsa.animation.sharedview.ViewAnimationListener
 import com.itgsa.animation.sharedview.ViewAnimationManager
 import com.itgsa.animation.sharedview.ViewAnimationType
 import kotlin.math.roundToInt
@@ -172,19 +170,27 @@ object TeakOneTake {
                 }
             }
             val afterNativeLaunch = if (nativeReturnIntent != null) ({}) else onLaunched
-            val supportedVersion = runCatching { ViewAnimationManager.isViewAnimationSupported() }.getOrDefault(0)
-            if (supportedVersion <= 0) {
-                trace("path=plain reason=sharedview-unsupported")
-                openPublic()
-                return@captureByPixelCopy
-            }
-            val extras = runCatching { ViewAnimationManager.getViewAnimationExtras() }.getOrNull()
-            val coordMode = parseBoundsCoordinateToken(extras?.get(ViewAnimationExtras.EXTRA_BOUNDS))
-            val bounds = if (coordMode == "window") card.windowBounds else card.screenBounds
-            val options = sharedViewOptions(card.bitmap, bounds, radiusPx, effectiveBgColor, supportedVersion, coordMode)
-            if (options != null) {
-                launch(activity, intent, options, bounds, card.bitmap, openPublic, prepared, afterNativeLaunch)
+            val resolved = resolveOneTakeTransitionOptions(
+                decor = decor,
+                card = card,
+                radiusPx = radiusPx,
+                foregroundColor = effectiveBgColor,
+                trace = ::trace,
+            )
+            if (resolved != null) {
+                launch(
+                    activity = activity,
+                    intent = intent,
+                    options = resolved.options,
+                    anchor = resolved.bounds,
+                    bitmap = card.bitmap,
+                    backend = resolved.backend,
+                    fallback = openPublic,
+                    preparedIntent = prepared,
+                    onLaunched = afterNativeLaunch,
+                )
             } else {
+                trace("path=plain reason=transition-api-unsupported")
                 openPublic()
             }
         }
@@ -196,6 +202,7 @@ object TeakOneTake {
         options: ActivityOptions,
         anchor: Rect,
         bitmap: Bitmap,
+        backend: OneTakeBackend,
         fallback: () -> Unit,
         preparedIntent: Intent = intent,
         onLaunched: () -> Unit,
@@ -203,8 +210,9 @@ object TeakOneTake {
         try {
             val bundle = options.toBundle()
             trace(
-                "launch mode=sharedview source=${activity.javaClass.simpleName} " +
+                "launch mode=${backend.name.lowercase()} source=${activity.javaClass.simpleName} " +
                     "target=${intent.component?.className?.substringAfterLast('.')} " +
+                    "animType=${bundle.getInt("android:activity.animType", -1)} " +
                     "flags=${intent.flags} anchor=$anchor " +
                     "orientation=${activity.resources.configuration.orientation} " +
                     "smallestWidth=${activity.resources.configuration.smallestScreenWidthDp} " +
@@ -219,45 +227,6 @@ object TeakOneTake {
         } catch (error: IllegalArgumentException) {
             bitmap.recycle()
             fail("系统拒绝转场参数：${error.message}", fallback)
-        }
-    }
-
-    private fun sharedViewOptions(
-        thumb: Bitmap,
-        bounds: Rect,
-        radiusPx: Float,
-        foregroundColor: Int,
-        supportedVersion: Int,
-        coordMode: String,
-    ): ActivityOptions? {
-        return try {
-            val resolvedRadius = resolveOneTakeRadiusPx(radiusPx, bounds.width(), bounds.height())
-            val configBundle = ViewAnimationConfig()
-                .setColor(foregroundColor)
-                .setRadius(resolvedRadius.toFloat())
-                .setBounds(bounds)
-                .toBundle()
-            val listener = object : ViewAnimationListener {
-                override fun onAnimationStart(animMode: Int) = Unit
-                override fun onAnimationCancel(animMode: Int) = Unit
-                override fun onAnimationEnd(animMode: Int) = Unit
-            }
-            val opts = ViewAnimationManager.makeViewAnimationOptions(
-                thumb,
-                bounds,
-                resolvedRadius.toFloat(),
-                configBundle,
-                listener,
-            ) ?: return null
-            trace(
-                "path=sharedview kitVersion=${ViewAnimationManager.KIT_VERSION_NAME} " +
-                    "platformVersion=${ViewAnimationManager.toVersionString(supportedVersion)} " +
-                    "coord=$coordMode radiusPx=$resolvedRadius bgColor=$foregroundColor",
-            )
-            opts
-        } catch (t: Throwable) {
-            Log.w(TAG, "创建 SharedView 转场失败", t)
-            null
         }
     }
 

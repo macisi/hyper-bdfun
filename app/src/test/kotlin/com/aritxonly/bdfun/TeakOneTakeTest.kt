@@ -1,7 +1,11 @@
 package com.aritxonly.bdfun
 
+import android.graphics.Bitmap
+import android.os.Handler
+import android.view.View
 import com.aritxonly.bdfun.TeakOneTake.OneTakeRect
 import com.itgsa.animation.sharedview.ViewAnimationExtras
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -75,5 +79,39 @@ class TeakOneTakeTest {
         assertTrue(TeakOneTake.supportsAnimTypeExtra(extras, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FOLLOW_SYSTEM"))
         assertFalse(TeakOneTake.supportsAnimTypeExtra(extras, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FADE_OUT"))
         assertFalse(TeakOneTake.supportsAnimTypeExtra(null, ViewAnimationExtras.EXTRA_BACK_ANIM_TYPE, "FOLLOW_SYSTEM"))
+    }
+
+    @Test
+    fun `selectOneTakeBackend prefers SharedView Kit then HyperOS makeScaleUpDown then plain`() {
+        assertEquals(OneTakeBackend.SHARED_VIEW_KIT, selectOneTakeBackend(sharedViewSupportedVersion = 10000, hasHyperScaleUpDown = true))
+        assertEquals(OneTakeBackend.SHARED_VIEW_KIT, selectOneTakeBackend(sharedViewSupportedVersion = 1, hasHyperScaleUpDown = false))
+        assertEquals(OneTakeBackend.HYPER_SCALE_UP_DOWN, selectOneTakeBackend(sharedViewSupportedVersion = 0, hasHyperScaleUpDown = true))
+        assertEquals(OneTakeBackend.PLAIN, selectOneTakeBackend(sharedViewSupportedVersion = 0, hasHyperScaleUpDown = false))
+    }
+
+    @Test
+    fun `hyperScaleUpDown signature matches HyperOS 13-arg makeScaleUpDown contract`() {
+        assertEquals(103, HYPER_ANIM_SCALED_THUMB)
+        assertEquals(13, HYPER_SCALE_UP_DOWN_PARAM_TYPES.size)
+        val intPrimitive = Int::class.javaPrimitiveType!!
+        val floatPrimitive = Float::class.javaPrimitiveType!!
+        assertArrayEquals(
+            arrayOf<Class<*>>(
+                View::class.java,
+                Bitmap::class.java,
+                intPrimitive,
+                intPrimitive,
+                intPrimitive,
+                intPrimitive,
+                floatPrimitive,
+                Handler::class.java,
+                Runnable::class.java,
+                Runnable::class.java,
+                Runnable::class.java,
+                Runnable::class.java,
+                intPrimitive,
+            ),
+            HYPER_SCALE_UP_DOWN_PARAM_TYPES,
+        )
     }
 }
