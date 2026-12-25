@@ -26,6 +26,7 @@ internal object WidgetSnapshotSync {
         WidgetSnapshotStore.writeLiveFollowers(appContext, entries, now)
         syncSpecialUpsLiveStatus(appContext, entries, now)
         LiveFollowersWidgetProvider.pushUpdates(appContext)
+        publishWidgetPreviewsAsync(appContext)
     }
 
     fun onFeedLiveUsersUpdated(context: Context, users: List<FeedLiveUser>) {
@@ -37,6 +38,7 @@ internal object WidgetSnapshotSync {
         WidgetSnapshotStore.writeLiveFollowers(appContext, entries, now)
         syncSpecialUpsLiveStatus(appContext, entries, now)
         LiveFollowersWidgetProvider.pushUpdates(appContext)
+        publishWidgetPreviewsAsync(appContext)
     }
 
     fun onWatchLaterLoaded(context: Context, items: List<HistoryItem>) {
@@ -54,6 +56,7 @@ internal object WidgetSnapshotSync {
         }
         WidgetSnapshotStore.writeWatchLater(appContext, entries)
         WatchLaterWidgetProvider.pushUpdates(appContext)
+        publishWidgetPreviewsAsync(appContext)
     }
 
     fun onHistoryLoaded(context: Context, items: List<HistoryItem>) {
@@ -71,6 +74,7 @@ internal object WidgetSnapshotSync {
         }
         WidgetSnapshotStore.writeHistory(appContext, entries)
         WatchLaterWidgetProvider.pushUpdates(appContext)
+        publishWidgetPreviewsAsync(appContext)
     }
 
     fun onSpaceLoaded(context: Context, info: SpaceInfo, extraVideos: List<VideoItem> = emptyList()) {
@@ -98,6 +102,7 @@ internal object WidgetSnapshotSync {
         )
         WidgetSnapshotStore.writeSpecialUpSnapshot(appContext, snapshot)
         SpecialUpWidgetProvider.pushUpdates(appContext)
+        publishWidgetPreviewsAsync(appContext)
         val missingAvatar = !WidgetImageCache.hasCachedAvatar(appContext, snapshot.faceUrl)
         val missingCover = !WidgetImageCache.hasCachedCover(appContext, snapshot.latestCoverUrl)
         if ((missingAvatar && snapshot.faceUrl.isNotBlank()) || (missingCover && snapshot.latestCoverUrl.isNotBlank())) {

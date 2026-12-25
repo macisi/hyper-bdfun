@@ -203,6 +203,9 @@
         <receiver
             android:name=".ui.MediaActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".ui.ShareChooserActionReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".widget.SpecialUpWidgetConfigActivity"

@@ -122,6 +122,12 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
         ui = ui,
         fullscreen = fullscreen,
     )
+    com.aritxonly.bdfun.playback.BindVideoPipParams(
+        playback = playback,
+        media = media,
+        ui = ui,
+        settings = settings,
+    )
     return decideHdrWindow(
         isHdr = outputMode == PlaybackVideoOutputMode.Hdr,
         isDolbyVision = outputMode == PlaybackVideoOutputMode.DolbyVision,

@@ -109,10 +109,7 @@ private fun launchSystemShare(context: Context, text: String) {
     activity.window.decorView.post {
         if (activity.isFinishing || activity.isDestroyed) return@post
         try {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, text)
-            val chooser = Intent.createChooser(send, "分享")
-                .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            val chooser = buildSystemShareChooserIntent(activity, text)
             activity.startActivity(chooser)
         } catch (error: RuntimeException) {
             LogCollector.record("SHARE", "chooser: ${error.javaClass.simpleName}")

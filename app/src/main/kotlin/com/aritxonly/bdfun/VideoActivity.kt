@@ -23,6 +23,7 @@ open class VideoActivity : VendorTransitionActivity() {
     override val managesOrientationOnConfigurationChange = true
     override val managesEdgeToEdge = true
     internal val browsing by viewModels<com.aritxonly.bdfun.ui.VideoBrowsingViewModel>()
+    internal val pipHost = com.aritxonly.bdfun.playback.VideoPipHost()
     private val pageState by lazy { AppGraph.videoPageState(lifecycleScope) }
     private val VideoPageBus get() = pageState
     private val PlayerUiState get() = pageState.playerUi
@@ -317,6 +318,7 @@ open class VideoActivity : VendorTransitionActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.handoff.enableVideoActivityHandoff(this)
+        pipHost.attach(this)
         multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
             browsing.stateHolder.restore(it.snapshot)

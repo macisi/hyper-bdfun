@@ -32,6 +32,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         warmupBiliNetworkAsync()
+        com.aritxonly.bdfun.widget.publishWidgetPreviewsAsync(this)
         registerProcessMemoryBudgetGuard(this) {
             @Suppress("DEPRECATION")
             val trimLevel = ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
