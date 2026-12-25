@@ -15,6 +15,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
+import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
+import com.aritxonly.bdfun.core.domain.computeAudioQuickSeekTarget
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     companion object {
         const val ACTION_START = "com.aritxonly.bdfun.BG_PLAYBACK_START"
         const val ACTION_TOGGLE = "com.aritxonly.bdfun.BG_PLAYBACK_TOGGLE"
+        const val ACTION_REWIND = "com.aritxonly.bdfun.BG_PLAYBACK_REWIND"
+        const val ACTION_FORWARD = "com.aritxonly.bdfun.BG_PLAYBACK_FORWARD"
         const val ACTION_PREV = "com.aritxonly.bdfun.BG_PLAYBACK_PREV"
         const val ACTION_NEXT = "com.aritxonly.bdfun.BG_PLAYBACK_NEXT"
         const val ACTION_STOP = "com.aritxonly.bdfun.BG_PLAYBACK_STOP"
@@ -68,8 +72,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             if (playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) playback.togglePlayPause()
         }
 
-        override fun onSeekTo(positionMs: Long) = Unit
-        override fun onSeekBy(deltaMs: Long) = Unit
+        override fun onSeekTo(positionMs: Long) = playback.seekTo(positionMs.coerceAtLeast(0L))
+        override fun onSeekBy(deltaMs: Long) = seekBy(deltaMs)
         override fun onSkipToNext() = playback.next()
         override fun onSkipToPrevious() = playback.previous()
         override fun onSelectQueueItem(index: Int) = Unit
@@ -91,11 +95,18 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         PlaybackNotificationArbiter.session(this)
 
+    private fun seekBy(deltaMs: Long) {
+        val target = computeAudioQuickSeekTarget(playback.positionMs, playback.durationMs, deltaMs)
+        playback.seekTo(target)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         PlaybackNotificationArbiter.attachService(this)
         when (intent?.action) {
             ACTION_TOGGLE -> playback.togglePlayPause()
+            ACTION_REWIND -> seekBy(-AUDIO_QUICK_SEEK_STEP_MS)
+            ACTION_FORWARD -> seekBy(AUDIO_QUICK_SEEK_STEP_MS)
             ACTION_PREV -> playback.previous()
             ACTION_NEXT -> playback.next()
             ACTION_STOP -> {

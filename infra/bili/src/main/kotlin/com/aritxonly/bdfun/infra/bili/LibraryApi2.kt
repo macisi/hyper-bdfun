@@ -65,7 +65,7 @@ import com.aritxonly.bdfun.infra.bili.biliQualityLabel as qualityLabel
 
 internal suspend fun BiliApiContext.enrichHistoryStats(items: List<HistoryItem>): List<HistoryItem> {
     if (items.isEmpty()) return items
-    val missing = items.map { it.bvid }.distinct().filter { cachedVideoStat(it) == null }
+    val missing = items.filter { it.epId <= 0 }.map { it.bvid }.distinct().filter { cachedVideoStat(it) == null }
     if (missing.isNotEmpty()) {
         val limiter = Semaphore(6)
         kotlinx.coroutines.coroutineScope {

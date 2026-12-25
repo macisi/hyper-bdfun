@@ -54,17 +54,22 @@ private fun readPlaybackRepresentation(rep: JSONObject): PlaybackRepresentationD
     )
 }
 
+private fun PlaybackRepresentationDto.playable(): PlaybackRepresentationDto? {
+    if (url.isNotBlank()) return this
+    val candidate = backups.firstOrNull { it.isNotBlank() } ?: return null
+    return copy(url = candidate, backups = backups.filter { it.isNotBlank() && it != candidate })
+}
+
 internal fun mapPlayInfo(
     dto: PlayInfoDto, durationSec: Int, codecPreference: String,
     rewrite: (String, List<String>) -> String,
 ): PlayInfo {
-    val selectedAudio = choosePlaybackAudio(dto.audios, { it.id }, { it.bandwidth })
+    val selectedAudio = choosePlaybackAudio(dto.audios.mapNotNull { it.playable() }, { it.id }, { it.bandwidth })
     val audio = selectedAudio?.let { rewrite(it.url, it.backups) to it.url }
     val qualities = mutableListOf<Quality>()
-    dto.videos.groupBy { it.id }.forEach { (id, reps) ->
+    dto.videos.mapNotNull { it.playable() }.groupBy { it.id }.forEach { (id, reps) ->
         val rep = choosePlaybackVideo(reps, codecPreference, { it.codec }, { it.bandwidth }) ?: return@forEach
         val baseUrl = rep.url
-        if (baseUrl.isBlank()) return@forEach
         qualities += Quality(
             id = id, label = qualityLabel(id), width = rep.width, height = rep.height,
             frameRate = rep.frameRate, codec = rep.codec,
@@ -73,7 +78,7 @@ internal fun mapPlayInfo(
         )
     }
     val dolbyAudio = dto.dolbyAudios
-        .filter { it.url.isNotBlank() }
+        .mapNotNull { it.playable() }
         .maxByOrNull { it.bandwidth }
         ?.let { rep ->
             AudioStream(
@@ -87,7 +92,7 @@ internal fun mapPlayInfo(
             )
         }
     val flacAudio = dto.flacAudios
-        .filter { it.url.isNotBlank() }
+        .mapNotNull { it.playable() }
         .maxByOrNull { it.bandwidth }
         ?.let { rep ->
             AudioStream(

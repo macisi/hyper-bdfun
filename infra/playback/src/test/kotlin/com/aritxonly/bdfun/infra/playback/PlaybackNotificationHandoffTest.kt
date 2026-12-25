@@ -66,7 +66,7 @@ class PlaybackNotificationHandoffTest {
             player.seekToPreviousMediaItem()
             player.stop()
             assertEquals(
-                listOf("play", "pause", "seek:12000", "seekBy:10000", "next", "prev", "stop"),
+                listOf("play", "pause", "seek:12000", "seekBy:15000", "next", "prev", "stop"),
                 events,
             )
         } finally {
@@ -113,7 +113,7 @@ class PlaybackNotificationHandoffTest {
             } else {
                 foreground
             }
-            assertEquals(3, published.actions.size)
+            assertEquals(5, published.actions.size)
             assertEquals(before.channelId, published.channelId)
             val token = before.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
             assertNotNull(token)
@@ -139,8 +139,25 @@ class PlaybackNotificationHandoffTest {
         override fun onReceive(context: Context?, intent: Intent?) = Unit
     }
 
+    @Test fun backgroundNotificationRewindAndForwardSeekBy15Seconds() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        try {
+            service.get().playbackState.value = PlaybackSessionState(active = true, detached = true)
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_START), 0, 1)
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_REWIND), 0, 2)
+            assertEquals(0L, service.get().lastSeekTargetMs)
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_FORWARD), 0, 3)
+            assertEquals(15_000L, service.get().lastSeekTargetMs)
+        } finally {
+            PlaybackNotificationArbiter.stopService(context)
+            service.destroy()
+        }
+    }
+
     class TestService : PlaybackForegroundService() {
         val playbackState = MutableStateFlow(PlaybackSessionState(active = true))
+        var lastSeekTargetMs: Long? = null
         override val playback: BackgroundDiscPlayback = object : BackgroundDiscPlayback {
             override val state = playbackState
             override val video = null
@@ -155,6 +172,7 @@ class PlaybackNotificationHandoffTest {
             override fun next() = Unit
             override fun previous() = Unit
             override fun togglePlayPause() = Unit
+            override fun seekTo(ms: Long) { lastSeekTargetMs = ms }
             override fun exit() = Unit
             override fun boostStart() = Unit
             override fun boostEnd() = Unit

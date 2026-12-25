@@ -67,9 +67,10 @@ internal suspend fun BiliApiContext.pgcPlayInfo(
         "fnver" to "0",
         "fourk" to "1",
     )
-    val parsed = parsePlayInfo(pgcStreamResult(params), preferredQuality, detail, durationSec, codecPreference, cdnService)
+    val stream = pgcDashResult(params, detail.seasonId)
+    val parsed = parsePlayInfo(stream, preferredQuality, detail, durationSec, codecPreference, cdnService)
     if (parsed.fallbackUrl != null || (!requireFallback && parsed.qualities.isNotEmpty())) return@withContext parsed
-    val fallback = pgcProgressiveFallback(detail, cid, preferredQuality, parsed.qualities.isNotEmpty())
+    val fallback = pgcProgressiveFallback(detail, cid, preferredQuality)
     if (fallback.isNotBlank()) parsed.copy(fallbackUrl = fallback) else parsed
 }
 
@@ -97,6 +98,32 @@ internal suspend fun BiliApiContext.pgcProgressiveFallback(
     if (fallbackUrl.isNotBlank()) return@withContext fallbackUrl
     // 仍未拿到 durl 时再试 TV 端：投屏只能吃单文件渐进流，缺了它番剧会投成无声画面。
     tvCastUrl(detail, cid, preferredQuality)
+}
+
+// 新版 OGV 将 DASH 包在 video_info 中，仅在接口不兼容或数据为空时回退旧端点。
+private suspend fun BiliApiContext.pgcDashResult(params: Map<String, String>, seasonId: Long): JSONObject {
+    val query = params.toMutableMap().apply {
+        if (seasonId > 0) put("season_id", seasonId.toString())
+        put("biz_type", "ogv")
+        put("scene", "normal")
+        put("from_client", "BROWSER")
+    }
+    val root = rawRequest("/ogv/player/playview", query, signed = true, referer = pgcPlayReferer)
+    return pgcDashPayload(root) ?: pgcStreamResult(params)
+}
+
+internal fun pgcDashPayload(root: JSONObject): JSONObject? {
+    val code = root.optInt("code", 0)
+    if (code == -404 || code == -400) return null
+    if (code != 0) throw BiliException(code, apiMessage(code, root.optString("message")))
+    val data = root.optJSONObject("data") ?: return null
+    val info = data.optJSONObject("video_info")
+    if (info != null && (info.has("dash") || info.has("durl"))) return info
+    data.optJSONObject("not_playable_reason")?.let { reason ->
+        val reasonCode = reason.optInt("code", -1)
+        throw BiliException(reasonCode, apiMessage(reasonCode, reason.optString("message")))
+    }
+    return null
 }
 
 private suspend fun BiliApiContext.pgcStreamResult(params: Map<String, String>): JSONObject {

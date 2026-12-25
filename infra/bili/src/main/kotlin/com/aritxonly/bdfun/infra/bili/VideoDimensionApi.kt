@@ -68,7 +68,7 @@ internal fun BiliApiContext.prefetchVideoDimensions(items: Iterable<VideoItem>) 
 }
 
 internal fun BiliApiContext.prefetchHistoryDimensions(items: Iterable<HistoryItem>) =
-    prefetchVideoDimensionsByBvids(items.map { it.bvid })
+    prefetchVideoDimensionsByBvids(items.filter { it.epId <= 0 }.map { it.bvid })
 
 internal fun BiliApiContext.prefetchFeedDimensions(items: Iterable<FeedItem>) =
     prefetchVideoDimensionsByBvids(items.mapNotNull { it.video?.bvid })

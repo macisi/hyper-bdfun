@@ -75,21 +75,23 @@ internal class TeakMediaNotificationProvider(
                 .setContentText(meta.artist)
                 .setLargeIcon(meta.artwork)
                 .setContentIntent(openIntent)
-                .setDeleteIntent(action(PlaybackForegroundService.ACTION_STOP, 13))
+                .setDeleteIntent(action(PlaybackForegroundService.ACTION_STOP, 15))
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setOngoing(playing)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .addAction(android.R.drawable.ic_media_previous, "上一集", action(PlaybackForegroundService.ACTION_PREV, 10))
+                .addAction(android.R.drawable.ic_media_rew, "后退 15 秒", action(PlaybackForegroundService.ACTION_REWIND, 11))
                 .addAction(
                     if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                     if (playing) "暂停" else "播放",
-                    action(PlaybackForegroundService.ACTION_TOGGLE, 11),
+                    action(PlaybackForegroundService.ACTION_TOGGLE, 12),
                 )
-                .addAction(android.R.drawable.ic_media_next, "下一集", action(PlaybackForegroundService.ACTION_NEXT, 12))
+                .addAction(android.R.drawable.ic_media_ff, "前进 15 秒", action(PlaybackForegroundService.ACTION_FORWARD, 13))
+                .addAction(android.R.drawable.ic_media_next, "下一集", action(PlaybackForegroundService.ACTION_NEXT, 14))
                 .setStyle(
                     MediaStyleNotificationHelper.MediaStyle(session)
-                        .setShowActionsInCompactView(0, 1, 2),
+                        .setShowActionsInCompactView(1, 2, 3),
                 )
             xiaomiMediaIslandExtras(meta.title, meta.artist, meta.shareUrl)?.let(builder::addExtras)
             return builder.build()
@@ -122,13 +124,13 @@ internal class TeakMediaNotificationProvider(
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setLargeIcon(meta.artwork)
                 .addAction(android.R.drawable.ic_media_previous, "上一集", actionIntent(MediaPlaybackSession.ACTION_PREV, 10))
-                .addAction(android.R.drawable.ic_media_rew, "后退 10 秒", actionIntent(MediaPlaybackSession.ACTION_REWIND, 11))
+                .addAction(android.R.drawable.ic_media_rew, "后退 15 秒", actionIntent(MediaPlaybackSession.ACTION_REWIND, 11))
                 .addAction(
                     if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                     if (playing) "暂停" else "播放",
                     actionIntent(MediaPlaybackSession.ACTION_TOGGLE, 12),
                 )
-                .addAction(android.R.drawable.ic_media_ff, "前进 10 秒", actionIntent(MediaPlaybackSession.ACTION_FORWARD, 13))
+                .addAction(android.R.drawable.ic_media_ff, "前进 15 秒", actionIntent(MediaPlaybackSession.ACTION_FORWARD, 13))
                 .addAction(android.R.drawable.ic_media_next, "下一集", actionIntent(MediaPlaybackSession.ACTION_NEXT, 14))
                 .setStyle(
                     MediaStyleNotificationHelper.MediaStyle(session)

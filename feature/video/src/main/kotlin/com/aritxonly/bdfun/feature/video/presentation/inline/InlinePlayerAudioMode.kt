@@ -7,6 +7,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
 import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 半屏听视频的选集动作：上一集 / 下一集以及是否可点。 */
@@ -57,15 +59,20 @@ fun HalfScreenAudioMode(
     appearance: InlinePlayerAppearance, coverImage: @Composable (String, Modifier) -> Unit,
 ) {
 
+    val quickSeek = rememberAudioQuickSeekController(onSeek = onSeek)
+    val onRewind = { quickSeek.step(positionMs, durationMs, -AUDIO_QUICK_SEEK_STEP_MS) }
+    val onForward = { quickSeek.step(positionMs, durationMs, AUDIO_QUICK_SEEK_STEP_MS) }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF08090D)),
+            .background(Color(0xFF08090D))
+            .audioQuickSeekDoubleTap(onRewind, onPlayPause, onForward),
     ) {
         HalfAudioBackground(cover, coverImage)
         HalfAudioMetadata(title, author, cover, coverImage)
         HalfAudioExit(onExit)
-        HalfAudioControls(playing, positionMs, durationMs, onPlayPause, onSeek, episodes, appearance)
+        HalfAudioControls(playing, positionMs, durationMs, onPlayPause, onSeek, onRewind, onForward, episodes, appearance)
+        AudioQuickSeekFeedbackPill(quickSeek.feedbackLabel, Modifier.align(Alignment.Center))
     }
 }
 
@@ -164,6 +171,8 @@ private fun BoxScope.HalfAudioControls(
     durationMs: Long,
     onPlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
+    onRewind: () -> Unit,
+    onForward: () -> Unit,
     episodes: HalfAudioEpisodes,
     appearance: InlinePlayerAppearance,
 ) {
@@ -172,7 +181,7 @@ private fun BoxScope.HalfAudioControls(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .padding(bottom = 10.dp),
+            .padding(bottom = 8.dp),
     ) {
         // 与视频播放器同款可拖动进度条，不再是纯展示的细线。
         FullscreenSeekBar(
@@ -182,33 +191,30 @@ private fun BoxScope.HalfAudioControls(
             modifier = Modifier.fillMaxWidth(),
             accentColor = appearance.accentColor,
         )
-        Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = formatPlayTime(positionMs),
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 10.sp,
-            )
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = formatPlayTime(positionMs), color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp)
             Spacer(Modifier.weight(1f))
+            Text(text = formatPlayTime(durationMs), color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        ) {
             HalfAudioStep(appearance.nextIcon, "上一集", episodes.hasPrevious, mirror = true, onClick = episodes.onPrevious)
-            Spacer(Modifier.width(6.dp))
+            AudioQuickSeekButton(forward = false, buttonSize = 36.dp, iconSize = 24.dp, onClick = onRewind)
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clickable(interactionSource = null, indication = null, onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
                 // 暂停/播放只保留图标本身，不再套一圈圆形底。
                 if (playing) PauseGlyph(Color.White) else PlayGlyph(appearance.playIcon, Color.White)
             }
-            Spacer(Modifier.width(6.dp))
+            AudioQuickSeekButton(forward = true, buttonSize = 36.dp, iconSize = 24.dp, onClick = onForward)
             HalfAudioStep(appearance.nextIcon, "下一集", episodes.hasNext, mirror = false, onClick = episodes.onNext)
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = formatPlayTime(durationMs),
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 10.sp,
-            )
         }
     }
 }

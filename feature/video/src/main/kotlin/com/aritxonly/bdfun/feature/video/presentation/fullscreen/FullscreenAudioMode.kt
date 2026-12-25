@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
 import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
@@ -52,14 +53,23 @@ internal fun FullscreenAudioMode(
     slots: FullscreenChromeSlots,
 ) {
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val quickSeek = rememberAudioQuickSeekController(onSeek = onSeek)
+    val onRewind = { quickSeek.step(playback.positionMs, playback.durationMs, -AUDIO_QUICK_SEEK_STEP_MS) }
+    val onForward = { quickSeek.step(playback.positionMs, playback.durationMs, AUDIO_QUICK_SEEK_STEP_MS) }
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize().audioQuickSeekDoubleTap(onRewind, onPlayPause, onForward),
+    ) {
         val actions = FullscreenAudioActions(
-            onBack, onPlayPause, onSeek, onPrevious, onNext, hasPrevious, hasNext,
+            onBack, onPlayPause, onSeek, onRewind, onForward, onPrevious, onNext, hasPrevious, hasNext,
         )
         FullscreenAudioBackground(info.cover, slots.cover)
         FullscreenAudioBody(info, playback, actions, appearance, slots)
         FullscreenAudioTopBar(info.title, onBack)
         FullscreenAudioStatus(appearance.showTime)
+        AudioQuickSeekFeedbackPill(
+            quickSeek.feedbackLabel,
+            Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
+        )
     }
 }
 
@@ -67,6 +77,8 @@ private class FullscreenAudioActions(
     val onBack: () -> Unit,
     val onPlayPause: () -> Unit,
     val onSeek: (Long) -> Unit,
+    val onRewind: () -> Unit,
+    val onForward: () -> Unit,
     val onPrevious: () -> Unit,
     val onNext: () -> Unit,
     val hasPrevious: Boolean,
@@ -181,7 +193,7 @@ private fun FullscreenAudioTransport(
     Spacer(Modifier.height(24.dp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         AudioStepButton(
             iconRes = appearance.icons.next,
@@ -190,6 +202,7 @@ private fun FullscreenAudioTransport(
             enabled = actions.hasPrevious,
             onClick = actions.onPrevious,
         )
+        AudioQuickSeekButton(forward = false, buttonSize = 44.dp, iconSize = 28.dp, onClick = actions.onRewind)
         Box(
             modifier = Modifier
                 .size(58.dp)
@@ -199,6 +212,7 @@ private fun FullscreenAudioTransport(
             // 不再用白色圆底包住播放/暂停图标。
             if (playback.playing) PauseGlyph(Color.White) else PlayGlyph(appearance.icons.play, Color.White, 30.dp)
         }
+        AudioQuickSeekButton(forward = true, buttonSize = 44.dp, iconSize = 28.dp, onClick = actions.onForward)
         AudioStepButton(
             iconRes = appearance.icons.next,
             description = "下一集",

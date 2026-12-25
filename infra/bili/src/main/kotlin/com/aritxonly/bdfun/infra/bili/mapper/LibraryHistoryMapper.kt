@@ -13,12 +13,16 @@ import org.json.JSONObject
 internal fun mapHistoryPage(data: JSONObject): HistoryPage {
     val items = data.optJSONArray("list").objects().mapNotNull { item ->
         val history = item.optJSONObject("history") ?: return@mapNotNull null
-        val bvid = history.s("bvid")
-        if (bvid.isBlank()) return@mapNotNull null
+        val epId = history.l("epid").coerceAtLeast(0)
+        val bvid = history.s("bvid").ifBlank {
+            if (epId == 0L) return@mapNotNull null
+            "ep$epId"
+        }
         val stat = item.optJSONObject("stat") ?: item.optJSONObject("videos")
         HistoryItem(
             bvid = bvid,
-            title = item.s("title"),
+            title = listOf(item.s("title"), item.s("show_title").takeIf { epId > 0 }.orEmpty())
+                .filter { it.isNotBlank() }.distinct().joinToString(" · "),
             cover = image(item.s("cover"), 420),
             author = item.s("author_name"),
             viewedAt = item.l("view_at"),
@@ -33,7 +37,7 @@ internal fun mapHistoryPage(data: JSONObject): HistoryPage {
                 aid = history.l("oid"),
                 cid = history.l("cid").coerceAtLeast(0L),
                 business = history.s("business"),
-                epId = history.l("epid"),
+                epId = epId,
                 historyKid = item.l("kid"),
             ),
         )

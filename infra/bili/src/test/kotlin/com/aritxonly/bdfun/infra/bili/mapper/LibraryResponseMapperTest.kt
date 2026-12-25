@@ -7,6 +7,18 @@ import org.junit.Test
 
 /** 收藏/历史形状为原字段构造回归，未使用或伪造登录账号响应。 */
 class LibraryResponseMapperTest {
+    @Test fun episodeWithoutBvidKeepsIdentityAndProgress() {
+        val page = mapHistoryPage(JSONObject("""{"list":[
+            {"history":{"business":"pgc","epid":42,"cid":5},"progress":76,"duration":120,"title":"A","show_title":"B"},
+            {"history":{"business":"archive"}}
+        ]}"""))
+        val episode = page.items.single()
+        assertEquals("ep42", episode.bvid)
+        assertEquals(42L, episode.epId)
+        assertEquals(76, episode.progress)
+        assertEquals("A · B", episode.title)
+    }
+
     private fun history() = JSONObject("""{"history":{"bvid":"BV1orW46aEba","oid":117584544403664},
         "title":"title","author_name":"author","view_at":88,"progress":-1,"duration":99,
         "videos":{"view":9,"danmaku":7}}""")

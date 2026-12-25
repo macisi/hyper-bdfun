@@ -120,13 +120,28 @@ class PlayInfoMapperTest {
         assertEquals(1234L, info.durationMs)
     }
 
-    @Test fun blankSelectedCodecIsSkippedAfterSelectionWithoutChoosingAnotherCodec() {
+    @Test fun blankCodecWithoutBackupsDoesNotHidePlayableAlternative() {
         val real = readPlayInfo(realData())
-        val avc = real.videos.first { it.id == 32 && it.codec.startsWith("avc") }.copy(url = "")
+        val avc = real.videos.first { it.id == 32 && it.codec.startsWith("avc") }.copy(url = "", backups = emptyList())
         val other = real.videos.first { it.id == 32 && it.codec.startsWith("hvc") }
         val info = original(real.copy(videos = listOf(avc, other)))
-        assertTrue(info.qualities.isEmpty())
+        assertEquals(other.url, info.qualities.single().rawVideoUrl)
+        assertEquals(other.codec, info.qualities.single().codec)
         assertNotNull(info.audioUrl)
+        assertTrue(original(real.copy(videos = listOf(avc))).qualities.isEmpty())
+    }
+
+    @Test fun promotesBackupBeforeChoosingCodecOrAudio() {
+        val sample = JSONObject("""{"dash":{"video":[
+            {"id":120,"codecs":"avc","backup_url":["","first","second"]},
+            {"id":120,"codecs":"hvc","baseUrl":"other"}],
+            "audio":[{"id":30280,"backupUrl":["audio"]}]}}""")
+        val info = mapPlayInfo(readPlayInfo(sample), 10, "auto") { url, backups ->
+            if (url == "first") assertEquals(listOf("second"), backups)
+            url
+        }
+        assertEquals("first", info.qualities.single().rawVideoUrl)
+        assertEquals("audio", info.rawAudioUrl)
     }
 
     @Test fun dolbyAndFlacAudioStreamsAreParsedAndRewritten() {

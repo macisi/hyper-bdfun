@@ -237,7 +237,7 @@ open class AndroidBackgroundPlayback(
     }
 
     /** 唱片上旋转手指调进度。 */
-    fun seekTo(ms: Long) {
+    override fun seekTo(ms: Long) {
         val max = durationMs.coerceAtLeast(0L)
         val target = if (max > 0L) ms.coerceIn(0L, max) else ms.coerceAtLeast(0L)
         if (detached) {

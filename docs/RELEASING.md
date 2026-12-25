@@ -1,8 +1,14 @@
 # Release 发布与自动更新
 
-Actions → Android 手动发布 → 选择待发布分支 → 填写 `version`。
-不必修改源码版本或预建 tag；流程构建所选提交，成功后创建 `v版本号` 标签和 Release。
-已经存在的标签拒绝覆盖，请递增版本重新发布。
+支持两种触发方式（均走同一套门禁、签名校验与 Release 发布流程）：
+
+1. **手动触发**：Actions → Android 发布（手动 / Tag） → 选择待发布分支 → 填写 `version`。不必修改源码版本或预建 tag；流程构建所选提交，成功后创建 `v版本号` 标签和 Release。已经存在的标签拒绝覆盖，请递增版本重新发布。
+2. **Tag 触发**：在 `CHANGELOG.md` 中将对应条目归档到 `## <version>` 标题下并推送后，打标签并推送即可自动发版：
+   ```bash
+   git tag v1.0.2
+   git push hyper main v1.0.2
+   ```
+   工作流匹配 `v*` 标签并校验版本格式；若该标签对应的 GitHub Release 已存在则拒绝覆盖。若 `CHANGELOG.md` 缺少对应版本章节且仓库已配置 `DEEPSEEK_API_KEY`，Tag 触发会自动调用 DeepSeek Agent 生成并自审日志（且自动排除当前标签计算提交区间）。
 
 版本规则：`preview-y.z` 或 `x.y.z`；y/z 为 0..99，x 为 0..999，禁止前导零。
 versionCode = x×10000+y×100+z，preview 的 x=0。例如 preview-5.0=500，1.1.0=10100。

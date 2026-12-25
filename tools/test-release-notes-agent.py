@@ -58,5 +58,32 @@ class ReleaseNotesTest(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, 'CHANGELOG.md'):
                     agent.generate(changelog)
 
+    def test_current_tag_is_excluded_when_finding_previous_tag(self):
+        calls = []
+
+        def fake_git(*args):
+            calls.append(args)
+            if args[0] == 'tag':
+                return 'v2.0.1\nv2.0.0'
+            return ''
+
+        with patch.dict(
+            os.environ,
+            {'RELEASE_VERSION': '2.0.1', 'GENERATE_NOTES': 'true', 'DEEPSEEK_API_KEY': 'test'},
+            clear=True,
+        ), patch.object(agent, 'git', side_effect=fake_git):
+            with self.assertRaisesRegex(SystemExit, '没有提交'):
+                agent.generate(Path('/nonexistent/CHANGELOG.md'))
+        self.assertEqual(('log', '--no-merges', '--format=%h %s%n%b', 'v2.0.0..HEAD'), calls[1])
+
+    def test_auto_generate_if_key_without_key_requests_changelog(self):
+        with patch.dict(
+            os.environ,
+            {'RELEASE_VERSION': '2.0.1', 'AUTO_GENERATE_IF_KEY': 'true'},
+            clear=True,
+        ), patch.object(agent, 'git', side_effect=['v2.0.1\nv2.0.0', '新增 提交']):
+            with self.assertRaisesRegex(SystemExit, 'CHANGELOG.md'):
+                agent.generate(Path('/nonexistent/CHANGELOG.md'))
+
 if __name__ == '__main__':
     unittest.main()

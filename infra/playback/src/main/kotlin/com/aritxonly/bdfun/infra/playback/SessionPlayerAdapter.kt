@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
+import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -169,8 +170,8 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
             .setPlayerError(error)
             .setContentPositionMs(positionMs)
             .setPlaybackParameters(PlaybackParameters(speed))
-            .setSeekBackIncrementMs(10_000L)
-            .setSeekForwardIncrementMs(10_000L)
+            .setSeekBackIncrementMs(AUDIO_QUICK_SEEK_STEP_MS)
+            .setSeekForwardIncrementMs(AUDIO_QUICK_SEEK_STEP_MS)
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(if (queue.isNotEmpty()) queueIndex.coerceIn(0, playlist.lastIndex) else 0)
             .build()
@@ -193,8 +194,8 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> transport?.onSkipToNext()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> transport?.onSkipToPrevious()
             Player.COMMAND_SEEK_TO_MEDIA_ITEM -> transport?.onSelectQueueItem(mediaItemIndex)
-            Player.COMMAND_SEEK_BACK -> transport?.onSeekBy(-10_000L)
-            Player.COMMAND_SEEK_FORWARD -> transport?.onSeekBy(10_000L)
+            Player.COMMAND_SEEK_BACK -> transport?.onSeekBy(-AUDIO_QUICK_SEEK_STEP_MS)
+            Player.COMMAND_SEEK_FORWARD -> transport?.onSeekBy(AUDIO_QUICK_SEEK_STEP_MS)
             else -> transport?.onSeekTo(positionMs.coerceAtLeast(0L))
         }
         return Futures.immediateVoidFuture()

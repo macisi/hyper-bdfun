@@ -213,8 +213,8 @@ private fun isFollowedMessageUser(user: JSONObject?, item: JSONObject): Boolean 
         if (obj.optInt("is_follow", 0) > 0) return true
         if (obj.optInt("follow_status", 0) > 0) return true
         val attribute = obj.optInt("attribute", 0)
-        // 1=悄悄关注 / 2=已关注 / 6=互关，其余（拉黑等）不算。
-        return attribute == 1 || attribute == 2 || attribute == 6
+        // 1=悄悄关注 / 2=已关注 / 4=已关注（特别/互关扩展态） / 6=互关，其余（拉黑等）不算。
+        return attribute == 1 || attribute == 2 || attribute == 4 || attribute == 6
     }
     return followed(user) || followed(item)
 }

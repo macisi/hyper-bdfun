@@ -39,5 +39,6 @@ interface BackgroundPlaybackPort {
     fun next()
     fun previous()
     fun togglePlayPause()
+    fun seekTo(ms: Long) = Unit
     fun exit()
 }
