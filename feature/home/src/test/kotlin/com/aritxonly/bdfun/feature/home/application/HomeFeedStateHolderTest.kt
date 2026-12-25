@@ -343,7 +343,7 @@ class HomeFeedStateHolderTest {
         }
         val feed = Feed().apply {
             load = {
-                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS // exact boundary 350ms <= window
+                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS // exact boundary 3000ms <= window
                 Outcome.Success(listOf(item("cached1"), item("fresh1")))
             }
         }
@@ -368,7 +368,7 @@ class HomeFeedStateHolderTest {
         }
         val feed = Feed().apply {
             load = {
-                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS + 1L // 351ms > 350ms
+                clock += COLD_START_DIRECT_REPLACE_WINDOW_MS + 1L // 3001ms > 3000ms
                 Outcome.Success(listOf(item("c1"), item("n1"), item("n2")))
             }
         }
@@ -388,7 +388,7 @@ class HomeFeedStateHolderTest {
         assertNull(holder.state.value.banner)
         assertEquals(listOf(listOf("n1", "n2", "c1", "c2")), written)
 
-        // Also defer even within <= 350ms when user is no longer at top (!isAtTop).
+        // Also defer even within <= 3000ms when user is no longer at top (!isAtTop).
         var fastClock = 5_000L
         val scrolledFeed = Feed().apply {
             load = {
@@ -401,6 +401,59 @@ class HomeFeedStateHolderTest {
         assertEquals(listOf("c1", "c2"), scrolledHolder.state.value.videos.map { it.bvid })
         assertEquals(listOf("n3"), scrolledHolder.state.value.pendingFresh.map { it.bvid })
         assertEquals(HomeFeedBannerKind.PendingFresh(1), scrolledHolder.state.value.banner?.kind)
+    }
+
+    @Test fun coldStartDefersWhenUserScrollsOrInteractsDuringInFlightLoad() = runBlocking {
+        val saved = item("c1")
+        val cache = object : HomeFeedCache {
+            override suspend fun read() = Outcome.Success(listOf(saved))
+            override suspend fun write(items: List<VideoItem>) = Outcome.Success(Unit)
+        }
+        var scrollClock = 1_000L
+        val scrollGate = CompletableDeferred<Unit>()
+        var atTop = true
+        val scrollFeed = Feed().apply {
+            load = {
+                scrollGate.await()
+                scrollClock += 200L
+                Outcome.Success(listOf(item("n1")))
+            }
+        }
+        val scrollHolder = HomeFeedStateHolder(scrollFeed, videoRepository, cache = cache, now = { scrollClock })
+        val scrollJob = launch(start = CoroutineStart.UNDISPATCHED) { scrollHolder.ensureLoaded { atTop } }
+        atTop = false
+        scrollGate.complete(Unit)
+        scrollJob.join()
+        assertEquals(listOf("c1"), scrollHolder.state.value.videos.map { it.bvid })
+        assertEquals(listOf("n1"), scrollHolder.state.value.pendingFresh.map { it.bvid })
+        assertEquals(HomeFeedBannerKind.PendingFresh(1), scrollHolder.state.value.banner?.kind)
+
+        var openClock = 2_000L
+        val openGate = CompletableDeferred<Unit>()
+        val openFeed = Feed().apply {
+            load = {
+                openGate.await()
+                openClock += 200L
+                Outcome.Success(listOf(item("n2")))
+            }
+        }
+        val openHolder = HomeFeedStateHolder(openFeed, videoRepository, cache = cache, now = { openClock })
+        val openJob = launch(start = CoroutineStart.UNDISPATCHED) { openHolder.ensureLoaded { true } }
+        openHolder.open(saved)
+        openGate.complete(Unit)
+        openJob.join()
+        assertEquals(listOf("c1"), openHolder.state.value.videos.map { it.bvid })
+        assertEquals(listOf("n2"), openHolder.state.value.pendingFresh.map { it.bvid })
+        assertEquals(HomeFeedBannerKind.PendingFresh(1), openHolder.state.value.banner?.kind)
+    }
+
+    @Test fun shouldDeferColdStartFreshCoversAllPolicyBranches() {
+        assertFalse(shouldDeferColdStartFresh(false, true, false, true, 9_999L))
+        assertFalse(shouldDeferColdStartFresh(true, false, false, true, 9_999L))
+        assertFalse(shouldDeferColdStartFresh(true, true, true, false, COLD_START_DIRECT_REPLACE_WINDOW_MS))
+        assertTrue(shouldDeferColdStartFresh(true, true, true, false, COLD_START_DIRECT_REPLACE_WINDOW_MS + 1L))
+        assertTrue(shouldDeferColdStartFresh(true, true, false, false, 100L))
+        assertTrue(shouldDeferColdStartFresh(true, true, true, true, 100L))
     }
 
     @Test fun commitDismissedRemovesTargetDemotesOffscreenUnexposedSimilarAndRefreshAutoCommits() = runBlocking {

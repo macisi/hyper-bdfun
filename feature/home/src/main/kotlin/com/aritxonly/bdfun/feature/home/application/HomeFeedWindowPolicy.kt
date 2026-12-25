@@ -14,8 +14,20 @@ internal data class HomeFeedPagingMeta(
 )
 
 const val MAX_HOME_FEED_VIDEOS = 240
-const val COLD_START_DIRECT_REPLACE_WINDOW_MS = 350L
+const val COLD_START_DIRECT_REPLACE_WINDOW_MS = 3_000L
 const val STALE_REFRESH_THRESHOLD_MS = 15 * 60_000L
+
+internal fun shouldDeferColdStartFresh(
+    hadCached: Boolean,
+    hasCurrentVideos: Boolean,
+    isAtTop: Boolean,
+    userInteracted: Boolean,
+    elapsedSinceCacheShownMs: Long,
+    directReplaceWindowMs: Long = COLD_START_DIRECT_REPLACE_WINDOW_MS,
+): Boolean {
+    if (!hadCached || !hasCurrentVideos) return false
+    return !isAtTop || userInteracted || elapsedSinceCacheShownMs > directReplaceWindowMs
+}
 
 sealed interface HomeFeedBannerKind {
     data class PendingFresh(val count: Int) : HomeFeedBannerKind

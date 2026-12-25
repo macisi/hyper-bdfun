@@ -52,6 +52,7 @@ internal class HomeFeedStateHolder(
     private var cacheShownAt = 0L
     private var lastUpdatedAt = 0L
     private var started = false
+    private var interactedBeforeInitialNetwork = false
     private var generation = 0L
     private var closed = false
     private var resetOnRefresh = false
@@ -73,6 +74,7 @@ internal class HomeFeedStateHolder(
         refreshBatch = 0
         lastUpdatedAt = 0L
         cacheShownAt = 0L
+        interactedBeforeInitialNetwork = false
         mutable.update {
             it.copy(loading = false, refreshing = false, loadingMore = false,
                 pendingFresh = emptyList(), banner = null, meta = it.meta.copy(endReached = false))
@@ -88,6 +90,7 @@ internal class HomeFeedStateHolder(
 
     fun open(video: VideoItem) {
         if (closed) return
+        if (!started) interactedBeforeInitialNetwork = true
         synchronized(exposedBvids) { exposedBvids.add(video.bvid) }
         optimizer?.open(video)
     }
@@ -116,6 +119,7 @@ internal class HomeFeedStateHolder(
         undo: (suspend () -> Outcome<Unit>)? = null,
     ) {
         if (closed) return
+        if (!started) interactedBeforeInitialNetwork = true
         pendingDismisses[video.bvid] = PendingDismiss(video, creator, category, undo)
         mutable.update { it.filterExcluded(exclusions) }
     }
@@ -151,7 +155,9 @@ internal class HomeFeedStateHolder(
         }
     }
 
-    suspend fun ensureLoaded(isAtTop: Boolean = true) = firstLoad.withLock {
+    suspend fun ensureLoaded(isAtTop: Boolean = true): Unit = ensureLoaded { isAtTop }
+
+    suspend fun ensureLoaded(isAtTop: () -> Boolean) = firstLoad.withLock {
         if (closed || started) return@withLock
         val mode = optimizer?.ticket()
         val ticket = ++generation
@@ -163,10 +169,11 @@ internal class HomeFeedStateHolder(
                 if (current(ticket, mode) && saved.isNotEmpty()) {
                     val slice = trimVideosWithBoundary(saved, null)
                     cacheShownAt = now()
+                    interactedBeforeInitialNetwork = false
                     hadCached = true
                     mutable.update { it.copy(videos = slice.videos, loading = false) }
                 }
-            } else if (cacheShownAt == 0L) cacheShownAt = now()
+            } else if (cacheShownAt == 0L) { cacheShownAt = now(); interactedBeforeInitialNetwork = false }
             when (val result = recommendations(1, ticket, mode)) {
                 is Outcome.Failure -> if (current(ticket, mode)) mutable.update { it.copy(error = result.error) }
                 is Outcome.Success -> if (current(ticket, mode)) {
@@ -178,7 +185,7 @@ internal class HomeFeedStateHolder(
         }
     }
 
-    private suspend fun applyInitialNetworkItems(distinct: List<VideoItem>, hadCached: Boolean, isAtTop: Boolean) {
+    private suspend fun applyInitialNetworkItems(distinct: List<VideoItem>, hadCached: Boolean, isAtTop: () -> Boolean) {
         if (distinct.isEmpty()) {
             mutable.update { it.copy(meta = it.meta.copy(empty = it.videos.isEmpty())) }
             return
@@ -187,7 +194,7 @@ internal class HomeFeedStateHolder(
         val currentVideos = mutable.value.videos
         val existingIds = currentVideos.mapTo(HashSet()) { it.bvid }
         val unseen = distinct.filter { it.bvid !in existingIds }
-        if (hadCached && currentVideos.isNotEmpty() && (now() - cacheShownAt > COLD_START_DIRECT_REPLACE_WINDOW_MS || !isAtTop)) {
+        if (shouldDeferColdStartFresh(hadCached, currentVideos.isNotEmpty(), isAtTop(), interactedBeforeInitialNetwork, now() - cacheShownAt)) {
             if (unseen.isNotEmpty()) mutable.update {
                 it.copy(pendingFresh = unseen, banner = newBanner(HomeFeedBannerKind.PendingFresh(unseen.size)),
                     meta = it.meta.copy(endReached = false, empty = false))

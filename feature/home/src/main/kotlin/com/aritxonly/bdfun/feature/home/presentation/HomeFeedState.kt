@@ -186,7 +186,7 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     fun dismissMenu() {
         menuState?.close()
     }
-    suspend fun ensureLoaded() = controller.ensureLoaded(isAtTop)
+    suspend fun ensureLoaded() = controller.ensureLoaded { isAtTop }
     suspend fun refresh() {
         cancelUndoJobs()
         undoMessagesState.clear()
