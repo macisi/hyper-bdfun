@@ -104,18 +104,16 @@ internal fun PhotoViewerOverlay(
             view.menuVisible = false
         }
     }
-    TeakPageMaterialFrom(LocalTeakBackdrop.current) {
-        PhotoImageMenu(
-            visible = view.menuVisible,
-            anchor = menuAnchor,
-            state = menuState,
-            onDismiss = dismissMenu,
-            onSaveCurrent = { save(listOf(menuUrl)) },
-            onSaveAll = { save(images) },
-            // 图片举报接口还没接，先如实提示，不做假成功。
-            onReport = { context.showToast("举报功能稍后接入") },
-        )
-    }
+    PhotoImageMenu(
+        visible = view.menuVisible,
+        anchor = menuAnchor,
+        state = menuState,
+        onDismiss = dismissMenu,
+        onSaveCurrent = { save(listOf(menuUrl)) },
+        onSaveAll = { save(images) },
+        // 图片举报接口还没接，先如实提示，不做假成功。
+        onReport = { context.showToast("举报功能稍后接入") },
+    )
 }
 
 private val PhotoDangerRed = Color(0xFFE5484D)
@@ -148,6 +146,7 @@ private fun PhotoImageMenu(
         }
     }
     if (!mounted) return
+    TeakPageMaterialFrom(LocalTeakBackdrop.current) {
     // 图片查看器本身是铺满窗口的录制层，玻璃菜单必须放进独立窗口，
     // 否则形变面板会被自己的 Backdrop 采样，出现 RenderNode 递归。
     androidx.compose.ui.window.Dialog(
@@ -162,9 +161,7 @@ private fun PhotoImageMenu(
         val dialogWindow = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
         androidx.compose.runtime.SideEffect {
             dialogWindow?.setDimAmount(0f)
-            dialogWindow?.setBackgroundDrawable(
-                android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT),
-            )
+            dialogWindow?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
             dialogWindow?.setWindowAnimations(0)
             // 退场一开始就释放窗口输入，菜单继续播回弹，但下一次点击能立即落到查看器/页面上。
             val releaseInput = android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -207,6 +204,7 @@ private fun PhotoImageMenu(
                 )
             }
         }
+    }
     }
 }
 
@@ -295,6 +293,20 @@ private fun PhotoViewerPager(
     onPageChanged: (Int) -> Unit,
     onLongPress: (String, androidx.compose.ui.geometry.Offset) -> Unit,
 ) {
+    // 评论区绝大部分是单图：跳过 HorizontalPager (LazyLayout + SubcomposeLayout)，
+    // 避免形变落位帧组合重型分页容器造成掉帧。
+    if (request.images.size == 1) {
+        PhotoViewerPage(
+            url = request.images[0],
+            request = request,
+            view = view,
+            index = 0,
+            primary = primary,
+            onDismiss = onDismiss,
+            onLongPress = onLongPress,
+        )
+        return
+    }
     val pager = rememberPagerState(
         initialPage = request.index.coerceIn(0, request.images.lastIndex),
         pageCount = { request.images.size },

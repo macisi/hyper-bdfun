@@ -3,12 +3,14 @@ package com.aritxonly.bdfun.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 
 /**
@@ -21,10 +23,9 @@ import android.view.View
 internal class PhotoMorphView(context: Context) : View(context) {
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private val clipPath = Path()
-    private val imageRect = RectF()
+    private val shaderMatrix = Matrix()
     private val clipRect = RectF()
-    private val srcRect = Rect()
+    private var bitmapShader: BitmapShader? = null
 
     private var bitmap: Bitmap? = null
     private var origin = RectF()
@@ -35,13 +36,17 @@ internal class PhotoMorphView(context: Context) : View(context) {
     private var startDim = 1f
     private var animator: ValueAnimator? = null
     private var pendingStart: (() -> Unit)? = null
+    private var generation = 0
 
     var onProgress: ((Float) -> Unit)? = null
     var onFinished: (() -> Unit)? = null
     private var fadeEndAction: (() -> Unit)? = null
 
     init {
-        setLayerType(LAYER_TYPE_HARDWARE, null)
+        // 形变期间每帧 invalidate，若强制 LAYER_TYPE_HARDWARE 会导致每帧重建整屏离屏纹理；
+        // 仅在末期纯 alpha 淡出时由 fadeOut().withLayer() 启用硬件层。
+        // 空闲时保持 INVISIBLE（不参与绘制、触摸和无障碍），避免开/关触发重排。
+        visibility = INVISIBLE
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = false
     }
@@ -58,11 +63,17 @@ internal class PhotoMorphView(context: Context) : View(context) {
         /** 关闭时黑底从拖动后的透明度接着淡出，避免先闪回全黑。 */
         startDim: Float = 1f,
     ) {
+        val gen = ++generation
         animator?.cancel()
         animate().cancel()
         alpha = 1f
+        visibility = VISIBLE
         fadeEndAction = null
-        this.bitmap = bitmap
+        if (this.bitmap !== bitmap) {
+            this.bitmap = bitmap
+            bitmapShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            paint.shader = bitmapShader
+        }
         this.origin.set(origin)
         this.originRadius = originRadiusPx
         this.startOffsetY = dragOffsetY
@@ -90,11 +101,15 @@ internal class PhotoMorphView(context: Context) : View(context) {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
                         // 插值在末帧理论上会落到目标，这里再钉一次，避免阈值造成尾帧跳动。
                         // 被新动画打断时不能钉，否则会把新起点瞬间拉到旧终点。
-                        if (!canceled) {
+                        if (!canceled && gen == generation) {
                             progress = target
                             onProgress?.invoke(progress)
                             invalidate()
-                            onFinished?.invoke()
+                            // 等最终进度 1.0/0.0 这一帧先完成绘制，再通知 Compose 挂载落位层，
+                            // 避免动画末帧被落位层首次组合拖慢。
+                            postOnAnimation {
+                                if (!canceled && gen == generation) onFinished?.invoke()
+                            }
                         }
                     }
                 })
@@ -125,6 +140,7 @@ internal class PhotoMorphView(context: Context) : View(context) {
         fadeEndAction = onEnd
         animate()
             .alpha(0f)
+            .withLayer()
             .setDuration(durationMs)
             .withEndAction {
                 val end = fadeEndAction
@@ -137,10 +153,13 @@ internal class PhotoMorphView(context: Context) : View(context) {
     fun clearImage() {
         pendingStart = null
         bitmap = null
-        invalidate()
+        bitmapShader = null
+        paint.shader = null
+        visibility = INVISIBLE
     }
 
     fun cancel() {
+        generation++
         animator?.cancel()
         animator = null
         animate().cancel()
@@ -155,6 +174,7 @@ internal class PhotoMorphView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val source = bitmap ?: return
+        if (!canvas.isHardwareAccelerated && source.config == Bitmap.Config.HARDWARE) return
         val width = width.toFloat()
         val height = height.toFloat()
         if (width <= 0f || height <= 0f) return
@@ -174,30 +194,30 @@ internal class PhotoMorphView(context: Context) : View(context) {
             imageAspect = imageAspect,
             originRadius = originRadius,
         )
-        clipPath.reset()
         // 关闭动画从手指拖到的位置开始：位移随进度线性收回，末帧正好落回缩略图。
         val dragOffset = startOffsetY * progress.coerceIn(0f, 1f)
-        clipRect.set(morph.clipLeft, morph.clipTop + dragOffset,
-            morph.clipLeft + morph.clipWidth, morph.clipTop + morph.clipHeight + dragOffset)
-        clipPath.addRoundRect(
-            clipRect,
-            morph.cornerRadius,
-            morph.cornerRadius,
-            Path.Direction.CW,
+        clipRect.set(
+            morph.clipLeft,
+            morph.clipTop + dragOffset,
+            morph.clipLeft + morph.clipWidth,
+            morph.clipTop + morph.clipHeight + dragOffset,
         )
-        val save = canvas.save()
-        canvas.clipPath(clipPath)
+        val shader = bitmapShader ?: return
         val drawWidth = morph.imageWidth * morph.imageScale
         val drawHeight = morph.imageHeight * morph.imageScale
-        imageRect.set(
-            morph.imageCenterX - drawWidth / 2f,
-            morph.imageCenterY - drawHeight / 2f + dragOffset,
-            morph.imageCenterX + drawWidth / 2f,
-            morph.imageCenterY + drawHeight / 2f + dragOffset,
+        val left = morph.imageCenterX - drawWidth / 2f
+        val top = morph.imageCenterY - drawHeight / 2f + dragOffset
+        shaderMatrix.setScale(
+            drawWidth / source.width.coerceAtLeast(1),
+            drawHeight / source.height.coerceAtLeast(1),
         )
-        srcRect.set(0, 0, source.width, source.height)
-        canvas.drawBitmap(source, srcRect, imageRect, paint)
-        canvas.restoreToCount(save)
+        shaderMatrix.postTranslate(left, top)
+        shader.setLocalMatrix(shaderMatrix)
+        if (morph.cornerRadius <= 0.5f) {
+            canvas.drawRect(clipRect, paint)
+        } else {
+            canvas.drawRoundRect(clipRect, morph.cornerRadius, morph.cornerRadius, paint)
+        }
     }
 
     private companion object {

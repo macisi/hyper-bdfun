@@ -1,34 +1,25 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.currentCompositionLocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.key
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.graphics.Bitmap
-import android.graphics.Rect
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -62,33 +53,33 @@ internal fun PhotoViewerRoot(
         Modifier.fillMaxSize()
             .onSizeChanged { view.size = it },
     ) {
-        // 底层页面：打开时随进度放大一点点，关闭时按同样倍数缩回；
-        // 跟手拖动时再缩到 0.9。
-        Box(
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                val scale = photoBackdropScaleAt(view.progress.value, view.dismissProgress)
-                scaleX = scale
-                scaleY = scale
-            },
-        ) {
-            CompositionLocalProvider(LocalPhotoViewer provides state) { content() }
-        }
-        PhotoViewerHostWithSource(state, view, openDurationMs, closeDurationMs, viewerBackdrop)
+        // 不再对整棵底层页面套逐帧 scale graphicsLayer：
+        // VideoActivity 底层含 layerBackdrop 模糊与视频 SurfaceView，逐帧改 scaleX/scaleY
+        // 会强制底层每帧重绘并拖垮 120Hz 形变动画（实测 draw 从 0.5ms 飙到 15~38ms）。
+        CompositionLocalProvider(LocalPhotoViewer provides state) { content() }
+        PhotoViewerHost(state, view, openDurationMs, closeDurationMs, viewerBackdrop)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHostWithSource(
-    state: PhotoViewerStateHolder, view: PhotoViewerTransitionState, openDurationMs: Long, closeDurationMs: Long,
-    viewerBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
+private fun WithPhotoSourceLocals(
+    request: PhotoViewerRequest,
+    content: @Composable () -> Unit,
 ) {
     // 缩略图所在的页面拥有主题、材质和页脚依赖。独立 Dialog 保留自己的 View、焦点和窗口坐标。
-    val source = view.displayed?.source
-    val locals = if (source != null && source.owner === LocalView.current) source.locals else currentCompositionLocalContext
-    CompositionLocalProvider(locals) {
-        PhotoViewerHost(state, view, openDurationMs, closeDurationMs, viewerBackdrop)
+    val source = request.source
+    if (source.owner === LocalView.current) {
+        CompositionLocalProvider(source.locals) { content() }
+    } else {
+        content()
     }
 }
+
+private fun findPhotoOverlayHost(view: android.view.View): android.view.ViewGroup? =
+    view.rootView?.findViewById<android.view.ViewGroup>(android.R.id.content)
+        ?: generateSequence(view.parent) { it.parent }
+            .filterIsInstance<android.view.ViewGroup>()
+            .firstOrNull { it !is androidx.compose.ui.platform.AbstractComposeView }
 
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
@@ -98,34 +89,63 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
     closeDurationMs: Long,
     viewerBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
 ) {
-    // 提前创建形变 View：首次打开时只改尺寸和启动动画，不再现场 inflate/类加载，
-    // 这是首次打开卡顿里最确定的一笔。空闲时保持 1dp 且不可见。
+    // 提前挂在窗口 ContentFrameLayout 最上层（跳过 AbstractComposeView，避免抛 UnsupportedOperationException）：
+    // 空闲时 INVISIBLE（0 绘制、0 触摸、0 无障碍遮挡），打开/结束只切 visibility，不再触发 AndroidView 重排。
     val morphView = rememberPhotoMorphView(view)
+    val localView = LocalView.current
+    val overlayHost = remember(localView) { findPhotoOverlayHost(localView) }
+    if (overlayHost != null) {
+        androidx.compose.runtime.DisposableEffect(overlayHost, morphView) {
+            (morphView.parent as? android.view.ViewGroup)?.removeView(morphView)
+            val lp = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            overlayHost.addView(morphView, lp)
+            onDispose {
+                morphView.cancel()
+                // Dialog.dismiss() 时 ContentFrameLayout 正在遍历 mChildren 执行
+                // dispatchDetachedFromWindow()，若在子 ComposeView 的 onDispose 里同步
+                // removeView 会把后续兄弟槽位置 null 引发 NPE；延后到当前主线程栈退出后再摘除。
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (morphView.parent === overlayHost) overlayHost.removeView(morphView)
+                }
+            }
+        }
+    }
     PhotoViewerMorphEffect(state, view, openDurationMs, closeDurationMs)
     BindMorphAnimation(view, morphView)
     val request = view.displayed
     val morphActive = request != null && view.morphParams != null && (!view.settled || view.morphCovering)
     if (request != null) {
         BindPhotoViewerPredictiveBack(view, state::close)
-        if (!view.settled) {
+        if (!view.settled && !view.closing) {
             Box(Modifier.fillMaxSize().pointerInput(state) {
-                detectTapGestures { if (!view.closing) state.close() }
+                detectTapGestures { state.close() }
             })
         }
         key(request) {
-            BindPhotoRotation(view)
-            val primary = rememberOpeningPhoto(request, view.size)
             if (view.settled || (view.closing && !view.morphDrawn)) {
-                PhotoViewerSettledLayer(request, view, state, viewerBackdrop, primary)
+                BindPhotoRotation(view)
+                val primary = if (view.chromeReady) rememberOpeningPhoto(request, view.size) else null
+                WithPhotoSourceLocals(request) {
+                    PhotoViewerSettledLayer(request, view, state, viewerBackdrop, primary)
+                }
             }
             PhotoMorphCoverEffect(view, morphView)
         }
     }
-    AndroidView(
-        factory = { morphView },
-        modifier = if (morphActive) Modifier.fillMaxSize() else Modifier.size(1.dp).graphicsLayer { alpha = 0f },
-    )
-    if (request != null && !view.closing) PhotoViewerChrome(request, view, state::close)
+    if (overlayHost == null) {
+        AndroidView(
+            factory = { morphView },
+            modifier = if (morphActive) Modifier.fillMaxSize() else Modifier.size(1.dp).graphicsLayer { alpha = 0f },
+        )
+    }
+    if (request != null && view.chromeReady && !view.closing) {
+        WithPhotoSourceLocals(request) {
+            PhotoViewerChrome(request, view, state::close)
+        }
+    }
 }
 
 @Composable
@@ -136,14 +156,15 @@ private fun rememberPhotoMorphView(
     return remember(context) {
         PhotoMorphView(context).apply {
             onProgress = {
-                view.progress.floatValue = it
                 // 形变层真正画出第一帧后，才允许撤掉下面的 Compose 查看器，避免中间露一帧页面。
-                view.morphDrawn = true
+                // 不再逐帧回写 Compose MutableFloatState，避免动画期间每帧唤醒 Recomposer。
+                view.onMorphProgress(it)
             }
             onFinished = {
                 if (view.closing) {
                     clearImage()
                     view.displayed = null
+                    view.morphProgress = 0f
                     view.progress.floatValue = 0f
                     view.morphParams = null
                     view.morphCovering = false
@@ -152,6 +173,7 @@ private fun rememberPhotoMorphView(
                     view.resetTransient()
                 } else {
                     view.settled = true
+                    view.morphProgress = 1f
                     view.progress.floatValue = 1f
                     view.closing = false
                 }
@@ -195,11 +217,14 @@ private fun PhotoViewerMorphEffect(
                 view.displayed = request
                 view.pageIndex = request.index
                 view.settled = false
+                view.chromeReady = false
+                view.morphProgress = 0f
                 view.progress.floatValue = 0f
                 view.startMorph(request, request.index, open = true, openDurationMs)
             }
             request == null && current != null -> {
                 view.settled = false
+                view.chromeReady = false
                 // 退出时先保留 Compose 查看器，等形变层画出第一帧再撤；
                 // 否则 AndroidView 重新布局的那一两帧会先露出底层页面，看起来就是闪一下。
                 view.closing = true
@@ -238,12 +263,14 @@ private fun BindMorphAnimation(
     }
 }
 
-/** Compose 用同一张预览图接住形变层，两帧后交回绘制。 */
+/** Compose 用同一张预览图接住形变层，分帧挂载顶底操作栏后再交回绘制。 */
 @Composable
 private fun PhotoMorphCoverEffect(view: PhotoViewerTransitionState, morphView: PhotoMorphView) {
     LaunchedEffect(view.settled, view.morphCovering) {
-        if (!view.settled || !view.morphCovering) return@LaunchedEffect
+        if (!view.settled) return@LaunchedEffect
         withFrameNanos { }
+        view.chromeReady = true
+        if (!view.morphCovering) return@LaunchedEffect
         withFrameNanos { }
         morphView.fadeOut {
             view.morphCovering = false
@@ -283,105 +310,3 @@ private fun PhotoViewerSettledLayer(
         }
     }
 }
-
-/** 与 [PhotoViewerMotion] 保持一致，具体时长由打开/关闭方向分别决定。 */
-
-
-/**
- * 一次打开/关闭过程中的全部瞬时状态。
- *
- * 入场/退场由 [PhotoMorphView] 的单个 ValueAnimator 驱动；progress 只是给底层页面
- * 缩放和 Compose 层读取的镜像，不再用 Compose 动画逐帧重组查看器。
- */
-internal class PhotoViewerTransitionState {
-    var animationsEnabled by mutableStateOf(true)
-    var displayed by mutableStateOf<PhotoViewerRequest?>(null)
-    var settled by mutableStateOf(false)
-    /** 正在播退场：Compose 查看器要留到形变层画出第一帧。 */
-    var closing by mutableStateOf(false)
-    /** 形变层是否已经真正绘制过内容。 */
-    var morphDrawn by mutableStateOf(false)
-    var pageIndex by mutableIntStateOf(0)
-    val progress = mutableFloatStateOf(0f)
-    var dragY by mutableFloatStateOf(0f)
-    var backProgress by mutableFloatStateOf(0f)
-    var zoom by mutableFloatStateOf(1f)
-    var informationVisible by mutableStateOf(true)
-    var footerExpandedOnOpen by mutableStateOf(true)
-    var size by mutableStateOf(IntSize.Zero)
-    var menuVisible by mutableStateOf(false)
-    /** 用户手动旋转的第几个 90°：图片查看器不再跟随传感器转向，只认这个值。 */
-    var rotationQuarter by mutableIntStateOf(0)
-    var rotation: androidx.compose.runtime.State<Float> by mutableStateOf(mutableFloatStateOf(0f))
-    var morphParams by mutableStateOf<PhotoMorphParams?>(null)
-    var morphSession by mutableIntStateOf(0)
-    /** 缩略图继续盖在查看器上，直到原图/缩略图真正画出来，避免中间闪一帧空。 */
-    var morphCovering by mutableStateOf(false)
-
-    val dismissProgress: Float
-        get() = maxOf(photoDismissProgress(dragY, size.height.toFloat()), backProgress)
-
-    /** 打开/关闭一次结束后复位手势态，避免下一次打开沿用上次的位移和缩放。 */
-    fun resetTransient() {
-        dragY = 0f
-        backProgress = 0f
-        zoom = 1f
-        informationVisible = footerExpandedOnOpen
-        menuVisible = false
-        rotationQuarter = 0
-        closing = false
-        morphDrawn = false
-    }
-
-    fun startMorph(
-        request: PhotoViewerRequest,
-        index: Int,
-        open: Boolean,
-        durationMs: Long,
-    ) {
-        val bitmap = PhotoThumbCache.get(request.images.getOrNull(index).orEmpty())
-        val origin = request.originFor(index)
-        morphSession++
-        if (bitmap == null || origin == null || origin.isEmpty || durationMs <= 0L) {
-            // 没有缩略图缓存时退回直接显示，至少不要空白或卡在半空。
-            morphParams = null
-            morphCovering = false
-            settled = true
-            progress.floatValue = if (open) 1f else 0f
-            if (!open) {
-                displayed = null
-                resetTransient()
-            }
-            return
-        }
-        morphCovering = true
-        morphParams = PhotoMorphParams(
-            bitmap = bitmap,
-            origin = Rect(
-                origin.left.toInt(),
-                origin.top.toInt(),
-                origin.right.toInt(),
-                origin.bottom.toInt(),
-            ),
-            radius = request.originRadiusPx,
-            open = open,
-            duration = durationMs,
-            startFrom = if (open) 0f else progress.floatValue,
-            // 关闭时把当前拖动位移交给缩略图动画，避免从手指位置跳回屏幕中心再缩回。
-            dragOffsetY = if (open) 0f else dragY,
-            // 拖动时黑底已经变淡，关闭动画接着这个透明度走，否则会先闪回全黑。
-            startDim = if (open) 1f else 1f - dismissProgress,
-        )
-    }
-}
-
-internal data class PhotoMorphParams(
-    val bitmap: Bitmap,
-    val origin: Rect,
-    val radius: Float,
-    val open: Boolean,
-    val duration: Long,
-    val startFrom: Float,
-    val dragOffsetY: Float = 0f,
-    val startDim: Float = 1f,
-)

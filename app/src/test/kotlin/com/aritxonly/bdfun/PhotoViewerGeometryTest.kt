@@ -118,4 +118,46 @@ class PhotoViewerGeometryTest {
         assertTrue(photoShouldDismiss(dismissProgress = 0.01f, velocityY = 1000f))
         assertTrue(photoShouldDismiss(dismissProgress = 0.01f, velocityY = -1000f))
     }
+
+    @Test fun morphProgressTracksMidOpenWithoutMutatingComposeProgress() {
+        val state = PhotoViewerTransitionState()
+        assertEquals(0f, state.progress.floatValue, 0.0001f)
+        assertFalse(state.morphDrawn)
+
+        state.onMorphProgress(0.45f)
+
+        assertTrue(state.morphDrawn)
+        assertEquals(0.45f, state.morphProgress, 0.0001f)
+        // 逐帧形变期间不写 Compose Snapshot，避免每帧唤醒 Recomposer 导致掉帧。
+        assertEquals(0f, state.progress.floatValue, 0.0001f)
+        // 中途打断关闭应从当前实时进度衔接退场。
+        assertEquals(0.45f, state.morphStartFrom(open = false), 0.0001f)
+        assertEquals(0f, state.morphStartFrom(open = true), 0.0001f)
+    }
+
+    @Test fun resetTransientClearsChromeAndMorphFlags() {
+        val state = PhotoViewerTransitionState().apply {
+            dragY = 120f
+            backProgress = 0.3f
+            zoom = 2.5f
+            menuVisible = true
+            rotationQuarter = 2
+            closing = true
+            morphDrawn = true
+            chromeReady = true
+            footerExpandedOnOpen = false
+        }
+
+        state.resetTransient()
+
+        assertEquals(0f, state.dragY, 0.0001f)
+        assertEquals(0f, state.backProgress, 0.0001f)
+        assertEquals(1f, state.zoom, 0.0001f)
+        assertFalse(state.informationVisible)
+        assertFalse(state.menuVisible)
+        assertEquals(0, state.rotationQuarter)
+        assertFalse(state.closing)
+        assertFalse(state.morphDrawn)
+        assertFalse(state.chromeReady)
+    }
 }
