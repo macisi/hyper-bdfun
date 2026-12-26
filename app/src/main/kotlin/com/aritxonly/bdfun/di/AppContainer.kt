@@ -350,15 +350,15 @@ internal class AppContainer(
     val videoPageDependencies by lazy {
         com.aritxonly.bdfun.ui.VideoPageDependencies(videoStateFactory,
             com.aritxonly.bdfun.ui.PortraitDependencies(portraitPreloader), playbackProgress,
-            { checkNotNull(videoCache) { "视频下载存储尚未初始化" } },
-            { checkNotNull(sentHistory) { "发送记录存储尚未初始化" } },
+            com.aritxonly.bdfun.ui.VideoStorageDependencies(
+                { checkNotNull(videoCache) { "视频下载存储尚未初始化" } }, { checkNotNull(sentHistory) { "发送记录存储尚未初始化" } }),
             backgroundPlayback, playbackQueue, localVideoCollection, ::createPlaybackController, LogCollector::record,
             com.aritxonly.bdfun.ui.CommentDependencies(
                 com.aritxonly.bdfun.feature.comment.application.CommentStateFactory(
                     commentContentRepository, commentImageRepository, commentLikesStore, ::commentAiBlockConfig),
                 session, commentLikes, commentLikesStore.generationState, { keyword -> searchRepository.mentionUsers(keyword) }, { keyword -> searchRepository.users(keyword) },
                 { oid, type -> (commentRepository.comments(oid, type, 1) as? com.aritxonly.bdfun.core.common.Outcome.Success)?.value?.items.orEmpty() }),
-            danmakuSegmentFeed)
+            danmakuSegmentFeed, com.aritxonly.bdfun.ui.VideoListenHooks({ listenMusic.clearListenListSelection() }, { listenMusic.requestNextEntryAudioOnly() }))
     }
     fun close() { closed = true; homeSlot.close(); dynamicFeedSlots.close(); videoReadCache.close(); settings.close(); presentationScope.cancel() }
     fun refreshRemoteSettings() { presentationScope.launch { remoteSettings.refresh() } }
