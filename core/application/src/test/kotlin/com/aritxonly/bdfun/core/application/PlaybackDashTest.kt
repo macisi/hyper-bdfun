@@ -98,6 +98,9 @@ class PlaybackDashTest {
         assertTrue(manifest.contains("tag:dolby.com,2018:dash:EC3_ExtensionType:2018"))
         assertTrue(manifest.contains("https://cdn/dolby.m4s?a=1&amp;b=2"))
         assertTrue(manifest.contains("<Representation id=\"flac-30251\" bandwidth=\"1500000\" codecs=\"fLaC\">"))
-        assertTrue(manifest.contains("https://cdn/flac.m4s"))
+        val flacRepresentation = manifest.substringAfter("id=\"flac-30251\"").substringBefore("</Representation>")
+        assertTrue(flacRepresentation.contains("<BaseURL>https://cdn/flac.m4s</BaseURL>"))
+        assertTrue(flacRepresentation.contains("<SegmentBase indexRange=\"601-1000\">"))
+        assertTrue(flacRepresentation.contains("<Initialization range=\"0-600\"/>"))
     }
 }

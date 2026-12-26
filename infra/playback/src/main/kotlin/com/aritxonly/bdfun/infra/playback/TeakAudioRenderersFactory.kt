@@ -3,12 +3,17 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
+import android.os.Handler
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.decoder.flac.LibflacAudioRenderer
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioOffloadSupport
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioOffloadSupportProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.aritxonly.bdfun.infra.playback.tempo.TempoAudioProcessor
 import com.aritxonly.bdfun.infra.playback.tempo.TempoAudioProcessorChain
 
@@ -19,7 +24,7 @@ import com.aritxonly.bdfun.infra.playback.tempo.TempoAudioProcessorChain
  * - Sonic 只吃 PCM16，2x 以上金属感明显，且每次改速都会被 flush 重建；
  * - 自研链全程 float、改速不重建，倍速时音色与 mpv 的 scaletempo2 同一档。
  *
- * Media3 1.11.1 `DefaultAudioSink` 协同机制：
+ * Media3 1.11.2 `DefaultAudioSink` 协同机制：
  * - `AudioProcessorChain` 仅在输出 PCM（`audio/raw`）时参与 `AudioProcessingPipeline`；
  * - 当 `TrackSelector` 配置 `AUDIO_OFFLOAD_MODE_ENABLED` 且本工厂挂载的 `DefaultAudioOffloadSupportProvider`
  *   返回 `isFormatSupported = true` 时，编码音频直接走 DSP 硬件直通 `AudioTrack`，不经过 PCM 处理链；
@@ -36,6 +41,24 @@ internal class TeakAudioRenderersFactory(
     private val codecAdapterFactory = VideoOnlyAsyncCodecAdapterFactory(context)
 
     override fun getCodecAdapterFactory() = codecAdapterFactory
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        // 两个渲染器共用同一个 sink。Media3 对相同支持度按顺序选，libFLAC 只声明 audio/flac。
+        out.add(LibflacAudioRenderer(eventHandler, eventListener, audioSink))
+        super.buildAudioRenderers(
+            context, EXTENSION_RENDERER_MODE_OFF, mediaCodecSelector, enableDecoderFallback,
+            audioSink, eventHandler, eventListener, out,
+        )
+    }
 
     override fun buildAudioSink(
         context: Context,

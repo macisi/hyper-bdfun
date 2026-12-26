@@ -153,7 +153,9 @@ class Media3PlaybackController(
     private fun handlePlayerError(error: PlaybackException) {
         buffering.invalidate(); val source = lastSource
         // 当前会话尚未在硬解隧道模式下成功出帧时，若隧道初始化/切换异常，自动关闭隧道重起。
-        if (!tunneledRenderedFirstFrame && !tunnelingFallbackDone && tunneledPlaybackActive && source != null) {
+        val flacDecoderError = isFlacDecoderError(error)
+        if (!flacDecoderError && !tunneledRenderedFirstFrame && !tunnelingFallbackDone &&
+            tunneledPlaybackActive && source != null) {
             tunnelingFallbackDone = true; syncTunnelingMode()
             prepareSource(source.copy(resumePositionMs = maxOf(source.resumePositionMs, currentPositionMs()).coerceAtLeast(0L)), recovering = true); return
         }
@@ -161,19 +163,18 @@ class Media3PlaybackController(
         mutableState.value = mutableState.value.copy(error = failure)
         if (sourceRefresh.shouldRefreshOnError(source, error) && sourceRefresh.tryRefresh(
                 sourceRevision, source, force = true, requestedPositionMs = currentPositionMs(),
-                requestedAutoPlay = player.playWhenReady || player.isPlaying, onFallback = { completePlayerError(source, failure) })) return
-        completePlayerError(source, failure)
+                requestedAutoPlay = player.playWhenReady || player.isPlaying, onFallback = { completePlayerError(source, failure, flacDecoderError) })) return
+        completePlayerError(source, failure, flacDecoderError)
     }
 
-    private fun isAudioDashFallbackEligible(source: PlaybackSource?, failure: PlaybackFailure): Boolean =
-        !dashAudioFallbackDone && source?.dash != null &&
-            isAudioRuntimeFallbackError(failure.code) && hasNonStandardDashAudio(source.dash?.manifest)
-
-    private fun completePlayerError(source: PlaybackSource?, failure: PlaybackFailure) {
-        if (source != null && isAudioDashFallbackEligible(source, failure)) {
-            dashAudioFallbackDone = true; audioPreference = PlaybackAudioPreference.Standard
+    private fun completePlayerError(source: PlaybackSource?, failure: PlaybackFailure, flacDecoderError: Boolean) {
+        if (source != null && shouldFallbackDashAudio(source.dash?.manifest, dashAudioFallbackDone, failure.code, flacDecoderError)) {
+            dashAudioFallbackDone = true
+            audioPreference = PlaybackAudioPreference.Standard
             mutableAudioFallbackActive.value = true
-            prepareSource(source.copy(resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true); return
+            applyDashAudioPreferenceOverride(player, audioPreference)
+            prepareSource(source.copy(resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true)
+            return
         }
         if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) {
             dashFallbackDone = true; clearDash(); prepareSource(source.copy(dash = null), recovering = true); return

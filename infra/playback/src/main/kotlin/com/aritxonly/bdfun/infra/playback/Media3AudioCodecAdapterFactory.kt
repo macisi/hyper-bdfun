@@ -10,9 +10,8 @@ import androidx.media3.exoplayer.mediacodec.SynchronousMediaCodecAdapter
 import java.io.IOException
 
 /**
- * 仅对视频解码器启用异步队列（保障零拷贝硬解吞吐），音频解码器使用同步适配器：
- * 规避 HyperOS 4 / Android 17 上 `AsynchronousMediaCodecAdapter.useBuffer` 与
- * `DefaultAudioSink.handleBuffer`（`buffer == inputBuffer`）对 Hi-Res FLAC 等大帧音轨的引用竞态。
+ * 视频 MediaCodec 保留异步队列以维持零拷贝硬解吞吐。
+ * 平台音频 MediaCodec 保留已验证的同步路径，FLAC 扩展由渲染工厂优先选择。
  */
 internal class VideoOnlyAsyncCodecAdapterFactory(
     context: Context,
@@ -28,15 +27,3 @@ internal class VideoOnlyAsyncCodecAdapterFactory(
         else asyncFactory.createAdapter(configuration)
     }
 }
-
-internal fun hasNonStandardDashAudio(manifest: String?): Boolean =
-    !manifest.isNullOrBlank() && (
-        manifest.contains("<Representation id=\"flac-") ||
-            manifest.contains("<Representation id=\"dolby-")
-        )
-
-internal fun isAudioRuntimeFallbackError(errorCodeName: String): Boolean =
-    errorCodeName == "ERROR_CODE_FAILED_RUNTIME_CHECK" ||
-        errorCodeName == "ERROR_CODE_AUDIO_TRACK_INIT_FAILED" ||
-        errorCodeName == "ERROR_CODE_AUDIO_TRACK_WRITE_FAILED" ||
-        errorCodeName == "ERROR_CODE_TIMEOUT"
