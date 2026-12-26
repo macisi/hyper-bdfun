@@ -34,6 +34,8 @@ fun VideoPlayerEntry(
         ).apply {
             if (saved != null) {
                 fsAudioSingleTrackPlay.value = saved.singleTrackPlay
+                fsAudioAutoPlayOverride.value = saved.audioAutoPlayOverride
+                initialAudioFallbackActive = saved.audioFallbackActive
                 preparedMediaKey.value = saved.mediaKey
                 preparedVideoUrl.value = saved.videoUrl
                 preparedAudioUrl.value = saved.audioUrl

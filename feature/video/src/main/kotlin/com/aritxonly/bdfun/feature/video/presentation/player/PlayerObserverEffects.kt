@@ -36,10 +36,14 @@ fun BindPlayerObserver(
     val portraitMode = LocalPortraitMode.current
     val activity = LocalContext.current as? android.app.Activity
     LaunchedEffect(playback) {
-        var wasFallback = playback.audioFallbackActive.value
+        var wasFallback = ui.initialAudioFallbackActive || playback.audioFallbackActive.value
         playback.audioFallbackActive.collect { nowFallback ->
             if (!wasFallback && nowFallback) {
                 ui.audioPreference.value = PlaybackAudioPreference.Standard
+                com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls(
+                    latestQuality, latestInfo, ui.usingOriginal.value, ui.usingFallback.value,
+                    supportsDolbyAudio = false, audioPreference = PlaybackAudioPreference.Standard,
+                )?.audioUrl?.let { ui.preparedAudioUrl.value = it }
                 diagnostics.toast("当前设备无损音轨解码异常，已自动切换至标准音质")
             }
             wasFallback = nowFallback
@@ -139,6 +143,7 @@ private fun disposeObservedPlayback(
                 speed = ui.speed.floatValue,
                 audioPreference = ui.audioPreference.value,
                 audioFallbackActive = playback.audioFallbackActive.value,
+                audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
             ),
         )
     } else {

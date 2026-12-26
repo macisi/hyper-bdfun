@@ -4,9 +4,11 @@ import android.app.PendingIntent
 import android.content.Intent
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.LiveRoomActivity
-import com.aritxonly.bdfun.VideoActivity
+import com.aritxonly.bdfun.PortraitFeedActivity
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.playback.PlaybackForegroundService
+import com.aritxonly.bdfun.navigation.createRouteIntent
 
 /** 系统组件只装配进程依赖，通知与媒体会话实现在 infra:playback。 */
 class BackgroundPlaybackService : PlaybackForegroundService() {
@@ -27,14 +29,17 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         }
         val video = snapshot.video ?: return null
         if (video.bvid.isBlank() && video.aid <= 0L) return null
-        val intent = Intent(this, VideoActivity::class.java).apply {
+        val intent = createRouteIntent(this, Route.Video(video.bvid, video.aid, video)).apply {
+            if (!snapshot.detached &&
+                AppGraph.backgroundPlayback.foregroundHostClassName == PortraitFeedActivity::class.java.name
+            ) {
+                setClass(this@BackgroundPlaybackService, PortraitFeedActivity::class.java)
+            }
             flags = if (snapshot.detached) {
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             } else {
                 Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            if (video.bvid.isNotBlank()) putExtra("bvid", video.bvid)
-            if (video.aid > 0L) putExtra("aid", video.aid)
         }
         val requestCode = video.bvid.hashCode().takeIf { it != 0 } ?: video.aid.toInt()
         return PendingIntent.getActivity(

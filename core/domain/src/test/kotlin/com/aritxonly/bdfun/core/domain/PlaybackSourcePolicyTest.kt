@@ -41,4 +41,16 @@ class PlaybackSourcePolicyTest {
         assertEquals(PlaybackRecoveryAction.RetryFallback, selectPlaybackRecovery(null, onlyFallback, false, false))
         assertEquals(PlaybackRecoveryAction.Fail, selectPlaybackRecovery(quality(raw = " "), onlyFallback.copy(fallbackUrl = " "), false, false))
     }
+
+    @Test fun canonicalMediaResourceKeyIgnoresMirrorHostAndQuerySignature() {
+        val mirrorA = "https://upos-sz-mirrorcoso1.bilivideo.com/upgcxcode/80/95/44482889580/44482889580-1-30251.m4s?deadline=111&upsig=aaa"
+        val mirrorB = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/80/95/44482889580/44482889580-1-30251.m4s?deadline=222&upsig=bbb"
+        val standardAac = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/80/95/44482889580/44482889580-1-30280.m4s?deadline=222&upsig=bbb"
+        assertTrue(isSameMediaResource(mirrorA, mirrorB))
+        assertFalse(isSameMediaResource(mirrorA, standardAac))
+        assertFalse(isSameMediaResource(mirrorA, null))
+        assertTrue(isSameMediaResource(null, null))
+        assertEquals("/upgcxcode/80/95/44482889580/44482889580-1-30251.m4s", canonicalMediaResourceKey(mirrorA))
+        assertEquals("file:///cache/audio.m4s", canonicalMediaResourceKey("file:///cache/audio.m4s"))
+    }
 }

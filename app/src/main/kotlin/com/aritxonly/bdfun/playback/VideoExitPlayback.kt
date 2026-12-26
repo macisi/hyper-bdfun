@@ -110,6 +110,22 @@ internal fun VideoActivity.applyVideoExitPlayback(pause: () -> Unit) {
  *
  * 退出视频页（finish）不触发；暂停/播完也不触发，免得小窗里是个停住的画面。
  */
+internal fun VideoActivity.handleVideoNewIntent(newIntent: android.content.Intent, currentIntent: android.content.Intent?) {
+    val prevVideo = browsing.stateHolder.state.value.current?.video
+    val prevBvid = prevVideo?.bvid?.takeIf { it.isNotBlank() } ?: currentIntent?.getStringExtra("bvid")
+    val nextRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
+        newIntent,
+        com.aritxonly.bdfun.navigation.readRouteIntent(newIntent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
+    )
+    val nextBvid = nextRoute?.bvid?.takeIf { it.isNotBlank() } ?: newIntent.getStringExtra("bvid")
+    val nextAid = nextRoute?.aid ?: newIntent.getLongExtra("aid", 0L)
+    val switchesVideo = (!nextBvid.isNullOrBlank() && nextBvid != prevBvid) ||
+        (nextBvid.isNullOrBlank() && nextAid > 0L && nextAid != (prevVideo?.aid ?: 0L))
+    val detachedSameVideo = !nextBvid.isNullOrBlank() && BackgroundPlayback.matchesDetachedVideo(nextBvid)
+    if (switchesVideo && !detachedSameVideo) BackgroundPlayback.stopDetached()
+    if (switchesVideo || detachedSameVideo) recreate()
+}
+
 internal fun VideoActivity.tryEnterBackgroundPip() {
     val settings = AppGraph.settings
     if (!settings.backgroundPlay || !settings.backgroundPip) return

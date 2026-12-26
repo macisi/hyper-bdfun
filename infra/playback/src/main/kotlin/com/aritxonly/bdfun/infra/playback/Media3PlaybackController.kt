@@ -83,6 +83,7 @@ class Media3PlaybackController(
     private var pendingDashQuality: Int? = null
     private var dashFallbackDone = false
     private var dashAudioFallbackDone = false
+    private var fullDashSource: PlaybackSource? = null
     private var renderedFirstFrame = false
     private var tunneledRenderedFirstFrame = false
     private var dashWatchdogJob: Job? = null
@@ -93,7 +94,7 @@ class Media3PlaybackController(
         override fun currentSpeed() = player.playbackParameters.speed
         override fun isRevisionCurrent(revision: Long) = !released && revision == sourceRevision
         override fun commitRefreshedSource(source: PlaybackSource) {
-            retryCount = 0; dashFallbackDone = false; dashAudioFallbackDone = false; tunnelingFallbackDone = false
+            retryCount = 0; dashFallbackDone = false; dashAudioFallbackDone = false; fullDashSource = null; tunnelingFallbackDone = false
             mutableAudioFallbackActive.value = false; prepareSource(source, recovering = true)
         }
     })
@@ -169,16 +170,12 @@ class Media3PlaybackController(
 
     private fun completePlayerError(source: PlaybackSource?, failure: PlaybackFailure, flacDecoderError: Boolean) {
         if (source != null && shouldFallbackDashAudio(source.dash?.manifest, dashAudioFallbackDone, failure.code, flacDecoderError)) {
-            dashAudioFallbackDone = true
-            audioPreference = PlaybackAudioPreference.Standard
+            fullDashSource = source; dashAudioFallbackDone = true; audioPreference = PlaybackAudioPreference.Standard
             mutableAudioFallbackActive.value = true
-            applyDashAudioPreferenceOverride(player, audioPreference)
-            prepareSource(source.copy(resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true)
-            return
+            val stripped = source.dash?.let { it.copy(manifest = stripNonStandardDashAudio(it.manifest)) }
+            prepareSource(source.copy(dash = stripped, resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true); return
         }
-        if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) {
-            dashFallbackDone = true; clearDash(); prepareSource(source.copy(dash = null), recovering = true); return
-        }
+        if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) { dashFallbackDone = true; clearDash(); prepareSource(source.copy(dash = null), recovering = true); return }
         if (!retryNetworkFailure(failure)) listeners.forEach { it.onError(failure) }
     }
 
@@ -235,7 +232,7 @@ class Media3PlaybackController(
         if (!recovering) {
             sourceRevision++; retryJob?.cancel(); retryCount = 0
             sourceRefresh.bind(sourceRevision, refresher)
-            dashFallbackDone = false; dashAudioFallbackDone = false; tunnelingFallbackDone = false
+            dashFallbackDone = false; dashAudioFallbackDone = false; fullDashSource = null; tunnelingFallbackDone = false
             tunneledRenderedFirstFrame = false; mutableVideoFrameRate.value = 0f; telemetryCollector.reset()
         }
         lastSource = source
@@ -334,8 +331,7 @@ class Media3PlaybackController(
 
     private fun performPlay(restartPos: Long?) {
         if (released) return
-        restartPos?.let { player.seekTo(it); mutableState.value = mutableState.value.copy(ended = false) }
-        player.play(); refresh()
+        restartPos?.let { player.seekTo(it); mutableState.value = mutableState.value.copy(ended = false) }; player.play(); refresh()
     }
 
     override fun pause() {
@@ -354,11 +350,14 @@ class Media3PlaybackController(
     override fun setScrubbingMode(scrubbing: Boolean) { if (!released) applyMedia3ScrubbingSeekParameters(player, scrubbing) }
     override fun selectAudioPreference(preference: PlaybackAudioPreference): Boolean {
         if (released) return false
+        val fallbackSource = fullDashSource
         audioPreference = preference; dashAudioFallbackDone = false; mutableAudioFallbackActive.value = false
+        if (fallbackSource != null && preference != PlaybackAudioPreference.Standard) {
+            fullDashSource = null; prepareSource(fallbackSource.copy(resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true); return true
+        }
         if (dashMediaKey == null || dashMediaKey != mediaKey) return false
         val applied = if (player.currentTracks.groups.isEmpty()) true else applyDashAudioPreferenceOverride(player, preference)
-        if (applied) syncAudioPolicy()
-        return applied
+        if (applied) syncAudioPolicy(); return applied
     }
 
     override fun seekToAndPlay(positionMs: Long) {
@@ -371,8 +370,7 @@ class Media3PlaybackController(
 
     private fun performSeekAndPlay(positionMs: Long) {
         if (released) return
-        player.seekTo(positionMs); mutableState.value = mutableState.value.copy(ended = false)
-        player.playWhenReady = true; player.play(); refresh()
+        player.seekTo(positionMs); mutableState.value = mutableState.value.copy(ended = false); player.playWhenReady = true; player.play(); refresh()
     }
 
     override fun setSpeed(speed: Float) {

@@ -38,12 +38,33 @@ data class HandedOffPlaybackState(
     val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
         com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     val audioFallbackActive: Boolean = false,
+    val audioAutoPlayOverride: Boolean = false,
 )
 
 /** 从后台唱片无损回收的存活播放器及其交接前 UI 状态。 */
 data class ReclaimedPlayback(
     val controller: PlaybackController,
     val state: HandedOffPlaybackState,
+)
+
+/** 后台唱片切歌后生成新曲目的交接状态：保留播放模式/倍速/偏好，仅切换曲目标识与纯音频源。 */
+fun nextHandedOffStateForSkippedTrack(
+    previous: HandedOffPlaybackState?,
+    bvid: String,
+    cid: Long,
+    audioUrl: String,
+): HandedOffPlaybackState = HandedOffPlaybackState(
+    bvid = bvid,
+    mediaKey = "$bvid:$cid",
+    videoUrl = null,
+    audioUrl = audioUrl,
+    audioOnly = true,
+    singleTrackPlay = previous?.singleTrackPlay ?: false,
+    loopMode = previous?.loopMode,
+    speed = previous?.speed ?: 1f,
+    audioPreference = previous?.audioPreference ?: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
+    audioFallbackActive = false,
+    audioAutoPlayOverride = previous?.audioAutoPlayOverride ?: false,
 )
 data class PlaybackSource(
     val videoUrl: String, val audioUrl: String? = null,

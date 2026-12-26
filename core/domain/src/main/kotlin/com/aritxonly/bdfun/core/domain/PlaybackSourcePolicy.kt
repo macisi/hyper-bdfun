@@ -59,3 +59,26 @@ fun selectPlaybackRecovery(
     !usingFallback && !info?.fallbackUrl.isNullOrBlank() -> PlaybackRecoveryAction.RetryFallback
     else -> PlaybackRecoveryAction.Fail
 }
+
+/**
+ * 提取媒体的规范化资源键（忽略 CDN 镜像域名与临时签名查询参数），
+ * 避免重进回收播放页后因 `playurl` 轮换节点导致同一路音视频流被误判为换源重载。
+ */
+fun canonicalMediaResourceKey(url: String?): String? {
+    val raw = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+        val afterScheme = raw.substringAfter("://")
+        val pathStart = afterScheme.indexOf('/')
+        if (pathStart >= 0) {
+            return afterScheme.substring(pathStart).substringBefore('?').substringBefore('#')
+        }
+    }
+    return raw.substringBefore('?').substringBefore('#')
+}
+
+fun isSameMediaResource(first: String?, second: String?): Boolean {
+    if (first == second) return true
+    val left = canonicalMediaResourceKey(first) ?: return false
+    val right = canonicalMediaResourceKey(second) ?: return false
+    return left == right
+}

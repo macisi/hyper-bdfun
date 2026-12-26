@@ -12,6 +12,7 @@ import com.aritxonly.bdfun.core.application.RefreshedPlaybackSource
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.isDolbyVisionQuality
+import com.aritxonly.bdfun.core.domain.isSameMediaResource
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
@@ -103,7 +104,8 @@ private suspend fun preparePlayerSource(
         "source bvid=$bvid q=${quality?.id} auto=${media.autoQuality} usingOriginal=$usingOriginal " +
             "usingFallback=$usingFallback video=${describeMediaUrl(url)} audio=${describeMediaUrl(audioUrl)}",
     )
-    if (isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl)) {
+    val allowCanonicalMatch = playback.state.value.error == null && !usingOriginal && !usingFallback
+    if (isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl, allowCanonicalMatch)) {
         diagnostics.log("PLAYER", "source-keep bvid=$bvid q=${quality?.id} audioOnly=$audioOnly")
         return
     }
@@ -202,14 +204,16 @@ private fun isUnchangedMediaSource(
     audioOnly: Boolean,
     videoUrl: String,
     audioUrl: String?,
+    allowCanonicalMatch: Boolean,
 ): Boolean {
     if (ui.preparedMediaKey.value != mediaKey) return false
+    val sameUrl: (String?, String?) -> Boolean = if (allowCanonicalMatch) ::isSameMediaResource else { a, b -> a == b }
     // 听视频没有画面，只有声音：音轨没变就不必重建播放器；退出听视频后再按当前画质补切。
     return if (audioOnly) {
-        ui.preparedAudioUrl.value == audioUrl &&
-            (audioUrl != null || ui.preparedVideoUrl.value == videoUrl)
+        sameUrl(ui.preparedAudioUrl.value, audioUrl) &&
+            (audioUrl != null || sameUrl(ui.preparedVideoUrl.value, videoUrl))
     } else {
-        ui.preparedVideoUrl.value == videoUrl && ui.preparedAudioUrl.value == audioUrl
+        sameUrl(ui.preparedVideoUrl.value, videoUrl) && sameUrl(ui.preparedAudioUrl.value, audioUrl)
     }
 }
 

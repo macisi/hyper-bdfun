@@ -32,7 +32,9 @@ class PortraitPlaybackSlot(
     create: () -> VideoPlaybackPlatform,
 ) {
     internal val handedOffState: HandedOffPlaybackState? = reclaimed?.state
-    private val engine = lazy { (reclaimed?.controller as? VideoPlaybackPlatform) ?: create() }
+    private val reclaimedController = reclaimed?.controller as? VideoPlaybackPlatform
+    private var reclaimedMediaKey: String? = reclaimed?.state?.mediaKey
+    private val engine = lazy { reclaimedController ?: create() }
     internal val player get() = engine.value
     private var source: PlaybackSource? = null
     private var handedOff = false
@@ -116,11 +118,12 @@ class PortraitPlaybackSlot(
         }
         frame = null
         source = next
+        reclaimedMediaKey = null
         player.prepare(next, refresher)
     }
 
     fun activate(bvid: String) {
-        if (source?.mediaKey?.substringBefore(":") == bvid && !disposed && !handedOff) player.play()
+        if ((source?.mediaKey ?: reclaimedMediaKey)?.substringBefore(":") == bvid && !disposed && !handedOff) player.play()
     }
 
     fun pause() {
@@ -139,6 +142,7 @@ class PortraitPlaybackSlot(
 
     fun dispose() {
         disposed = true
-        if (engine.isInitialized() && !attached && !handedOff) player.release()
+        val target = if (engine.isInitialized()) engine.value else reclaimedController
+        if (target != null && !attached && !handedOff) target.release()
     }
 }

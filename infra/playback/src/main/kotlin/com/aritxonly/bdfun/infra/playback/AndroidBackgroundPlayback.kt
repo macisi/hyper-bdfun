@@ -65,6 +65,9 @@ open class AndroidBackgroundPlayback(
     fun ownsForeground(host: Any): Boolean =
         (token as? com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner)?.host === host &&
             !session.state.value.detached
+    val foregroundHostClassName: String?
+        get() = (token as? com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner)
+            ?.takeUnless { session.state.value.detached }?.host?.javaClass?.name
 
     private var actions: ForegroundPlaybackAttachment.Actions? = null
     private var appContext: Context? = null
@@ -189,7 +192,7 @@ open class AndroidBackgroundPlayback(
     /** 判定当前后台唱片里是否正播着目标视频，供新开 VideoActivity 决定无损回收还是销毁重建。 */
     fun matchesDetachedVideo(bvid: String): Boolean =
         detached && detachedPlayer != null && bvid.isNotBlank() &&
-            !liveActive && (handedOffState?.bvid ?: video?.bvid) == bvid
+            !liveActive && handedOffState?.bvid == bvid
 
     /** 从后台唱片无损回收正在播的同一视频播放器，并还原交接前的听视频/播放模式状态。 */
     fun reclaim(bvid: String): com.aritxonly.bdfun.core.application.ReclaimedPlayback? {
@@ -368,11 +371,10 @@ open class AndroidBackgroundPlayback(
                 videoUrl = track.audioUrl, userAgent = ports.userAgent,
                 headers = mapOf("Referer" to "https://www.bilibili.com/video/${track.detail.bvid}/"),
             ))
-            detail = track.detail
-            currentCid = track.cid
-            title = track.detail.title
-            author = track.detail.ownerName
-            cover = track.detail.cover
+            detail = track.detail; currentCid = track.cid
+            handedOffState = com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack(
+                handedOffState, track.detail.bvid, track.cid, track.audioUrl)
+            title = track.detail.title; author = track.detail.ownerName; cover = track.detail.cover
             video = track.detail.toVideoItem(currentCid)
             onSessionMetadataChanged(detail, currentCid)
         }

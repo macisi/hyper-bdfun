@@ -4,6 +4,7 @@ import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.navigation.finishForMissingRoute
 import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.playback.applyVideoExitPlayback
+import com.aritxonly.bdfun.playback.handleVideoNewIntent
 import com.aritxonly.bdfun.playback.isReturningToVideoPage
 import com.aritxonly.bdfun.playback.logVideoExitState
 import com.aritxonly.bdfun.playback.registerVideoExitBackFallback
@@ -290,9 +291,11 @@ open class VideoActivity : VendorTransitionActivity() {
         super.onDestroy()
     }
 
+    internal var activeBackHandler: (() -> Unit)? = null
+
     override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
+        val prev = this.intent; super.onNewIntent(intent); setIntent(intent)
+        handleVideoNewIntent(intent, prev)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -324,23 +327,18 @@ open class VideoActivity : VendorTransitionActivity() {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.handoff.enableVideoActivityHandoff(this)
         pipHost.attach(this)
-        registerVideoExitBackFallback(::exitVideoPage)
+        registerVideoExitBackFallback { activeBackHandler?.invoke() ?: exitVideoPage() }
         multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
             browsing.stateHolder.restore(it.snapshot)
             browsing.transitionParent = it.transitionParent
             browsing.transitionChildKey = it.snapshot.current?.key
         }
-        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
-            intent,
-            readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
-        )
+        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(intent, readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video)
         val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
         val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
         // 同一视频从后台唱片点回时保留存活播放器交由 VideoPlayerEntry 无损回收；其它视频仍先停旧声。
-        if (!com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(requestedBvid.orEmpty())) {
-            com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
-        }
+        if (!com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(requestedBvid.orEmpty())) com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
         AppGraph.pictureInPicturePages.closeOthers(this)
         applyVideoEdgeToEdge()

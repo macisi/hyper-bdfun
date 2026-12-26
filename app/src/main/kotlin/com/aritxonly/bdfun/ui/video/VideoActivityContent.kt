@@ -68,23 +68,15 @@ internal fun VideoActivityContent(
         }
         Unit
     }
+    val onRemoveVisit: (String) -> Unit = { key -> removeVisitAndClearStaleOrigin(activity, browsing, key) }
+    DisposableEffect(activity, back) { activity?.activeBackHandler = back; onDispose { if (activity?.activeBackHandler === back) activity?.activeBackHandler = null } }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val pauseAndOpen: (VideoItem, Boolean) -> Boolean = { item, force ->
-        val opened = browsing.open(item, force)
-        if (opened) page.pauseAll(allowResume = false)
-        opened
-    }
-    val relatedTransition = rememberRelatedVideoTransition(activity, browsing, detailList) { next ->
-        page.pauseAll(allowResume = false)
-        browsing.restore(next)
-    }
+    val pauseAndOpen: (VideoItem, Boolean) -> Boolean = { item, force -> browsing.open(item, force).also { if (it) page.pauseAll(allowResume = false) } }
+    val relatedTransition = rememberRelatedVideoTransition(activity, browsing, detailList) { next -> page.pauseAll(allowResume = false); browsing.restore(next) }
     val navigation = VideoBrowsingPageActions(
-        onBack = back,
-        onOpenRelated = pauseAndOpen,
+        onBack = back, onOpenRelated = pauseAndOpen,
         hasPreviousVideo = session.backStack.size > 1 || host.openedFromVideoPage(),
-        isCellular = host.isCellular,
-        onRemoveVisit = { browsing.remove(it) },
-        playRelatedTransition = relatedTransition,
+        isCellular = host.isCellular, onRemoveVisit = onRemoveVisit, playRelatedTransition = relatedTransition,
     )
     val ui = remember { VideoActivityPageStateHolder(page.autoNextRequest) }
     BindVideoActivityQueue(video, ui, host, page.dependencies.queue) { page.autoNextRequest }
@@ -113,6 +105,14 @@ internal fun VideoActivityContent(
                 }
             }
         }
+    }
+}
+
+private fun removeVisitAndClearStaleOrigin(activity: VideoActivity?, browsing: VideoBrowsingStateHolder, key: String) {
+    browsing.remove(key)
+    val hasParent = activity?.browsing?.transitionParent?.get()?.takeUnless { it.isFinishing || it.isDestroyed } != null
+    if (!hasParent && browsing.state.value.backStack.size <= 1 && activity?.intent?.getBooleanExtra("rootFromVideoPage", false) != true) {
+        activity?.intent?.removeExtra("fromVideoPage")
     }
 }
 

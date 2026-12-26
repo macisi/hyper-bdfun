@@ -56,6 +56,7 @@ class AndroidBackgroundPlaybackReclaimTest {
             speed = 1.25f,
             audioPreference = PlaybackAudioPreference.Standard,
             audioFallbackActive = true,
+            audioAutoPlayOverride = true,
         )
         try {
             background.adopt(controller, context, saved)
@@ -79,6 +80,36 @@ class AndroidBackgroundPlaybackReclaimTest {
             PlaybackNotificationArbiter.stopService(context)
             scope.cancel()
         }
+    }
+
+    @Test fun nextHandedOffStateForSkippedTrackSwitchesBvidAndPreservesAudioMode() {
+        val prev = HandedOffPlaybackState(
+            bvid = "BV1OLD0000000",
+            mediaKey = "BV1OLD0000000:1",
+            videoUrl = "https://example.com/old-v.m4s",
+            audioUrl = "https://example.com/old-a.m4s",
+            audioOnly = false,
+            singleTrackPlay = true,
+            loopMode = 2,
+            speed = 1.5f,
+            audioPreference = PlaybackAudioPreference.HiRes,
+            audioFallbackActive = true,
+            audioAutoPlayOverride = true,
+        )
+        val next = com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack(
+            prev, "BV1NEW0000000", 42L, "https://example.com/new-a.m4s",
+        )
+        assertEquals("BV1NEW0000000", next.bvid)
+        assertEquals("BV1NEW0000000:42", next.mediaKey)
+        assertNull(next.videoUrl)
+        assertEquals("https://example.com/new-a.m4s", next.audioUrl)
+        assertTrue(next.audioOnly)
+        assertTrue(next.singleTrackPlay)
+        assertEquals(2, next.loopMode)
+        assertEquals(1.5f, next.speed)
+        assertEquals(PlaybackAudioPreference.HiRes, next.audioPreference)
+        assertFalse(next.audioFallbackActive)
+        assertTrue(next.audioAutoPlayOverride)
     }
 
     @Test fun adoptWithoutStateClearsPreviousHandedOffStateOnStop() {

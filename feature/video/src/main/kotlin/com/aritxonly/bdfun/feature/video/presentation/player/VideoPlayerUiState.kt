@@ -89,6 +89,7 @@ class VideoPlayerUiStateHolder(
     val audioTrackInfo = mutableStateOf(PlaybackAudioTrackInfo())
     var defaultAudioPreference = initialAudioPreference
     val audioPreference = mutableStateOf(initialAudioPreference)
+    var initialAudioFallbackActive: Boolean = false
     val audioSourceRevision = mutableIntStateOf(0)
     val rewindSubtitleWindow = mutableStateOf<com.aritxonly.bdfun.core.domain.RewindSubtitleWindow?>(null)
     val rewindSubtitleAutoSelected = mutableStateOf(false)
