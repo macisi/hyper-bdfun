@@ -1,6 +1,9 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit
+import com.aritxonly.bdfun.playback.VideoExitAction
+import com.aritxonly.bdfun.playback.resolveReturningToVideoPage
+import com.aritxonly.bdfun.playback.resolveVideoExitAction
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -10,6 +13,72 @@ class VideoExitOwnershipTest {
         assertFalse(shouldContinueOnVideoExit(enabled = false, returningToVideo = true))
         assertTrue(shouldContinueOnVideoExit(enabled = true, returningToVideo = false))
         assertFalse(shouldContinueOnVideoExit(enabled = false, returningToVideo = false))
+    }
+
+    @Test fun exitActionHandsOffOnBackgroundControlAndOnlyWhenPipIsNotEntered() {
+        assertEquals(
+            VideoExitAction.HandOffAndFinish,
+            resolveVideoExitAction(
+                continueAfterVideoExit = true,
+                returningToVideo = false,
+                exitVideoControl = 1,
+                pipEntered = { error("PiP should not be attempted when exitVideoControl != 0") },
+            ),
+        )
+        assertEquals(
+            VideoExitAction.EnterPip,
+            resolveVideoExitAction(
+                continueAfterVideoExit = true,
+                returningToVideo = false,
+                exitVideoControl = 0,
+                pipEntered = { true },
+            ),
+        )
+        assertEquals(
+            VideoExitAction.HandOffAndFinish,
+            resolveVideoExitAction(
+                continueAfterVideoExit = true,
+                returningToVideo = false,
+                exitVideoControl = 0,
+                pipEntered = { false },
+            ),
+        )
+        assertEquals(
+            VideoExitAction.PauseAndFinish,
+            resolveVideoExitAction(
+                continueAfterVideoExit = true,
+                returningToVideo = true,
+                exitVideoControl = 1,
+                pipEntered = { true },
+            ),
+        )
+        assertEquals(
+            VideoExitAction.PauseAndFinish,
+            resolveVideoExitAction(
+                continueAfterVideoExit = false,
+                returningToVideo = false,
+                exitVideoControl = 0,
+                pipEntered = { true },
+            ),
+        )
+    }
+
+    @Test fun returningToRootClearsStaleFromVideoPageUnlessRootWasOpenedFromVideo() {
+        assertFalse(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = false))
+        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = true))
+        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 2, hasTransitionParent = false, rootFromVideoPage = false))
+        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = true, rootFromVideoPage = false))
+
+        assertFalse(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 1, intentFromVideoPage = false))
+        assertTrue(resolveReturningToVideoPage(hasTransitionParent = true, backStackSize = 1, intentFromVideoPage = false))
+        assertTrue(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 2, intentFromVideoPage = false))
+        assertTrue(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 1, intentFromVideoPage = true))
+
+        // Regression: systemReturn discards transitionParent via finishBrowsingReplacement(),
+        // so returning to root (backStackSize == 1) must clear fromVideoPage even if the child had a parent.
+        assertFalse(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 1, rootFromVideoPage = false))
+        assertTrue(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 1, rootFromVideoPage = true))
+        assertTrue(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 2, rootFromVideoPage = false))
     }
 
     private val pauses = com.aritxonly.bdfun.core.application.PlaybackPauseRegistry()

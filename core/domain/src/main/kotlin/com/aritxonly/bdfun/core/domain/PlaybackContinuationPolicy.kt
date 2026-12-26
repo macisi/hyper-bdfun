@@ -21,14 +21,49 @@ enum class PlaybackContinuation {
     Stop,
 }
 
+/** 「听视频」播放模式。 */
+enum class ListenPlayMode(val label: String) {
+    /** 顺序播放：播完本视频（含分 P / 来源队列）后停止，不循环合集。 */
+    Sequential("顺序播放"),
+
+    /** 单曲播放：播完当前这一集（或当前分 P）即停止，不切下一集也不循环。 */
+    SinglePlay("单曲播放"),
+
+    /** 单曲循环：重复播放当前这一集。 */
+    SingleLoop("单曲循环"),
+
+    /** 列表循环：播完当前稿件后继续来源队列或循环合集。 */
+    ListLoop("列表循环"),
+}
+
+fun resolveListenPlayMode(
+    loopMode: Int,
+    autoPlayNext: Boolean,
+    singleTrackPlay: Boolean,
+): ListenPlayMode = when {
+    singleTrackPlay -> ListenPlayMode.SinglePlay
+    loopMode == 1 -> ListenPlayMode.SingleLoop
+    !autoPlayNext -> ListenPlayMode.SinglePlay
+    loopMode == 2 -> ListenPlayMode.ListLoop
+    else -> ListenPlayMode.Sequential
+}
+
+fun nextListenPlayMode(current: ListenPlayMode): ListenPlayMode = when (current) {
+    ListenPlayMode.Sequential -> ListenPlayMode.SinglePlay
+    ListenPlayMode.SinglePlay -> ListenPlayMode.SingleLoop
+    ListenPlayMode.SingleLoop -> ListenPlayMode.ListLoop
+    ListenPlayMode.ListLoop -> ListenPlayMode.Sequential
+}
+
 /**
- * 单集循环独立于自动连播。开启自动连播后，先播完同一稿件的分 P，
- * 再接着播来源列表。来源列表耗尽后才按合集顺序续播。
+ * 单集循环独立于自动连播；听视频「单曲播放」优先级最高，播完当前集即停止。
+ * 开启自动连播后，先播完同一稿件的分 P，再接着播来源列表。来源列表耗尽后才按合集顺序续播。
  *
  * @param hasNextPage 分 P 或合集里还有下一项
  * @param hasNextPart 下一项仍是同一稿件的分 P（合集条目不算）
  * @param hasNextInQueue 来源列表里还有下一个视频
  * @param hasCollection 当前视频带合集，且 [hasNextPage] 为 false 时说明合集已经放到末尾
+ * @param singleTrackPlay 为 true 时强制在当前曲目播完后停止（不循环、不切下一集）
  */
 fun playbackContinuation(
     loopMode: Int,
@@ -38,7 +73,9 @@ fun playbackContinuation(
     hasNextInQueue: Boolean,
     hasCollection: Boolean,
     queueLoading: Boolean = false,
+    singleTrackPlay: Boolean = false,
 ): PlaybackContinuation = when {
+    singleTrackPlay -> PlaybackContinuation.Stop
     loopMode == 1 -> PlaybackContinuation.RepeatSingle
     !autoPlayNext -> PlaybackContinuation.Stop
     hasNextPart -> PlaybackContinuation.NextPage

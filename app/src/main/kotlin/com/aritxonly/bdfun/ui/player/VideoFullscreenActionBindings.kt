@@ -140,7 +140,12 @@ internal class VideoFullscreenActionBindings(
     private val onAudioPreferenceSelected: (PlaybackAudioPreference) -> Unit = { pref ->
         touch()
         ui.audioPreference.value = pref
-        if (!playback.selectAudioPreference(pref)) {
+        val resetFallback = ui.usingFallback.value || ui.usingOriginal.value
+        if (resetFallback) {
+            ui.usingFallback.value = false
+            ui.usingOriginal.value = false
+        }
+        if (!playback.selectAudioPreference(pref) || resetFallback) {
             ui.audioSourceRevision.intValue++
         }
     }

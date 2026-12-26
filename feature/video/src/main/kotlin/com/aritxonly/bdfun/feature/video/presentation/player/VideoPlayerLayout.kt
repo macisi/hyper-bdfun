@@ -165,6 +165,19 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         com.aritxonly.bdfun.core.domain.availableAudioPreferences(media.info, playback.supportsDolbyAudio)
     }
     if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return
+    val audioOnly by ui.fsAudioOnly
+    if (audioOnly && !presentation.pictureInPicture) {
+        val visuals = ports.fullscreenVisuals()
+        androidx.compose.runtime.key(presentation.fullscreenInfo.cover) {
+            AudioBackdropLayer(
+                cover = presentation.fullscreenInfo.cover,
+                image = visuals.slots.backdrop,
+                alpha = if (fullscreen) 0.55f else 0.42f,
+                topAlpha = if (fullscreen) 0.25f else 0.20f,
+                bottomAlpha = if (fullscreen) 0.90f else 0.86f,
+            )
+        }
+    }
     PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering, ports.picture.accentColor)
     PlayerZoomResetOverlay(ui, fullscreen, ports.picture.accentColor)
     androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
@@ -173,7 +186,6 @@ private fun BoxScope.VideoPlayerStandardOverlays(
             sponsor.segments, heatmap, availableAudio,
         )
     }
-    val audioOnly by ui.fsAudioOnly
     if (!story && !audioOnly) PlayerLockOverlay(ui, fullscreen, ports.page)
     PlayerScrubOverlay(ui, fullscreen, positionMs, durationMs, bufferedMs,
         presentation.fullscreenInfo.chapters, ports.picture.accentColor, sponsor.segments, heatmap)

@@ -60,4 +60,57 @@ class AutomaticVideoQualitySelectorTest {
         val wifi = selector(81920, cellular = false)
         assertEquals(127, wifi.select(items)?.id)
     }
+
+    @Test fun sessionAutoQualityFreezesInAudioOnlyAndFallbackAndRespectsCooldown() {
+        var kbps = 6144 // 80
+        val sut = AutomaticVideoQualitySelector(NetworkBandwidthSource { kbps })
+        val items = ladder.map { quality(it) }
+
+        val (first, lock1) = resolveSessionAutoQuality(
+            sut, "BV1:1", items, audioOnly = false, fallbackActive = false,
+            current = SessionAutoQualityLock(), nowMs = 1_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(80, first?.id)
+
+        // 冷却期内带宽波动不切档
+        kbps = 24576 // 120
+        val (inCooldown, lock2) = resolveSessionAutoQuality(
+            sut, "BV1:1", items, audioOnly = false, fallbackActive = false,
+            current = lock1, nowMs = 5_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(80, inCooldown?.id)
+        assertEquals(lock1, lock2)
+
+        // 纯听模式即使过冷却期也冻结
+        val (inAudio, lock3) = resolveSessionAutoQuality(
+            sut, "BV1:1", items, audioOnly = true, fallbackActive = false,
+            current = lock2, nowMs = 30_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(80, inAudio?.id)
+        assertEquals(lock2, lock3)
+
+        // 兜底态即使过冷却期也冻结
+        val (inFallback, _) = resolveSessionAutoQuality(
+            sut, "BV1:1", items, audioOnly = false, fallbackActive = true,
+            current = lock3, nowMs = 30_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(80, inFallback?.id)
+
+        // 非纯听且过冷却期允许切档
+        val (upgraded, lock4) = resolveSessionAutoQuality(
+            sut, "BV1:1", items, audioOnly = false, fallbackActive = false,
+            current = lock3, nowMs = 20_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(120, upgraded?.id)
+        assertEquals(120, lock4.qualityId)
+
+        // 换视频重新选档锁定
+        kbps = 3072 // 64
+        val (nextVideo, lock5) = resolveSessionAutoQuality(
+            sut, "BV2:2", items, audioOnly = false, fallbackActive = false,
+            current = lock4, nowMs = 21_000L, minSwitchIntervalMs = 15_000L,
+        )
+        assertEquals(64, nextVideo?.id)
+        assertEquals("BV2:2", lock5.mediaKey)
+    }
 }

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.LiveRoomActivity
+import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.infra.playback.PlaybackForegroundService
 
@@ -12,12 +13,33 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
     override val playback: BackgroundDiscPlayback get() = AppGraph.backgroundPlayback
     override fun onCreate() { AppGraph.ensure(applicationContext); super.onCreate() }
     override fun createContentIntent(): PendingIntent? {
-        val roomId = playback.state.value.liveRoomId?.takeIf { it > 0L } ?: return null
-        val intent = Intent(this, LiveRoomActivity::class.java)
-            .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId)
+        val snapshot = playback.state.value
+        val roomId = snapshot.liveRoomId?.takeIf { it > 0L }
+        if (roomId != null) {
+            val intent = Intent(this, LiveRoomActivity::class.java)
+                .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId)
+            return PendingIntent.getActivity(
+                this,
+                roomId.toInt(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        val video = snapshot.video ?: return null
+        if (video.bvid.isBlank() && video.aid <= 0L) return null
+        val intent = Intent(this, VideoActivity::class.java).apply {
+            flags = if (snapshot.detached) {
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            } else {
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            if (video.bvid.isNotBlank()) putExtra("bvid", video.bvid)
+            if (video.aid > 0L) putExtra("aid", video.aid)
+        }
+        val requestCode = video.bvid.hashCode().takeIf { it != 0 } ?: video.aid.toInt()
         return PendingIntent.getActivity(
             this,
-            roomId.toInt(),
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

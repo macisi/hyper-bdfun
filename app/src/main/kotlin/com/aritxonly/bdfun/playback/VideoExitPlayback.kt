@@ -1,9 +1,72 @@
 package com.aritxonly.bdfun.playback
 
+import androidx.activity.OnBackPressedCallback
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit
+import com.aritxonly.bdfun.data.LogCollector
 import com.aritxonly.bdfun.ui.BackgroundPlayback
+
+internal enum class VideoExitAction {
+    PauseAndFinish,
+    EnterPip,
+    HandOffAndFinish,
+}
+
+internal fun resolveVideoExitAction(
+    continueAfterVideoExit: Boolean,
+    returningToVideo: Boolean,
+    exitVideoControl: Int,
+    pipEntered: () -> Boolean,
+): VideoExitAction {
+    if (!shouldContinueOnVideoExit(continueAfterVideoExit, returningToVideo)) {
+        return VideoExitAction.PauseAndFinish
+    }
+    if (exitVideoControl == 0 && pipEntered()) {
+        return VideoExitAction.EnterPip
+    }
+    return VideoExitAction.HandOffAndFinish
+}
+
+internal fun resolveReturningToVideoPage(
+    hasTransitionParent: Boolean,
+    backStackSize: Int,
+    intentFromVideoPage: Boolean,
+): Boolean = hasTransitionParent || backStackSize > 1 || intentFromVideoPage
+
+internal fun VideoActivity.isReturningToVideoPage(): Boolean = resolveReturningToVideoPage(
+    hasTransitionParent = browsing.transitionParent?.get()?.takeUnless { it.isFinishing || it.isDestroyed } != null,
+    backStackSize = browsing.stateHolder.state.value.backStack.size,
+    intentFromVideoPage = intent?.getBooleanExtra("fromVideoPage", false) == true,
+)
+
+internal fun VideoActivity.registerVideoExitBackFallback(onUnhandledBack: () -> Unit) {
+    onBackPressedDispatcher.addCallback(
+        this,
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                logVideoExitState("systemBackFallback")
+                onUnhandledBack()
+            }
+        },
+    )
+}
+
+internal fun VideoActivity.logVideoExitState(event: String) {
+    LogCollector.record(
+        "VIDEO_EXIT",
+        "$event bvid=${intent?.getStringExtra("bvid")} " +
+            "fromVideoPage=${intent?.getBooleanExtra("fromVideoPage", false) == true} " +
+            "finishing=$isFinishing changingConfig=$isChangingConfigurations " +
+            "inPip=$isInPictureInPictureMode multiWindow=$isInMultiWindowMode " +
+            "continueOnExit=${AppGraph.settings.continueAfterVideoExit} " +
+            "bgPlay=${AppGraph.settings.backgroundPlay} " +
+            "exitControl=${AppGraph.settings.exitVideoControl} " +
+            "backStackSize=${browsing.stateHolder.state.value.backStack.size} " +
+            "hasTransitionParent=${browsing.transitionParent?.get() != null} " +
+            "handOffRequested=${BackgroundPlayback.shouldHandOff()}",
+    )
+}
 
 /**
  * 退出视频页：关掉「退出视频页后继续播放」就暂停并关闭；
@@ -11,20 +74,35 @@ import com.aritxonly.bdfun.ui.BackgroundPlayback
  */
 internal fun VideoActivity.applyVideoExitPlayback(pause: () -> Unit) {
     val settings = AppGraph.settings
-    val returningToVideo = intent?.getBooleanExtra("fromVideoPage", false) == true
-    if (!shouldContinueOnVideoExit(settings.continueAfterVideoExit, returningToVideo)) {
-        BackgroundPlayback.cancelHandOff()
-        pause()
-        finish()
-        return
+    val returningToVideo = isReturningToVideoPage()
+    val willContinue = shouldContinueOnVideoExit(settings.continueAfterVideoExit, returningToVideo)
+    if (willContinue) BackgroundPlayback.startKeepAlive(this)
+    val action = resolveVideoExitAction(
+        continueAfterVideoExit = settings.continueAfterVideoExit,
+        returningToVideo = returningToVideo,
+        exitVideoControl = settings.exitVideoControl,
+        pipEntered = {
+            val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
+            val ok = runCatching { enterPictureInPictureMode(params) }.getOrDefault(false)
+            LogCollector.record("VIDEO_EXIT", "applyVideoExitPlayback pipAttempt ok=$ok")
+            ok
+        },
+    )
+    logVideoExitState("applyVideoExitPlayback action=$action willContinue=$willContinue")
+    when (action) {
+        VideoExitAction.PauseAndFinish -> {
+            BackgroundPlayback.cancelHandOff()
+            pause()
+            finish()
+        }
+        VideoExitAction.EnterPip -> {
+            BackgroundPlayback.cancelHandOff()
+        }
+        VideoExitAction.HandOffAndFinish -> {
+            BackgroundPlayback.requestHandOff()
+            finish()
+        }
     }
-    BackgroundPlayback.startKeepAlive(this)
-    if (settings.exitVideoControl == 0) {
-        val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
-        val ok = runCatching { enterPictureInPictureMode(params) }.getOrDefault(false)
-        if (ok) return
-    }
-    finish()
 }
 
 /**

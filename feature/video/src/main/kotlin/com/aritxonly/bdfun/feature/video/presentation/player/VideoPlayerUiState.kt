@@ -44,6 +44,8 @@ class VideoPlayerUiStateHolder(
     val fsLocked = mutableStateOf(false)
     val fsLockHint = mutableStateOf(false)
     val fsAudioOnly = mutableStateOf(initialAudioOnly)
+    val fsAudioSingleTrackPlay = mutableStateOf(false)
+    val fsAudioAutoPlayOverride = mutableStateOf(false)
     val fsAutoPlayNext = mutableStateOf(initialAutoPlayNext)
     val fsLoopMode = mutableIntStateOf(initialLoopMode.coerceIn(0, 2))
     val fsMirror = mutableStateOf(false)
@@ -90,4 +92,37 @@ class VideoPlayerUiStateHolder(
     val audioSourceRevision = mutableIntStateOf(0)
     val rewindSubtitleWindow = mutableStateOf<com.aritxonly.bdfun.core.domain.RewindSubtitleWindow?>(null)
     val rewindSubtitleAutoSelected = mutableStateOf(false)
+
+    fun currentListenPlayMode(): com.aritxonly.bdfun.core.domain.ListenPlayMode =
+        com.aritxonly.bdfun.core.domain.resolveListenPlayMode(
+            loopMode = fsLoopMode.intValue,
+            autoPlayNext = fsAutoPlayNext.value || fsAudioAutoPlayOverride.value,
+            singleTrackPlay = fsAudioSingleTrackPlay.value,
+        )
+
+    fun cycleListenPlayMode(): com.aritxonly.bdfun.core.domain.ListenPlayMode {
+        val next = com.aritxonly.bdfun.core.domain.nextListenPlayMode(currentListenPlayMode())
+        when (next) {
+            com.aritxonly.bdfun.core.domain.ListenPlayMode.SinglePlay -> {
+                fsAudioSingleTrackPlay.value = true
+                fsAudioAutoPlayOverride.value = false
+            }
+            com.aritxonly.bdfun.core.domain.ListenPlayMode.Sequential -> {
+                fsAudioSingleTrackPlay.value = false
+                fsLoopMode.intValue = 0
+                fsAudioAutoPlayOverride.value = true
+            }
+            com.aritxonly.bdfun.core.domain.ListenPlayMode.SingleLoop -> {
+                fsAudioSingleTrackPlay.value = false
+                fsLoopMode.intValue = 1
+                fsAudioAutoPlayOverride.value = false
+            }
+            com.aritxonly.bdfun.core.domain.ListenPlayMode.ListLoop -> {
+                fsAudioSingleTrackPlay.value = false
+                fsLoopMode.intValue = 2
+                fsAudioAutoPlayOverride.value = true
+            }
+        }
+        return next
+    }
 }

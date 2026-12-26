@@ -20,6 +20,20 @@ internal object PlaybackNotificationArbiter {
     private var artwork: Pair<String, Bitmap>? = null
     private var startPending = false
     private var service: PlaybackForegroundService? = null
+    private var contentIntentProvider: (() -> android.app.PendingIntent?)? = null
+
+    fun setContentIntentProvider(provider: (() -> android.app.PendingIntent?)?) {
+        contentIntentProvider = provider
+    }
+
+    fun resolveContentIntent(context: Context): android.app.PendingIntent? =
+        contentIntentProvider?.invoke() ?: TeakMediaNotificationProvider.launchPendingIntent(context)
+
+    fun refreshSessionActivity() {
+        val currentSession = session ?: return
+        val intent = contentIntentProvider?.invoke() ?: return
+        runCatching { currentSession.setSessionActivity(intent) }
+    }
 
     fun player(context: Context): SessionPlayerAdapter =
         playerAdapter ?: SessionPlayerAdapter(Looper.getMainLooper()).also { playerAdapter = it }
@@ -28,7 +42,7 @@ internal object PlaybackNotificationArbiter {
         session ?: run {
             val app = context.applicationContext
             val builder = MediaSession.Builder(app, player(app)).setId("TeakBili")
-            TeakMediaNotificationProvider.launchPendingIntent(app)?.let(builder::setSessionActivity)
+            resolveContentIntent(app)?.let(builder::setSessionActivity)
             builder.build().also { session = it }
         }
 

@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import com.aritxonly.bdfun.core.domain.ListenPlayMode
 import com.aritxonly.bdfun.design.PlayGlyph
 import com.aritxonly.bdfun.design.PauseGlyph
 import top.yukonga.miuix.kmp.basic.Icon
@@ -25,11 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +52,7 @@ internal fun FullscreenAudioMode(
 ) {
 
     val quickSeek = rememberAudioQuickSeekController(onSeek = onSeek)
+    val (modeFeedback, notifyMode) = rememberListenModeFeedback()
     val onRewind = { quickSeek.step(playback.positionMs, playback.durationMs, -AUDIO_QUICK_SEEK_STEP_MS) }
     val onForward = { quickSeek.step(playback.positionMs, playback.durationMs, AUDIO_QUICK_SEEK_STEP_MS) }
     BoxWithConstraints(
@@ -62,12 +61,11 @@ internal fun FullscreenAudioMode(
         val actions = FullscreenAudioActions(
             onBack, onPlayPause, onSeek, onRewind, onForward, onPrevious, onNext, hasPrevious, hasNext,
         )
-        FullscreenAudioBackground(info.cover, slots.cover)
-        FullscreenAudioBody(info, playback, actions, appearance, slots)
+        FullscreenAudioBody(info, playback, actions, appearance, slots, notifyMode)
         FullscreenAudioTopBar(info.title, onBack)
         FullscreenAudioStatus(appearance.showTime)
         AudioQuickSeekFeedbackPill(
-            quickSeek.feedbackLabel,
+            modeFeedback ?: quickSeek.feedbackLabel,
             Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
         )
     }
@@ -86,30 +84,14 @@ private class FullscreenAudioActions(
 )
 
 @Composable
-private fun FullscreenAudioBackground(cover: String, image: @Composable (String, Modifier) -> Unit) {
-    // 不透明底：进听视频后下方 PlayerView 的视频帧不会透出来
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)))
-    image(
-        cover,
-        Modifier
-            .fillMaxSize()
-            .blur(46.dp)
-            .graphicsLayer { alpha = 0.55f },
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.25f),
-                    1f to Color.Black.copy(alpha = 0.9f),
-                ),
-            ),
-    )
-}
-
-@Composable
-private fun FullscreenAudioBody(info: FullscreenPlayerInfo, playback: FullscreenPlaybackState, actions: FullscreenAudioActions, appearance: FullscreenAppearance, slots: FullscreenChromeSlots) {
+private fun FullscreenAudioBody(
+    info: FullscreenPlayerInfo,
+    playback: FullscreenPlaybackState,
+    actions: FullscreenAudioActions,
+    appearance: FullscreenAppearance,
+    slots: FullscreenChromeSlots,
+    onModeToggled: (ListenPlayMode) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -127,7 +109,7 @@ private fun FullscreenAudioBody(info: FullscreenPlayerInfo, playback: Fullscreen
         Column(modifier = Modifier.weight(1f)) {
             FullscreenAudioMetadata(info)
             FullscreenAudioTimeline(playback, actions.onSeek, appearance.accentColor)
-            FullscreenAudioTransport(playback, actions, appearance)
+            FullscreenAudioTransport(playback, actions, appearance, onModeToggled)
         }
     }
 }
@@ -189,6 +171,7 @@ private fun FullscreenAudioTransport(
     playback: FullscreenPlaybackState,
     actions: FullscreenAudioActions,
     appearance: FullscreenAppearance,
+    onModeToggled: (ListenPlayMode) -> Unit,
 ) {
     Spacer(Modifier.height(24.dp))
     Row(
@@ -221,6 +204,13 @@ private fun FullscreenAudioTransport(
             onClick = actions.onNext,
         )
     }
+    Spacer(Modifier.height(14.dp))
+    ListenPlayModeChip(
+        control = playback.listenPlayMode,
+        accentColor = appearance.accentColor,
+        compact = false,
+        onToggled = onModeToggled,
+    )
 }
 
 /** 上一集 / 下一集：没有相邻分 P 时变暗且不可点。 */

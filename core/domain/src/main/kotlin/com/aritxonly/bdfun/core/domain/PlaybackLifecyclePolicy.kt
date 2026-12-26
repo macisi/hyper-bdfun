@@ -16,7 +16,7 @@ fun resolveStopLifecycleDecision(
     ended: Boolean,
     playWhenReady: Boolean,
 ): StopLifecycleDecision {
-    if (leavingPage && fromVideoPage) {
+    if (leavingPage && (fromVideoPage || !continueAfterVideoExit)) {
         return StopLifecycleDecision(
             pausePlayback = true,
             recordPendingResume = false,

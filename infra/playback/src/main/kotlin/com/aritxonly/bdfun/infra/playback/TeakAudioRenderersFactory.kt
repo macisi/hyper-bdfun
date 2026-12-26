@@ -33,6 +33,9 @@ internal class TeakAudioRenderersFactory(
     context: Context,
     private val loudnessEq: Boolean,
 ) : DefaultRenderersFactory(context) {
+    private val codecAdapterFactory = VideoOnlyAsyncCodecAdapterFactory(context)
+
+    override fun getCodecAdapterFactory() = codecAdapterFactory
 
     override fun buildAudioSink(
         context: Context,

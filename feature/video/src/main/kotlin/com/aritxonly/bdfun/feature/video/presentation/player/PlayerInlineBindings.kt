@@ -134,6 +134,10 @@ internal fun PlayerInlineAudio(
                 },
                 hasPrevious = index > 0,
                 hasNext = index >= 0 && index < pages.lastIndex,
+                listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) {
+                    touch()
+                    ui.cycleListenPlayMode()
+                },
             ),
         )
     }

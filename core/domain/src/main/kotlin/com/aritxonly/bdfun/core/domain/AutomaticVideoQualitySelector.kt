@@ -11,6 +11,45 @@ fun interface CellularNetworkSource { fun isCellular(): Boolean }
 /** 移动网络自动选档的天花板：1080P60，不允许自动选到 4K 及以上。 */
 const val CELLULAR_QUALITY_CAP = 116
 
+/** 会话级自动画质锁定状态：避免 Compose 重组或瞬时带宽抖动反复切档。 */
+data class SessionAutoQualityLock(
+    val mediaKey: String = "",
+    val qualityId: Int? = null,
+    val lastUpdatedMs: Long = 0L,
+)
+
+/**
+ * 会话级自动画质决策：
+ * - 换视频（`mediaKey` 变化）或首次拿到列表时锁定一次初始档位；
+ * - 用户处于纯听模式（`audioOnly == true`）或已进入兜底恢复（`fallbackActive == true`）时冻结档位，
+ *   绝不因带宽估算波动打断播放或重置兜底状态；
+ * - 常规视频播放中也要求冷却期（默认 15s）后才允许自动切档。
+ */
+fun resolveSessionAutoQuality(
+    selector: AutomaticVideoQualitySelector,
+    mediaKey: String,
+    qualities: List<Quality>,
+    audioOnly: Boolean,
+    fallbackActive: Boolean,
+    current: SessionAutoQualityLock,
+    nowMs: Long,
+    minSwitchIntervalMs: Long = 15_000L,
+): Pair<Quality?, SessionAutoQualityLock> {
+    if (qualities.isEmpty()) return null to current
+    val locked = if (current.mediaKey == mediaKey) {
+        current.qualityId?.let { id -> qualities.firstOrNull { it.id == id } }
+    } else {
+        null
+    }
+    if (locked != null) {
+        if (audioOnly || fallbackActive) return locked to current
+        if (nowMs - current.lastUpdatedMs < minSwitchIntervalMs) return locked to current
+    }
+    val selected = selector.select(qualities) ?: return null to current
+    if (locked != null && selected.id == locked.id) return locked to current
+    return selected to SessionAutoQualityLock(mediaKey = mediaKey, qualityId = selected.id, lastUpdatedMs = nowMs)
+}
+
 /** 自动选档沿用常规 SDR 阶梯；没有阶梯值时候仍按旧规则选最小 id。 */
 class AutomaticVideoQualitySelector(
     private val bandwidth: NetworkBandwidthSource,

@@ -12,9 +12,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.PlaybackSourceRefresher
+import com.aritxonly.bdfun.core.application.ReclaimedPlayback
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.model.video.PlayInfo
@@ -26,15 +28,17 @@ val LocalPortraitSlot = staticCompositionLocalOf<PortraitPlaybackSlot?> { null }
 /** 每个分页独占播放器和原生输出。只有当前页挂载媒体会话、进度上报和手势。 */
 class PortraitPlaybackSlot(
     directAllowed: Boolean = true,
+    reclaimed: ReclaimedPlayback? = null,
     create: () -> VideoPlaybackPlatform,
 ) {
-    private val engine = lazy(create)
+    internal val handedOffState: HandedOffPlaybackState? = reclaimed?.state
+    private val engine = lazy { (reclaimed?.controller as? VideoPlaybackPlatform) ?: create() }
     internal val player get() = engine.value
     private var source: PlaybackSource? = null
     private var handedOff = false
     private var attached = false
     private var disposed = false
-    var frame by mutableStateOf<String?>(null)
+    var frame by mutableStateOf(reclaimed?.state?.mediaKey)
         private set
     /**
      * 从详情页点「竖屏」进入时，当前页先继续用原来的直连输出，避免换输出表面时黑一帧；

@@ -104,7 +104,7 @@ internal class TeakMediaNotificationProvider(
             meta: SessionMediaMetadata,
             playing: Boolean,
         ): Notification {
-            val contentIntent = launchPendingIntent(context)
+            val contentIntent = PlaybackNotificationArbiter.resolveContentIntent(context)
             val actionIntent = { action: String, code: Int ->
                 PendingIntent.getBroadcast(
                     context,

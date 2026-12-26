@@ -135,6 +135,7 @@ data class FullscreenPlaybackState(
         com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     val availableAudioPreferences: List<com.aritxonly.bdfun.core.domain.PlaybackAudioPreference> = emptyList(),
     val statsVisible: Boolean = false,
+    val listenPlayMode: ListenPlayModeControl = ListenPlayModeControl(),
 ) {
     val playing get() = transport.playing
     val positionMs get() = transport.positionMs
@@ -158,6 +159,12 @@ data class FullscreenPlaybackState(
     val sponsorSegments get() = transport.sponsorSegments
     val heatmap get() = transport.heatmap
 }
+
+data class ListenPlayModeControl(
+    val mode: com.aritxonly.bdfun.core.domain.ListenPlayMode =
+        com.aritxonly.bdfun.core.domain.ListenPlayMode.Sequential,
+    val onCycleMode: () -> com.aritxonly.bdfun.core.domain.ListenPlayMode = { mode },
+)
 
 data class FullscreenChapterProgress(
     val alwaysVisible: Boolean = true,

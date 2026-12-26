@@ -4,6 +4,9 @@ import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.navigation.finishForMissingRoute
 import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.playback.applyVideoExitPlayback
+import com.aritxonly.bdfun.playback.isReturningToVideoPage
+import com.aritxonly.bdfun.playback.logVideoExitState
+import com.aritxonly.bdfun.playback.registerVideoExitBackFallback
 import com.aritxonly.bdfun.playback.tryEnterBackgroundPip
 import android.content.pm.ActivityInfo
 import android.os.Bundle
@@ -236,6 +239,7 @@ open class VideoActivity : VendorTransitionActivity() {
      * 被新视频页替换时只 finish：新页面可能与它同任务，不能连任务一起移除。
      */
     internal fun pauseForExit() {
+        logVideoExitState("pauseForExit")
         com.aritxonly.bdfun.ui.BackgroundPlayback.cancelHandOff()
         VideoPageBus.pauseFor(this)
     }
@@ -248,9 +252,10 @@ open class VideoActivity : VendorTransitionActivity() {
 
     override fun onStop() {
         // 不可见不等于退出视频页；Home、锁屏与隐藏画中画由后台播放设置控制。
-        if (com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
-                !AppGraph.settings.continueAfterVideoExit,
-                isFinishing, isChangingConfigurations)) {
+        val willPause = com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
+            !AppGraph.settings.continueAfterVideoExit, isFinishing, isChangingConfigurations)
+        logVideoExitState("onStop willPause=$willPause")
+        if (willPause) {
             pauseForExit()
         }
         super.onStop()
@@ -285,14 +290,14 @@ open class VideoActivity : VendorTransitionActivity() {
         super.onDestroy()
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            // 从评论/空间等页面返回或转场结束时，补一次图标明暗同步。
-            runCatching {
-                syncVideoSystemBars()
-            }
-        }
+        if (hasFocus) runCatching { syncVideoSystemBars() }
     }
 
     override fun onFoldPostureChanged() {
@@ -319,14 +324,23 @@ open class VideoActivity : VendorTransitionActivity() {
         super.onCreate(savedInstanceState)
         com.aritxonly.bdfun.handoff.enableVideoActivityHandoff(this)
         pipHost.attach(this)
+        registerVideoExitBackFallback(::exitVideoPage)
         multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
             browsing.stateHolder.restore(it.snapshot)
             browsing.transitionParent = it.transitionParent
             browsing.transitionChildKey = it.snapshot.current?.key
         }
-        // 任何方式新开视频页，都先停掉后台播放器，避免两路声音。
-        com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
+        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
+            intent,
+            readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
+        )
+        val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
+        val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
+        // 同一视频从后台唱片点回时保留存活播放器交由 VideoPlayerEntry 无损回收；其它视频仍先停旧声。
+        if (!com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(requestedBvid.orEmpty())) {
+            com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
+        }
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
         AppGraph.pictureInPicturePages.closeOthers(this)
         applyVideoEdgeToEdge()
@@ -335,22 +349,11 @@ open class VideoActivity : VendorTransitionActivity() {
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 AppGraph.settings.notifAsked = true
-                runCatching {
-                    requestPermissions(
-                        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                        1001,
-                    )
-                }
+                runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001) }
             }
         }
         val isLoggedIn = AppGraph.loginStatus::isLoggedIn
         val settings = AppGraph.settings
-        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
-            intent,
-            readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
-        )
-        val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
-        val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
         if (this !is PortraitFeedActivity && route?.snapshot == null && requestedBvid.isNullOrBlank() && requestedAid <= 0L) {
             finishForMissingRoute("视频标识")
             return
@@ -365,7 +368,8 @@ open class VideoActivity : VendorTransitionActivity() {
             androidx.compose.runtime.CompositionLocalProvider(LocalVideoPageState provides pageState,
                 com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
                 com.aritxonly.teakui.navigation.LocalTeakMorphMenu provides morphMenu,
-                com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies) {
+                com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
+                com.aritxonly.bdfun.ui.LocalVideoExitLogger provides pageState.dependencies.log) {
             val videoMorph = com.aritxonly.bdfun.ui.rememberVideoCardMorphMenuHandler(
                 com.aritxonly.bdfun.ui.rememberRelatedVideoMorphItems(),
             )
@@ -381,7 +385,7 @@ open class VideoActivity : VendorTransitionActivity() {
                     resyncSystemBars = { syncVideoSystemBars() },
                     syncSystemBars = { syncVideoSystemBars(it) },
                     openVideo = { navigateToVideo(this@VideoActivity, it) },
-                    openedFromVideoPage = { intent?.getBooleanExtra("fromVideoPage", false) == true },
+                    openedFromVideoPage = { isReturningToVideoPage() },
                     hasWindow = { window != null },
                     isCellular = { AppGraph.networkSource.isCellular() },
                 ), browsing.stateHolder, multiWindowMode = multiWindowMode)

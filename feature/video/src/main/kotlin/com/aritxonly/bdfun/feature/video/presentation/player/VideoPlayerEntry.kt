@@ -16,20 +16,37 @@ fun VideoPlayerEntry(
     halfMoreOpen: MutableState<Boolean>,
     statsBridge: VideoPlayerStatsBridge = remember { VideoPlayerStatsBridge() },
 ) {
+    val slot = LocalPortraitSlot.current
+    val reclaimed = remember(slot) {
+        if (slot == null) ports.engine.exit.reclaim(media.bvid) else null
+    }
+    val saved = reclaimed?.state ?: slot?.handedOffState
     val ui = remember(halfMoreOpen, statsBridge) {
         VideoPlayerUiStateHolder(
-            ports.defaultSpeed(), ports.autoPlayNext(), ports.loopMode(), presentation.fullscreen, halfMoreOpen,
-            initialAudioOnly = ports.initialAudioOnly(),
+            initialSpeed = saved?.speed ?: ports.defaultSpeed(),
+            initialAutoPlayNext = ports.autoPlayNext(),
+            initialLoopMode = saved?.loopMode ?: ports.loopMode(),
+            initialFullscreen = presentation.fullscreen,
+            halfMoreOpen = halfMoreOpen,
+            initialAudioOnly = saved?.audioOnly ?: ports.initialAudioOnly(),
             statsBridge = statsBridge,
-            initialAudioPreference = ports.engine.settings.defaultAudioPreference(),
-        )
+            initialAudioPreference = saved?.audioPreference ?: ports.engine.settings.defaultAudioPreference(),
+        ).apply {
+            if (saved != null) {
+                fsAudioSingleTrackPlay.value = saved.singleTrackPlay
+                preparedMediaKey.value = saved.mediaKey
+                preparedVideoUrl.value = saved.videoUrl
+                preparedAudioUrl.value = saved.audioUrl
+                renderedMediaKey.value = saved.mediaKey
+            }
+        }
     }
     androidx.compose.runtime.SideEffect {
         ui.defaultAudioPreference = ports.engine.settings.defaultAudioPreference()
     }
-    val slot = LocalPortraitSlot.current
     val playback = remember(slot) {
-        slot?.player ?: ports.createPlayback()
+        slot?.player ?: (reclaimed?.controller as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
+            ?: ports.createPlayback()
     }
     // 评论区时间点需要页面级的 seek 端口；播放器组合/释放时同步登记与清理。
     val latestPresentation by androidx.compose.runtime.rememberUpdatedState(presentation)
@@ -53,6 +70,11 @@ fun VideoPlayerEntry(
         ports.engine.page, ports.queue, ports.engine.diagnostics.toast)
     BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, tracking, ports.engine)
     val audioOnly by ui.fsAudioOnly
+    val usingFallback by ui.usingFallback
+    androidx.compose.runtime.SideEffect {
+        statsBridge.audioOnly.value = audioOnly
+        statsBridge.fallbackActive.value = usingFallback
+    }
     val sheetOpen = story && (LocalPortraitMode.current?.detailTab != null || LocalPortraitSheetHeight.current > 0f)
     val danmakuVisible = !sheetOpen && !audioOnly && ports.danmakuOn() && media.danmaku.isNotEmpty()
     val playing by observed.playing

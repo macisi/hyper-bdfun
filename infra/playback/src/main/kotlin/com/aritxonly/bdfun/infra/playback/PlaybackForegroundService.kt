@@ -88,8 +88,10 @@ abstract class PlaybackForegroundService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        PlaybackNotificationArbiter.setContentIntentProvider(::createContentIntent)
         setMediaNotificationProvider(TeakMediaNotificationProvider(this, javaClass, ::createContentIntent))
         addSession(PlaybackNotificationArbiter.session(this))
+        PlaybackNotificationArbiter.refreshSessionActivity()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -169,6 +171,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         val snapshot = published ?: playback.playbackSnapshot
         val content = notificationContent(snapshot)
         bindBackgroundControls()
+        PlaybackNotificationArbiter.refreshSessionActivity()
         updateNotificationSession(content, snapshot)
         if (!wasBackground || content != previous) {
             PlaybackNotificationArbiter.notificationManager(this)
@@ -179,6 +182,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     internal fun onPageAttached() {
         boundToBackground = false
         lastContent = null
+        PlaybackNotificationArbiter.refreshSessionActivity()
     }
 
     /** 页面还在时保留它的通知，回到视频页不会经历一次撤掉再发。 */
@@ -200,6 +204,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     override fun onDestroy() {
         removeForeground()
         scope.cancel()
+        PlaybackNotificationArbiter.setContentIntentProvider(null)
         PlaybackNotificationArbiter.detachService(this)
         super.onDestroy()
     }

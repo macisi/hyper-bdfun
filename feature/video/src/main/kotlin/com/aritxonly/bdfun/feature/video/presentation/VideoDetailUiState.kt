@@ -4,10 +4,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import com.aritxonly.bdfun.core.application.PlaybackTelemetry
 
-/** 详情页与播放器共享的实时媒体诊断/规格桥接。 */
+/** 详情页与播放器共享的实时媒体诊断/规格与模式桥接。 */
 class VideoPlayerStatsBridge {
     val telemetry: MutableState<PlaybackTelemetry> = mutableStateOf(PlaybackTelemetry())
     val statsVisible: MutableState<Boolean> = mutableStateOf(false)
+    val audioOnly: MutableState<Boolean> = mutableStateOf(false)
+    val fallbackActive: MutableState<Boolean> = mutableStateOf(false)
 }
 
 /** 页面瞬时控制；真实播放、请求和互动状态仍由各应用层容器发布。 */

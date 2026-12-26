@@ -19,6 +19,7 @@ class VideoDetailViewActions(
     private val video: VideoItem, controllers: VideoDetailControllers, private val ui: VideoDetailUiStateHolder,
     private val loggedIn: () -> Boolean,
     private val openedFromVideoPage: Boolean, private val onBack: () -> Unit,
+    private val log: ((String, String) -> Unit)? = null,
 ) {
     private val settings get() = host.settings
     private val readCache = controllers.readCache
@@ -297,14 +298,28 @@ class VideoDetailViewActions(
 
     /** 退出播放器：开启后台播放时先交棒，再正常关闭页面，保留一镜到底退出动画。 */
     fun leaveVideo() {
+        logLeave("uiLeaveVideo")
         handOffIfNeeded()
         onBack()
     }
 
     /** 收起态的回首页键：同样先交棒，再由宿主把主界面拉回推荐页。 */
     fun openHome() {
+        logLeave("uiOpenHome")
         handOffIfNeeded()
         host.openHome()
+    }
+
+    private fun logLeave(trigger: String) {
+        val willHandOff = com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit(
+            settings.continueAfterVideoExit,
+            openedFromVideoPage,
+        )
+        log?.invoke(
+            "VIDEO_EXIT",
+            "$trigger bvid=${video.bvid} openedFromVideoPage=$openedFromVideoPage " +
+                "continueOnExit=${settings.continueAfterVideoExit} willHandOff=$willHandOff",
+        )
     }
 
     private fun handOffIfNeeded() {
@@ -323,9 +338,13 @@ fun rememberVideoDetailActions(
     scope: CoroutineScope, onBack: () -> Unit, host: VideoDetailActionHost,
 ): VideoDetailViewActions {
     val latestOnBack by rememberUpdatedState(onBack)
+    val log = LocalVideoExitLogger.current
     val controllers = holders.controllers
-    return remember(request.video.bvid, controllers.detail, controllers.interaction, controllers.selection, scope) {
+    return remember(
+        request.video.bvid, request.openedFromVideoPage,
+        controllers.detail, controllers.interaction, controllers.selection, scope, log,
+    ) {
         VideoDetailViewActions(host, scope, request.video, controllers, holders.ui,
-            isLoggedIn, request.openedFromVideoPage, { latestOnBack() })
+            isLoggedIn, request.openedFromVideoPage, { latestOnBack() }, log)
     }
 }

@@ -198,6 +198,7 @@ private fun fullscreenPlaybackProjection(
         audioPreference = ui.audioPreference.value,
         availableAudioPreferences = availableAudioPreferences,
         statsVisible = ui.statsBridge.statsVisible.value,
+        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) { ui.cycleListenPlayMode() },
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(
             playing = playing,

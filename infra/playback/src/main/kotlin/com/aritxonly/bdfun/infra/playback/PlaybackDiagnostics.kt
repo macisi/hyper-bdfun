@@ -43,6 +43,18 @@ internal class PlaybackDiagnostics(context: android.content.Context, private val
     }
 
     override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: androidx.media3.common.PlaybackException) {
-        write("error=${error.errorCodeName} cause=${error.cause?.javaClass?.simpleName}")
+        val cause = error.cause
+        val message = sanitizeDiagnosticMessage(cause?.message ?: error.message)
+        val frames = cause?.stackTrace
+            ?.take(6)
+            ?.joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+            .orEmpty()
+        write("error=${error.errorCodeName} cause=${cause?.javaClass?.name} msg=$message stack=$frames")
     }
 }
+
+internal fun sanitizeDiagnosticMessage(raw: String?): String =
+    raw.orEmpty()
+        .replace(Regex("https?://\\S+"), "[url]")
+        .replace(Regex("[\\r\\n]+"), " ")
+        .take(240)

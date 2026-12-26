@@ -137,4 +137,61 @@ class PlaybackContinuationPolicyTest {
         assertEquals(PlaybackContinuation.RestartCollection,
             playbackContinuation(2, true, false, false, false, true))
     }
+
+    @Test
+    fun singleTrackPlayAlwaysStopsRegardlessOfLoopAutoPlayOrQueue() {
+        for (loopMode in 0..2) {
+            for (autoPlayNext in listOf(true, false)) {
+                for (queueLoading in listOf(true, false)) {
+                    assertEquals(
+                        PlaybackContinuation.Stop,
+                        playbackContinuation(
+                            loopMode = loopMode,
+                            autoPlayNext = autoPlayNext,
+                            hasNextPage = true,
+                            hasNextPart = true,
+                            hasNextInQueue = true,
+                            hasCollection = true,
+                            queueLoading = queueLoading,
+                            singleTrackPlay = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun resolveAndCycleListenPlayModeCoversAllStates() {
+        assertEquals(
+            ListenPlayMode.Sequential,
+            resolveListenPlayMode(loopMode = 0, autoPlayNext = true, singleTrackPlay = false),
+        )
+        assertEquals(
+            ListenPlayMode.ListLoop,
+            resolveListenPlayMode(loopMode = 2, autoPlayNext = true, singleTrackPlay = false),
+        )
+        assertEquals(
+            ListenPlayMode.SingleLoop,
+            resolveListenPlayMode(loopMode = 1, autoPlayNext = false, singleTrackPlay = false),
+        )
+        assertEquals(
+            ListenPlayMode.SinglePlay,
+            resolveListenPlayMode(loopMode = 2, autoPlayNext = true, singleTrackPlay = true),
+        )
+        assertEquals(
+            ListenPlayMode.SinglePlay,
+            resolveListenPlayMode(loopMode = 0, autoPlayNext = false, singleTrackPlay = false),
+        )
+
+        val first = ListenPlayMode.Sequential
+        val second = nextListenPlayMode(first)
+        val third = nextListenPlayMode(second)
+        val fourth = nextListenPlayMode(third)
+        val wrapped = nextListenPlayMode(fourth)
+        assertEquals(ListenPlayMode.SinglePlay, second)
+        assertEquals(ListenPlayMode.SingleLoop, third)
+        assertEquals(ListenPlayMode.ListLoop, fourth)
+        assertEquals(ListenPlayMode.Sequential, wrapped)
+    }
 }

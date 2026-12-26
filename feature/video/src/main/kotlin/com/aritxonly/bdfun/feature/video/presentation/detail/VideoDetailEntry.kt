@@ -38,9 +38,31 @@ fun VideoDetailEntry(
     val commentCount = detail.detail?.reply ?: 0L
     LaunchedEffect(commentCount) { events.onCommentCount(commentCount) }
     val playing by holders.ui.playing
+    val audioOnly by holders.ui.statsBridge.audioOnly
+    val usingFallback by holders.ui.statsBridge.fallbackActive
     val qualities = detail.playInfo?.qualities.orEmpty()
+    val qualityMediaKey = "${selection.bvid}:${detail.detail?.cid ?: request.video.cid}"
+    val autoQualityLock = remember { androidx.compose.runtime.mutableStateOf(com.aritxonly.bdfun.core.domain.SessionAutoQualityLock()) }
+    val resolvedAutoQuality = if (selection.autoQuality) {
+        com.aritxonly.bdfun.core.domain.resolveSessionAutoQuality(
+            selector = ports.automaticQuality,
+            mediaKey = qualityMediaKey,
+            qualities = qualities,
+            audioOnly = audioOnly,
+            fallbackActive = usingFallback,
+            current = autoQualityLock.value,
+            nowMs = android.os.SystemClock.elapsedRealtime(),
+        )
+    } else null
+    if (resolvedAutoQuality != null) {
+        androidx.compose.runtime.SideEffect {
+            if (resolvedAutoQuality.second != autoQualityLock.value) {
+                autoQualityLock.value = resolvedAutoQuality.second
+            }
+        }
+    }
     val selectedQuality = if (selection.autoQuality) {
-        ports.automaticQuality.select(qualities)
+        resolvedAutoQuality?.first
     } else {
         qualities.firstOrNull { it.id == selection.quality } ?: qualities.firstOrNull()
     }

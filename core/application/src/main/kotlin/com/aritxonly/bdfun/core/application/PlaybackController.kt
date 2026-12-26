@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 private val EmptyAudioTrackInfo = MutableStateFlow(PlaybackAudioTrackInfo())
 private val EmptyPlaybackTelemetry = MutableStateFlow(PlaybackTelemetry())
+private val EmptyAudioFallback = MutableStateFlow(false)
 
 enum class PlaybackPhase { Idle, Buffering, Ready, Ended }
 data class PlaybackFailure(val code: String, val message: String?)
@@ -22,6 +23,27 @@ data class PlaybackSnapshot(
     val speed: Float = 1f, val error: PlaybackFailure? = null,
     /** 解码后的视频画面尺寸；0 表示尚未就绪，用于把覆盖层限制在真实画面内。 */
     val videoWidth: Int = 0, val videoHeight: Int = 0,
+)
+
+/** 退出视频页交给后台唱片时保留的会话上下文，供点唱片重进时无损回收并还原模式。 */
+data class HandedOffPlaybackState(
+    val bvid: String,
+    val mediaKey: String? = null,
+    val videoUrl: String? = null,
+    val audioUrl: String? = null,
+    val audioOnly: Boolean = false,
+    val singleTrackPlay: Boolean = false,
+    val loopMode: Int? = null,
+    val speed: Float = 1f,
+    val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
+        com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
+    val audioFallbackActive: Boolean = false,
+)
+
+/** 从后台唱片无损回收的存活播放器及其交接前 UI 状态。 */
+data class ReclaimedPlayback(
+    val controller: PlaybackController,
+    val state: HandedOffPlaybackState,
 )
 data class PlaybackSource(
     val videoUrl: String, val audioUrl: String? = null,
@@ -56,6 +78,8 @@ interface PlaybackController {
     val state: StateFlow<PlaybackSnapshot>
     val audioTrackInfo: StateFlow<PlaybackAudioTrackInfo> get() = EmptyAudioTrackInfo
     val telemetry: StateFlow<PlaybackTelemetry> get() = EmptyPlaybackTelemetry
+    /** 当前会话是否已从无损/杜比音轨自动降级为标准 AAC。 */
+    val audioFallbackActive: StateFlow<Boolean> get() = EmptyAudioFallback
     fun sampleTelemetry(): PlaybackTelemetry = telemetry.value
     fun refresh(): PlaybackSnapshot
     /**
@@ -94,6 +118,10 @@ interface PlaybackController {
     fun selectAudioPreference(preference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference): Boolean = false
     /** 通知播放器当前是否处于后台纯听模式，便于协同硬件音频直通（AudioOffload）策略。 */
     fun setBackgroundAudioOnly(enabled: Boolean) {}
+    /** 正交更新用户纯听态与前后台/画中画状态，避免回前台时误关 AudioOffload 引发停顿。 */
+    fun setAudioModeState(userAudioOnly: Boolean, appInBackground: Boolean, inPip: Boolean) {
+        setBackgroundAudioOnly(appInBackground && !inPip)
+    }
     fun acknowledgeEnd()
     fun release()
     fun addListener(listener: Listener)

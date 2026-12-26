@@ -124,4 +124,31 @@ class PlaybackLifecyclePolicyTest {
         assertFalse(shouldExecutePendingResume(ended = true))
         assertTrue(shouldExecutePendingResume(ended = false))
     }
+
+    @Test fun leavingRootAfterClearedFromVideoPageKeepsPlayingWhenContinueEnabled() {
+        val decision = resolveStopLifecycleDecision(
+            backgroundPlay = false,
+            inPip = false,
+            leavingPage = true,
+            fromVideoPage = false,
+            continueAfterVideoExit = true,
+            ended = false,
+            playWhenReady = true,
+        )
+        assertEquals(StopLifecycleDecision(false, false, false, false), decision)
+    }
+
+    @Test fun leavingPageWithContinueDisabledPausesEvenWhenBackgroundPlayEnabled() {
+        val decision = resolveStopLifecycleDecision(
+            backgroundPlay = true,
+            inPip = false,
+            leavingPage = true,
+            fromVideoPage = false,
+            continueAfterVideoExit = false,
+            ended = false,
+            playWhenReady = true,
+        )
+        assertTrue(decision.pausePlayback)
+        assertFalse(decision.enterBackgroundAudioOnly)
+    }
 }

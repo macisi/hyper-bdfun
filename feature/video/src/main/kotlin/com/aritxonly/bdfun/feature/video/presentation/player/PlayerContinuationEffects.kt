@@ -29,6 +29,9 @@ fun BindPlayerContinuation(
     val fsResizeMode by ui.fsResizeMode
     val fsLoopMode by ui.fsLoopMode
     val fsAutoPlayNext by ui.fsAutoPlayNext
+    val fsAudioOnly by ui.fsAudioOnly
+    val fsAudioSingleTrackPlay by ui.fsAudioSingleTrackPlay
+    val fsAudioAutoPlayOverride by ui.fsAudioAutoPlayOverride
     val fsHasNext = run {
         val pages = fullscreenInfo.pages
         val index = pages.indexOfFirst { it.cid == fullscreenInfo.currentCid }
@@ -47,10 +50,19 @@ fun BindPlayerContinuation(
         playerViewRef?.resizeMode = fsResizeMode
     }
 
-    // 播完往哪走由「循环播放」决定，策略在 core:domain 里单独测过。
+    // 播完往哪走由「循环播放」与听视频「单曲播放」策略决定，策略在 core:domain 里单独测过。
     val queued = queueState.autoContinue && queueState.index >= 0 && queueState.index + 1 < queueState.items.size
-    val continuation = playbackContinuation(fsLoopMode, fsAutoPlayNext, fsHasNext, fsHasNextPart,
-        queued, fsHasCollection, queueState.autoContinue && queueState.index >= 0 && queueState.loadingMore)
+    val singleTrackPlay = fsAudioOnly && fsAudioSingleTrackPlay
+    val continuation = resolvePlayerContinuation(
+        loopMode = fsLoopMode,
+        autoPlayNext = fsAutoPlayNext,
+        hasNextPage = fsHasNext,
+        hasNextPart = fsHasNextPart,
+        hasNextInQueue = queued,
+        hasCollection = fsHasCollection,
+        queueLoading = queueState.autoContinue && queueState.index >= 0 && queueState.loadingMore,
+        audio = AudioContinuationInputs(fsAudioOnly, fsAudioSingleTrackPlay, fsAudioAutoPlayOverride),
+    )
     var dispatched by remember(playback, ended) { mutableStateOf(false) }
     LaunchedEffect(ended, continuation) {
         if (!ended || dispatched || !playback.state.value.ended) return@LaunchedEffect
@@ -72,13 +84,45 @@ fun BindPlayerContinuation(
                 playback.acknowledgeEnd()
                 page.requestAutoNext()
             }
-            PlaybackContinuation.Stop -> Unit
+            PlaybackContinuation.Stop -> if (singleTrackPlay && playback.state.value.playWhenReady) {
+                playback.pause()
+            }
             PlaybackContinuation.WaitForQueue -> Unit
         }
     }
 
     BindPlayerSleepTimer(playback, ui, toast)
     return ended && (dispatched || continuation != PlaybackContinuation.Stop)
+}
+
+internal data class AudioContinuationInputs(
+    val audioOnly: Boolean,
+    val singleTrackPlay: Boolean,
+    val audioAutoPlayOverride: Boolean,
+)
+
+internal fun resolvePlayerContinuation(
+    loopMode: Int,
+    autoPlayNext: Boolean,
+    hasNextPage: Boolean,
+    hasNextPart: Boolean,
+    hasNextInQueue: Boolean,
+    hasCollection: Boolean,
+    queueLoading: Boolean,
+    audio: AudioContinuationInputs,
+): PlaybackContinuation {
+    val singleTrackPlay = audio.audioOnly && audio.singleTrackPlay
+    val effectiveAutoPlayNext = if (audio.audioOnly) (autoPlayNext || audio.audioAutoPlayOverride) else autoPlayNext
+    return playbackContinuation(
+        loopMode = loopMode,
+        autoPlayNext = effectiveAutoPlayNext,
+        hasNextPage = hasNextPage,
+        hasNextPart = hasNextPart,
+        hasNextInQueue = hasNextInQueue,
+        hasCollection = hasCollection,
+        queueLoading = queueLoading,
+        singleTrackPlay = singleTrackPlay,
+    )
 }
 
 @Composable

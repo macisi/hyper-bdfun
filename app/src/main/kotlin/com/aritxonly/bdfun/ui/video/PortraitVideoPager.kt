@@ -170,8 +170,11 @@ private fun PortraitPage(
     val context = LocalContext.current
     val page = LocalVideoPageState.current
     val dependencies = page.dependencies
+    val reclaimed = remember {
+        if (current) dependencies.background.reclaim(bvid) else null
+    }
     val slot = remember {
-        PortraitPlaybackSlot(directAllowed = current && mode.enteredFromDetail) {
+        PortraitPlaybackSlot(directAllowed = current && mode.enteredFromDetail, reclaimed = reclaimed) {
             dependencies.createPlayback(context, settings.decoderMode)
         }
     }

@@ -52,13 +52,14 @@ internal fun VideoActivityContent(
     var returning by remember { mutableStateOf(false) }
     val back = {
         val next = browsing.snapshotAfterBack()
+        logVideoBackAction(page.dependencies.log, "navigation.onBack", video.bvid, next == null, returning, session.backStack.size, host.openedFromVideoPage(), activity?.browsing?.transitionParent?.get() != null)
         if (!returning) {
             if (next == null) {
                 activity?.discardTransitionParents()
                 host.onBack()
             } else {
                 returning = true
-                navigateBackInVideoSession(activity, next) {
+                navigateBackInVideoSession(activity, next, page.dependencies.log) {
                     page.pauseAll(allowResume = false)
                     browsing.restore(next)
                     returning = false
@@ -193,29 +194,25 @@ private fun VideoBrowsingStage(
     var theaterMode by remember { mutableStateOf(false) }
     LaunchedEffect(chrome.fullscreen, chrome.canOpenStack) { stackVisible = false }
     val scope = rememberCoroutineScope()
+    val exitLog = LocalVideoExitLogger.current
     val contentBackdrop = rememberVideoBrowsingContentBackdrop(settings)
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
     val backModifier = rememberVideoDetailBackModifier(
         enabled = !chrome.fullscreen && !chrome.portrait && !stackVisible && !chrome.multiWindowMode && !theaterMode,
         videoKey = scene.video.bvid,
         inSessionHistory = session.backStack.size > 1,
-        onBack = navigation.onBack,
+        onBack = { exitLog?.invoke("VIDEO_EXIT", "predictiveBack bvid=${scene.video.bvid} backStackSize=${session.backStack.size}"); navigation.onBack() },
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val freeform = rememberFreeformWindowState(chrome.multiWindowMode, chrome.pipMode, maxWidth.value, maxHeight.value)
         val rawLayout = resolveVideoPaneLayout(maxWidth.value, maxHeight.value, chrome.smallestWidthDp)
         val canUseTheater = rawLayout.isSplit && !chrome.fullscreen && !chrome.pipMode && !freeform.isFreeformCanvas
-        LaunchedEffect(canUseTheater) {
-            if (!canUseTheater && theaterMode) theaterMode = false
-        }
-        androidx.activity.compose.BackHandler(enabled = canUseTheater && theaterMode) {
-            theaterMode = false
-        }
+        LaunchedEffect(canUseTheater) { if (!canUseTheater && theaterMode) theaterMode = false }
+        BindVideoBrowsingBackHandlers(canUseTheater && theaterMode, { theaterMode = false },
+            chrome.multiWindowMode && !chrome.fullscreen && !chrome.portrait && !stackVisible && !theaterMode,
+            exitLog, scene.video.bvid, session.backStack.size, navigation.onBack)
         val paneLayout = resolveVideoPaneLayout(
-            widthDp = maxWidth.value,
-            heightDp = maxHeight.value,
-            smallestWidthDp = chrome.smallestWidthDp,
-            theaterCollapsed = canUseTheater && theaterMode,
+            maxWidth.value, maxHeight.value, chrome.smallestWidthDp, theaterCollapsed = canUseTheater && theaterMode,
         )
         val hideDetailChrome = chrome.fullscreen || freeform.isFreeformCanvas || paneLayout.isTheaterWindow
         val layout = VideoActivityLayout(

@@ -10,11 +10,16 @@ import com.aritxonly.bdfun.core.domain.shouldExecutePendingResume
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+
+val LocalVideoExitLogger = staticCompositionLocalOf<((String, String) -> Unit)?> { null }
 
 @Composable
 fun BindPlayerLifecycle(
@@ -27,6 +32,7 @@ fun BindPlayerLifecycle(
 ) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val activity = (lifecycleOwner as? Activity) ?: (LocalContext.current as? Activity)
+    val exitLog = LocalVideoExitLogger.current
     val latestAudioOnly by rememberUpdatedState(audioOnly)
     val latestSetVideoEnabled by rememberUpdatedState(setVideoEnabled)
     DisposableEffect(playback) {
@@ -46,6 +52,13 @@ fun BindPlayerLifecycle(
             page.setPendingResume(null)
         }
     }
+    LaunchedEffect(lifecycleOwner, playback) {
+        snapshotFlow { latestAudioOnly() }.collect { userAudioOnly ->
+            val inBackground = !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            val inPip = activity?.isInPictureInPictureMode == true
+            playback.setAudioModeState(userAudioOnly, inBackground, inPip)
+        }
+    }
     DisposableEffect(lifecycleOwner, playback) {
         val observer = createPlayerLifecycleObserver(
             playback,
@@ -55,6 +68,7 @@ fun BindPlayerLifecycle(
             continueAfterVideoExit,
             { latestAudioOnly() },
             { latestSetVideoEnabled(it) },
+            exitLog,
         )
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -69,18 +83,32 @@ private fun createPlayerLifecycleObserver(
     continueAfterVideoExit: () -> Boolean,
     audioOnly: () -> Boolean,
     setVideoEnabled: (Boolean) -> Unit,
+    exitLog: ((String, String) -> Unit)? = null,
 ): LifecycleEventObserver = LifecycleEventObserver { _, event ->
     when (event) {
         Lifecycle.Event.ON_STOP -> {
             val tick = playback.refresh()
+            val inPip = activity?.isInPictureInPictureMode == true
+            val leavingPage = activity?.isFinishing == true
+            val fromVideoPage = activity?.intent?.getBooleanExtra("fromVideoPage", false) == true
+            val bgPlay = backgroundPlay()
+            val continueOnExit = continueAfterVideoExit()
             val decision = resolveStopLifecycleDecision(
-                backgroundPlay = backgroundPlay(),
-                inPip = activity?.isInPictureInPictureMode == true,
-                leavingPage = activity?.isFinishing == true,
-                fromVideoPage = activity?.intent?.getBooleanExtra("fromVideoPage", false) == true,
-                continueAfterVideoExit = continueAfterVideoExit(),
+                backgroundPlay = bgPlay,
+                inPip = inPip,
+                leavingPage = leavingPage,
+                fromVideoPage = fromVideoPage,
+                continueAfterVideoExit = continueOnExit,
                 ended = tick.ended,
                 playWhenReady = tick.playWhenReady,
+            )
+            exitLog?.invoke(
+                "VIDEO_EXIT",
+                "ON_STOP leavingPage=$leavingPage inPip=$inPip fromVideoPage=$fromVideoPage " +
+                    "bgPlay=$bgPlay continueOnExit=$continueOnExit ended=${tick.ended} " +
+                    "playWhenReady=${tick.playWhenReady} pause=${decision.pausePlayback} " +
+                    "bgAudioOnly=${decision.enterBackgroundAudioOnly} " +
+                    "clearPending=${decision.clearPendingResume} recPending=${decision.recordPendingResume}",
             )
             if (decision.clearPendingResume) page.setPendingResume(null)
             else if (decision.recordPendingResume) page.setPendingResume {
@@ -88,14 +116,15 @@ private fun createPlayerLifecycleObserver(
             }
             if (decision.pausePlayback) playback.pause()
             if (decision.enterBackgroundAudioOnly) {
+                playback.setAudioModeState(userAudioOnly = audioOnly(), appInBackground = true, inPip = false)
                 setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly(), inBackground = true, inPip = false))
-                playback.setBackgroundAudioOnly(true)
             }
         }
         Lifecycle.Event.ON_RESUME -> {
             val inPip = activity?.isInPictureInPictureMode == true
-            playback.setBackgroundAudioOnly(false)
-            setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly(), inBackground = false, inPip = inPip))
+            val userAudioOnly = audioOnly()
+            playback.setAudioModeState(userAudioOnly = userAudioOnly, appInBackground = false, inPip = inPip)
+            setVideoEnabled(resolveEffectiveVideoTrackEnabled(userAudioOnly, inBackground = false, inPip = inPip))
             page.resumeIfPending()
         }
         else -> Unit

@@ -11,13 +11,22 @@ internal fun rememberPlayerExitHooks(): PlayerExitHooks {
     val settings = page.settings
     val background = page.dependencies.background
     return remember(context, page) {
-        PlayerExitHooks({ settings.resumePlayback }, { settings.continueAfterVideoExit },
-            background::shouldHandOff,
-            { playback ->
+        PlayerExitHooks(
+            resumePlayback = { settings.resumePlayback },
+            continueAfterVideoExit = { settings.continueAfterVideoExit },
+            shouldHandOff = background::shouldHandOff,
+            adopt = { playback ->
                 (playback as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
                     ?.setVideoEnabled(false)
                 background.adopt(playback, context)
             },
-            background::cancelHandOff)
+            cancelHandOff = background::cancelHandOff,
+            adoptWithState = { playback, state ->
+                (playback as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
+                    ?.setVideoEnabled(false)
+                background.adopt(playback, context, state)
+            },
+            reclaim = background::reclaim,
+        )
     }
 }

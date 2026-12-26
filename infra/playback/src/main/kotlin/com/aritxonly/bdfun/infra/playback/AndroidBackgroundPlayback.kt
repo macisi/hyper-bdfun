@@ -71,6 +71,7 @@ open class AndroidBackgroundPlayback(
 
     private var detachedPlayer: PlaybackController? = null
     private var detachedScope: CoroutineScope? = null
+    private var handedOffState: com.aritxonly.bdfun.core.application.HandedOffPlaybackState? = null
 
     /**
      * 播放器释放单独放到后台线程：Media3 的 release() 会等待内部播放线程收尾，
@@ -130,24 +131,38 @@ open class AndroidBackgroundPlayback(
         onSessionMetadataChanged(detail, currentCid)
     }
 
+    private fun traceVideoExit(event: String) {
+        ports.trace("VIDEO_EXIT", event)
+        if (ports.debug) ports.debugLog("VIDEO_EXIT", event)
+    }
+
     /** 视频页按返回时调用：先标记“要交棒”，随后正常 finish 让系统播一镜到底退出动画。 */
     fun requestHandOff() {
+        traceVideoExit("requestHandOff detached=$detached active=$active bvid=${video?.bvid}")
         session.requestHandOff(); sync()
     }
 
     fun cancelHandOff() {
+        traceVideoExit("cancelHandOff wasRequested=${session.state.value.handOffRequested} detached=$detached bvid=${video?.bvid}")
         session.cancelHandOff(); sync()
     }
 
     fun shouldHandOff(): Boolean = session.state.value.handOffRequested
 
     /** 把仍在使用中的 ExoPlayer 交给后台。必须在 exo.release() 之前调用。 */
-    fun adopt(exo: PlaybackController, context: Context) {
+    fun adopt(
+        exo: PlaybackController,
+        context: Context,
+        handedOff: com.aritxonly.bdfun.core.application.HandedOffPlaybackState? = null,
+    ) {
         if (detached) {
+            traceVideoExit("adopt-dropped alreadyDetached=true id=${System.identityHashCode(exo)}")
             // 后台槽位已被释放：不能把传进来的播放器静默丢掉（会连同解码器泄漏）。
             runCatching { exo.release() }
             return
         }
+        traceVideoExit("adopt id=${System.identityHashCode(exo)} bvid=${video?.bvid} pos=${exo.refresh().positionMs}")
+        handedOffState = handedOff
         session.adopt(exo); sync()
         session.cancelHandOff(); sync()
         exo.setBackgroundAudioOnly(true)
@@ -169,6 +184,27 @@ open class AndroidBackgroundPlayback(
             }
         }
         startKeepAlive(context)
+    }
+
+    /** 判定当前后台唱片里是否正播着目标视频，供新开 VideoActivity 决定无损回收还是销毁重建。 */
+    fun matchesDetachedVideo(bvid: String): Boolean =
+        detached && detachedPlayer != null && bvid.isNotBlank() &&
+            !liveActive && (handedOffState?.bvid ?: video?.bvid) == bvid
+
+    /** 从后台唱片无损回收正在播的同一视频播放器，并还原交接前的听视频/播放模式状态。 */
+    fun reclaim(bvid: String): com.aritxonly.bdfun.core.application.ReclaimedPlayback? {
+        if (!matchesDetachedVideo(bvid)) return null
+        val exo = detachedPlayer ?: return null
+        val saved = handedOffState ?: com.aritxonly.bdfun.core.application.HandedOffPlaybackState(bvid = bvid)
+        traceVideoExit("reclaim id=${System.identityHashCode(exo)} bvid=$bvid audioOnly=${saved.audioOnly}")
+        detachedScope?.cancel()
+        detachedScope = null
+        detachedPlayer = null
+        handedOffState = null
+        session.attach(this, exo)
+        sync()
+        exo.setAudioModeState(userAudioOnly = saved.audioOnly, appInBackground = false, inPip = false)
+        return com.aritxonly.bdfun.core.application.ReclaimedPlayback(exo, saved)
     }
 
     fun startKeepAlive(context: Context) {
@@ -266,12 +302,14 @@ open class AndroidBackgroundPlayback(
     /** 打开新视频或单击唱片前调用：释放后台播放器，避免两路声音。 */
     fun stopDetached() {
         if (!detached) return
+        traceVideoExit("stopDetached bvid=${video?.bvid} active=$active")
         val t0 = SystemClock.elapsedRealtime()
         val exo = detachedPlayer
         val scope = detachedScope
         // 先只做不阻塞的事：把界面状态清掉，重活全部交给后台线程。
         detachedPlayer = null
         detachedScope = null
+        handedOffState = null
         session.cancelHandOff(); sync()
         clearState()
         ports.trace(
@@ -315,6 +353,7 @@ open class AndroidBackgroundPlayback(
         detail = null
         currentCid = 0L
         qualityId = 0
+        handedOffState = null
     }
 
     private fun skipDetached(delta: Int) {

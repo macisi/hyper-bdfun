@@ -33,12 +33,13 @@ fun BindPlayerInitialEffects(
         setVideoEnabled = playback::setVideoEnabled,
     )
     BindPlayerBuffering(playback, ui)
-    LaunchedEffect(info, quality) {
+    val manualQualityId = if (media.autoQuality) null else quality?.id
+    LaunchedEffect(bvid, info, manualQualityId) {
         usingFallback = false
         usingOriginal = false
         log(
             "PLAYER",
-            "quality-change bvid=$bvid q=${quality?.id} hasInfo=${info != null} " +
+            "quality-change bvid=$bvid q=${quality?.id} auto=${media.autoQuality} hasInfo=${info != null} " +
                 "qualities=${info?.qualities?.size ?: 0}",
         )
     }

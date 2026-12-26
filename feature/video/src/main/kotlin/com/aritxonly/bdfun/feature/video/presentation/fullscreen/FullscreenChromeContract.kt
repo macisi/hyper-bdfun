@@ -30,6 +30,8 @@ data class FullscreenDeviceStatus(
 class FullscreenChromeSlots(
     val avatar: @Composable (String, Modifier) -> Unit,
     val cover: @Composable (String, Modifier) -> Unit,
+    /** 听视频/听音乐预模糊低分辨率背景槽位；默认退回 cover 以保持兼容。 */
+    val backdrop: @Composable (String, Modifier) -> Unit = cover,
     val danmakuSettings: @Composable (List<com.aritxonly.bdfun.core.model.video.DanmakuItem>) -> Unit,
     /** 全屏内评论面板：列表由 app 侧的真实评论页提供，模块只负责面板外壳并传入当前视频身份。 */
     val comments: @Composable (

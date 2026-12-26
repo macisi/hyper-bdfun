@@ -2,13 +2,16 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.application.PlaybackFailure
+import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackRecoveryAction
 import com.aritxonly.bdfun.core.domain.selectPlaybackRecovery
 
@@ -32,6 +35,16 @@ fun BindPlayerObserver(
     val slot = LocalPortraitSlot.current
     val portraitMode = LocalPortraitMode.current
     val activity = LocalContext.current as? android.app.Activity
+    LaunchedEffect(playback) {
+        var wasFallback = playback.audioFallbackActive.value
+        playback.audioFallbackActive.collect { nowFallback ->
+            if (!wasFallback && nowFallback) {
+                ui.audioPreference.value = PlaybackAudioPreference.Standard
+                diagnostics.toast("当前设备无损音轨解码异常，已自动切换至标准音质")
+            }
+            wasFallback = nowFallback
+        }
+    }
     DisposableEffect(playback) {
         slot?.attach()
         val listener = object : PlaybackController.Listener {
@@ -76,29 +89,64 @@ fun BindPlayerObserver(
         }
         playback.addListener(listener)
         onDispose {
-            if (exit.resumePlayback()) {
-                runCatching {
-                    val tick = playback.refresh()
-                    ui.preparedMediaKey.value?.split(":")?.let { key ->
-                        progress.save(key[0], key.getOrNull(1)?.toLongOrNull() ?: 0L, tick.positionMs, tick.durationMs)
-                    }
-                }
-            }
-            playback.removeListener(listener)
-            val handOff = exit.continueAfterVideoExit() &&
-                exit.shouldHandOff() &&
-                playback.refresh().phase != PlaybackPhase.Idle
-            if (handOff) {
-                // 页面正常关闭，但播放器继续活着：系统一镜到底退出动画照常播。
-                exit.adopt(playback)
-            } else {
-                exit.cancelHandOff()
-                if (slot == null) playback.release()
-            }
-            slot?.detach(handOff)
+            disposeObservedPlayback(playback, listener, latestBvid, ui, progress, exit, diagnostics, slot)
         }
     }
 
+}
+
+private fun disposeObservedPlayback(
+    playback: PlaybackController,
+    listener: PlaybackController.Listener,
+    bvid: String,
+    ui: VideoPlayerUiStateHolder,
+    progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository,
+    exit: PlayerExitHooks,
+    diagnostics: PlayerDiagnostics,
+    slot: PortraitPlaybackSlot?,
+) {
+    if (exit.resumePlayback()) {
+        runCatching {
+            val tick = playback.refresh()
+            ui.preparedMediaKey.value?.split(":")?.let { key ->
+                progress.save(key[0], key.getOrNull(1)?.toLongOrNull() ?: 0L, tick.positionMs, tick.durationMs)
+            }
+        }
+    }
+    playback.removeListener(listener)
+    val continueOnExit = exit.continueAfterVideoExit()
+    val shouldHandOff = exit.shouldHandOff()
+    val phase = playback.refresh().phase
+    val handOff = continueOnExit && shouldHandOff && phase != PlaybackPhase.Idle
+    diagnostics.log(
+        "VIDEO_EXIT",
+        "onDispose bvid=$bvid continueOnExit=$continueOnExit shouldHandOff=$shouldHandOff " +
+            "phase=$phase handOff=$handOff hasSlot=${slot != null}",
+    )
+    if (handOff) {
+        // 页面正常关闭，但播放器继续活着：系统一镜到底退出动画照常播。
+        diagnostics.log("VIDEO_EXIT", "onDispose->adopt bvid=$bvid audioOnly=${ui.fsAudioOnly.value}")
+        exit.adoptWithState(
+            playback,
+            HandedOffPlaybackState(
+                bvid = bvid,
+                mediaKey = ui.preparedMediaKey.value,
+                videoUrl = ui.preparedVideoUrl.value,
+                audioUrl = ui.preparedAudioUrl.value,
+                audioOnly = ui.fsAudioOnly.value,
+                singleTrackPlay = ui.fsAudioSingleTrackPlay.value,
+                loopMode = ui.fsLoopMode.intValue,
+                speed = ui.speed.floatValue,
+                audioPreference = ui.audioPreference.value,
+                audioFallbackActive = playback.audioFallbackActive.value,
+            ),
+        )
+    } else {
+        diagnostics.log("VIDEO_EXIT", "onDispose->release bvid=$bvid release=${slot == null}")
+        exit.cancelHandOff()
+        if (slot == null) playback.release()
+    }
+    slot?.detach(handOff)
 }
 
 private fun handlePlayerError(

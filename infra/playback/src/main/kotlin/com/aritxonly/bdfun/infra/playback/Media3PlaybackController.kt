@@ -44,6 +44,8 @@ class Media3PlaybackController(
     val videoFrameRate: StateFlow<Float> = mutableVideoFrameRate.asStateFlow()
     private val mutableAudioTrackInfo = MutableStateFlow(PlaybackAudioTrackInfo())
     override val audioTrackInfo: StateFlow<PlaybackAudioTrackInfo> = mutableAudioTrackInfo.asStateFlow()
+    private val mutableAudioFallbackActive = MutableStateFlow(false)
+    override val audioFallbackActive: StateFlow<Boolean> = mutableAudioFallbackActive.asStateFlow()
     private val telemetryCollector = Media3TelemetryCollector { if (!released) sampleTelemetry() }
     override val telemetry: StateFlow<PlaybackTelemetry> = telemetryCollector.telemetry
     override fun sampleTelemetry(): PlaybackTelemetry = telemetryCollector.sample(player, mutableAudioTrackInfo.value, lastSource?.videoUrl, transferredBytes)
@@ -62,8 +64,9 @@ class Media3PlaybackController(
     private var mediaKey: String? = null
     private var tunneledSetting = tunneledPlayback
     private var tunnelingFallbackDone = false
-    private var backgroundAudioOnly = false
-    private var videoDisabledForBackground = false
+    private var userAudioOnly = false
+    private var appInBackground = false
+    private var inPipMode = false
     internal val spatializerMonitor = HyperAudioSpatializerMonitor(appContext) { syncAudioPolicy() }
 
     val tunneledPlaybackActive: Boolean get() = trackSelector.parameters.tunnelingEnabled
@@ -79,6 +82,7 @@ class Media3PlaybackController(
     private var dashQuality = 0
     private var pendingDashQuality: Int? = null
     private var dashFallbackDone = false
+    private var dashAudioFallbackDone = false
     private var renderedFirstFrame = false
     private var tunneledRenderedFirstFrame = false
     private var dashWatchdogJob: Job? = null
@@ -89,21 +93,18 @@ class Media3PlaybackController(
         override fun currentSpeed() = player.playbackParameters.speed
         override fun isRevisionCurrent(revision: Long) = !released && revision == sourceRevision
         override fun commitRefreshedSource(source: PlaybackSource) {
-            retryCount = 0; dashFallbackDone = false; tunnelingFallbackDone = false
-            prepareSource(source, recovering = true)
+            retryCount = 0; dashFallbackDone = false; dashAudioFallbackDone = false; tunnelingFallbackDone = false
+            mutableAudioFallbackActive.value = false; prepareSource(source, recovering = true)
         }
     })
-
     private val observer = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             renderedFirstFrame = true; if (tunneledPlaybackActive) tunneledRenderedFirstFrame = true
-            dashWatchdogJob?.cancel(); refreshVideoFrameRate(); sampleTelemetry()
-            listeners.forEach { it.onRenderedFirstFrame() }
+            dashWatchdogJob?.cancel(); refreshVideoFrameRate(); sampleTelemetry(); listeners.forEach { it.onRenderedFirstFrame() }
         }
         override fun onVideoSizeChanged(videoSize: VideoSize) { refreshVideoFrameRate(); refresh() }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            refresh(); if (isPlaying) mutableState.value = mutableState.value.copy(ended = false)
-            listeners.forEach { it.onPlayingChanged(isPlaying) }
+            refresh(); if (isPlaying) mutableState.value = mutableState.value.copy(ended = false); listeners.forEach { it.onPlayingChanged(isPlaying) }
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
             refreshVideoFrameRate(); refresh(); listeners.forEach { it.onPhaseChanged(mutableState.value.phase) }
@@ -115,39 +116,34 @@ class Media3PlaybackController(
         }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
-
     init {
         HyperMediaPreloadManager.init(appContext); syncTunnelingMode(); syncAudioPolicy()
-        player.addListener(observer); player.addAnalyticsListener(telemetryCollector)
-        diagnostics?.let(player::addAnalyticsListener)
+        player.addListener(observer); player.addAnalyticsListener(telemetryCollector); diagnostics?.let(player::addAnalyticsListener)
     }
-
     fun setTunneledPlaybackEnabled(enabled: Boolean) {
         if (released || tunneledSetting == enabled) return
         tunneledSetting = enabled; if (enabled) tunnelingFallbackDone = false; syncTunnelingMode()
     }
-
-    override fun setBackgroundAudioOnly(enabled: Boolean) {
-        if (released || backgroundAudioOnly == enabled) return
-        backgroundAudioOnly = enabled
-        if (enabled && videoHandoff.primaryVideoEnabled) { videoDisabledForBackground = true; videoHandoff.setEnabled(false) }
-        else if (!enabled && videoDisabledForBackground) { videoDisabledForBackground = false; videoHandoff.setEnabled(true) }
+    override fun setBackgroundAudioOnly(enabled: Boolean) = setAudioModeState(userAudioOnly, enabled, inPip = false)
+    override fun setAudioModeState(userAudioOnly: Boolean, appInBackground: Boolean, inPip: Boolean) {
+        if (released || (this.userAudioOnly == userAudioOnly && this.appInBackground == appInBackground && inPipMode == inPip)) return
+        this.userAudioOnly = userAudioOnly; this.appInBackground = appInBackground; inPipMode = inPip
+        val policy = resolvePlaybackModePolicy(userAudioOnly, appInBackground, inPip, player.playbackParameters.speed, loudnessEq)
+        if (videoHandoff.primaryVideoEnabled != policy.videoTrackEnabled) videoHandoff.setEnabled(policy.videoTrackEnabled)
         syncTunnelingMode(); syncAudioPolicy()
     }
-
     private fun syncAudioPolicy(speed: Float = player.playbackParameters.speed) {
         if (released) return
+        val policy = resolvePlaybackModePolicy(userAudioOnly, appInBackground, inPipMode, speed, loudnessEq)
         spatialAudioPreferred = syncHyperAudioPolicy(trackSelector, spatializerMonitor.currentState,
-            player.audioFormat, player.currentTracks, backgroundAudioOnly && !videoHandoff.primaryVideoEnabled, speed, loudnessEq)
+            player.audioFormat, player.currentTracks, policy.audioOffloadEnabled, speed, loudnessEq)
         mutableAudioTrackInfo.value = resolveMedia3AudioTrackInfo(player.audioFormat, player.currentTracks, spatialAudioPreferred)
     }
-
     private fun syncTunnelingMode(speed: Float = player.playbackParameters.speed) {
         if (released) return
         applyMedia3TunnelingParameters(trackSelector, resolveTunneledPlaybackEnabled(
             tunneledSetting, loudnessEq, speed, videoHandoff.primaryVideoEnabled, tunnelingFallbackDone))
     }
-
     private fun refreshVideoFrameRate() {
         if (released) return
         val fps = resolveMedia3VideoFrameRate(player.videoFormat, player.currentTracks, dashQuality)
@@ -169,7 +165,16 @@ class Media3PlaybackController(
         completePlayerError(source, failure)
     }
 
+    private fun isAudioDashFallbackEligible(source: PlaybackSource?, failure: PlaybackFailure): Boolean =
+        !dashAudioFallbackDone && source?.dash != null &&
+            isAudioRuntimeFallbackError(failure.code) && hasNonStandardDashAudio(source.dash?.manifest)
+
     private fun completePlayerError(source: PlaybackSource?, failure: PlaybackFailure) {
+        if (source != null && isAudioDashFallbackEligible(source, failure)) {
+            dashAudioFallbackDone = true; audioPreference = PlaybackAudioPreference.Standard
+            mutableAudioFallbackActive.value = true
+            prepareSource(source.copy(resumePositionMs = currentPositionMs().coerceAtLeast(0L)), recovering = true); return
+        }
         if (!renderedFirstFrame && !dashFallbackDone && source?.dash != null) {
             dashFallbackDone = true; clearDash(); prepareSource(source.copy(dash = null), recovering = true); return
         }
@@ -214,10 +219,8 @@ class Media3PlaybackController(
         prepareSource(source, recovering = false, refresher = refresher)
     }
 
-    override fun selectVideoQuality(qualityId: Int): Boolean {
-        if (released || dashMediaKey == null || dashMediaKey != mediaKey) return false
-        return selectDashQuality(qualityId)
-    }
+    override fun selectVideoQuality(qualityId: Int): Boolean =
+        !released && dashMediaKey != null && dashMediaKey == mediaKey && selectDashQuality(qualityId)
 
     private fun canSwitchDashInPlace(source: PlaybackSource): Boolean {
         val dash = source.dash ?: return false
@@ -231,7 +234,7 @@ class Media3PlaybackController(
         if (!recovering) {
             sourceRevision++; retryJob?.cancel(); retryCount = 0
             sourceRefresh.bind(sourceRevision, refresher)
-            dashFallbackDone = false; tunnelingFallbackDone = false
+            dashFallbackDone = false; dashAudioFallbackDone = false; tunnelingFallbackDone = false
             tunneledRenderedFirstFrame = false; mutableVideoFrameRate.value = 0f; telemetryCollector.reset()
         }
         lastSource = source
@@ -248,6 +251,7 @@ class Media3PlaybackController(
         val dash = source.dash
         val media = HyperMediaPreloadManager.consumeOrBuildMediaSource(continued.mediaKey, source, data, player.playbackLooper, recovering)
         mutableState.value = mutableState.value.copy(error = null)
+        if (!recovering) mutableAudioFallbackActive.value = false
         mediaKey = continued.mediaKey
         renderedFirstFrame = false
         if (dash != null && media is DashMediaSource) {
@@ -266,7 +270,7 @@ class Media3PlaybackController(
     fun detachVideoOutput(output: Media3VideoHandoffOutput) = videoHandoff.detach(output)
     fun setVideoEnabled(enabled: Boolean) {
         if (released) return
-        videoDisabledForBackground = false
+        userAudioOnly = !enabled && !appInBackground
         videoHandoff.setEnabled(enabled)
         syncTunnelingMode(); syncAudioPolicy()
     }
@@ -349,7 +353,7 @@ class Media3PlaybackController(
     override fun setScrubbingMode(scrubbing: Boolean) { if (!released) applyMedia3ScrubbingSeekParameters(player, scrubbing) }
     override fun selectAudioPreference(preference: PlaybackAudioPreference): Boolean {
         if (released) return false
-        audioPreference = preference
+        audioPreference = preference; dashAudioFallbackDone = false; mutableAudioFallbackActive.value = false
         if (dashMediaKey == null || dashMediaKey != mediaKey) return false
         val applied = if (player.currentTracks.groups.isEmpty()) true else applyDashAudioPreferenceOverride(player, preference)
         if (applied) syncAudioPolicy()

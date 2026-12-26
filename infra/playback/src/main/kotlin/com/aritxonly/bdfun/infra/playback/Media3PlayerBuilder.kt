@@ -73,13 +73,16 @@ internal fun buildPlayer(
     network = network,
 ).player
 
-internal fun videoRendererFactory(context: Context, decoderMode: Int) =
-    DefaultRenderersFactory(context).configureVideoDecoder(decoderMode)
+internal fun videoRendererFactory(context: Context, decoderMode: Int): DefaultRenderersFactory {
+    val adapterFactory = VideoOnlyAsyncCodecAdapterFactory(context)
+    return object : DefaultRenderersFactory(context) {
+        override fun getCodecAdapterFactory() = adapterFactory
+    }.configureVideoDecoder(decoderMode)
+}
 
 private fun DefaultRenderersFactory.configureVideoDecoder(mode: Int): DefaultRenderersFactory {
     // 非「禁回退」模式允许在同机型多个硬解器之间回退，但视频轨严禁落入无 dataspace 的软件解码器。
     setEnableDecoderFallback(mode != 3)
-    forceEnableMediaCodecAsynchronousQueueing()
     setMediaCodecSelector(TeakHardwareVideoCodecSelector(mode))
     return this
 }

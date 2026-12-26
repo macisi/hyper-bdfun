@@ -36,7 +36,11 @@ internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
                     contentScale = ContentScale.Crop, modifier = modifier)
             },
             cover = { cover, modifier ->
-                AsyncImage(model = rememberImageRequest(cover), contentDescription = null,
+                AsyncImage(model = rememberImageRequest(cover, size = PLAYER_COVER_CACHE_SIZE), contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = modifier)
+            },
+            backdrop = { cover, modifier ->
+                AsyncImage(model = rememberBackdropImageRequest(cover), contentDescription = null,
                     contentScale = ContentScale.Crop, modifier = modifier)
             },
             danmakuSettings = { items ->

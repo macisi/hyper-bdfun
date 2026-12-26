@@ -73,4 +73,45 @@ class HyperAudioPolicyTest {
         assertFalse(resolveSpatialAudioPreferred(available = false, enabled = true, channelCount = 6))
         assertFalse(resolveSpatialAudioPreferred(available = true, enabled = false, channelCount = 8))
     }
+
+    @Test
+    fun resolvePlaybackModePolicyKeepsOffloadStableAcrossSuperIslandResume() {
+        val inBackground = resolvePlaybackModePolicy(
+            userAudioOnly = true,
+            appInBackground = true,
+            inPip = false,
+            speed = 1.0f,
+            loudnessEq = false,
+        )
+        val afterResume = resolvePlaybackModePolicy(
+            userAudioOnly = true,
+            appInBackground = false,
+            inPip = false,
+            speed = 1.0f,
+            loudnessEq = false,
+        )
+        assertFalse(inBackground.videoTrackEnabled)
+        assertTrue(inBackground.audioOffloadEnabled)
+        assertFalse(afterResume.videoTrackEnabled)
+        assertTrue(afterResume.audioOffloadEnabled)
+
+        val videoForeground = resolvePlaybackModePolicy(
+            userAudioOnly = false,
+            appInBackground = false,
+            inPip = false,
+            speed = 1.0f,
+            loudnessEq = false,
+        )
+        assertTrue(videoForeground.videoTrackEnabled)
+        assertFalse(videoForeground.audioOffloadEnabled)
+
+        val speedChanged = resolvePlaybackModePolicy(
+            userAudioOnly = true,
+            appInBackground = false,
+            inPip = false,
+            speed = 1.5f,
+            loudnessEq = false,
+        )
+        assertFalse(speedChanged.audioOffloadEnabled)
+    }
 }

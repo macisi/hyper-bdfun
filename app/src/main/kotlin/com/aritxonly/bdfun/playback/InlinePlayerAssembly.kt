@@ -12,6 +12,6 @@ internal fun inlinePlayerAppearance() = InlinePlayerAppearance(
 
 @Composable
 internal fun InlinePlayerCover(cover: String, modifier: Modifier) {
-    AsyncImage(model = rememberImageRequest(cover), contentDescription = null,
+    AsyncImage(model = rememberImageRequest(cover, size = PLAYER_COVER_CACHE_SIZE), contentDescription = null,
         contentScale = ContentScale.Crop, modifier = modifier)
 }
