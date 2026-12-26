@@ -9,6 +9,8 @@ class HomeCardGridPolicyTest {
         assertEquals(1, homeLargeCardColumns(465f, 1011f, 465))
         // 直板机被系统强制横屏时仍是一列，不能因为窗口变宽铺多列。
         assertEquals(1, homeLargeCardColumns(1011f, 465f, 465))
+        // 低于 595dp 的设备仍按手机处理。
+        assertEquals(1, homeLargeCardColumns(1011f, 465f, 594))
     }
 
     @Test fun portraitTabletsUseTwoColumnsWhenWideEnoughAndOneWhenNarrow() {
@@ -21,7 +23,8 @@ class HomeCardGridPolicyTest {
     }
 
     @Test fun mediumTabletsUseTwoColumnsInLandscape() {
-        // sw600 是中型设备的下边界。
+        // sw595 是中型设备的下边界。
+        assertEquals(2, homeLargeCardColumns(1024f, 600f, 595))
         assertEquals(2, homeLargeCardColumns(1024f, 600f, 600))
         assertEquals(2, homeLargeCardColumns(1600f, 900f, 719))
     }

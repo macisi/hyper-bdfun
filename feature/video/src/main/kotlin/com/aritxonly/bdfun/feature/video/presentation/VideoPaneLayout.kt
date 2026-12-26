@@ -36,7 +36,7 @@ data class VideoPaneLayout(
     val playerWidthDp: Float get() = if (theaterCollapsed) widthDp else widthDp - detailsWidthDp
 }
 
-/** Landscape uses split panes on sw600dp+ devices; compact tablets use 296dp min sidebar, large tablets 360dp. */
+/** Landscape uses split panes on sw595dp+ devices; compact tablets use 296dp min sidebar, large tablets 360dp. */
 fun resolveVideoPaneLayout(
     widthDp: Float,
     heightDp: Float,

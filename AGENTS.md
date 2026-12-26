@@ -549,7 +549,7 @@ VideoActivityPageStateHolder、VideoActivityHostActions中立契约、入口解�
 
 main d0a9ed3 的底部搜索仅属于 interfaceStyle=2，不新增独立设置开关；旧 bottom_search 迁移清理保持。底部搜索业务请求归 feature/search/application，展示在 presentation/search/bottom，主壳只装配入口与八条独立动画。保留180ms联想防抖、90ms搜索等待、先用户后视频、历史12项与热词展示10项，以及正文/顶栏/底栏各自的动画层级和参数。界面风格允许0..2，色彩风格仍0..1。唱片HyperOS 4统一贴右、偏移-70dp，不叠加页面lift。
 
-直板机旋转策略按 Configuration.smallestScreenWidthDp 的600dp断点：紧凑设备自动横屏进入独占全屏，展开折叠屏/平板保持横屏分栏；竖屏退出全屏。不得使用旋转后的screenWidthDp判定设备大小，手动退出全屏不触发同一姿态下的再次强制进入。策略位于core/domain/VideoOrientationPolicy，展示只负责绑定。
+直板机旋转策略按 Configuration.smallestScreenWidthDp 的595dp断点（为上报略低于 sw600dp 的小平板留 5dp 容差）：紧凑设备自动横屏进入独占全屏，展开折叠屏/平板保持横屏分栏；竖屏退出全屏。不得使用旋转后的screenWidthDp判定设备大小，手动退出全屏不触发同一姿态下的再次强制进入。策略位于core/domain/VideoOrientationPolicy，展示只负责绑定。
 
 ### issue #36 共享搜索页面
 
@@ -889,7 +889,7 @@ bdFun 对应调整：`Media3PlayerBuilder` 恢复 `setEnableAudioTrackPlaybackPa
 
 ### 2026-11-26 设备分类、菜单跟手与加载态
 
-设备分类统一用 `core:domain/DeviceClassPolicy.kt` 的 `isTabletDevice(smallestScreenWidthDp)`（sw600dp；不要用旋转后的 `screenWidthDp`）。`BdFunActivity` 在手机创建时锁竖屏，平板/展开折叠屏不干预；视频页退出全屏由 `PlayerWindowEffects` 恢复手机竖屏、平板 `USER`。视频 70/30 分栏现在同时要求 `smallestWidthDp >= 600`，手机横屏只能进入全屏播放器，不能再出现平板分栏。
+设备分类统一用 `core:domain/DeviceClassPolicy.kt` 的 `isTabletDevice(smallestScreenWidthDp)`（sw595dp；给上报略低于 sw600dp 的小平板留 5dp 容差，不要用旋转后的 `screenWidthDp`）。`BdFunActivity` 在手机创建时锁竖屏，平板/展开折叠屏不干预；视频页退出全屏由 `PlayerWindowEffects` 恢复手机竖屏、平板 `USER`。视频 70/30 分栏同时要求设备达到该阈值且窗口宽度 >= 600dp，手机横屏只能进入全屏播放器，不能再出现平板分栏。
 
 `TeakAnchoredGlassMenu` 的退场保活窗口在 `visible=false` 时加 `FLAG_NOT_TOUCHABLE|FLAG_NOT_FOCUSABLE`，动画继续播但下一次触摸/输入法焦点立即交还页面；评论菜单的回复和自由复制改为先执行动作、只延迟清理 target，不要再在动作前 `delay(360)`。
 

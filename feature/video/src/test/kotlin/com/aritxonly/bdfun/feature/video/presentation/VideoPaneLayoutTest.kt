@@ -11,8 +11,10 @@ class VideoPaneLayoutTest {
     }
 
     @Test fun tabletLandscapeReservesTierMinimumBeforeRatioTakesOver() {
-        // sw600..719 (CompactTablet, e.g. K Pad) uses 296dp minimum when 30% < 296dp
+        // sw595..719 (CompactTablet, e.g. K Pad / small tablets) uses 296dp minimum when 30% < 296dp
+        assertEquals(296f, resolveVideoPaneLayout(940f, 588f, 595).detailsWidthDp, 0.01f)
         assertEquals(296f, resolveVideoPaneLayout(940f, 588f, 600).detailsWidthDp, 0.01f)
+        assertEquals(300f, resolveVideoPaneLayout(1000f, 800f, 595).detailsWidthDp, 0.01f)
         assertEquals(300f, resolveVideoPaneLayout(1000f, 800f, 600).detailsWidthDp, 0.01f)
         // sw720+ (LargeTablet) preserves 360dp minimum
         assertEquals(360f, resolveVideoPaneLayout(1000f, 800f, 720).detailsWidthDp, 0.01f)

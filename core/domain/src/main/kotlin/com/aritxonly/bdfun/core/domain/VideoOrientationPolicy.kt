@@ -7,7 +7,7 @@ fun fullscreenAfterVideoRotation(
     portraitFullscreen: Boolean = false,
 ): Boolean? = when {
     !landscape -> if (autoFullscreen || portraitFullscreen) null else false
-    autoRotate && smallestWidthDp in 1 until 600 -> true
+    autoRotate && smallestWidthDp in 1 until TabletSmallestWidthDp -> true
     else -> null
 }
 
@@ -36,7 +36,7 @@ fun poseActionForVideo(
     if (!autoRotate || orientationLocked) return null
     val portraitFullscreen = shouldUsePortraitFullscreen(portraitVideo, portraitVideoFullscreenPortrait)
     if (!fullscreen) {
-        if (!landscape || smallestWidthDp !in 1 until 600) return null
+        if (!landscape || smallestWidthDp !in 1 until TabletSmallestWidthDp) return null
         return if (portraitFullscreen) VideoPoseAction.EnterPortraitFullscreen else VideoPoseAction.RequestLandscape
     }
     if (portraitFullscreen) return null

@@ -6,9 +6,10 @@ import org.junit.Test
 class VideoOrientationPolicyTest {
     @Test fun compactPhoneLandscapeEntersFullscreen() {
         assertEquals(true, fullscreenAfterVideoRotation(true, 393, true))
-        assertEquals(true, fullscreenAfterVideoRotation(true, 599, true))
+        assertEquals(true, fullscreenAfterVideoRotation(true, 594, true))
     }
-    @Test fun expandedFoldableKeepsLandscapePageAndManualFullscreen() {
+    @Test fun tabletSizedDevicesKeepLandscapePageAndManualFullscreen() {
+        assertNull(fullscreenAfterVideoRotation(true, 595, true))
         assertNull(fullscreenAfterVideoRotation(true, 600, true))
         assertNull(fullscreenAfterVideoRotation(true, 840, true))
     }
@@ -29,7 +30,7 @@ class VideoOrientationPolicyTest {
         )
         assertEquals(
             VideoRotationTarget.Landscape,
-            rotationTargetForPose(landscape = true, fullscreen = false, smallestWidthDp = 599,
+            rotationTargetForPose(landscape = true, fullscreen = false, smallestWidthDp = 594,
                 autoRotate = true, orientationLocked = false),
         )
     }
@@ -41,6 +42,8 @@ class VideoOrientationPolicyTest {
     }
 
     @Test fun tabletHalfScreenNeverStealsSystemRotation() {
+        assertNull(rotationTargetForPose(landscape = true, fullscreen = false, smallestWidthDp = 595,
+            autoRotate = true, orientationLocked = false))
         assertNull(rotationTargetForPose(landscape = true, fullscreen = false, smallestWidthDp = 840,
             autoRotate = true, orientationLocked = false))
         assertNull(rotationTargetForPose(landscape = true, fullscreen = false, smallestWidthDp = 0,
