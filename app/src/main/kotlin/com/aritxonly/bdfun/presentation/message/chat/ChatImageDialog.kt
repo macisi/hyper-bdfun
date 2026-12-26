@@ -1,45 +1,46 @@
 package com.aritxonly.bdfun
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
 import com.aritxonly.bdfun.ui.rememberImageRequest
+import com.github.panpf.zoomimage.CoilZoomAsyncImage
+import com.github.panpf.zoomimage.rememberCoilZoomState
+import com.github.panpf.zoomimage.zoom.ReadMode
 
 internal val LocalChatImageOpen = staticCompositionLocalOf<(String) -> Unit> { {} }
-private class ChatImageTransform {
-    var scale by mutableFloatStateOf(1f)
-    var offset by mutableStateOf(Offset.Zero)
-}
 
 @Composable
 internal fun ChatImageDialog(url: String?, onDismiss: () -> Unit) {
     if (url == null) return
-    val ui = remember(url) { ChatImageTransform() }
-    val transform = rememberTransformableState { zoom, pan, _ ->
-        ui.scale = (ui.scale * zoom).coerceIn(1f, 4f)
-        ui.offset = if (ui.scale > 1f) ui.offset + pan else Offset.Zero
+    val zoomState = rememberCoilZoomState()
+    LaunchedEffect(zoomState) {
+        zoomState.zoomable.setReadMode(ReadMode(decider = ReadMode.LongImageDecider(sameDirectionMultiple = 2.0f)))
     }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val blurActive = ApplyHyperDialogWindowBlur(blurBehindRadius = 24.dp, dimAmount = 0f)
-        AsyncImage(rememberImageRequest(url), "私信图片，可双指缩放", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-                .background(if (blurActive) Color(0xCC000000) else Color.Black)
-                .transformable(transform)
-                .graphicsLayer { scaleX = ui.scale; scaleY = ui.scale; translationX = ui.offset.x; translationY = ui.offset.y })
+        CoilZoomAsyncImage(
+            model = rememberImageRequest(url),
+            contentDescription = "私信图片，可双指缩放",
+            contentScale = ContentScale.Fit,
+            zoomState = zoomState,
+            scrollBar = null,
+            onTap = { onDismiss() },
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (blurActive) Color(0xCC000000) else Color.Black),
+        )
     }
 }

@@ -1,54 +1,49 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.ui.geometry.Offset
-import kotlin.math.min
-
 /**
- * 双击放大到 [targetZoom] 后，让手指点的那个位置落在画面中心所需要的平移量。
- *
- * 缩放和旋转都绕图片自身中心，图片中心在未放大时就重合在画面中心；
- * 一个离中心 [tap] 的点在放大后仍在同一条半径上、只是被拉远，所以平移量就是
- * 「反向的位移 × 倍率」，不需要再按旋转角换算。
+ * 超长/超宽图的阅读模式目标（宽铺满顶对齐 / 高铺满左对齐）。
+ * 同向比例阈值取 2.0f（覆盖 19.5:9 屏幕上 1:5 等常见长截图），
+ * 以便在 PhotoMorphView 形变落位后先保持 Fit 像素重合，再平滑动画展开进入阅读模式。
  */
-internal fun doubleTapZoomPan(
-    tap: Offset,
-    center: Offset,
-    targetZoom: Float,
-): Offset {
-    if (targetZoom <= 1.01f) return Offset.Zero
-    return Offset((center.x - tap.x) * targetZoom, (center.y - tap.y) * targetZoom)
-}
+internal data class PhotoReadModeTarget(
+    val targetScale: Float,
+    val focusX: Float,
+    val focusY: Float,
+)
 
-/**
- * 旋转后仍要装进屏幕，需要在缩放上再乘的系数。
- * 只缩小不放大：竖图转成横向时宽度会超过屏幕，横图转过来本来就更小，不必再撑满。
- */
-internal fun photoRotationFitScale(
-    rotationQuarter: Int,
-    imageWidth: Float,
-    imageHeight: Float,
-    screenWidth: Float,
-    screenHeight: Float,
-): Float {
-    if (rotationQuarter % 2 == 0) return 1f
-    if (imageWidth <= 0f || imageHeight <= 0f || screenWidth <= 0f || screenHeight <= 0f) return 1f
-    return min(min(screenWidth / imageHeight, screenHeight / imageWidth), 1f)
-}
-
-/** 任意角度的包围盒，保证转动中也留在屏幕内。 */
-internal fun photoRotationFitScaleAt(
-    degrees: Float,
-    imageWidth: Float,
-    imageHeight: Float,
-    screenWidth: Float,
-    screenHeight: Float,
-): Float {
-    if (degrees % 90f == 0f) return photoRotationFitScale((degrees / 90f).toInt(),
-        imageWidth, imageHeight, screenWidth, screenHeight)
-    val angle = degrees * (kotlin.math.PI / 180.0)
-    val cos = kotlin.math.abs(kotlin.math.cos(angle)).toFloat()
-    val sin = kotlin.math.abs(kotlin.math.sin(angle)).toFloat()
-    val width = imageWidth * cos + imageHeight * sin
-    val height = imageWidth * sin + imageHeight * cos
-    return minOf(screenWidth / width, screenHeight / height, 1f)
+internal fun longImageReadModeTarget(
+    contentWidth: Int,
+    contentHeight: Int,
+    containerWidth: Int,
+    containerHeight: Int,
+    sameDirectionMultiple: Float = 2.0f,
+    notSameDirectionMultiple: Float = 5.0f,
+): PhotoReadModeTarget? {
+    if (contentWidth <= 0 || contentHeight <= 0 || containerWidth <= 0 || containerHeight <= 0) return null
+    val contentAspect = contentWidth.toFloat() / contentHeight
+    val containerAspect = containerWidth.toFloat() / containerHeight
+    if (contentAspect < containerAspect) {
+        val multiple = containerAspect / contentAspect
+        val sameDir = contentHeight > contentWidth && containerHeight > containerWidth
+        val threshold = if (sameDir) sameDirectionMultiple else notSameDirectionMultiple
+        if (multiple >= threshold) {
+            return PhotoReadModeTarget(
+                targetScale = containerWidth.toFloat() / contentWidth.toFloat(),
+                focusX = contentWidth / 2f,
+                focusY = 0f,
+            )
+        }
+    } else if (contentAspect > containerAspect) {
+        val multiple = contentAspect / containerAspect
+        val sameDir = contentWidth > contentHeight && containerWidth > containerHeight
+        val threshold = if (sameDir) sameDirectionMultiple else notSameDirectionMultiple
+        if (multiple >= threshold) {
+            return PhotoReadModeTarget(
+                targetScale = containerHeight.toFloat() / contentHeight.toFloat(),
+                focusX = 0f,
+                focusY = contentHeight / 2f,
+            )
+        }
+    }
+    return null
 }

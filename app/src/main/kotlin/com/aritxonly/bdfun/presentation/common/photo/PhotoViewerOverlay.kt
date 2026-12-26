@@ -52,7 +52,6 @@ internal fun PhotoViewerOverlay(
     request: PhotoViewerRequest,
     view: PhotoViewerTransitionState,
     onDismiss: () -> Unit,
-    primary: coil3.compose.AsyncImagePainter?,
     onPageChanged: (Int) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -69,7 +68,7 @@ internal fun PhotoViewerOverlay(
             val dismiss = view.dismissProgress
             drawRect(Color.Black.copy(alpha = (progress * (1f - dismiss)).coerceIn(0f, 1f)))
         })
-        PhotoViewerPager(request, view, primary, onDismiss, onPageChanged) { url, offset ->
+        PhotoViewerPager(request, view, onDismiss, onPageChanged) { url, offset ->
             // 和长按评论完全同一套：菜单锚在手指按下的那个点上，位置交给共用菜单自己收边。
             menuUrl = url
             menuAnchor = Rect(offset.x, offset.y, offset.x, offset.y)
@@ -298,7 +297,6 @@ private fun PhotoViewerTopBar(onDismiss: () -> Unit) {
 private fun PhotoViewerPager(
     request: PhotoViewerRequest,
     view: PhotoViewerTransitionState,
-    primary: coil3.compose.AsyncImagePainter?,
     onDismiss: () -> Unit,
     onPageChanged: (Int) -> Unit,
     onLongPress: (String, androidx.compose.ui.geometry.Offset) -> Unit,
@@ -311,7 +309,6 @@ private fun PhotoViewerPager(
             request = request,
             view = view,
             index = 0,
-            primary = primary,
             onDismiss = onDismiss,
             onLongPress = onLongPress,
         )
@@ -330,7 +327,6 @@ private fun PhotoViewerPager(
             request = request,
             view = view,
             index = page,
-            primary = primary,
             onDismiss = onDismiss,
             onLongPress = onLongPress,
         )

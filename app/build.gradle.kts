@@ -204,6 +204,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.zoomimage.compose.coil3)
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

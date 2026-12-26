@@ -5,24 +5,21 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * 单页的手势与图片状态：宽高比、缩放倍率、放大后的平移。
+ * 单页的懒加载与阅读模式触发标记。
  *
- * 按页持有，翻页时互不影响。放在 StateHolder 而不是 composable 局部变量里，
- * 是项目约定（mutableStateOf 只允许出现在 StateHolder 内部）。
+ * 缩放、平移、旋转、惯性甩动与分块瓦片解码统一由 panpf/zoomimage 的 ZoomState 管理；
+ * 这里只保存本页是否访问过以及是否已经执行过落位后的长图自动展开判定。
  */
 internal class PhotoViewerPageState {
-    var aspect by mutableFloatStateOf(0f)
-    var zoom by mutableFloatStateOf(1f)
-    var pan by mutableStateOf(Offset.Zero)
+    var visited by mutableStateOf(false)
+    var readModeApplied by mutableStateOf(false)
 }
 
 @Composable

@@ -2,7 +2,6 @@ package com.aritxonly.bdfun.ui
 
 import android.graphics.Bitmap
 import android.graphics.Rect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,7 +37,6 @@ internal class PhotoViewerTransitionState {
     var menuVisible by mutableStateOf(false)
     /** 用户手动旋转的第几个 90°：图片查看器不再跟随传感器转向，只认这个值。 */
     var rotationQuarter by mutableIntStateOf(0)
-    var rotation: State<Float> by mutableStateOf(mutableFloatStateOf(0f))
     var morphParams by mutableStateOf<PhotoMorphParams?>(null)
     /** 缩略图继续盖在查看器上，直到原图/缩略图真正画出来，避免中间闪一帧空。 */
     var morphCovering by mutableStateOf(false)

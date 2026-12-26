@@ -1,7 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,11 +132,9 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
         }
         key(request) {
             if (view.settled || (view.closing && !view.morphDrawn)) {
-                BindPhotoRotation(view)
-                val primary = if (view.chromeReady) rememberOpeningPhoto(request, view.size) else null
                 // 落位层不包 WithPhotoSourceLocals（避免合并 40+ 个 CompositionLocal 拖慢落位帧）；
                 // 仅在延后挂载的 Chrome 和长按菜单中注入源页面 Locals。
-                PhotoViewerSettledLayer(request, view, state, viewerBackdrop, primary)
+                PhotoViewerSettledLayer(request, view, state, viewerBackdrop)
             }
             PhotoMorphCoverEffect(view, morphView)
         }
@@ -190,19 +186,6 @@ private fun rememberPhotoMorphView(
             }
         }
     }
-}
-
-@Composable
-private fun BindPhotoRotation(view: PhotoViewerTransitionState) {
-    val rotation = remember(view.pageIndex) { Animatable(0f) }
-    val quarter = view.rotationQuarter
-    LaunchedEffect(rotation, quarter, view.animationsEnabled) {
-        val target = quarter * 90f
-        if (view.animationsEnabled) rotation.animateTo(target, tween(220))
-        else rotation.snapTo(target)
-    }
-    val rotationState = remember(rotation) { rotation.asState() }
-    androidx.compose.runtime.SideEffect { view.rotation = rotationState }
 }
 
 /** 监听打开/关闭请求并在同一帧直接启动 morphView，避免多跳一次 LaunchedEffect 产生空转延迟。 */
@@ -307,7 +290,6 @@ private fun PhotoViewerSettledLayer(
     view: PhotoViewerTransitionState,
     state: PhotoViewerStateHolder,
     viewerBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
-    primary: coil3.compose.AsyncImagePainter?,
 ) {
     // 和 Telegram 一样画在同一个窗口里；楼中楼有自己的宿主层。
     CompositionLocalProvider(LocalTeakBackdrop provides viewerBackdrop) {
@@ -320,7 +302,6 @@ private fun PhotoViewerSettledLayer(
                 request = request,
                 view = view,
                 onDismiss = state::close,
-                primary = primary,
                 onPageChanged = {
                     if (view.pageIndex != it) {
                         view.pageIndex = it
