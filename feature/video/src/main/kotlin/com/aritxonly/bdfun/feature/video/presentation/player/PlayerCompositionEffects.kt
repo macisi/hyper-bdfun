@@ -86,9 +86,34 @@ fun BindPlayerEngineEffects(
     playback: VideoPlaybackPlatform, observed: PlayerObservedStateHolder,
     media: VideoMediaInput, presentation: VideoPlayerPresentation,
     actions: VideoPlayerActions, ui: VideoPlayerUiStateHolder, tracking: PlaybackTrackingStateHolder, ports: PlayerEnginePorts,
+    queue: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackQueueState> =
+        kotlinx.coroutines.flow.MutableStateFlow(com.aritxonly.bdfun.core.application.PlaybackQueueState()),
 ) {
     val playing by observed.playing
-    BindPlayerMediaBridge(playback, media, presentation, actions, ui, ports.background, ports.settings.boostDefaultSpeed)
+    val audioOnly by ui.fsAudioOnly
+    val loopMode by ui.fsLoopMode
+    BindPlayerMediaBridge(
+        playback = playback,
+        media = media,
+        presentation = presentation,
+        actions = actions,
+        ui = ui,
+        background = ports.background,
+        boostDefaultSpeed = ports.settings.boostDefaultSpeed,
+        queue = queue,
+        listen = ports.listen,
+    )
+    BindAudioNextPreload(
+        detail = media.detail,
+        bvid = media.bvid,
+        cid = presentation.fullscreenInfo.currentCid,
+        audioOnly = audioOnly,
+        playing = playing,
+        positionMs = { observed.positionMs.value },
+        durationMs = { observed.durationMs.value },
+        loopMode = loopMode,
+        onPreloadNextAudio = ports.listen.visuals.preloadNextAudio,
+    )
     BindPlayerControlVisibility(playback, presentation.fullscreen, playing, ui, ports.page)
     BindPlayerObserver(playback, media, actions, ui, ports.page, ports.progress, ports.exit, ports.diagnostics)
     BindPlayerSource(

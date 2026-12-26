@@ -99,6 +99,8 @@ private suspend fun preparePlayerSource(
     }
     val url = source.videoUrl
     val audioUrl = source.audioUrl
+    ui.audioMuxedOnlyFallback.value = audioOnly && info != null &&
+        (usingFallback || (info.audioUrl.isNullOrBlank() && !info.fallbackUrl.isNullOrBlank()))
     diagnostics.log(
         "PLAYER",
         "source bvid=$bvid q=${quality?.id} auto=${media.autoQuality} usingOriginal=$usingOriginal " +
@@ -109,7 +111,9 @@ private suspend fun preparePlayerSource(
         diagnostics.log("PLAYER", "source-keep bvid=$bvid q=${quality?.id} audioOnly=$audioOnly")
         return
     }
-    val dash = if (usingOriginal || usingFallback) null else info?.let { buildPlaybackDashSource(it, quality?.id ?: 0) }
+    val dash = if (usingOriginal || usingFallback) null else info?.let {
+        buildPlaybackDashSource(it, quality?.id ?: 0, audioOnly = audioOnly)
+    }
     val previousKey = ui.preparedMediaKey.value
     if (resumePlayback() && previousKey != null && previousKey != mediaKey) {
         val previous = previousKey.split(":")
@@ -121,7 +125,7 @@ private suspend fun preparePlayerSource(
     } else 0L
     val effectiveAutoPlay = awaitEffectiveAutoPlay(activity, lifecycle, playback, autoPlay()) ?: return
     ui.preparedMediaKey.value = mediaKey
-    ui.preparedVideoUrl.value = if (audioOnly && dash == null && !audioUrl.isNullOrBlank()) null else url
+    ui.preparedVideoUrl.value = if (audioOnly && (dash == null || dash.audioOnly) && !audioUrl.isNullOrBlank()) null else url
     ui.preparedAudioUrl.value = audioUrl
     val next = buildNextPlaybackSource(
         bvid, url, audioUrl, mediaKey, playback.userAgent,
@@ -159,8 +163,8 @@ private fun buildPlaybackSourceRefresher(
         freshQuality, freshInfo, ui.usingOriginal.value, ui.usingFallback.value,
         supportsDolbyAudio = playback.supportsDolbyAudio, audioPreference = activeAudioPref,
     ) ?: return@PlaybackSourceRefresher null
-    val freshDash = buildPlaybackDashSource(freshInfo, freshQuality?.id ?: 0)
-    val preparedVideo = if (audioOnly && freshDash == null && !freshUrls.audioUrl.isNullOrBlank()) null else freshUrls.videoUrl
+    val freshDash = buildPlaybackDashSource(freshInfo, freshQuality?.id ?: 0, audioOnly = audioOnly)
+    val preparedVideo = if (audioOnly && (freshDash == null || freshDash.audioOnly) && !freshUrls.audioUrl.isNullOrBlank()) null else freshUrls.videoUrl
     log("PLAYER", "source-refreshed bvid=$bvid q=${freshQuality?.id}")
     val freshSource = buildNextPlaybackSource(
         bvid = bvid,

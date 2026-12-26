@@ -133,6 +133,8 @@ interface PlaybackController {
         play()
     }
     fun setSpeed(speed: Float)
+    /** 动态调节播放器输出音量（0f..1f），供进程级定时关闭渐弱动画使用。 */
+    fun setVolume(volume: Float) {}
     /** 拖动或连续快进期间切换为关键帧快切（`CLOSEST_SYNC`），松手恢复精确落点（`EXACT`）。 */
     fun setScrubbingMode(scrubbing: Boolean) {}
     /** 手动选择音轨偏好（DASH 源优先原位无缝切换，非 DASH 返回 `false` 由调用方重建源）。 */

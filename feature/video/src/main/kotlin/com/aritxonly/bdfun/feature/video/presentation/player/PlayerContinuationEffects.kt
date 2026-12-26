@@ -5,14 +5,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.domain.PlaybackContinuation
+import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.playbackContinuation
-import kotlinx.coroutines.delay
+import com.aritxonly.bdfun.core.domain.resolveNextQueueIndex
 
 @Composable
 fun BindPlayerContinuation(
@@ -20,10 +20,12 @@ fun BindPlayerContinuation(
     fullscreenInfo: FullscreenPlayerInfo,
     onPageSelected: (com.aritxonly.bdfun.core.model.video.VideoPage) -> Unit,
     ui: VideoPlayerUiStateHolder, page: PlayerPageHost,
-    queue: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackQueueState>, toast: (String) -> Unit,
+    queue: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackQueueState>,
+    listen: PlayerListenPorts = PlayerListenPorts(),
 ): Boolean {
     val state = playback.state.collectAsState()
     val queueState by queue.collectAsState()
+    val sleepTimer by listen.sleepTimer.state.collectAsState()
     val ended by remember(playback) { derivedStateOf { state.value.ended } }
     val playerViewRef by ui.playerViewRef
     val fsResizeMode by ui.fsResizeMode
@@ -49,9 +51,18 @@ fun BindPlayerContinuation(
     LaunchedEffect(fsResizeMode) {
         playerViewRef?.resizeMode = fsResizeMode
     }
+    LaunchedEffect(sleepTimer) {
+        ui.fsSleepAt.longValue = if (sleepTimer.mode == SleepTimerMode.Countdown) sleepTimer.deadlineMs else 0L
+    }
 
     // 播完往哪走由「循环播放」与听视频「单曲播放」策略决定，策略在 core:domain 里单独测过。
-    val queued = queueState.autoContinue && queueState.index >= 0 && queueState.index + 1 < queueState.items.size
+    val queued = queueState.autoContinue && resolveNextQueueIndex(
+        currentIndex = queueState.index,
+        itemCount = queueState.items.size,
+        loopList = fsLoopMode == 2,
+        shuffleEnabled = queueState.shuffleEnabled,
+        shuffledOrder = queueState.shuffledOrder,
+    ) != null
     val singleTrackPlay = fsAudioOnly && fsAudioSingleTrackPlay
     val continuation = resolvePlayerContinuation(
         loopMode = fsLoopMode,
@@ -66,33 +77,62 @@ fun BindPlayerContinuation(
     var dispatched by remember(playback, ended) { mutableStateOf(false) }
     LaunchedEffect(ended, continuation) {
         if (!ended || dispatched || !playback.state.value.ended) return@LaunchedEffect
-        dispatched = continuation != PlaybackContinuation.Stop && continuation != PlaybackContinuation.WaitForQueue
-        when (continuation) {
-            PlaybackContinuation.RepeatSingle -> {
-                playback.seekTo(0L)
-                playback.play()
-                playback.acknowledgeEnd()
-            }
-            PlaybackContinuation.NextPage -> onPageSelected(
-                fullscreenInfo.pages[
-                    (fullscreenInfo.pages.indexOfFirst { it.cid == fullscreenInfo.currentCid } + 1)
-                        .coerceAtMost(fullscreenInfo.pages.lastIndex)
-                ],
-            )
-            PlaybackContinuation.RestartCollection -> onPageSelected(fullscreenInfo.pages[fsCollectionStart])
-            PlaybackContinuation.NextInQueue -> {
-                playback.acknowledgeEnd()
-                page.requestAutoNext()
-            }
-            PlaybackContinuation.Stop -> if (singleTrackPlay && playback.state.value.playWhenReady) {
-                playback.pause()
-            }
-            PlaybackContinuation.WaitForQueue -> Unit
+        if (listen.sleepTimer.consumeTrackEndStop(fsHasNextPart)) {
+            dispatched = false
+            playback.pause()
+            playback.setVolume(1f)
+            return@LaunchedEffect
         }
+        dispatched = continuation != PlaybackContinuation.Stop && continuation != PlaybackContinuation.WaitForQueue
+        dispatchPlayerContinuation(
+            continuation = continuation,
+            playback = playback,
+            fullscreenInfo = fullscreenInfo,
+            fsCollectionStart = fsCollectionStart,
+            fsAudioOnly = fsAudioOnly,
+            singleTrackPlay = singleTrackPlay,
+            onPageSelected = onPageSelected,
+            page = page,
+            listen = listen,
+        )
     }
-
-    BindPlayerSleepTimer(playback, ui, toast)
     return ended && (dispatched || continuation != PlaybackContinuation.Stop)
+}
+
+private fun dispatchPlayerContinuation(
+    continuation: PlaybackContinuation,
+    playback: PlaybackController,
+    fullscreenInfo: FullscreenPlayerInfo,
+    fsCollectionStart: Int,
+    fsAudioOnly: Boolean,
+    singleTrackPlay: Boolean,
+    onPageSelected: (com.aritxonly.bdfun.core.model.video.VideoPage) -> Unit,
+    page: PlayerPageHost,
+    listen: PlayerListenPorts,
+) {
+    when (continuation) {
+        PlaybackContinuation.RepeatSingle -> {
+            playback.seekTo(0L)
+            playback.play()
+            playback.acknowledgeEnd()
+        }
+        PlaybackContinuation.NextPage -> onPageSelected(
+            fullscreenInfo.pages[
+                (fullscreenInfo.pages.indexOfFirst { it.cid == fullscreenInfo.currentCid } + 1)
+                    .coerceAtMost(fullscreenInfo.pages.lastIndex)
+            ],
+        )
+        PlaybackContinuation.RestartCollection -> onPageSelected(fullscreenInfo.pages[fsCollectionStart])
+        PlaybackContinuation.NextInQueue -> {
+            if (fsAudioOnly) listen.queue.requestNextEntryAudioOnly()
+            playback.acknowledgeEnd()
+            page.requestAutoNext()
+        }
+        PlaybackContinuation.Stop -> if (singleTrackPlay && playback.state.value.playWhenReady) {
+            playback.pause()
+        }
+        PlaybackContinuation.WaitForQueue -> Unit
+    }
 }
 
 internal data class AudioContinuationInputs(
@@ -123,25 +163,4 @@ internal fun resolvePlayerContinuation(
         queueLoading = queueLoading,
         singleTrackPlay = singleTrackPlay,
     )
-}
-
-@Composable
-private fun BindPlayerSleepTimer(playback: PlaybackController, ui: VideoPlayerUiStateHolder, toast: (String) -> Unit) {
-    var fsSleepAt by ui.fsSleepAt
-    // 定时关闭
-    LaunchedEffect(fsSleepAt) {
-        if (fsSleepAt <= 0L) return@LaunchedEffect
-        while (true) {
-            val left = fsSleepAt - System.currentTimeMillis()
-            if (left <= 0L) {
-                playback.pause()
-                fsSleepAt = 0L
-                toast("定时关闭已生效")
-                break
-            }
-            // 远离截止时间时无需逐秒唤醒，仍定期复核系统时钟变化。
-            delay(left.coerceAtMost(30_000L))
-        }
-    }
-
 }

@@ -61,4 +61,28 @@ class PlaybackQueueStateHolderTest {
         assertFalse(queue.contains("a"))
         assertFalse(queue.hasNext())
     }
+
+    @Test fun moveRemovePlayAtShuffleAndLoopWorkTogether() {
+        val queue = PlaybackQueueStateHolder()
+        queue.set(listOf(video("a"), video("b"), video("c")), "a")
+        assertTrue(queue.moveItem(from = 2, to = 0)) // [c, a, b], currentIndex = 1 ("a")
+        assertEquals(listOf("c", "a", "b"), queue.state.value.items.map { it.bvid })
+        assertEquals(1, queue.state.value.index)
+
+        assertEquals("a", queue.playAt(1)?.bvid)
+        assertEquals("b", queue.peekNext(loopList = false)?.bvid)
+        assertEquals(1, queue.state.value.index) // peekNext 不改变当前游标
+
+        assertEquals("b", queue.next(loopList = true)?.bvid)
+        assertEquals("c", queue.next(loopList = true)?.bvid) // 列表循环回绕至队首
+        assertEquals("b", queue.previous(loopList = true)?.bvid)
+
+        assertTrue(queue.removeAt(1)) // 删掉 "a"，当前 "b" 前移到下标 1
+        assertEquals(listOf("c", "b"), queue.state.value.items.map { it.bvid })
+        assertEquals(1, queue.state.value.index)
+
+        assertTrue(queue.toggleShuffle())
+        assertEquals(2, queue.state.value.shuffledOrder.size)
+        assertEquals(1, queue.state.value.shuffledOrder.first())
+    }
 }

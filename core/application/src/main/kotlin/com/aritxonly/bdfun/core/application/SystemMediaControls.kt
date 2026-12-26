@@ -35,10 +35,14 @@ interface BackgroundPlaybackPort {
 
     /** 供系统分享用的原始链接；拿不到时为空，调用方应跳过分享字段。 */
     val shareUrl: String get() = ""
+    val queueEntries: List<MediaQueueEntry> get() = emptyList()
+    val queueIndex: Int get() = 0
 
     fun next()
     fun previous()
     fun togglePlayPause()
     fun seekTo(ms: Long) = Unit
+    fun selectQueueItem(index: Int) = Unit
+    fun cyclePlayMode() = Unit
     fun exit()
 }

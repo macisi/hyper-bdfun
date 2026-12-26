@@ -34,7 +34,7 @@ fun MorePanel(
         Spacer(Modifier.height(14.dp))
         FullscreenMoreQuickActions(actions, onClose)
         Spacer(Modifier.height(14.dp))
-        FullscreenMoreSettings(playback, actions, accentColor)
+        FullscreenMoreSettings(playback, actions, accentColor, onClose)
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -68,7 +68,12 @@ private fun FullscreenMoreQuickActions(actions: FullscreenActions, onClose: () -
 }
 
 @Composable
-private fun FullscreenMoreSettings(playback: FullscreenPlaybackState, actions: FullscreenActions, accentColor: Color) {
+private fun FullscreenMoreSettings(
+    playback: FullscreenPlaybackState,
+    actions: FullscreenActions,
+    accentColor: Color,
+    onClose: () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         MoreIconSwitchRow(
             label = "自动连播",
@@ -98,6 +103,13 @@ private fun FullscreenMoreSettings(playback: FullscreenPlaybackState, actions: F
             glyph = { BackgroundListenGlyph() },
         ) {
             actions.onBackgroundPlayChanged(!playback.backgroundPlay)
+        }
+        MoreIconChoiceRow(
+            label = "定时关闭",
+            value = playback.listenUi.sleepTimer.summaryLabel(),
+            glyph = { TimerGlyph() },
+        ) {
+            playback.listenUi.onSleepTimerSheetOpenChanged(true)
         }
         MoreIconChoiceRow(
             label = "画面尺寸",

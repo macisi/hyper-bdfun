@@ -85,3 +85,72 @@ fun playbackContinuation(
     loopMode == 2 && hasCollection -> PlaybackContinuation.RestartCollection
     else -> PlaybackContinuation.Stop
 }
+
+/** 生成随机播放序列：若 [currentIndex] 有效则置首位，其余下标打乱避免切换随机后立即重播当前曲目。 */
+fun buildShuffledOrder(
+    size: Int,
+    currentIndex: Int,
+    random: kotlin.random.Random = kotlin.random.Random,
+): List<Int> {
+    if (size <= 0) return emptyList()
+    if (size == 1) return listOf(0)
+    val anchor = currentIndex.takeIf { it in 0 until size }
+    val rest = (0 until size).filter { it != anchor }.shuffled(random)
+    return if (anchor != null) listOf(anchor) + rest else rest
+}
+
+/** 计算队列下一曲下标：同时支持顺序播放、随机播放序列与列表循环末端回环。 */
+fun resolveNextQueueIndex(
+    currentIndex: Int,
+    itemCount: Int,
+    loopList: Boolean,
+    shuffleEnabled: Boolean,
+    shuffledOrder: List<Int>,
+): Int? {
+    if (itemCount <= 0 || currentIndex !in 0 until itemCount) return null
+    if (shuffleEnabled && shuffledOrder.size == itemCount) {
+        val pos = shuffledOrder.indexOf(currentIndex)
+        if (pos < 0) return null
+        val nextPos = pos + 1
+        return when {
+            nextPos < shuffledOrder.size -> shuffledOrder[nextPos]
+            loopList && itemCount > 1 -> shuffledOrder.first()
+            loopList -> currentIndex
+            else -> null
+        }
+    }
+    val next = currentIndex + 1
+    return when {
+        next < itemCount -> next
+        loopList -> 0
+        else -> null
+    }
+}
+
+/** 计算队列上一曲下标：同时支持顺序播放、随机播放序列与列表循环首端回环。 */
+fun resolvePreviousQueueIndex(
+    currentIndex: Int,
+    itemCount: Int,
+    loopList: Boolean,
+    shuffleEnabled: Boolean,
+    shuffledOrder: List<Int>,
+): Int? {
+    if (itemCount <= 0 || currentIndex !in 0 until itemCount) return null
+    if (shuffleEnabled && shuffledOrder.size == itemCount) {
+        val pos = shuffledOrder.indexOf(currentIndex)
+        if (pos < 0) return null
+        val prevPos = pos - 1
+        return when {
+            prevPos >= 0 -> shuffledOrder[prevPos]
+            loopList && itemCount > 1 -> shuffledOrder.last()
+            loopList -> currentIndex
+            else -> null
+        }
+    }
+    val prev = currentIndex - 1
+    return when {
+        prev >= 0 -> prev
+        loopList -> itemCount - 1
+        else -> null
+    }
+}

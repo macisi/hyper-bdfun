@@ -89,6 +89,7 @@ internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
             },
             // 顶栏右侧的网络/电量：订阅方是这个 composable，离开全屏（宿主移出组合）即自动注销。
             deviceStatus = { FullscreenDeviceStatusSlot(deviceStatusFlow) },
+            ambientPalette = { cover -> rememberCoverAmbientPalette(cover) },
         )
     }
     return FullscreenChromeAssembly(FullscreenAppearance(BrandPink, icons,

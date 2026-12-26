@@ -166,17 +166,9 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     }
     if (!story && !continuing && PlayerEndState(playback, observed, media, presentation, actions.navigation, ui, ports)) return
     val audioOnly by ui.fsAudioOnly
+    val listenUi = LocalAudioListenUi.current
     if (audioOnly && !presentation.pictureInPicture) {
-        val visuals = ports.fullscreenVisuals()
-        androidx.compose.runtime.key(presentation.fullscreenInfo.cover) {
-            AudioBackdropLayer(
-                cover = presentation.fullscreenInfo.cover,
-                image = visuals.slots.backdrop,
-                alpha = if (fullscreen) 0.55f else 0.42f,
-                topAlpha = if (fullscreen) 0.25f else 0.20f,
-                bottomAlpha = if (fullscreen) 0.90f else 0.86f,
-            )
-        }
+        AudioModeBackdropOverlay(presentation.fullscreenInfo.cover, playing, fullscreen, ports.fullscreenVisuals().slots)
     }
     PlayerStatusOverlays(ui, fullscreen, ports.picture.playIcon, ports.feedback.buffering, ports.picture.accentColor)
     PlayerZoomResetOverlay(ui, fullscreen, ports.picture.accentColor)
@@ -223,6 +215,11 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
     PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
     ports.inlineMore()
+    if (!fullscreen && !presentation.pictureInPicture) {
+        HalfScreenAudioListenOverlays(
+            media, presentation, ui, listenUi, playing, danmakuVisible, ports, fsActions,
+        )
+    }
     if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
     if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
 }

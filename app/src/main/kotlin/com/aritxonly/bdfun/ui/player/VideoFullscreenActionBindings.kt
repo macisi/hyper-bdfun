@@ -31,6 +31,7 @@ internal class VideoFullscreenActionBindings(
     private val onCast: () -> Unit,
     /** 杜比视界走直通表面，缩放/镜像/色觉辅助都作用不到画面，需要挡一下并提示。 */
     private val dolbyVision: () -> Boolean = { false },
+    private val onSleepTimerCountdown: (Long) -> Unit = {},
 ) {
     private val settings get() = VideoPageBus.settings
     private val activity = context as? Activity
@@ -226,7 +227,10 @@ internal class VideoFullscreenActionBindings(
         if (dolbyVision()) context.showToast("杜比视界播放时暂不支持色觉辅助") else fsColorAssist = it
     }
 
-    private val onSleepAtChanged: (Long) -> Unit = { fsSleepAt = it }
+    private val onSleepAtChanged: (Long) -> Unit = { target ->
+        fsSleepAt = target
+        onSleepTimerCountdown(target)
+    }
 
     private val onBackgroundPlayChanged: (Boolean) -> Unit = { enabled ->
         settings.backgroundPlay = enabled

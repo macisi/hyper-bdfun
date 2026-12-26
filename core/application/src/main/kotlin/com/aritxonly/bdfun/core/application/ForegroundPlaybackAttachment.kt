@@ -15,6 +15,7 @@ interface ForegroundPlaybackAttachment {
         fun boostStart()
         fun boostEnd()
         fun seekTo(ms: Long)
+        fun selectQueueItem(index: Int) {}
         fun exit()
     }
 }

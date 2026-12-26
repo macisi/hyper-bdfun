@@ -99,16 +99,11 @@ private fun HalfMorePlaybackSettings(state: HalfMoreState, settings: HalfMoreSet
     HalfLoopRow(loopMode = state.loopMode, onSelect = settings.onLoopMode, accentColor = accentColor)
     HalfMoreChoiceRow(
         label = "定时关闭",
-        value = if (timerMinutes > 0) "${timerMinutes}分钟" else "不开启",
+        value = state.sleepTimerSummary.takeIf { it.isNotBlank() && it != "不开启" }
+            ?: if (timerMinutes > 0) "${timerMinutes}分钟" else "不开启",
         glyph = { TimerGlyph(colors.onBackground) },
     ) {
-        val next = when {
-            timerMinutes <= 0 -> 15
-            timerMinutes <= 15 -> 30
-            timerMinutes <= 30 -> 60
-            else -> 0
-        }
-        settings.onSleepAt(if (next == 0) 0L else System.currentTimeMillis() + next * 60_000L)
+        settings.onOpenSleepTimer()
     }
 }
 

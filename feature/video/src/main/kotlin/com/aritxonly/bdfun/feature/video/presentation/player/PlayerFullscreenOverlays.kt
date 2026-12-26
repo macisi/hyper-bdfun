@@ -1,13 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.model.video.SponsorSegment
-import com.aritxonly.bdfun.ui.FullscreenTransport
-
-import com.aritxonly.bdfun.ui.FullscreenPlaybackOptions
-
-
-
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -93,43 +86,15 @@ internal fun PlayerFullscreenOverlay(
         if (chrome.chapterProgressAlwaysVisible && fullscreenInfo.chapters.isNotEmpty()) {
             PlayerChapterProgressOverlay(ui, fullscreenInfo, positionMs, durationMs, portrait, chromeVisible, fsActions.onSeek)
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalFullscreenPanelBackProgress provides { ui.fsPanelBackProgress.floatValue }) {
-            FullscreenPlayerChrome(
-                info = fullscreenInfo,
-                playback = fullscreenPlaybackProjection(
-                    media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities,
-                    story, sponsorSegments, heatmap, availableAudioPreferences,
-                ),
-                actions = fsActions,
-                panel = fsPanel,
-                onPanelChanged = { fsPanel = it },
-                modifier = Modifier.fillMaxSize().zIndex(10f)
-                    .offset(x = if (chromeVisible && !fsInputOpen) 0.dp else 10_000.dp)
-                    .graphicsLayer {
-                        // 旧控件和推荐遮罩共用进度，避免先撤掉旧遮罩再显示推荐。
-                        val remaining = recommendationChromeOpacity(ui.recommendationDrawer.fraction)
-                        alpha = if (fsInputOpen) 0f else controlsAlpha * remaining
-                    },
-                scrubOnly = fsScrubbing,
-                scrub = FullscreenScrubActions(
-                    onScrubStart = { ui.seekBaseMs.longValue = positionMs; fsScrubbing = true },
-                    onScrubEnd = { fsScrubbing = false; fsSeekLook = 0f },
-                    onScrubLook = { fsSeekLook = it },
-                    onScrubPreview = { fsBarPreviewMs = it },
-                    onScrubRatio = { ui.seekBarAnchorRatio.floatValue = it },
-                    onScrubCancelChanged = { ui.seekCancelArmed.value = it },
-                ),
-                appearance = chrome.appearance,
-                slots = chrome.slots,
-                portrait = portrait,
-                onPanelHidden = {
-                    ui.fsPanelBackProgress.floatValue = 0f
-                    ui.fsPanelTransitionVisible.value = false
-                    controlsVisible = false
-                    PlayerUiState.controlsVisible = false
-                },
-            )
-        }
+        val listenUi = LocalAudioListenUi.current
+        val playbackSnapshot = fullscreenPlaybackProjection(
+            media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story,
+            FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi),
+        )
+        FullscreenChromeOverlayHost(
+            fullscreenInfo, playbackSnapshot, fsActions, ui, chrome, portrait, positionMs, chromeVisible, controlsAlpha,
+            onHidePageControls = { PlayerUiState.controlsVisible = false },
+        )
     }
 
 }
@@ -168,14 +133,19 @@ private fun PlayerChapterProgressOverlay(
     }
 }
 
+private data class FullscreenProjectionExtras(
+    val sponsorSegments: List<SponsorSegment> = emptyList(),
+    val heatmap: List<Float> = emptyList(),
+    val availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
+    val listenUi: AudioListenUi = AudioListenUi(),
+)
+
 private fun fullscreenPlaybackProjection(
     media: VideoMediaInput, ui: VideoPlayerUiStateHolder,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long,
     settings: PlayerFullscreenVisuals,
     qualityMenu: List<PlaybackQualityOption>, story: Boolean,
-    sponsorSegments: List<SponsorSegment> = emptyList(),
-    heatmap: List<Float> = emptyList(),
-    availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
+    extras: FullscreenProjectionExtras = FullscreenProjectionExtras(),
 ): FullscreenPlaybackState {
     val info = media.info
     val quality = media.quality
@@ -196,9 +166,10 @@ private fun fullscreenPlaybackProjection(
         qualityMenu = qualityMenu,
         audioTrackInfo = ui.audioTrackInfo.value,
         audioPreference = ui.audioPreference.value,
-        availableAudioPreferences = availableAudioPreferences,
+        availableAudioPreferences = extras.availableAudioPreferences,
         statsVisible = ui.statsBridge.statsVisible.value,
         listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) { ui.cycleListenPlayMode() },
+        listenUi = extras.listenUi,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(
             playing = playing,
@@ -212,8 +183,8 @@ private fun fullscreenPlaybackProjection(
             speed = speed,
             seekLook = if (controlsVisible) fsSeekLook else 0f,
             scrubbing = controlsVisible && fsScrubbing,
-            sponsorSegments = sponsorSegments,
-            heatmap = heatmap,
+            sponsorSegments = extras.sponsorSegments,
+            heatmap = extras.heatmap,
         ),
         options = FullscreenPlaybackOptions(
             qualities = info?.qualities.orEmpty(),

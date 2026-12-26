@@ -17,35 +17,7 @@ fun VideoPlayerEntry(
     statsBridge: VideoPlayerStatsBridge = remember { VideoPlayerStatsBridge() },
 ) {
     val slot = LocalPortraitSlot.current
-    val reclaimed = remember(slot) {
-        if (slot == null) ports.engine.exit.reclaim(media.bvid) else null
-    }
-    val saved = reclaimed?.state ?: slot?.handedOffState
-    val ui = remember(halfMoreOpen, statsBridge) {
-        VideoPlayerUiStateHolder(
-            initialSpeed = saved?.speed ?: ports.defaultSpeed(),
-            initialAutoPlayNext = ports.autoPlayNext(),
-            initialLoopMode = saved?.loopMode ?: ports.loopMode(),
-            initialFullscreen = presentation.fullscreen,
-            halfMoreOpen = halfMoreOpen,
-            initialAudioOnly = saved?.audioOnly ?: ports.initialAudioOnly(),
-            statsBridge = statsBridge,
-            initialAudioPreference = saved?.audioPreference ?: ports.engine.settings.defaultAudioPreference(),
-        ).apply {
-            if (saved != null) {
-                fsAudioSingleTrackPlay.value = saved.singleTrackPlay
-                fsAudioAutoPlayOverride.value = saved.audioAutoPlayOverride
-                initialAudioFallbackActive = saved.audioFallbackActive
-                preparedMediaKey.value = saved.mediaKey
-                preparedVideoUrl.value = saved.videoUrl
-                preparedAudioUrl.value = saved.audioUrl
-                renderedMediaKey.value = saved.mediaKey
-            }
-        }
-    }
-    androidx.compose.runtime.SideEffect {
-        ui.defaultAudioPreference = ports.engine.settings.defaultAudioPreference()
-    }
+    val (ui, reclaimed) = rememberVideoPlayerUiState(slot, media, presentation, ports, halfMoreOpen, statsBridge)
     val playback = remember(slot) {
         slot?.player ?: (reclaimed?.controller as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
             ?: ports.createPlayback()
@@ -68,12 +40,20 @@ fun VideoPlayerEntry(
     val story = LocalPortraitMode.current?.active == true
     BindPlayerPresentationSetup(media, presentation, ui, ports.engine, story || observed.portraitVideo.value)
     val latencyMs = ports.bluetoothLatency()
-    val continuing = !story && BindPlayerContinuation(playback, presentation.fullscreenInfo, actions.transport.onPageSelected, ui,
-        ports.engine.page, ports.queue, ports.engine.diagnostics.toast)
-    BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, tracking, ports.engine)
+    val continuing = !story && BindPlayerContinuation(
+        playback = playback,
+        fullscreenInfo = presentation.fullscreenInfo,
+        onPageSelected = actions.transport.onPageSelected,
+        ui = ui,
+        page = ports.engine.page,
+        queue = ports.queue,
+        listen = ports.engine.listen,
+    )
+    BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, tracking, ports.engine, ports.queue)
     val audioOnly by ui.fsAudioOnly
     val usingFallback by ui.usingFallback
     androidx.compose.runtime.SideEffect {
+        ports.engine.page.audioOnly = audioOnly
         statsBridge.audioOnly.value = audioOnly
         statsBridge.fallbackActive.value = usingFallback
     }
@@ -90,7 +70,17 @@ fun VideoPlayerEntry(
     val visiblePresentation = (if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {
         presentation.withQualityLabel(media.info?.qualities?.firstOrNull { it.id == visibleQualityId }?.label)
     }).copy(autoPlay = autoPlayEnabled)
-    androidx.compose.runtime.CompositionLocalProvider(LocalSponsorSegments provides sponsor.segments) {
+    val listenUi = rememberAudioListenUi(
+        ui = ui,
+        fullscreen = presentation.fullscreen,
+        queue = ports.queue,
+        listen = ports.engine.listen,
+        onOpenQueueVideo = { item -> actions.navigation.onRelatedClick(item) },
+    )
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalSponsorSegments provides sponsor.segments,
+        LocalAudioListenUi provides listenUi,
+    ) {
         VideoPlayerLayout(playback, observed, media, visiblePresentation, actions, ui, danmakuVisible, latencyMs, sponsor, modifier,
             ports.render(playback, media, visiblePresentation, actions, ui), continuing)
     }
@@ -99,4 +89,52 @@ fun VideoPlayerEntry(
 private fun VideoPlayerPresentation.withQualityLabel(label: String?): VideoPlayerPresentation {
     if (label == null || label == fullscreenInfo.qualityLabel) return this
     return copy(fullscreenInfo = fullscreenInfo.copy(media = fullscreenInfo.media.copy(qualityLabel = label)))
+}
+
+@Composable
+private fun rememberVideoPlayerUiState(
+    slot: PortraitPlaybackSlot?,
+    media: VideoMediaInput,
+    presentation: VideoPlayerPresentation,
+    ports: PlayerEntryPorts,
+    halfMoreOpen: MutableState<Boolean>,
+    statsBridge: VideoPlayerStatsBridge,
+): Pair<VideoPlayerUiStateHolder, com.aritxonly.bdfun.core.application.ReclaimedPlayback?> {
+    val reclaimed = remember(slot) {
+        if (slot == null) ports.engine.exit.reclaim(media.bvid) else null
+    }
+    val saved = reclaimed?.state ?: slot?.handedOffState
+    val ui = remember(halfMoreOpen, statsBridge) {
+        VideoPlayerUiStateHolder(
+            initialSpeed = saved?.speed ?: ports.defaultSpeed(),
+            initialAutoPlayNext = ports.autoPlayNext(),
+            initialLoopMode = saved?.loopMode ?: ports.loopMode(),
+            initialFullscreen = presentation.fullscreen,
+            halfMoreOpen = halfMoreOpen,
+            initialAudioOnly = saved?.audioOnly ?: (
+                ports.engine.listen.queue.consumeNextEntryAudioOnly() || ports.initialAudioOnly()
+            ),
+            statsBridge = statsBridge,
+            initialAudioPreference = saved?.audioPreference ?: ports.engine.settings.defaultAudioPreference(),
+        ).apply {
+            if (saved != null) {
+                fsAudioSingleTrackPlay.value = saved.singleTrackPlay
+                fsAudioAutoPlayOverride.value = saved.audioAutoPlayOverride
+                initialAudioFallbackActive = saved.audioFallbackActive
+                preparedMediaKey.value = saved.mediaKey
+                preparedVideoUrl.value = saved.videoUrl
+                preparedAudioUrl.value = saved.audioUrl
+                renderedMediaKey.value = saved.mediaKey
+            }
+        }
+    }
+    androidx.compose.runtime.SideEffect {
+        ui.defaultAudioPreference = ports.engine.settings.defaultAudioPreference()
+    }
+    androidx.compose.runtime.LaunchedEffect(media.bvid) {
+        if (ports.engine.listen.queue.consumeNextEntryAudioOnly()) {
+            ui.fsAudioOnly.value = true
+        }
+    }
+    return ui to reclaimed
 }

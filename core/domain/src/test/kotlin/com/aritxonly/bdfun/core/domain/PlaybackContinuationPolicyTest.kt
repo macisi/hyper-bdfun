@@ -194,4 +194,24 @@ class PlaybackContinuationPolicyTest {
         assertEquals(ListenPlayMode.ListLoop, fourth)
         assertEquals(ListenPlayMode.Sequential, wrapped)
     }
+
+    @Test
+    fun shuffledOrderKeepsCurrentFirstAndPermutesAllIndices() {
+        val order = buildShuffledOrder(size = 5, currentIndex = 2, random = kotlin.random.Random(42))
+        assertEquals(5, order.size)
+        assertEquals(2, order.first())
+        assertEquals(setOf(0, 1, 2, 3, 4), order.toSet())
+    }
+
+    @Test
+    fun resolveNextAndPreviousQueueIndexRespectsShuffleAndLoop() {
+        val shuffled = listOf(2, 0, 3, 1)
+        assertEquals(0, resolveNextQueueIndex(2, 4, loopList = false, shuffleEnabled = true, shuffledOrder = shuffled))
+        assertEquals(null, resolveNextQueueIndex(1, 4, loopList = false, shuffleEnabled = true, shuffledOrder = shuffled))
+        assertEquals(2, resolveNextQueueIndex(1, 4, loopList = true, shuffleEnabled = true, shuffledOrder = shuffled))
+
+        assertEquals(1, resolvePreviousQueueIndex(2, 4, loopList = true, shuffleEnabled = true, shuffledOrder = shuffled))
+        assertEquals(null, resolvePreviousQueueIndex(2, 4, loopList = false, shuffleEnabled = true, shuffledOrder = shuffled))
+        assertEquals(3, resolvePreviousQueueIndex(0, 4, loopList = true, shuffleEnabled = false, shuffledOrder = emptyList()))
+    }
 }

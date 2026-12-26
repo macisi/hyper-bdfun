@@ -1,5 +1,7 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.domain.SleepTimerMode
+import com.aritxonly.bdfun.core.domain.SleepTimerState
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,7 @@ data class PlaybackSessionState(
     val fullscreen: Boolean = false, val active: Boolean = false, val detached: Boolean = false, val handOffRequested: Boolean = false,
     val video: VideoItem? = null, val liveRoomId: Long? = null, val title: String = "", val author: String = "", val cover: String = "",
     val playback: PlaybackSnapshot = PlaybackSnapshot(),
+    val sleepTimer: SleepTimerState = SleepTimerState(),
 )
 
 /** 唯一的进程播放会话；旧页面退场不能清掉新页面，交接前后的进度来自同一控制器。 */
@@ -19,8 +22,45 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
     private var owner: Any? = null
     private var binding: Job? = null
     private var revision = 0L
+    private var pendingAudioOnlyEntry = false
     var controller: PlaybackController? = null
         private set
+
+    private val sleepTimerCoordinator = SleepTimerCoordinator(
+        scope = scope,
+        controllerProvider = { controller },
+        onStateChanged = { next -> mutableState.update { it.copy(sleepTimer = next) } },
+    )
+
+    fun setSleepTimerListener(listener: ((String) -> Unit)?) {
+        sleepTimerCoordinator.setOnTriggeredListener(listener)
+    }
+
+    fun setSleepTimerCountdown(deadlineMs: Long) {
+        sleepTimerCoordinator.setCountdown(deadlineMs)
+    }
+
+    fun setSleepTimerMode(mode: SleepTimerMode, deadlineMs: Long = 0L) {
+        sleepTimerCoordinator.setMode(mode, deadlineMs)
+    }
+
+    fun clearSleepTimer() {
+        sleepTimerCoordinator.clear()
+    }
+
+    fun consumeTrackEndSleepStop(hasNextPart: Boolean): Boolean =
+        sleepTimerCoordinator.consumeTrackEndStop(hasNextPart)
+
+    /** 队列跨稿件切歌或歌单起播时，标记下一个打开的视频默认以纯音频听视频进入。 */
+    fun requestNextEntryAudioOnly() {
+        pendingAudioOnlyEntry = true
+    }
+
+    fun consumeNextEntryAudioOnly(): Boolean {
+        val pending = pendingAudioOnlyEntry
+        pendingAudioOnlyEntry = false
+        return pending
+    }
 
     fun attach(owner: Any, controller: PlaybackController) {
         this.owner = owner
@@ -74,6 +114,7 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
         owner = null
         revision++
         binding?.cancel(); binding = null
+        sleepTimerCoordinator.clear()
         controller = null
         mutableState.value = PlaybackSessionState()
     }

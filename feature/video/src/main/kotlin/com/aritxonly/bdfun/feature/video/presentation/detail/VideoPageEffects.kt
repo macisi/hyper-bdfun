@@ -34,7 +34,10 @@ fun rememberVideoActivityEntry(
 @Composable
 fun BindVideoActivityQueue(
     video: com.aritxonly.bdfun.core.model.video.VideoItem, ui: VideoActivityPageStateHolder, host: VideoActivityHostActions,
-    queue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder, autoNextRequest: () -> Int,
+    queue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder,
+    autoNextRequest: () -> Int,
+    loopMode: () -> Int = { 0 },
+    onBeforeOpenNext: () -> Unit = {},
 ) {
     LaunchedEffect(video.bvid) {
         if (!queue.contains(video.bvid)) {
@@ -46,7 +49,8 @@ fun BindVideoActivityQueue(
         val tick = autoNextRequest()
         if (tick == consumedAutoNext) return@LaunchedEffect
         consumedAutoNext = tick
-        val next = queue.next() ?: return@LaunchedEffect
+        val next = queue.next(loopList = loopMode() == 2) ?: return@LaunchedEffect
+        onBeforeOpenNext()
         host.openVideo(next)
         host.finish()
     }

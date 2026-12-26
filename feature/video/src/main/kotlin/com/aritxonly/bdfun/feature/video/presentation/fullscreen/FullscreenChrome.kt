@@ -5,6 +5,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,24 +35,9 @@ fun FullscreenPlayerChrome(
     slots: FullscreenChromeSlots,
     portrait: Boolean = false,
 ) {
-
-    if (playback.audioOnly) {
-        val pages = info.pages
-        val index = pages.indexOfFirst { it.cid == info.currentCid }
-        FullscreenAudioMode(info = info, playback = playback,
-            onBack = { actions.onAudioOnlyChanged(false) }, onPlayPause = actions.onPlayPause,
-            onSeek = actions.onSeek,
-            onPrevious = { pages.getOrNull(index - 1)?.let(actions.onPageSelected) },
-            onNext = { pages.getOrNull(index + 1)?.let(actions.onPageSelected) },
-            hasPrevious = index > 0,
-            hasNext = index >= 0 && index < pages.lastIndex,
-            modifier = modifier, appearance = appearance, slots = slots)
-        return
-    }
-
     val mode = LocalPortraitMode.current
     val sheetOpen = mode?.active == true && (mode.detailTab != null || LocalPortraitSheetHeight.current > 0f)
-    val ui = rememberFullscreenPanelState(panel, onPanelHidden)
+    val ui = rememberFullscreenPanelState(panel, onPanelHidden, restoreControlsOnClose = playback.audioOnly)
     val lastPanel by ui.lastPanel
     val panelVisible = lastPanel != FullscreenPanel.None
     val controlsOpacity = {
@@ -60,7 +46,7 @@ fun FullscreenPlayerChrome(
     val panelOpacity = { if (panelVisible) ui.shade.value.y else 0f }
     Box(
         modifier = modifier.fillMaxSize().fullscreenPlayerShade(
-            portrait, lastPanel, { if (mode?.active == true) 0f else controlsOpacity() },
+            portrait, lastPanel, { if (mode?.active == true || playback.audioOnly) 0f else controlsOpacity() },
             { if (sheetOpen) 0f else panelOpacity() },
         ),
     ) {
@@ -69,27 +55,11 @@ fun FullscreenPlayerChrome(
                 .fillMaxSize()
                 .graphicsLayer { alpha = controlsOpacity() },
         ) {
-            if (mode != null && mode.active) {
-                val visibility = androidx.compose.animation.core.animateFloatAsState(
-                    if (!sheetOpen && panel == FullscreenPanel.None) 1f else 0f,
-                    tween(160), label = "portraitControls",
-                )
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibility.value }) {
-                    PortraitChrome(info, playback, actions, onPanelChanged, scrub, appearance, slots, mode)
-                }
-                if (mode.detailTab != null) {
-                    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { mode.detailTab = null })
-                }
-                return@Box
+            if (playback.audioOnly) {
+                FullscreenAudioChromeHost(info, playback, actions, Modifier.fillMaxSize(), appearance, slots)
+            } else {
+                FullscreenVideoControls(info, playback, actions, onPanelChanged, scrub, appearance, slots, portrait, mode, sheetOpen, panel)
             }
-            FullscreenChromeStatus(appearance, portrait, slots.deviceStatus)
-            FullscreenHeader(info, actions, onPanelChanged, appearance, portrait, playback.danmakuEnabled)
-            FullscreenAuthor(info, actions, appearance, slots, portrait)
-            FullscreenTimeline(playback, actions, scrub, portrait, info.chapters,
-                onOpenChapters = { onPanelChanged(FullscreenPanel.Chapters) },
-                accentColor = appearance.accentColor,
-                sponsorSegments = playback.sponsorSegments)
-            FullscreenBottomControls(info, playback, actions, onPanelChanged, appearance, portrait)
         }
 
         if (panelVisible) {
@@ -109,6 +79,43 @@ fun FullscreenPlayerChrome(
     }
 }
 
+@Composable
+private fun BoxScope.FullscreenVideoControls(
+    info: FullscreenPlayerInfo,
+    playback: FullscreenPlaybackState,
+    actions: FullscreenActions,
+    onPanelChanged: (FullscreenPanel) -> Unit,
+    scrub: FullscreenScrubActions,
+    appearance: FullscreenAppearance,
+    slots: FullscreenChromeSlots,
+    portrait: Boolean,
+    mode: PortraitMode?,
+    sheetOpen: Boolean,
+    panel: FullscreenPanel,
+) {
+    if (mode != null && mode.active) {
+        val visibility = androidx.compose.animation.core.animateFloatAsState(
+            if (!sheetOpen && panel == FullscreenPanel.None) 1f else 0f,
+            tween(160), label = "portraitControls",
+        )
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibility.value }) {
+            PortraitChrome(info, playback, actions, onPanelChanged, scrub, appearance, slots, mode)
+        }
+        if (mode.detailTab != null) {
+            Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { mode.detailTab = null })
+        }
+        return
+    }
+    FullscreenChromeStatus(appearance, portrait, slots.deviceStatus)
+    FullscreenHeader(info, actions, onPanelChanged, appearance, portrait, playback.danmakuEnabled)
+    FullscreenAuthor(info, actions, appearance, slots, portrait)
+    FullscreenTimeline(playback, actions, scrub, portrait, info.chapters,
+        onOpenChapters = { onPanelChanged(FullscreenPanel.Chapters) },
+        accentColor = appearance.accentColor,
+        sponsorSegments = playback.sponsorSegments)
+    FullscreenBottomControls(info, playback, actions, onPanelChanged, appearance, portrait)
+}
+
 internal val LocalFullscreenPanelBackProgress = compositionLocalOf<() -> Float> { { 0f } }
 
 
@@ -126,7 +133,9 @@ private class FullscreenPanelPresentationStateHolder(initial: FullscreenPanel) {
 
 @Composable
 private fun rememberFullscreenPanelState(
-    panel: FullscreenPanel, onPanelHidden: () -> Unit,
+    panel: FullscreenPanel,
+    onPanelHidden: () -> Unit,
+    restoreControlsOnClose: Boolean = false,
 ): FullscreenPanelPresentationStateHolder {
     val ui = remember { FullscreenPanelPresentationStateHolder(panel) }
     var lastPanel by ui.lastPanel
@@ -139,7 +148,11 @@ private fun rememberFullscreenPanelState(
             lastPanel = panel
         }
         if (lastPanel == FullscreenPanel.None) return@LaunchedEffect
-        val target = if (opening) Offset(0f, 1f) else Offset.Zero
+        val target = when {
+            opening -> Offset(0f, 1f)
+            restoreControlsOnClose -> Offset(1f, 0f)
+            else -> Offset.Zero
+        }
         if (animate) ui.shade.animateTo(target, tween(180)) else ui.shade.snapTo(target)
         // 保留面板直至退场结束，避免低帧率下结束时间早于最后一帧。
         if (!opening) {
@@ -148,4 +161,53 @@ private fun rememberFullscreenPanelState(
         }
     }
     return ui
+}
+
+@Composable
+private fun FullscreenAudioChromeHost(
+    info: FullscreenPlayerInfo,
+    playback: FullscreenPlaybackState,
+    actions: FullscreenActions,
+    modifier: Modifier,
+    appearance: FullscreenAppearance,
+    slots: FullscreenChromeSlots,
+) {
+    val listenUi = playback.listenUi
+    val loopList = playback.loopMode == 2
+    FullscreenAudioMode(
+        info = info,
+        playback = playback,
+        onBack = { actions.onAudioOnlyChanged(false) },
+        onPlayPause = actions.onPlayPause,
+        onSeek = actions.onSeek,
+        onPrevious = {
+            stepAudioOrPageTrack(
+                delta = -1,
+                pages = info.pages,
+                currentCid = info.currentCid,
+                loopList = loopList,
+                audioOnly = true,
+                onPageSelected = actions.onPageSelected,
+                onOpenVideo = listenUi.onOpenQueueVideo,
+                listen = listenUi.listenPorts,
+            )
+        },
+        onNext = {
+            stepAudioOrPageTrack(
+                delta = 1,
+                pages = info.pages,
+                currentCid = info.currentCid,
+                loopList = loopList,
+                audioOnly = true,
+                onPageSelected = actions.onPageSelected,
+                onOpenVideo = listenUi.onOpenQueueVideo,
+                listen = listenUi.listenPorts,
+            )
+        },
+        hasPrevious = resolveAudioHasPrevious(info, listenUi.queueState, playback.loopMode),
+        hasNext = resolveAudioHasNext(info, listenUi.queueState, playback.loopMode),
+        modifier = modifier,
+        appearance = appearance,
+        slots = slots,
+    )
 }

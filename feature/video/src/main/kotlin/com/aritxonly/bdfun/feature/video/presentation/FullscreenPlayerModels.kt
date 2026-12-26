@@ -21,6 +21,8 @@ enum class FullscreenPanel {
     Subtitles,
     Cache,
     Chapters,
+    AudioQueue,
+    SleepTimer,
 
     /** 横屏全屏就地看评论：不退出全屏，避免窗口朝被交还给传感器后甩成竖屏。 */
     Comments,
@@ -136,6 +138,7 @@ data class FullscreenPlaybackState(
     val availableAudioPreferences: List<com.aritxonly.bdfun.core.domain.PlaybackAudioPreference> = emptyList(),
     val statsVisible: Boolean = false,
     val listenPlayMode: ListenPlayModeControl = ListenPlayModeControl(),
+    val listenUi: AudioListenUi = AudioListenUi(),
 ) {
     val playing get() = transport.playing
     val positionMs get() = transport.positionMs

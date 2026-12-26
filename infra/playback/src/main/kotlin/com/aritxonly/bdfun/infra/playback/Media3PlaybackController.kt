@@ -59,22 +59,13 @@ class Media3PlaybackController(
     private var retryCount = 0
     private val recoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val videoHandoff = Media3VideoHandoff(player)
-    val videoOutputTarget = videoHandoff.target
-    private var retryJob: Job? = null
-    private var mediaKey: String? = null
-    private var tunneledSetting = tunneledPlayback
-    private var tunnelingFallbackDone = false
-    private var userAudioOnly = false
-    private var appInBackground = false
-    private var inPipMode = false
+    val videoOutputTarget = videoHandoff.target; private var retryJob: Job? = null; private var mediaKey: String? = null
+    private var tunneledSetting = tunneledPlayback; private var tunnelingFallbackDone = false
+    private var userAudioOnly = false; private var appInBackground = false; private var inPipMode = false
     internal val spatializerMonitor = HyperAudioSpatializerMonitor(appContext) { syncAudioPolicy() }
-
     val tunneledPlaybackActive: Boolean get() = trackSelector.parameters.tunnelingEnabled
-    val audioOffloadActive: Boolean
-        get() = trackSelector.parameters.audioOffloadPreferences.audioOffloadMode ==
-            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-    var spatialAudioPreferred: Boolean = false
-        private set
+    val audioOffloadActive: Boolean get() = trackSelector.parameters.audioOffloadPreferences.audioOffloadMode == TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+    var spatialAudioPreferred: Boolean = false; private set
 
     private var dashMediaKey: String? = null
     private var dashManifestSignature: String? = null
@@ -255,10 +246,9 @@ class Media3PlaybackController(
         if (dash != null && media is DashMediaSource) {
             dashMediaKey = continued.mediaKey; dashManifestSignature = dash.manifest.playbackSignature()
             dashTracks = dash.videoTracks; dashQuality = dash.videoQualityId; pendingDashQuality = dash.videoQualityId
-            constrainInitialDashVideo(player, dash); armDashWatchdog()
-        } else {
-            clearDash()
-        }
+            if (!dash.audioOnly) { constrainInitialDashVideo(player, dash); armDashWatchdog() }
+            else { dashWatchdogJob?.cancel(); dashWatchdogJob = null }
+        } else { clearDash() }
         player.setMediaSource(media, continued.resumePositionMs.coerceAtLeast(0))
         player.prepare(); player.playWhenReady = continued.autoPlay
         player.playbackParameters = PlaybackParameters(targetSpeed, 1f); refresh(); sampleTelemetry()
@@ -379,6 +369,7 @@ class Media3PlaybackController(
         syncTunnelingMode(speed = clamped); syncAudioPolicy(speed = clamped)
         player.playbackParameters = PlaybackParameters(clamped, 1f); refresh()
     }
+    override fun setVolume(volume: Float) { if (!released) player.volume = volume.coerceIn(0f, 1f) }
 
     override fun acknowledgeEnd() { mutableState.value = mutableState.value.copy(ended = false) }
     override fun addListener(listener: PlaybackController.Listener) { listeners.addIfAbsent(listener) }

@@ -57,7 +57,7 @@ internal fun FullscreenPanelHost(
         Column(
             modifier = Modifier
                 .align(if (portrait) Alignment.BottomCenter else Alignment.CenterEnd)
-                .then(if (portrait) Modifier.fillMaxWidth().fillMaxHeight(PortraitPanelShadeFraction).clipToBounds()
+                .then(if (portrait) Modifier.fillMaxWidth().fillMaxHeight(panel.portraitHeightFraction()).clipToBounds()
                     else Modifier.width(panelWidth).fillMaxHeight())
                 .graphicsLayer {
                     val progress = reveal()
@@ -76,7 +76,10 @@ internal fun FullscreenPanelHost(
                     bottomStartRadius = if (portrait) 0.dp else 28.dp,
                     blurRadius = 28.dp,
                 )
-                .teakVideoOverlaySurface(HyperCornerShape(topStart = 28.dp, bottomStart = 28.dp))
+                .teakVideoOverlaySurface(
+                    if (portrait) HyperCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    else HyperCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                )
                 .clickable(interactionSource = null, indication = null) {}
                 .padding(start = if (portrait) 18.dp else if (compact) 0.dp else 32.dp, end = 18.dp, top = 30.dp, bottom = 18.dp),
         ) {
@@ -92,6 +95,10 @@ internal fun FullscreenPanelHost(
                 FullscreenPanel.Quality -> QualityPanel(playback, actions, onClose, accentColor)
                 FullscreenPanel.Cache -> CachePanel(playback, actions, onClose, accentColor)
                 FullscreenPanel.Subtitles -> SubtitlesPanel(info, actions, onClose, accentColor)
+                FullscreenPanel.AudioQueue -> AudioQueuePanel(info, playback, accentColor, slots.cover, actions.onPageSelected, onClose)
+                FullscreenPanel.SleepTimer -> SleepTimerPanel(
+                    playback.listenUi.sleepTimer, playback.listenUi.listenPorts.sleepTimer, accentColor, onClose,
+                )
                 // 评论面板在上面提前分流，走不到这里。
                 FullscreenPanel.Comments -> Unit
                 FullscreenPanel.None -> Unit

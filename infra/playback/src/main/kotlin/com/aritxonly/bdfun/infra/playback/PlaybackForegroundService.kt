@@ -76,7 +76,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         override fun onSeekBy(deltaMs: Long) = seekBy(deltaMs)
         override fun onSkipToNext() = playback.next()
         override fun onSkipToPrevious() = playback.previous()
-        override fun onSelectQueueItem(index: Int) = Unit
+        override fun onSelectQueueItem(index: Int) = playback.selectQueueItem(index)
         override fun onStop() = playback.exit()
     }
 
@@ -260,7 +260,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         if (boundToBackground) return
         val player = PlaybackNotificationArbiter.player(this)
         player.setTransportHandler(transportHandler)
-        player.updateQueue(emptyList(), 0)
+        player.updateQueue(playback.queueEntries, playback.queueIndex)
         boundToBackground = true
     }
 
@@ -282,6 +282,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
 
     private fun updateNotificationSession(content: NotificationContent, snapshot: PlaybackSnapshot) {
         val player = PlaybackNotificationArbiter.player(this)
+        player.updateQueue(playback.queueEntries, playback.queueIndex)
         player.updateMediaMetadata(
             SessionMediaMetadata(
                 title = content.title,

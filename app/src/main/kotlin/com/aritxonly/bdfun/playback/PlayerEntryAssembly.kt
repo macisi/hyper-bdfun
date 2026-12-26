@@ -14,7 +14,8 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
         PlayerEngineSettings({ settings.backgroundPlay }, { settings.continueAfterVideoExit },
             { settings.boostDefaultSpeed }, { forceAutoPlay || settings.autoPlay }, { settings.resumePlayback },
             { settings.autoPlayNext = it }, { settings.loopMode = it },
-            { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) }))
+            { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) }),
+        listen = com.aritxonly.bdfun.AppGraph.listenMusic.createPlayerListenPorts { context.showToast(it) })
     return PlayerEntryPorts(
         createPlayback = { dependencies.createPlayback(context, runCatching { settings.decoderMode }.getOrDefault(0)) },
         tracking = { dependencies.controllers.tracking() },

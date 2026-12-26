@@ -19,7 +19,18 @@ data class PlaybackDashSource(
     val manifest: String,
     val videoQualityId: Int,
     val videoTracks: List<PlaybackDashTrack>,
+    val audioOnly: Boolean = false,
 )
+
+/**
+ * 是否具备纯音频 MPD 构造条件：只需时⻓与音频初始化/索引分片范围完整，
+ * 即使稿件仅有单档清晰度视频也可独立构建纯音频 DASH 流，实现真零视频字节消耗。
+ */
+fun dashAudioOnlyAvailable(playInfo: PlayInfo): Boolean {
+    if (playInfo.durationMs <= 0L) return false
+    if (playInfo.audioUrl.isNullOrBlank()) return false
+    return !playInfo.audioInitRange.isNullOrBlank() && !playInfo.audioIndexRange.isNullOrBlank()
+}
 
 /**
  * 是否具备拼本地 MPD 的条件。
@@ -28,9 +39,7 @@ data class PlaybackDashSource(
  * ExoPlayer 会按整文件 progressive 解析，拼出来的 MPD 反而放不了。
  */
 fun dashAdaptiveAvailable(playInfo: PlayInfo): Boolean {
-    if (playInfo.durationMs <= 0L) return false
-    if (playInfo.audioUrl.isNullOrBlank()) return false
-    if (playInfo.audioInitRange.isNullOrBlank() || playInfo.audioIndexRange.isNullOrBlank()) return false
+    if (!dashAudioOnlyAvailable(playInfo)) return false
     if (playInfo.qualities.size < 2) return false
     return playInfo.qualities.all { quality ->
         quality.videoUrl.isNotBlank() &&
@@ -40,11 +49,28 @@ fun dashAdaptiveAvailable(playInfo: PlayInfo): Boolean {
 }
 
 /**
- * 把 [playInfo] 的全部画质档位拼成一个本地 MPD，并选定 [qualityId]。
+ * 把 [playInfo] 拼成一个本地 MPD：
+ * - [audioOnly] 为 `true` 时仅写入 Audio `AdaptationSet`（标准 AAC + 可选 Dolby/FLAC），彻底规避视频轨预缓冲；
+ * - [audioOnly] 为 `false` 时写入全部画质档位并选定 [qualityId]。
  *
  * 返回 null 表示当前数据不适合自适应（调用方继续走渐进流），不抛异常。
  */
-fun buildPlaybackDashSource(playInfo: PlayInfo, qualityId: Int): PlaybackDashSource? {
+fun buildPlaybackDashSource(
+    playInfo: PlayInfo,
+    qualityId: Int,
+    audioOnly: Boolean = false,
+): PlaybackDashSource? {
+    if (audioOnly) {
+        if (!dashAudioOnlyAvailable(playInfo)) return null
+        val audioUrl = playInfo.audioUrl ?: return null
+        val manifest = buildDashManifest(playInfo, emptyList(), audioUrl)
+        return PlaybackDashSource(
+            manifest = manifest,
+            videoQualityId = 0,
+            videoTracks = emptyList(),
+            audioOnly = true,
+        )
+    }
     if (!dashAdaptiveAvailable(playInfo)) return null
     // 没有宽高的档位无法参与自适应选择（MPD 允许省略，但 ExoPlayer 的 TrackGroup 会缺维度，
     // 切档时对不上号），直接整体放弃，避免出现“某些档位切不过去”。
@@ -52,43 +78,51 @@ fun buildPlaybackDashSource(playInfo: PlayInfo, qualityId: Int): PlaybackDashSou
     if (videos.size < 2) return null
     if (videos.none { it.id == qualityId }) return null
     val audioUrl = playInfo.audioUrl ?: return null
-
-    val manifest = buildString {
-        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        append("<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\"")
-        append(" profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\"")
-        append(" mediaPresentationDuration=\"${playInfo.durationMs.toIsoDuration()}\"")
-        append(" minBufferTime=\"PT1.500S\">\n")
-        append("  <Period>\n")
-        append("    <AdaptationSet contentType=\"video\" mimeType=\"video/mp4\"")
-        append(" segmentAlignment=\"true\" startWithSAP=\"1\">\n")
-        videos.forEach { quality -> appendVideoRepresentation(quality) }
-        append("    </AdaptationSet>\n")
-        append("    <AdaptationSet contentType=\"audio\" mimeType=\"audio/mp4\">\n")
-        append("      <Representation id=\"audio\"")
-        append(" bandwidth=\"${playInfo.audioBandwidth.coerceAtLeast(1)}\"")
-        if (playInfo.audioCodec.isNotBlank()) {
-            append(" codecs=\"${playInfo.audioCodec.xmlEscape()}\"")
-        }
-        append(">\n")
-        append("        <BaseURL>${audioUrl.xmlEscape()}</BaseURL>\n")
-        append("        <SegmentBase indexRange=\"${playInfo.audioIndexRange.orEmpty().xmlEscape()}\">\n")
-        append("          <Initialization range=\"${playInfo.audioInitRange.orEmpty().xmlEscape()}\"/>\n")
-        append("        </SegmentBase>\n")
-        append("      </Representation>\n")
-        append("    </AdaptationSet>\n")
-        playInfo.dolbyAudio?.let { appendExtraAudioAdaptationSet("dolby-${it.id}", it, defaultCodec = "ec-3") }
-        playInfo.flacAudio?.let { appendExtraAudioAdaptationSet("flac-${it.id}", it, defaultCodec = "fLaC") }
-        append("  </Period>\n")
-        append("</MPD>\n")
-    }
+    val manifest = buildDashManifest(playInfo, videos, audioUrl)
     return PlaybackDashSource(
         manifest = manifest,
         videoQualityId = qualityId,
         videoTracks = videos.map {
             PlaybackDashTrack(it.id, it.width, it.height, it.bandwidth)
         },
+        audioOnly = false,
     )
+}
+
+private fun buildDashManifest(
+    playInfo: PlayInfo,
+    videos: List<Quality>,
+    audioUrl: String,
+): String = buildString {
+    append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    append("<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\"")
+    append(" profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\"")
+    append(" mediaPresentationDuration=\"${playInfo.durationMs.toIsoDuration()}\"")
+    append(" minBufferTime=\"PT1.500S\">\n")
+    append("  <Period>\n")
+    if (videos.isNotEmpty()) {
+        append("    <AdaptationSet contentType=\"video\" mimeType=\"video/mp4\"")
+        append(" segmentAlignment=\"true\" startWithSAP=\"1\">\n")
+        videos.forEach { quality -> appendVideoRepresentation(quality) }
+        append("    </AdaptationSet>\n")
+    }
+    append("    <AdaptationSet contentType=\"audio\" mimeType=\"audio/mp4\">\n")
+    append("      <Representation id=\"audio\"")
+    append(" bandwidth=\"${playInfo.audioBandwidth.coerceAtLeast(1)}\"")
+    if (playInfo.audioCodec.isNotBlank()) {
+        append(" codecs=\"${playInfo.audioCodec.xmlEscape()}\"")
+    }
+    append(">\n")
+    append("        <BaseURL>${audioUrl.xmlEscape()}</BaseURL>\n")
+    append("        <SegmentBase indexRange=\"${playInfo.audioIndexRange.orEmpty().xmlEscape()}\">\n")
+    append("          <Initialization range=\"${playInfo.audioInitRange.orEmpty().xmlEscape()}\"/>\n")
+    append("        </SegmentBase>\n")
+    append("      </Representation>\n")
+    append("    </AdaptationSet>\n")
+    playInfo.dolbyAudio?.let { appendExtraAudioAdaptationSet("dolby-${it.id}", it, defaultCodec = "ec-3") }
+    playInfo.flacAudio?.let { appendExtraAudioAdaptationSet("flac-${it.id}", it, defaultCodec = "fLaC") }
+    append("  </Period>\n")
+    append("</MPD>\n")
 }
 
 private fun StringBuilder.appendVideoRepresentation(quality: Quality) {

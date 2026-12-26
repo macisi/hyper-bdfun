@@ -110,12 +110,20 @@ internal class AppContainer(
                 if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, decoderMode)
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
     val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
+    private val backgroundQueueLoader by lazy {
+        com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository, playbackQueue)
+    }
     val backgroundPlayback by lazy {
         com.aritxonly.bdfun.ui.BackgroundPlaybackStateHolder(playbackSession, presentationScope,
-            com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository),
-            com.aritxonly.bdfun.playback.backgroundPlaybackPorts { settings },
+            backgroundQueueLoader, com.aritxonly.bdfun.playback.backgroundPlaybackPorts { settings },
+            playbackQueue,
             { detail, cid -> liveUpdateNotifier?.onEpisodeMetadata(detail, cid) },
             { enabled -> liveUpdateNotifier?.onAudioOnlyChanged(enabled) })
+    }
+    val listenMusic by lazy {
+        com.aritxonly.bdfun.playback.createListenMusicRuntime(
+            context, api, settings, videoRepository, playbackSession, playbackQueue, localVideoCollection, backgroundQueueLoader,
+        )
     }
     val discDependencies by lazy {
         com.aritxonly.bdfun.ui.DiscDependencies(backgroundPlayback, com.aritxonly.bdfun.ui.DiscDiagnostics(

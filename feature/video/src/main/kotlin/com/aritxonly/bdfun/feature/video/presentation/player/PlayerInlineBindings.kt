@@ -105,12 +105,12 @@ internal fun PlayerInlineAudio(
     val durationMs by observed.durationMs
     val fullscreen = presentation.fullscreen
     val fullscreenInfo = presentation.fullscreenInfo
+    val listenUi = LocalAudioListenUi.current
     var fsAudioOnly by ui.fsAudioOnly
     fun touch() { ui.interactionTick.intValue++ }
     // 半屏听视频：不进入全屏也能用，播放器区域换成音频模式。
     if (!fullscreen && fsAudioOnly) {
-        val pages = fullscreenInfo.pages
-        val index = pages.indexOfFirst { it.cid == fullscreenInfo.currentCid }
+        val loopList = ui.fsLoopMode.intValue == 2
         HalfScreenAudioMode(
             appearance = ports.inlineAppearance(),
             coverImage = ports.cover,
@@ -126,18 +126,37 @@ internal fun PlayerInlineAudio(
             episodes = HalfAudioEpisodes(
                 onPrevious = {
                     touch()
-                    pages.getOrNull(index - 1)?.let(fsActions.onPageSelected)
+                    stepAudioOrPageTrack(
+                        delta = -1,
+                        pages = fullscreenInfo.pages,
+                        currentCid = fullscreenInfo.currentCid,
+                        loopList = loopList,
+                        audioOnly = true,
+                        onPageSelected = fsActions.onPageSelected,
+                        onOpenVideo = listenUi.onOpenQueueVideo,
+                        listen = listenUi.listenPorts,
+                    )
                 },
                 onNext = {
                     touch()
-                    pages.getOrNull(index + 1)?.let(fsActions.onPageSelected)
+                    stepAudioOrPageTrack(
+                        delta = 1,
+                        pages = fullscreenInfo.pages,
+                        currentCid = fullscreenInfo.currentCid,
+                        loopList = loopList,
+                        audioOnly = true,
+                        onPageSelected = fsActions.onPageSelected,
+                        onOpenVideo = listenUi.onOpenQueueVideo,
+                        listen = listenUi.listenPorts,
+                    )
                 },
-                hasPrevious = index > 0,
-                hasNext = index >= 0 && index < pages.lastIndex,
+                hasPrevious = resolveAudioHasPrevious(fullscreenInfo, listenUi.queueState, ui.fsLoopMode.intValue),
+                hasNext = resolveAudioHasNext(fullscreenInfo, listenUi.queueState, ui.fsLoopMode.intValue),
                 listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) {
                     touch()
                     ui.cycleListenPlayMode()
                 },
+                listenUi = listenUi,
             ),
         )
     }

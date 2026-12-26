@@ -103,4 +103,17 @@ class PlaybackDashTest {
         assertTrue(flacRepresentation.contains("<SegmentBase indexRange=\"601-1000\">"))
         assertTrue(flacRepresentation.contains("<Initialization range=\"0-600\"/>"))
     }
+
+    @Test fun audioOnlyManifestOmitsAllVideoAdaptationSetsEvenWithSingleQuality() {
+        val singleQuality = playInfo(qualities = listOf(quality(64, 720)))
+        assertFalse(dashAdaptiveAvailable(singleQuality))
+        assertTrue(dashAudioOnlyAvailable(singleQuality))
+        val dash = buildPlaybackDashSource(singleQuality, qualityId = 0, audioOnly = true)
+        assertNotNull(dash)
+        assertTrue(dash!!.audioOnly)
+        assertTrue(dash.videoTracks.isEmpty())
+        assertFalse(dash.manifest.contains("contentType=\"video\""))
+        assertTrue(dash.manifest.contains("<AdaptationSet contentType=\"audio\""))
+        assertTrue(dash.manifest.contains("https://cdn/audio.m4s?x=1&amp;y=2"))
+    }
 }

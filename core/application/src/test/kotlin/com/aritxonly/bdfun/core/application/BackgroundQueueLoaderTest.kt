@@ -44,7 +44,18 @@ class BackgroundQueueLoaderTest {
         ),
     )
     private class Videos : VideoRepository {
-        override suspend fun videoDetail(bvid: String): Outcome<VideoDetail> = error("unused")
+        override suspend fun videoDetail(bvid: String): Outcome<VideoDetail> = Outcome.Success(
+            VideoDetail(
+                bvid = bvid,
+                aid = 100L,
+                title = "标题-$bvid",
+                cover = "",
+                desc = "",
+                owner = VideoDetailOwner("UP", "", 7, ""),
+                counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+                info = VideoDetailInfo(0, 30, cid = 999L, tname = "", pages = listOf(VideoPage(999L, 1, "P1", 30))),
+            )
+        )
         override suspend fun related(bvid: String): Outcome<List<VideoItem>> = error("unused")
     }
     private class Streams : VideoPlaybackRepository {
@@ -84,5 +95,37 @@ class BackgroundQueueLoaderTest {
         val result = async(start = CoroutineStart.UNDISPATCHED) { loader.skip(detail, 12, 1, 80, "auto", "base") }
         result.cancelAndJoin()
         assertTrue(result.isCancelled)
+    }
+
+    @Test fun crossVideoQueueFallbackPreloadAndSelectQueueIndexWork() = runBlocking {
+        val queue = PlaybackQueueStateHolder()
+        val items = listOf(
+            VideoItem("one", 1, "一", "", "", "", 0, 0, 0, 0, 0),
+            VideoItem("two", 2, "二", "", "", "", 0, 0, 0, 0, 0),
+            VideoItem("three", 3, "三", "", "", "", 0, 0, 0, 0, 0),
+        )
+        queue.set(items, "one")
+        val singlePartDetail = detail.copy(
+            info = detail.info.copy(pages = listOf(VideoPage(12, 1, "一", 10))),
+        )
+        val loader = BackgroundQueueLoader(Videos(), Streams(), queue)
+
+        // preloadNextAudioTrack 是只读预解析，不改变当前队列下标
+        val preloaded = loader.preloadNextAudioTrack(singlePartDetail, 12, 64, "auto", "base")
+        assertNotNull(preloaded)
+        assertEquals("two", preloaded!!.detail.bvid)
+        assertEquals(0, queue.state.value.index)
+
+        // skip 回退到跨稿件队列并推进游标
+        val skipped = loader.skip(singlePartDetail, 12, delta = 1, quality = 64, codec = "auto", cdn = "base")
+        assertNotNull(skipped)
+        assertEquals("two", skipped!!.detail.bvid)
+        assertEquals(1, queue.state.value.index)
+
+        // selectQueueIndex 支持系统媒体中心点选任意队尾曲目直达切歌
+        val selected = loader.selectQueueIndex(singlePartDetail, 12, queueIndex = 2, quality = 64, codec = "auto", cdn = "base")
+        assertNotNull(selected)
+        assertEquals("three", selected!!.detail.bvid)
+        assertEquals(2, queue.state.value.index)
     }
 }

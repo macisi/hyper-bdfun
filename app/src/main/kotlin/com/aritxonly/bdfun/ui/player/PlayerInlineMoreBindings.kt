@@ -51,6 +51,7 @@ internal fun PlayerInlineMore(
     val cacheQualities = media.info?.qualities.orEmpty().let { list ->
         list.filter { quality -> quality.id >= 64 }.ifEmpty { list }
     }
+    val listenUi = LocalAudioListenUi.current
     // 半屏「更多」：与全屏 MorePanel 同一套设置项，复用评论区同款底部弹簧面板。
     if (!fullscreen) {
         HalfScreenMoreSheet(
@@ -67,15 +68,19 @@ internal fun PlayerInlineMore(
                 subtitlesOn = fsSubtitlesOn,
                 sleepAtMs = fsSleepAt,
                 statsVisible = ui.statsBridge.statsVisible.value,
+                sleepTimerSummary = listenUi.sleepTimer.summaryLabel(),
             ),
             quick = inlineMoreQuickActions(context, cacheQualities.isNotEmpty(), actions, fsActions, ui) {
                 cachePickerOpen = true
             },
-            settings = inlineMoreSettingsActions(playback, ui, settings, {
-                danmakuSheetOpen = true
-            }, {
-                cdnSheetOpen = true
-            }),
+            settings = inlineMoreSettingsActions(
+                playback = playback,
+                ui = ui,
+                settings = settings,
+                onOpenDanmakuSettings = { danmakuSheetOpen = true },
+                onOpenCdnSettings = { cdnSheetOpen = true },
+                onSetSleepTimer = listenUi.listenPorts.sleepTimer.setCountdown,
+            ),
         )
         // 弹幕设置 / CDN / 缓存画质三个二级面板挂在一起，主函数只负责状态。
         PlayerMoreSecondarySheets(
@@ -222,6 +227,7 @@ private fun inlineMoreSettingsActions(
     settings: com.aritxonly.bdfun.core.domain.SettingsRepository,
     onOpenDanmakuSettings: () -> Unit,
     onOpenCdnSettings: () -> Unit,
+    onSetSleepTimer: (Long) -> Unit,
 ): HalfMoreSettingsActions {
     var speed by ui.speed
     var fsAutoPlayNext by ui.fsAutoPlayNext
@@ -248,7 +254,12 @@ private fun inlineMoreSettingsActions(
         onCdnSettings = onOpenCdnSettings,
         onSleepAt = { target ->
             fsSleepAt = target
+            onSetSleepTimer(target)
         },
         onStatsToggle = { ui.statsBridge.statsVisible.value = !ui.statsBridge.statsVisible.value },
+        onOpenSleepTimer = {
+            ui.halfMoreOpen.value = false
+            ui.audioSleepTimerOpen.value = true
+        },
     )
 }

@@ -57,6 +57,10 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
         transport = handler
     }
 
+    fun triggerCustomSeek(deltaMs: Long) {
+        transport?.onSeekBy(deltaMs)
+    }
+
     fun currentMetadataSnapshot(): SessionMediaMetadata = media
 
     fun updateMediaMetadata(metadata: SessionMediaMetadata) {

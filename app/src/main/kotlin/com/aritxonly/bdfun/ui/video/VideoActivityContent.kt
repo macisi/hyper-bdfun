@@ -79,7 +79,11 @@ internal fun VideoActivityContent(
         isCellular = host.isCellular, onRemoveVisit = onRemoveVisit, playRelatedTransition = relatedTransition,
     )
     val ui = remember { VideoActivityPageStateHolder(page.autoNextRequest) }
-    BindVideoActivityQueue(video, ui, host, page.dependencies.queue) { page.autoNextRequest }
+    BindVideoActivityQueue(
+        video, ui, host, page.dependencies.queue, { page.autoNextRequest },
+        loopMode = { settings.loopMode },
+        onBeforeOpenNext = { if (page.audioOnly) com.aritxonly.bdfun.AppGraph.listenMusic.requestNextEntryAudioOnly() },
+    )
     val initialRoute = route.takeIf { video.bvid == initialVideo.bvid && video.aid == initialVideo.aid }
     val commentRequest = if (session.visits.size <= 1 && initialRoute != null) {
         Triple(initialRoute.commentRoot, initialRoute.commentTarget, initialRoute.seekMs)

@@ -44,4 +44,8 @@ class FullscreenChromeSlots(
     val commentComposer: @Composable (Modifier) -> Unit = {},
     /** 顶栏右侧的网络/电量；订阅系统服务归 app 侧，模块只画。 */
     val deviceStatus: @Composable () -> FullscreenDeviceStatus = { FullscreenDeviceStatus() },
+    /** 封面主色调提取槽位；由 app 侧 Coil 采样器提供。 */
+    val ambientPalette: @Composable (String) -> com.aritxonly.bdfun.core.domain.AudioAmbientPalette = {
+        com.aritxonly.bdfun.core.domain.DefaultAudioAmbientPalette
+    },
 )

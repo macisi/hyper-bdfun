@@ -18,9 +18,10 @@ internal val BackgroundPlayback get() = AppGraph.backgroundPlayback
 internal class BackgroundPlaybackStateHolder(
     session: PlaybackSessionStateHolder, processScope: CoroutineScope,
     queue: BackgroundQueueLoader, ports: BackgroundPlaybackPlatformPorts,
+    queueState: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder? = null,
     private val onMetadataUpdated: (com.aritxonly.bdfun.core.model.video.VideoDetail?, Long) -> Unit = { _, _ -> },
     private val onAudioOnlyToggled: (Boolean) -> Unit = {},
-) : AndroidBackgroundPlayback(session, queue, ports) {
+) : AndroidBackgroundPlayback(session, queue, ports, queueState) {
     private var observed by mutableStateOf(session.state.value)
     override val snapshot get() = observed
     override fun sync() { observed = session.state.value }

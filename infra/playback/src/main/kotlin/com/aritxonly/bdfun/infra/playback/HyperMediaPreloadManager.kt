@@ -120,7 +120,7 @@ object HyperMediaPreloadManager {
 
     fun preload(mediaKey: String, source: PlaybackSource) {
         val key = mediaKey.trim()
-        if (key.isEmpty() || source.videoUrl.isBlank()) return
+        if (key.isEmpty() || (source.videoUrl.isBlank() && source.audioUrl.isNullOrBlank())) return
         val ctx = appContext ?: return
         runOnMainLooper {
             preloadOnMain(ctx, key, source)
@@ -324,12 +324,19 @@ object HyperMediaPreloadManager {
             return DashMediaSource.Factory(DefaultDashChunkSource.Factory(data), manifest)
                 .createMediaSource(dashItem)
         }
+        val audioUrl = source.audioUrl
+        if (source.audioOnly && !audioUrl.isNullOrBlank()) {
+            val audioItem = MediaItem.Builder()
+                .setMediaId("$mediaKey#audio")
+                .setUri(audioUrl)
+                .build()
+            return ProgressiveMediaSource.Factory(data).createMediaSource(audioItem)
+        }
         val videoItem = MediaItem.Builder()
             .setMediaId(mediaKey)
             .setUri(source.videoUrl)
             .build()
         val video: MediaSource = ProgressiveMediaSource.Factory(data).createMediaSource(videoItem)
-        val audioUrl = source.audioUrl
         return if (audioUrl.isNullOrBlank()) {
             video
         } else {

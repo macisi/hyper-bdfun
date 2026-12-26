@@ -13,6 +13,12 @@ import androidx.compose.ui.unit.dp
 
 internal const val PortraitPanelShadeFraction = 0.45f
 
+internal fun FullscreenPanel.portraitHeightFraction(): Float = when (this) {
+    FullscreenPanel.AudioQueue -> 0.62f
+    FullscreenPanel.SleepTimer -> 0.56f
+    else -> PortraitPanelShadeFraction
+}
+
 internal fun Modifier.fullscreenPlayerShade(
     portrait: Boolean,
     activePanel: FullscreenPanel,
@@ -34,11 +40,12 @@ internal fun Modifier.fullscreenPlayerShade(
         1f to BottomShadeEndColor,
     )
     val panel = if (portrait && activePanel != FullscreenPanel.Comments) {
+        val panelTop = (1f - activePanel.portraitHeightFraction()).coerceIn(0.25f, 0.75f)
         Brush.verticalGradient(
-            0.25f to Color.Transparent,
-            0.45f to Color.Black.copy(alpha = 0.25f),
-            (1f - PortraitPanelShadeFraction) to Color.Black.copy(alpha = 0.74f),
-            0.68f to Color.Black.copy(alpha = 0.95f),
+            (panelTop - 0.28f).coerceAtLeast(0f) to Color.Transparent,
+            (panelTop - 0.10f).coerceAtLeast(0f) to Color.Black.copy(alpha = 0.28f),
+            panelTop to Color.Black.copy(alpha = 0.76f),
+            (panelTop + 0.13f).coerceAtMost(0.95f) to Color.Black.copy(alpha = 0.95f),
             1f to Color.Black,
         )
     } else {

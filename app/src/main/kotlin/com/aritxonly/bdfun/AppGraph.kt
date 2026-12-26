@@ -77,6 +77,7 @@ object AppGraph {
         checkNotNull(container) { "AppGraph 尚未初始化" }.commentContentRepository.block(mid)
     internal val discDependencies get() = checkNotNull(container) { "AppGraph 尚未初始化" }.discDependencies
     internal val backgroundPlayback get() = checkNotNull(container) { "AppGraph 尚未初始化" }.backgroundPlayback
+    internal val listenMusic get() = checkNotNull(container) { "AppGraph 尚未初始化" }.listenMusic
     internal val pictureInPicturePages get() = checkNotNull(container) { "AppGraph 尚未初始化" }.pictureInPicturePages
     internal fun videoPageState(scope: kotlinx.coroutines.CoroutineScope) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.let {

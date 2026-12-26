@@ -45,6 +45,7 @@ internal fun buildPlayerWithTrackSelector(
         .setPlaybackLooper(HyperMediaPreloadManager.ensurePreloadLooper())
         .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
         .setWakeMode(C.WAKE_MODE_NETWORK)
+        .setHandleAudioBecomingNoisy(true)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

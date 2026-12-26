@@ -56,6 +56,7 @@ class HalfAudioEpisodes(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val listenPlayMode: ListenPlayModeControl = ListenPlayModeControl(),
+    val listenUi: AudioListenUi = AudioListenUi(),
 )
 
 @Composable
@@ -82,46 +83,25 @@ fun HalfScreenAudioMode(
             .fillMaxSize()
             .audioQuickSeekDoubleTap(onRewind, onPlayPause, onForward),
     ) {
-        HalfAudioMetadata(title, author, cover, coverImage)
+        HalfAudioMetadata(title, author, cover, playing, episodes.listenUi, coverImage)
         HalfAudioExit(onExit)
-        HalfAudioPlayMode(episodes.listenPlayMode, appearance.accentColor, notifyMode)
+        HalfAudioTopActions(episodes.listenPlayMode, episodes.listenUi, appearance.accentColor, notifyMode)
         HalfAudioControls(playing, positionMs, durationMs, onPlayPause, onSeek, onRewind, onForward, episodes, appearance)
         AudioQuickSeekFeedbackPill(modeFeedback ?: quickSeek.feedbackLabel, Modifier.align(Alignment.Center))
     }
 }
 
-@Composable
-internal fun AudioBackdropLayer(
-    cover: String,
-    image: @Composable (String, Modifier) -> Unit,
-    alpha: Float = 0.52f,
-    topAlpha: Float = 0.22f,
-    bottomAlpha: Float = 0.88f,
-) {
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF08090D))) {
-        image(cover, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = topAlpha),
-                        1f to Color.Black.copy(alpha = bottomAlpha),
-                    ),
-                ),
-        )
-    }
-}
-
 /**
  * 封面按完整比例居中放在第一行，下面是居中的标题和 UP 名。
- * 不再铺「听视频」小字，也不再让封面和文字左右并排。
+ * 支持轻触封面在「标准圆角」与「黑胶旋转」之间切换。
  */
 @Composable
 private fun BoxScope.HalfAudioMetadata(
     title: String,
     author: String,
     cover: String,
+    playing: Boolean,
+    listenUi: AudioListenUi,
     coverImage: @Composable (String, Modifier) -> Unit,
 ) {
     Column(
@@ -131,13 +111,21 @@ private fun BoxScope.HalfAudioMetadata(
             .padding(start = 56.dp, top = 10.dp, end = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        coverImage(
-            cover,
-            Modifier
-                .width(132.dp)
-                .height(74.dp)
-                .clip(HyperCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+        AudioVinylDiscCover(
+            cover = cover,
+            style = listenUi.coverStyle,
+            playing = playing,
+            motion = listenUi.vinylMotion,
+            coverSlot = coverImage,
+            onToggleStyle = {
+                val next = if (listenUi.coverStyle == AudioCoverStyle.Vinyl) AudioCoverStyle.Album else AudioCoverStyle.Vinyl
+                listenUi.listenPorts.visuals.setCoverStyle(next)
+            },
+            discSize = 74.dp,
+            albumWidth = 132.dp,
+            albumHeight = 74.dp,
+            albumCornerRadius = 8.dp,
+            showTonearm = false,
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -149,12 +137,18 @@ private fun BoxScope.HalfAudioMetadata(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
+        val sub = if (listenUi.muxedOnlyFallback) {
+            "当前稿件仅提供音画合流，已关闭画面渲染"
+        } else {
+            author.ifBlank { "UP 主" }
+        }
         Text(
-            text = author.ifBlank { "UP 主" },
+            text = sub,
             color = Color.White.copy(alpha = 0.6f),
             fontSize = 10.sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -254,20 +248,55 @@ private fun HalfAudioStep(
 }
 
 @Composable
-private fun BoxScope.HalfAudioPlayMode(
+private fun BoxScope.HalfAudioTopActions(
     control: ListenPlayModeControl,
+    listenUi: AudioListenUi,
     accentColor: Color,
     onToggled: (ListenPlayMode) -> Unit,
 ) {
-    ListenPlayModeChip(
-        control = control,
-        accentColor = accentColor,
-        compact = true,
+    val timerActive = listenUi.sleepTimer.isActive()
+    Row(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 10.dp, end = 12.dp),
-        onToggled = onToggled,
-    )
+            .padding(top = 10.dp, end = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = if (timerActive) 0.18f else 0.11f))
+                .clickable(interactionSource = null, indication = null) {
+                    listenUi.onSleepTimerSheetOpenChanged(true)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            AppGlyph(
+                teakIcons.drawables.Timer,
+                if (timerActive) accentColor else Color.White.copy(alpha = 0.88f),
+                size = 15.dp,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.11f))
+                .clickable(interactionSource = null, indication = null) {
+                    listenUi.onQueueDrawerOpenChanged(true)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            AppGlyph(teakIcons.Playlist, Color.White.copy(alpha = 0.88f), size = 15.dp)
+        }
+        ListenPlayModeChip(
+            control = control,
+            accentColor = accentColor,
+            compact = true,
+            onToggled = onToggled,
+        )
+    }
 }
 
 @Composable
@@ -295,14 +324,15 @@ internal fun ListenPlayModeChip(
     onToggled: (ListenPlayMode) -> Unit = {},
 ) {
     val active = control.mode != ListenPlayMode.Sequential
-    val tint = if (active) accentColor else Color.White.copy(alpha = 0.88f)
+    val overlay = LocalAudioOverlayColors.current
+    val tint = if (active) accentColor else overlay.textPrimary.copy(alpha = 0.88f)
     Row(
         modifier = modifier
             .clip(HyperCornerShape(100.dp))
-            .background(Color.White.copy(alpha = if (active) 0.16f else 0.11f))
+            .background(if (active) accentColor.copy(alpha = 0.16f) else overlay.chipSurface)
             .border(
                 width = 1.dp,
-                color = if (active) accentColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f),
+                color = if (active) accentColor.copy(alpha = 0.55f) else overlay.chipBorder,
                 shape = HyperCornerShape(100.dp),
             )
             .semantics { contentDescription = "播放模式：${control.mode.label}，点击切换" }
@@ -319,7 +349,7 @@ internal fun ListenPlayModeChip(
         ListenPlayModeGlyph(control.mode, tint, if (compact) 14.dp else 16.dp)
         Text(
             text = control.mode.label,
-            color = Color.White.copy(alpha = 0.94f),
+            color = overlay.textPrimary.copy(alpha = 0.94f),
             fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
