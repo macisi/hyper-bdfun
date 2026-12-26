@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T13:54:44Z",
+  "mirrorPrefixes": [
+    "https://ghfast.top/",
+    "https://gh-proxy.com/",
+    "https://hk.gh-proxy.com/",
+    "https://ghproxy.net/"
+  ],
+  "releases": [
+    {
+      "tag": "v2.4.0",
+      "version": "2.4.0",
+      "versionCode": 20400,
+      "prerelease": false,
+      "publishedAt": "2026-12-26T13:54:40Z",
+      "notes": "- 新增 听视频模式支持纯音频省流播放、黑胶/封面切换与封面氛围背景\n- 新增 听视频播放队列与歌单抽屉（支持搜索、随机、收藏歌单）及睡眠定时渐弱停播\n- 新增 竖屏视频全屏锁定竖屏选项，支持单曲循环与合集列表循环联动\n- 优化 底部抽屉与全屏面板视觉对齐澎湃 OS 4，解决开启模糊时透底边界不清问题\n- 优化 应用内检查更新测速与镜像选路，优先拉取最新清单并跳过断连节点\n- 优化 听视频、更多菜单、弹幕设置及章节条布局，适配长文案与大字体防重叠\n- 修复 Hi-Res 无损 FLAC 解码播放、退出续播衔接与切流断播问题\n- 修复 锁屏与蓝牙耳机媒体按键切歌及 ±15 秒快进快退失效的问题\n- 修复 深色模式下历史页标签、筛选菜单及部分胶囊按钮文字反色看不清的问题\n- 修复 视频列表封面偶发空白不加载的问题，支持自动重载恢复\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.4.0",
+      "apkName": "hyper-bdfun-v2.4.0.apk",
+      "apkSize": 13188096,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.4.0/hyper-bdfun-v2.4.0.apk",
+      "sha256": "bf3ff5cddb579695618727cd2b76031648fd1b709ed2dcfa17848a30eaa75c3c"
+    },
+    {
+      "tag": "v2.3.0",
+      "version": "2.3.0",
+      "versionCode": 20300,
+      "prerelease": false,
+      "publishedAt": "2026-12-26T01:37:41Z",
+      "notes": "- 重构 大图与私信看图升级分块高清采样，超长图自动贴宽浏览、放大不糊更跟手\n- 新增 「关于」页一键清除缓存，实时显示占用且不动登录态与离线缓存\n- 新增 澎湃马达触感强度三档调节（轻柔 / 标准 / 清脆），原「震动」更名为「触感反馈」\n- 新增 默认优先音质（自动 / 杜比全景声 / Hi-Res 无损 / 标准）、自动连播与循环模式设置\n- 新增 蓝牙延迟补偿毫秒档位（50–300ms）与默认清晰度 8K / 杜比视界选项\n- 优化 精简硬解模式、Web 推荐、本地推荐算法、抬高底栏与上游社群等冗余项，预测性返回默认开启\n- 优化 空降助手归入播放器设置，竖屏开关收拢联动，高级材质说明对齐澎湃原生液态玻璃\n- 修复 大图查看器触发 LTPO 锁 1Hz 掉帧、裁剪源图跳变及缩略图重影问题\n- 修复 举报弹幕/动态、屏蔽弹窗、全屏发弹幕及批量勾选等在浅/深色下反色看不清的问题\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.3.0",
+      "apkName": "hyper-bdfun-v2.3.0.apk",
+      "apkSize": 12811651,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.3.0/hyper-bdfun-v2.3.0.apk",
+      "sha256": "3c01cb2df6a01aa072c585509811b8abcc42e843445d85af9ad7edede5aaa5d0"
+    },
+    {
+      "tag": "v2.2.0",
+      "version": "2.2.0",
+      "versionCode": 20200,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T16:31:33Z",
+      "notes": "- 新增 应用内免登录中国大陆加速更新检查与签名校验安装\n- 新增 澎湃 OS 4 振感引擎适配，提供更细腻的触觉反馈\n- 优化 首页推荐网格多列无损齐行，避免出现单卡落单\n- 优化 评论区及各列表滑动体验，搜索页保留下滑收起键盘\n- 修复 登录态首页推荐不准确与缺少关注 UP 主的问题\n- 修复 图片查看器打开形变动画卡顿的问题\n- 修复 深色模式下直播中头像角标及部分主题色按钮文字看不清的问题\n- 修复 评论区滑到底部或加载中误弹出输入法键盘的问题\n- 修复 HDR 视频亮度与杜比视界直通异常的问题\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.2.0",
+      "apkName": "hyper-bdfun-v2.2.0.apk",
+      "apkSize": 12696915,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.2.0/hyper-bdfun-v2.2.0.apk",
+      "sha256": "46354e475259c6e5509f47c4ad9855eaac0cf54cb0a6f657e2136c8562600772"
+    },
+    {
+      "tag": "v2.1.0",
+      "version": "2.1.0",
+      "versionCode": 20100,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T12:23:10Z",
+      "notes": "- 新增 视频画中画手势无缝进入及小窗 ±10 秒快进快退控制\n- 新增 系统分享面板快捷「复制链接」与「复制 BV 号」操作\n- 新增 桌面小组件选择器动态实时预览\n- 新增 登录凭证静默续期与长时间暂停后播放链接自动续签\n- 优化 播放器控件底层硬件级视频模糊、HDR 亮度与细腻振动反馈\n- 优化 冷启动链路、全站列表滑动复用与评论区键盘跟手体验\n- 修复 澎湃 OS 4 从列表进入视频页缺失一镜到底转场动画的问题\n- 修复 每次冷启动首页都会弹出「有 10 条新推荐」提示条的问题\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.1.0",
+      "apkName": "hyper-bdfun-v2.1.0.apk",
+      "apkSize": 12647639,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.1.0/hyper-bdfun-v2.1.0.apk",
+      "sha256": "55d5b22fadf629fa90efdff24dfdc6e0fae344a985cf69032eda164fd952a8f5"
+    },
+    {
+      "tag": "v2.0.1",
+      "version": "2.0.1",
+      "versionCode": 20001,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T08:39:50Z",
+      "notes": "- 优化 切用澎湃原生降采样玻璃引擎，大幅提升滑动流畅度\n- 优化 全场景悬浮顶栏去除冗余横幅模糊，统一浮岛视觉\n- 优化 悬浮胶囊与按钮在深浅色背景下的文字可读性\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.0.1",
+      "apkName": "hyper-bdfun-v2.0.1.apk",
+      "apkSize": 12579975,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.0.1/hyper-bdfun-v2.0.1.apk",
+      "sha256": "79d6006fb018b48c9000f3c0a9bec674c155ed3deb45cdef394585f340ace9f6"
+    },
+    {
+      "tag": "v2.0.0",
+      "version": "2.0.0",
+      "versionCode": 20000,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T07:12:50Z",
+      "notes": "- 焕新 品牌升级为 HyperBili 与全新液态玻璃图标\n- 重构 视觉语言全面对齐澎湃 OS 4 原生设计\n- 重构 首页与动态悬浮玻璃胶囊及无框卡片布局\n- 重构 设置页控件与可视化浅/深色主题选择器\n- 移除 冗余纯色换肤主题，回归纯净视频体验\n- 优化 直播卡片、开屏、引导页与关于页视觉\n- 修复 联系人未登录报错及深浅色切换标题残留\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.0.0",
+      "apkName": "hyper-bdfun-v2.0.0.apk",
+      "apkSize": 12579975,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v2.0.0/hyper-bdfun-v2.0.0.apk",
+      "sha256": "a71825a5d760c92b5fd3afadf8b1b840b7c4d76c519c24164e1a3d3f3625c0f5"
+    },
+    {
+      "tag": "v1.0.3",
+      "version": "1.0.3",
+      "versionCode": 10003,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T04:01:35Z",
+      "notes": "- 新增 长按或点击视频卡片菜单支持保存封面到相册\n- 新增 关闭自动播放时居中显示快捷播放按钮\n- 优化 播放器残余粉色控件统一跟随主题色\n- 优化 历史记录与稍后再看封面底部观看进度条显示\n- 优化 视频详情页评论区滑动手势，减少误滑回简介页\n- 修复 连续打开推荐视频并返回后可能同时出现两路声音的问题\n- 修复 视频在后台播完后回到前台重新从头播放的问题\n- 修复 拖动进度条后弹幕未及时刷新到目标时间点的问题\n- 修复 关闭自动旋转后全屏仍会 180° 翻转的问题\n- 修复 从搜索页进入视频后点击首页键停留在搜索页的问题\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v1.0.3",
+      "apkName": "hyper-bdfun-v1.0.3.apk",
+      "apkSize": 12910251,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v1.0.3/hyper-bdfun-v1.0.3.apk",
+      "sha256": "7fd91ce55c03bd3dabc97c7895729225fe6af83f5c1e09e8636ed76ba8be9def"
+    },
+    {
+      "tag": "v1.0.2",
+      "version": "1.0.2",
+      "versionCode": 10002,
+      "prerelease": false,
+      "publishedAt": "2026-12-25T00:33:01Z",
+      "notes": "- 新增 听视频模式快捷跳转（±15 秒）：半屏与全屏听视频升级为居中五键播客控制栏（上一集 / 后退 15 秒 / 播放暂停 / 前进 15 秒 / 下一集），支持背景左右双击快退快进 15 秒、连点累加跳转（900ms 内连续点按基于目标位置精准叠加并显示居中浮动胶囊反馈），以及前后台媒体通知栏与系统 MediaSession 统一 ±15 秒快进快退\n- 新增 Git Tag 自动发布触发机制：`.github/workflows/release.yml` 支持推送 `v*` 标签自动完成门禁校验、V2 签名构建并创建 Release（自动排除当前标签计算变更区间，并拒绝覆盖已发布 Release），同时完整保留手动 `workflow_dispatch` 入口\n- 修复 同步上游 5 项播放/历史/关系修复：番剧/影视优先接入新版 OGV DASH 接口（`/ogv/player/playview`）并在不兼容时回退旧端点；音视频流在主地址为空时自动提升备用 `backup_url` 且跳过不可播编码以免遮挡可用流；普通视频播放请求补全 `avid` 并在风控错误码时快速失败避免静默降档；历史记录保留无 `bvid` 的 PGC 剧集身份、分集标题与续播进度并跳过非稿件统计/尺寸预取；补齐关注关系状态 `attribute == 4` 识别\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v1.0.2",
+      "apkName": "hyper-bdfun-v1.0.2.apk",
+      "apkSize": 12910251,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v1.0.2/hyper-bdfun-v1.0.2.apk",
+      "sha256": "5d1c345230246d6b25cc3ab080448f6283e25c8bb09ef2e1ead37af3b7467d5b"
+    },
+    {
+      "tag": "v1.0.1",
+      "version": "1.0.1",
+      "versionCode": 10001,
+      "prerelease": false,
+      "publishedAt": "2026-12-23T14:46:03Z",
+      "notes": "- 焕新 全面统一「`bdFun Neo`」品牌视觉体系：正式版采用澎湃蓝紫极光玻璃图标、Debug 版采用青蓝极光底色与「DEV」毛玻璃胶囊角标，补齐 Adaptive Icon `<monochrome>` 单色主题图标层（含 Debug 镂空 `DEV` 标识）；同步更新开屏描边 Logo、关于页品牌图与极光光晕调色板、引导页/更新页/帮助页/致谢页文案、超级岛与剪贴板标签、桌面小组件强调色、独立相册保存目录（`Pictures/bdFun Neo`）及 README 顶图横幅\n- 优化 全面性能优化（1–5 项）：收窄 R8 Full Mode ProGuard 规则释放未使用类与图标体积（Release APK `26 MB → 12 MB`，单 DEX `10.55 MB`）；默认启用首页玻璃窄带采样 `HomeGlassBands`（保留 `BdFunGlassLegacy` 开关回退）；内置开屏等待从 1200ms 降至 260ms 并将 `SettingsStore` 索引解析与 `AppContainer` 非首帧子系统改为懒加载；新增跨模块 Compose 稳定性配置 `gradle/compose-stability.conf`；大图资源转 WebP（`7.17 MB → 962 KB`）、移除 API 37 冗余软件 `GifDecoder` 并统一 `onTrimMemory` 图片缓存策略\n- 调整 将本地默认 `releaseVersion` 对齐至独立 `1.0.x` 版本线（`1.0.1`，`versionCode = 10001`）\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v1.0.1",
+      "apkName": "hyper-bdfun-v1.0.1.apk",
+      "apkSize": 12893867,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v1.0.1/hyper-bdfun-v1.0.1.apk",
+      "sha256": "77cf020c7229554bd17841308d5389919baf281a296947093ae534f73b7fb63b"
+    },
+    {
+      "tag": "v1.0.0",
+      "version": "1.0.0",
+      "versionCode": 10000,
+      "prerelease": false,
+      "publishedAt": "2026-12-23T12:58:10Z",
+      "notes": "感谢贡献者对bdFun发展的支持\n\n### 新增\n\n* 番剧与影视视频选集\n* 动态页相关页面左右划动切换\n* 非小米机型一镜到底退出动画\n* 接入小米超级岛媒体通知拖拽分享\n* 充电视频标识显示\n* DeepSeek机器人屏蔽（请谨慎开启）\n* 分类标签切换动画\n* 稍后再看连播\n* 历史记录分类\n\n### 优化\n\n* 互动弹幕显示效果\n* 搜索页布局\n* 听视频界面布局\n* 部分页面性能\n* 部分界面显示效果\n* 部分动画效果\n* 画中画相关\n* 图片查看器性能\n* 流量消耗\n*\n\n\n### 修复\n\n* 经典界面下部分显示错误\n* 听视频界面下的诸多问题\n* 搜索结果页点击搜索框清空已输入的关键词问题\n* 字号放大时 UP 主名称被裁切问题\n* 搜索页侧滑返回桌面问题\n* 无法回复楼中楼问题\n* 单独开启听视频时无法后台播放问题\n* 部分页面无法打开番剧与影视问题\n* 视频倍速播放时的音频扭曲问题\n* 缩放视频时弹幕同步缩放问题\n* 杜比视界画面异常问题\n",
+      "pageUrl": "https://github.com/macisi/hyper-bdfun/releases/tag/v1.0.0",
+      "apkName": "hyper-bdfun-v1.0.0.apk",
+      "apkSize": 27043064,
+      "apkUrl": "https://github.com/macisi/hyper-bdfun/releases/download/v1.0.0/hyper-bdfun-v1.0.0.apk",
+      "sha256": "33a1cdc30d6bccc8ffe07715635c7897d4f50262435be83c9b3d067daca76cae"
+    }
+  ]
+}
