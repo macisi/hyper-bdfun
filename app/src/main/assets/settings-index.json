@@ -793,37 +793,6 @@
             "type": "switch",
             "title": "视频推荐理由显示",
             "default": true
-          },
-          {
-            "pref_name": "recommend_web",
-            "type": "switch",
-            "title": "首页使用 Web 端推荐",
-            "default": false
-          },
-          {
-            "pref_name": "recommendation_toggle",
-            "type": "extension",
-            "title": "推荐算法优化",
-            "subtitle": "本地优化推荐内容，减少重复推送",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_toggle"
-          },
-          {
-            "pref_name": "recommendation_clear",
-            "type": "extension",
-            "title": "清除推荐学习记录",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_clear"
-          },
-          {
-            "pref_name": "recommendation_error",
-            "type": "extension",
-            "title": "推荐记录",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_error"
           }
         ]
       },

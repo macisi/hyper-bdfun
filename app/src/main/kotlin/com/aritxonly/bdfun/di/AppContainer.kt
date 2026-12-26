@@ -108,10 +108,6 @@ internal class AppContainer(
                 { (sessionController.identity.mid?.takeIf { it > 0 }?.toString().orEmpty()) to settings.adaptiveBuffering },
                 settings.loudnessEq,
                 if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, decoderMode)
-    val recommendationOptimizer = createRecommendationOptimizer(context, presentationScope) {
-        val identity = sessionController.identity
-        (identity.mid?.takeIf { it > 0 }?.toString().orEmpty()) to identity.revision
-    }
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
     val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
     val backgroundPlayback by lazy {
@@ -154,7 +150,7 @@ internal class AppContainer(
     val commentRepository: CommentRepository by lazy { BiliCommentRepository(
         { oid, type, page -> api.commentsByOid(oid, type, page) },
         { oid, type, root, page -> api.repliesByOid(oid, type, root, page) }) }
-    val feedRepository: FeedRepository = BiliFeedRepository(api) { settings.recommendWeb }
+    val feedRepository: FeedRepository = BiliFeedRepository(api) { false }
     private data class HomeSlot(val job: Job, val view: HomeFeedState)
     /** 首页推荐与视频页「相关推荐」共用同一份反馈实现。 */
     val recommendationActions: com.aritxonly.bdfun.core.domain.RecommendationActionsRepository =
@@ -167,8 +163,8 @@ internal class AppContainer(
         val view = com.aritxonly.bdfun.feature.home.presentation.createHomeFeedState(
             feedRepository, videoRepository,
             recommendationActions, scope,
-            optimizer = recommendationOptimizer,
-            cache = context?.let { createHomeRecommendationCache(it, sessionController.state.value.user?.mid ?: 0L, settings.recommendWeb, recommendationOptimizer, api::prefetchVideoDimensions) },
+            optimizer = null,
+            cache = context?.let { createHomeRecommendationCache(it, sessionController.state.value.user?.mid ?: 0L, web = false, prefetchDimensions = api::prefetchVideoDimensions) },
             blockUser = { mid -> commentContentRepository.block(mid) })
         HomeSlot(job, view)
     }, { it.view.close(); it.job.cancel() })
@@ -368,14 +364,11 @@ internal class AppContainer(
     init {
         if (api.isLoggedIn) presentationScope.launch { sessionController.refresh() }
         if (api.isLoggedIn) presentationScope.launch { api.refreshOAuthTokenIfNeeded() }
-        com.aritxonly.bdfun.core.application.observeRecommendationPlayback(
-            recommendationOptimizer, playbackSession, presentationScope, android.os.SystemClock::elapsedRealtime)
         liveUpdateNotifier?.let { n -> presentationScope.launch { playbackSession.state.collect(n::onPlaybackSessionChanged) } }
         presentationScope.launch {
             var previousIdentity = sessionController.identity
             sessionController.state.collect { state ->
                 if (state.identity != previousIdentity) {
-                    recommendationOptimizer.accountChanged()
                     if (mineProfileStoreLazy.isInitialized()) mineProfileStore.clear()
                     commentLikesStore.clear()
                     if (emoteStoreLazy.isInitialized()) emoteStore.clear()
