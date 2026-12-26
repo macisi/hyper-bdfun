@@ -1,6 +1,8 @@
 name: 刷新更新清单（update-meta）
 
 on:
+  release:
+    types: [published, edited, deleted]
   workflow_dispatch:
     inputs:
       mirror_prefixes:

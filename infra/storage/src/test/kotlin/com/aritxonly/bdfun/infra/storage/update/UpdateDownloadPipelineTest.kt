@@ -10,6 +10,7 @@ import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.buffer
 import okio.Source
 import okio.Timeout
 import okio.buffer
@@ -286,6 +287,59 @@ class UpdateDownloadPipelineTest {
         )
         val ranked = prober.rankCandidates(candidates, validPayload.size.toLong())
         assertEquals("Healthy Mirror", ranked.first().label)
+    }
+
+    @Test fun proberRejectsMidStreamIoExceptionAfterPartialBytes() = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val url = chain.request().url.toString()
+            when {
+                url.startsWith("https://reset-after-burst.test/") -> Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(206)
+                    .message("Partial Content")
+                    .header("Content-Type", "application/vnd.android.package-archive")
+                    .header("Content-Range", "bytes 0-${validPayload.lastIndex}/${validPayload.size}")
+                    .body(object : ResponseBody() {
+                        override fun contentType() = "application/octet-stream".toMediaType()
+                        override fun contentLength() = validPayload.size.toLong()
+                        override fun source(): okio.BufferedSource {
+                            val initial = Buffer().apply { write(ByteArray(16 * 1024)) }
+                            return object : okio.Source {
+                                private var sent = false
+                                override fun read(sink: Buffer, byteCount: Long): Long {
+                                    if (!sent) { sent = true; return initial.read(sink, byteCount) }
+                                    throw java.io.IOException("simulated TCP reset")
+                                }
+                                override fun timeout() = okio.Timeout.NONE
+                                override fun close() = Unit
+                            }.buffer()
+                        }
+                    })
+                    .build()
+                url.startsWith("https://slow-healthy.test/") -> {
+                    Thread.sleep(40)
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Type", "application/vnd.android.package-archive")
+                        .header("Content-Range", "bytes 0-${validPayload.lastIndex}/${validPayload.size}")
+                        .body(validPayload.toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                }
+                else -> error("unexpected $url")
+            }
+        }.build()
+
+        val prober = UpdateMirrorProber(client)
+        val candidates = listOf(
+            UpdateDownloadCandidate("Reset Mirror", "https://reset-after-burst.test/$apkUrl", true),
+            UpdateDownloadCandidate("Slow Healthy", "https://slow-healthy.test/$apkUrl", true),
+        )
+        val ranked = prober.rankCandidates(candidates, validPayload.size.toLong())
+        assertEquals("Slow Healthy", ranked.first().label)
     }
 
     @Test fun cancelKeepsStateIdleWithoutRevertingToDownloading() = runBlocking {

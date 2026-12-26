@@ -58,6 +58,8 @@ sealed interface UpdateDownloadState {
 
 object UpdateMirrorPolicy {
     const val OFFICIAL_DOWNLOAD_PREFIX = "https://github.com/macisi/hyper-bdfun/releases/download/"
+    const val RELEASE_LATEST_MANIFEST_URL =
+        "https://github.com/macisi/hyper-bdfun/releases/latest/download/update-manifest.json"
     const val RAW_MANIFEST_URL =
         "https://raw.githubusercontent.com/macisi/hyper-bdfun/update-meta/update-manifest.json"
 
@@ -70,6 +72,18 @@ object UpdateMirrorPolicy {
 
     val MANIFEST_SOURCES: List<UpdateManifestSource> =
         DEFAULT_MIRROR_PREFIXES.map { prefix ->
+            UpdateManifestSource(
+                label = "镜像 Release · ${extractHost(prefix)}",
+                url = prefix + RELEASE_LATEST_MANIFEST_URL,
+                cacheBust = false,
+            )
+        } + listOf(
+            UpdateManifestSource(
+                label = "GitHub Release",
+                url = RELEASE_LATEST_MANIFEST_URL,
+                cacheBust = false,
+            ),
+        ) + DEFAULT_MIRROR_PREFIXES.map { prefix ->
             UpdateManifestSource(
                 label = "镜像 Raw · ${extractHost(prefix)}",
                 url = prefix + RAW_MANIFEST_URL,

@@ -68,7 +68,6 @@ internal class UpdateMirrorProber(baseClient: OkHttpClient) {
                 val stream = response.body?.byteStream() ?: return null
                 val buffer = ByteArray(16 * 1024)
                 var bytesRead = 0L
-                var abortedEarly = false
                 try {
                     while (bytesRead < PROBE_MAX_BYTES) {
                         currentCoroutineContext().ensureActive()
@@ -77,11 +76,11 @@ internal class UpdateMirrorProber(baseClient: OkHttpClient) {
                         if (read == -1) break
                         bytesRead += read
                     }
-                } catch (e: IOException) {
-                    if (bytesRead <= 0L) return null
-                    abortedEarly = true
+                } catch (_: IOException) {
+                    // 测速途中发生断流/TCP Reset 的镜像直接淘汰，避免突发写入少量字节后断连被误判为高速节点。
+                    return null
                 } finally {
-                    if (bytesRead >= PROBE_MAX_BYTES || (response.code == 200 && bytesRead > 0L && !abortedEarly)) {
+                    if (bytesRead >= PROBE_MAX_BYTES || (response.code == 200 && bytesRead > 0L)) {
                         call.cancel()
                     }
                 }

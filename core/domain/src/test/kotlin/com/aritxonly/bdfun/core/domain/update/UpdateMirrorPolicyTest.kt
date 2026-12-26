@@ -59,11 +59,16 @@ class UpdateMirrorPolicyTest {
         assertNull(UpdateMirrorPolicy.normalizeSha256("g".repeat(64)))
     }
 
-    @Test fun manifestSourcesIncludeMirrorProxiedRawDirectRawAndJsDelivr() {
+    @Test fun manifestSourcesIncludeReleaseAssetBeforeRawAndJsDelivr() {
         val urls = UpdateMirrorPolicy.MANIFEST_SOURCES.map { it.url }
+        assertTrue(urls.any { it == UpdateMirrorPolicy.RELEASE_LATEST_MANIFEST_URL })
+        assertTrue(urls.any { it == "https://ghfast.top/${UpdateMirrorPolicy.RELEASE_LATEST_MANIFEST_URL}" })
         assertTrue(urls.any { it == UpdateMirrorPolicy.RAW_MANIFEST_URL })
         assertTrue(urls.any { it == "https://ghfast.top/${UpdateMirrorPolicy.RAW_MANIFEST_URL}" })
         assertTrue(urls.any { it.contains("fastly.jsdelivr.net") })
+        val releaseIndex = urls.indexOf(UpdateMirrorPolicy.RELEASE_LATEST_MANIFEST_URL)
+        val rawIndex = urls.indexOf(UpdateMirrorPolicy.RAW_MANIFEST_URL)
+        assertTrue(releaseIndex in 0 until rawIndex)
         assertTrue(
             UpdateMirrorPolicy.MANIFEST_SOURCES
                 .filter { it.url.contains("raw.githubusercontent.com") }
