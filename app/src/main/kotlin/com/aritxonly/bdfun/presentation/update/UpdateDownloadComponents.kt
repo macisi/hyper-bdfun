@@ -160,11 +160,18 @@ private fun formatDownloadProgress(state: UpdateDownloadState.Downloading): Stri
     val done = formatMegabytes(state.downloadedBytes)
     val total = state.totalBytes?.takeIf { it > 0L }?.let(::formatMegabytes)
     val pct = state.progress?.let { "${(it * 100f).toInt()}%" }
-    return when {
+    val base = when {
         total != null && pct != null -> "$done / $total ($pct)"
         total != null -> "$done / $total"
         else -> done
     }
+    val speed = state.speedBytesPerSec.takeIf { it > 0L }?.let(::formatSpeed)
+    return if (speed != null) "$base · $speed" else base
+}
+
+private fun formatSpeed(bytesPerSec: Long): String = when {
+    bytesPerSec >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB/s", bytesPerSec / (1024.0 * 1024.0))
+    else -> "${(bytesPerSec / 1024L).coerceAtLeast(1L)} KB/s"
 }
 
 private fun formatMegabytes(bytes: Long): String =

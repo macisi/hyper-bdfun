@@ -50,4 +50,9 @@ jobs:
           git commit -m "chore(update-meta): refresh update manifest"
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
           git push --force origin update-meta
-          curl -fsSL "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" || true
+          sleep 3
+          for purge_url in \
+            "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" \
+            "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/"; do
+            curl -fsSL "$purge_url" || true
+          done

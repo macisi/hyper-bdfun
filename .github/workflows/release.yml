@@ -228,6 +228,7 @@ jobs:
             --repo "$GH_REPO" \
             --local-sha256-file release/SHA256SUMS.txt \
             --output "$RUNNER_TEMP/update-manifest.json"
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/update-manifest.json" --clobber
           mkdir -p "$RUNNER_TEMP/update-meta-repo"
           cp "$RUNNER_TEMP/update-manifest.json" "$RUNNER_TEMP/update-meta-repo/update-manifest.json"
           cd "$RUNNER_TEMP/update-meta-repo"
@@ -238,4 +239,9 @@ jobs:
           git commit -m "chore(update-meta): refresh manifest for ${RELEASE_TAG}"
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
           git push --force origin update-meta
-          curl -fsSL "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" || true
+          sleep 3
+          for purge_url in \
+            "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/update-manifest.json" \
+            "https://purge.jsdelivr.net/gh/${GH_REPO}@update-meta/"; do
+            curl -fsSL "$purge_url" || true
+          done

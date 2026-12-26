@@ -120,6 +120,34 @@ class UpdateManifestGeneratorTest(unittest.TestCase):
         self.assertEqual(manifest["releases"][1]["sha256"], digest_200)
         self.assertIsNone(manifest["releases"][2]["apkUrl"])
 
+    def test_build_manifest_ignores_non_apk_assets_and_formats_utc_timestamp(self) -> None:
+        raw = [
+            {
+                "tag_name": "v2.3.1",
+                "draft": False,
+                "prerelease": False,
+                "published_at": "2026-12-26T05:00:00Z",
+                "body": "- Release",
+                "html_url": "https://github.com/macisi/hyper-bdfun/releases/tag/v2.3.1",
+                "assets": [
+                    {
+                        "name": "update-manifest.json",
+                        "size": 4096,
+                        "browser_download_url": "https://github.com/macisi/hyper-bdfun/releases/download/v2.3.1/update-manifest.json",
+                    },
+                    {
+                        "name": "hyper-bdfun-v2.3.1.apk",
+                        "size": 34567890,
+                        "browser_download_url": "https://github.com/macisi/hyper-bdfun/releases/download/v2.3.1/hyper-bdfun-v2.3.1.apk",
+                    },
+                ],
+            }
+        ]
+        manifest = MOD.build_manifest(raw_releases=raw)
+        self.assertRegex(manifest["generatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertEqual(manifest["releases"][0]["apkName"], "hyper-bdfun-v2.3.1.apk")
+        self.assertEqual(manifest["releases"][0]["apkSize"], 34567890)
+
 
 if __name__ == "__main__":
     unittest.main()

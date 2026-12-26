@@ -15,11 +15,13 @@ data class UpdateCatalog(
     val releases: List<UpdateRelease>,
     val mirrorPrefixes: List<String> = UpdateMirrorPolicy.DEFAULT_MIRROR_PREFIXES,
     val sourceLabel: String = "",
+    val generatedAtMs: Long = 0L,
 )
 
 data class UpdateManifestSource(
     val label: String,
     val url: String,
+    val cacheBust: Boolean = false,
 )
 
 sealed interface UpdateDownloadState {
@@ -31,6 +33,7 @@ sealed interface UpdateDownloadState {
         val sourceLabel: String,
         val downloadedBytes: Long,
         val totalBytes: Long?,
+        val speedBytesPerSec: Long = 0L,
     ) : UpdateDownloadState {
         val progress: Float?
             get() = totalBytes?.takeIf { it > 0L }?.let {
@@ -55,6 +58,8 @@ sealed interface UpdateDownloadState {
 
 object UpdateMirrorPolicy {
     const val OFFICIAL_DOWNLOAD_PREFIX = "https://github.com/macisi/hyper-bdfun/releases/download/"
+    const val RAW_MANIFEST_URL =
+        "https://raw.githubusercontent.com/macisi/hyper-bdfun/update-meta/update-manifest.json"
 
     val DEFAULT_MIRROR_PREFIXES: List<String> = listOf(
         "https://ghfast.top/",
@@ -63,24 +68,32 @@ object UpdateMirrorPolicy {
         "https://ghproxy.net/",
     )
 
-    val MANIFEST_SOURCES: List<UpdateManifestSource> = listOf(
-        UpdateManifestSource(
-            label = "jsDelivr Fastly",
-            url = "https://fastly.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
-        ),
-        UpdateManifestSource(
-            label = "jsDelivr GCore",
-            url = "https://gcore.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
-        ),
-        UpdateManifestSource(
-            label = "jsDelivr CF",
-            url = "https://testingcf.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
-        ),
-        UpdateManifestSource(
-            label = "GitHub Raw",
-            url = "https://raw.githubusercontent.com/macisi/hyper-bdfun/update-meta/update-manifest.json",
-        ),
-    )
+    val MANIFEST_SOURCES: List<UpdateManifestSource> =
+        DEFAULT_MIRROR_PREFIXES.map { prefix ->
+            UpdateManifestSource(
+                label = "镜像 Raw · ${extractHost(prefix)}",
+                url = prefix + RAW_MANIFEST_URL,
+                cacheBust = true,
+            )
+        } + listOf(
+            UpdateManifestSource(
+                label = "GitHub Raw",
+                url = RAW_MANIFEST_URL,
+                cacheBust = true,
+            ),
+            UpdateManifestSource(
+                label = "jsDelivr Fastly",
+                url = "https://fastly.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
+            ),
+            UpdateManifestSource(
+                label = "jsDelivr GCore",
+                url = "https://gcore.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
+            ),
+            UpdateManifestSource(
+                label = "jsDelivr CF",
+                url = "https://testingcf.jsdelivr.net/gh/macisi/hyper-bdfun@update-meta/update-manifest.json",
+            ),
+        )
 
     private val MIRROR_PREFIX_REGEX = Regex(
         "^https://[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]*)?$"

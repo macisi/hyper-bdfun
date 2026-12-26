@@ -3,6 +3,8 @@ package com.aritxonly.bdfun.infra.bili.update
 import com.aritxonly.bdfun.core.domain.update.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
+import java.time.OffsetDateTime
 
 internal fun parseUpdateManifest(rawJson: String, sourceLabel: String): UpdateCatalog {
     val root = JSONObject(rawJson)
@@ -19,7 +21,15 @@ internal fun parseUpdateManifest(rawJson: String, sourceLabel: String): UpdateCa
         releases = releases,
         mirrorPrefixes = mirrorPrefixes,
         sourceLabel = sourceLabel,
+        generatedAtMs = parseIsoInstantMs(root.optString("generatedAt")),
     )
+}
+
+private fun parseIsoInstantMs(raw: String): Long {
+    val text = raw.trim()
+    if (text.isEmpty()) return 0L
+    return runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }
+        .getOrElse { runCatching { Instant.parse(text).toEpochMilli() }.getOrDefault(0L) }
 }
 
 private fun manifestRelease(item: JSONObject?): UpdateRelease? {

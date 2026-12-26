@@ -13,6 +13,7 @@ import com.aritxonly.bdfun.core.domain.update.AppVersion
 import com.aritxonly.bdfun.core.domain.update.UpdateDownloadMode
 import com.aritxonly.bdfun.core.domain.update.UpdateDownloadState
 import com.aritxonly.bdfun.feature.update.application.UpdateStateHolder
+import com.aritxonly.bdfun.infra.bili.HttpClients
 import com.aritxonly.bdfun.infra.bili.update.GithubUpdateRepository
 import com.aritxonly.bdfun.infra.storage.update.UpdateApkInstaller
 import com.aritxonly.bdfun.infra.storage.update.UpdateDownloader
@@ -20,6 +21,7 @@ import com.aritxonly.bdfun.infra.storage.update.UpdateInstallResult
 import com.aritxonly.bdfun.presentation.update.UpdatePage
 import com.aritxonly.bdfun.presentation.update.UpdatePageActions
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 /** Activity 和设置右栏共用同一页面装配，安装权限回调仍由所在 Activity 持有。 */
 @Composable
@@ -31,7 +33,17 @@ internal fun UpdateScreenRoute() {
             AppVersion(BuildConfig.VERSION_NAME.removeSuffix("-debug"), BuildConfig.VERSION_CODE),
         )
     }
-    val downloader = remember { UpdateDownloader(context.applicationContext) }
+    val downloadClient = remember {
+        HttpClients.base.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+    val downloader = remember(downloadClient) { UpdateDownloader(context.applicationContext, downloadClient) }
     val state by controller.state.collectAsStateWithLifecycle()
     val download by downloader.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()

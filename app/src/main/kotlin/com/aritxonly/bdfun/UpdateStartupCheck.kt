@@ -8,12 +8,12 @@ import com.aritxonly.bdfun.core.domain.update.UpdateRelease
 import com.aritxonly.bdfun.infra.bili.update.GithubUpdateRepository
 import kotlinx.coroutines.launch
 
-/** 冷启动最多每日检查一次；受「启动时自动检查更新」开关控制，失败不写检查时间。 */
+/** 冷启动最多每 4 小时检查一次；受「启动时自动检查更新」开关控制，失败不写检查时间。 */
 internal fun ComponentActivity.checkUpdateOnStartup(onUpdate: (UpdateRelease) -> Unit) {
     if (BuildConfig.DEBUG) return
     if (!AppGraph.settings.autoCheckUpdate) return
     val prefs = getSharedPreferences("app_updates", Context.MODE_PRIVATE)
-    if (System.currentTimeMillis() - prefs.getLong("last_check", 0) < 86_400_000) return
+    if (System.currentTimeMillis() - prefs.getLong("last_check", 0) < 14_400_000L) return
     lifecycleScope.launch {
         val result = GithubUpdateRepository().latest(BuildConfig.VERSION_NAME.startsWith("preview-"))
         if (result is Outcome.Success) {
