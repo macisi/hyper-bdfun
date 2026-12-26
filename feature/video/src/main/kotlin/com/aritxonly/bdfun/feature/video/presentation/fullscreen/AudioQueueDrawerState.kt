@@ -6,12 +6,23 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoPage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 二级分段控件配色：浅色模式采用微暗凹槽底与纯白抬升滑块，深色模式保持通透微光层级。 */
+internal data class AudioSegmentColors(
+    val track: Color = Color.White.copy(alpha = 0.08f),
+    val active: Color = Color.White.copy(alpha = 0.18f),
+    val activeBorder: Color = Color.White.copy(alpha = 0.10f),
+    val shadowElevation: Dp = 0.dp,
+)
 
 /** 队列与定时浮层配色令牌：全屏使用高对比深底白字，竖屏自适应 Miuix 主题表面色。 */
 internal data class AudioOverlayColors(
@@ -22,11 +33,14 @@ internal data class AudioOverlayColors(
     val rowSurfaceElevated: Color = Color.White.copy(alpha = 0.11f),
     val chipSurface: Color = Color.White.copy(alpha = 0.10f),
     val chipBorder: Color = Color.White.copy(alpha = 0.14f),
+    val segment: AudioSegmentColors = AudioSegmentColors(),
     val searchSurface: Color = Color.White.copy(alpha = 0.10f),
     val thumbnailPlaceholder: Color = Color.White.copy(alpha = 0.08f),
     val iconNormal: Color = Color.White.copy(alpha = 0.74f),
-    val iconDisabled: Color = Color.White.copy(alpha = 0.22f),
-)
+) {
+    val divider: Color get() = textPrimary.copy(alpha = 0.08f)
+    val iconDisabled: Color get() = iconNormal.copy(alpha = 0.28f)
+}
 
 internal val LocalAudioOverlayColors = compositionLocalOf { AudioOverlayColors() }
 
@@ -34,6 +48,22 @@ internal val LocalAudioOverlayColors = compositionLocalOf { AudioOverlayColors()
 internal fun audioOverlayColors(fullscreen: Boolean): AudioOverlayColors {
     if (fullscreen) return AudioOverlayColors()
     val colors = MiuixTheme.colorScheme
+    val isDark = colors.background.luminance() < 0.5f
+    val segmentColors = if (isDark) {
+        AudioSegmentColors(
+            track = Color.White.copy(alpha = 0.07f),
+            active = Color.White.copy(alpha = 0.17f),
+            activeBorder = Color.White.copy(alpha = 0.10f),
+            shadowElevation = 0.dp,
+        )
+    } else {
+        AudioSegmentColors(
+            track = Color.Black.copy(alpha = 0.06f),
+            active = Color.White,
+            activeBorder = Color.Black.copy(alpha = 0.06f),
+            shadowElevation = 2.dp,
+        )
+    }
     return AudioOverlayColors(
         textPrimary = colors.onBackground,
         textSecondary = colors.onBackgroundVariant,
@@ -42,10 +72,10 @@ internal fun audioOverlayColors(fullscreen: Boolean): AudioOverlayColors {
         rowSurfaceElevated = colors.onBackground.copy(alpha = 0.09f),
         chipSurface = colors.onBackground.copy(alpha = 0.08f),
         chipBorder = colors.onBackground.copy(alpha = 0.14f),
+        segment = segmentColors,
         searchSurface = colors.onBackground.copy(alpha = 0.07f),
         thumbnailPlaceholder = colors.surfaceContainerHigh,
         iconNormal = colors.onBackgroundVariant,
-        iconDisabled = colors.onBackgroundVariant.copy(alpha = 0.30f),
     )
 }
 

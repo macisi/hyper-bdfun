@@ -1,0 +1,21 @@
+diff --git a/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakFloatingTabBadge.kt b/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakFloatingTabBadge.kt
+index 22e3836..f1500de 100644
+--- a/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakFloatingTabBadge.kt
++++ b/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakFloatingTabBadge.kt
+@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.widthIn
+@@ -69,6 +70,8 @@ fun AnimatedFloatingTabBadge(label: String?, modifier: Modifier = Modifier) {
+     if (!visible && !exiting) return
+     val blurOutset = 8.dp
+     FloatingTabBadge(text, animated, modifier
++        // 微调角标向图标内侧与下方收回，避免贴到顶部玻璃高光边。
++        .offset(x = (-2).dp, y = 3.dp)
+         .wrapContentWidth(Alignment.End, unbounded = true)
+         .badgeBlurOutset(blurOutset)
+         .graphicsLayer {

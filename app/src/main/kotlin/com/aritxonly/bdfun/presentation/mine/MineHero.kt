@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.SpaceBanner
@@ -53,6 +54,24 @@ internal fun MineHero(profile: UserProfile?, navigation: MineNavigation, wide: B
                 }
                 Box(Modifier.fillMaxWidth().height(height).background(Brush.verticalGradient(
                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)))))
+                // 深色模式下状态栏图标为白色：在头图顶部叠加柔和的暗色渐变遮罩，避免亮色插画吞掉状态栏信息。
+                if (MiuixTheme.colorScheme.background.luminance() < 0.5f) {
+                    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height((statusBarTop + 56.dp).coerceAtLeast(88.dp))
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.58f),
+                                    0.45f to Color.Black.copy(alpha = 0.34f),
+                                    0.78f to Color.Black.copy(alpha = 0.10f),
+                                    1.0f to Color.Transparent,
+                                ),
+                            ),
+                    )
+                }
             }
             Box(Modifier.fillMaxWidth().padding(top = height - 30.dp)
                 .padding(horizontal = if (wide) 0.dp else 14.dp)) {

@@ -1,0 +1,97 @@
+diff --git a/adapter/src/main/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPalette.kt b/adapter/src/main/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPalette.kt
+index 030d65a..7380e37 100644
+--- a/adapter/src/main/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPalette.kt
++++ b/adapter/src/main/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPalette.kt
+@@ -11,7 +11,10 @@ data class SegmentSelection(val indicator: Color, val label: Color) {
+     companion object {
+         const val PagerIndicatorAlpha = .075f
+ 
+-        fun channel(primary: Color) = SegmentSelection(primary.copy(alpha = .92f), Color.White)
++        fun channel(
++            primary: Color,
++            onPrimary: Color = if (primary.luminance() > .5f) Color(0xFF141414) else Color.White,
++        ) = SegmentSelection(primary.copy(alpha = .92f), onPrimary)
+ 
+         fun pager(primary: Color, onBackground: Color) =
+             SegmentSelection(onBackground.copy(alpha = PagerIndicatorAlpha), primary)
+diff --git a/adapter/src/test/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPaletteTest.kt b/adapter/src/test/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPaletteTest.kt
+index 4df8244..6ff9693 100644
+--- a/adapter/src/test/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPaletteTest.kt
++++ b/adapter/src/test/kotlin/com/aritxonly/teakui/adapter/segment/SegmentPaletteTest.kt
+@@ -38,4 +38,15 @@ class SegmentPaletteTest {
+             assertEquals(accent, palette.selection(false, true))
+         }
+     }
++
++    @Test fun channelHeadersUseDarkInkOnLightPrimaryAndHonorExplicitOnPrimary() {
++        val lightPrimary = Color(0xFFF5F5F5)
++        val fallback = SegmentSelection.channel(lightPrimary)
++        assertEquals(lightPrimary.copy(alpha = .92f), fallback.indicator)
++        assertEquals(Color(0xFF141414), fallback.label)
++
++        val customInk = Color(0xFF101010)
++        val explicit = SegmentSelection.channel(lightPrimary, customInk)
++        assertEquals(customInk, explicit.label)
++    }
+ }
+diff --git a/components/src/main/kotlin/com/aritxonly/teakui/modal/OriginButtonSurface.kt b/components/src/main/kotlin/com/aritxonly/teakui/modal/OriginButtonSurface.kt
+index b711e48..69aece1 100644
+--- a/components/src/main/kotlin/com/aritxonly/teakui/modal/OriginButtonSurface.kt
++++ b/components/src/main/kotlin/com/aritxonly/teakui/modal/OriginButtonSurface.kt
+@@ -27,7 +27,7 @@ fun OriginButtonSurface(onClick: () -> Unit, modifier: Modifier, enabled: Boolea
+     val fill = colors?.containerColor ?: if (filled) theme.primary else theme.onSurface.copy(alpha = .075f)
+     val ink = colors?.contentColor ?: when {
+         destructive -> Color(0xFFE43D43)
+-        filled -> Color.White
++        filled -> theme.onPrimary
+         else -> theme.onSurface
+     }
+     Row(modifier.alpha(if (enabled) 1f else .42f).clip(HyperSegmentCapsule).background(fill)
+diff --git a/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakSlidingChipRow.kt b/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakSlidingChipRow.kt
+index 72f1583..1cbaa2d 100644
+--- a/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakSlidingChipRow.kt
++++ b/components/src/main/kotlin/com/aritxonly/teakui/navigation/TeakSlidingChipRow.kt
+@@ -274,7 +274,7 @@ private fun TeakChipLabel(
+         else -> tween(durationMillis = 110)
+     }
+     val textColor by animateColorAsState(
+-        targetValue = if (selected) Color.White else colors.onBackgroundVariant,
++        targetValue = if (selected) colors.onPrimary else colors.onBackgroundVariant,
+         animationSpec = spec,
+         label = "chip-label-color",
+     )
+@@ -356,7 +356,7 @@ private fun TeakChipLabel(
+         val tint = if (deformation == null) textColor else {
+             val block = indicatorBounds()
+             val overlap = minOf(block.left + block.width, offsetPx + widthPx) - maxOf(block.left, offsetPx)
+-            lerp(colors.onBackgroundVariant, Color.White, (overlap / widthPx).coerceIn(0f, 1f))
++            lerp(colors.onBackgroundVariant, colors.onPrimary, (overlap / widthPx).coerceIn(0f, 1f))
+         }
+         Text(
+             text = chip.label,
+diff --git a/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakContentTheme.kt b/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakContentTheme.kt
+index 2b782ff..fcb62f8 100644
+--- a/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakContentTheme.kt
++++ b/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakContentTheme.kt
+@@ -113,7 +113,7 @@ fun TeakContentTheme(
+     val activeColors = if (dark) darkColors else lightColors
+     val segmentPalette = SegmentPalette(
+         SegmentSelection.immersive(activeColors.onSurfaceContainer),
+-        SegmentSelection.channel(activeColors.primary),
++        SegmentSelection.channel(activeColors.primary, activeColors.onPrimary),
+     )
+     CompositionLocalProvider(
+         LocalSegmentPalette provides segmentPalette,
+diff --git a/theme-origin/src/main/kotlin/com/aritxonly/teakui/origin/OriginSelection.kt b/theme-origin/src/main/kotlin/com/aritxonly/teakui/origin/OriginSelection.kt
+index c1e41f3..4f24284 100644
+--- a/theme-origin/src/main/kotlin/com/aritxonly/teakui/origin/OriginSelection.kt
++++ b/theme-origin/src/main/kotlin/com/aritxonly/teakui/origin/OriginSelection.kt
+@@ -45,7 +45,7 @@ internal fun OriginCheckbox(state: ToggleableState, click: (() -> Unit)?, modifi
+                         lineTo(size.width * .75f, center.y)
+                     }
+                 }
+-                drawPath(mark, Color.White, style = Stroke(1.8.dp.toPx()))
++                drawPath(mark, colors.onPrimary, style = Stroke(1.8.dp.toPx()))
+             }
+         }
+     }

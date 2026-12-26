@@ -16,7 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +98,27 @@ private fun LibraryChipRow(
             // 容器整体左移了 12dp，起点再补 24dp：净位移 12dp，和原来的首枚标签位置一致。
             contentStartPadding = LibraryGridInset * 2,
             verticalPadding = 6.dp,
-            modifier = Modifier.offset(x = -LibraryGridInset).requiredWidth(fullWidth),
+            modifier = Modifier
+                .offset(x = -LibraryGridInset)
+                .requiredWidth(fullWidth)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    // 右缘柔和渐隐：避免溢出的末枚胶囊在屏幕边缘被硬生生切掉半个字。
+                    val fadePx = 22.dp.toPx().coerceAtMost(size.width)
+                    if (fadePx > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startX = size.width - fadePx,
+                                endX = size.width,
+                            ),
+                            topLeft = Offset(size.width - fadePx, 0f),
+                            size = Size(fadePx, size.height),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                },
         )
     }
 }

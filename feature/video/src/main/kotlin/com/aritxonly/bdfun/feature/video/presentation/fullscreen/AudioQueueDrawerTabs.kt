@@ -1,20 +1,8 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -121,41 +109,44 @@ private fun AudioQueueModeHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ListenPlayModeChip(
-            control = playback.listenPlayMode,
-            accentColor = accentColor,
-            compact = true,
-        )
-        if (showShuffle) {
-            Row(
-                modifier = Modifier
-                    .clip(HyperCornerShape(100.dp))
-                    .background(if (shuffleEnabled) accentColor.copy(alpha = 0.16f) else overlay.chipSurface)
-                    .border(
-                        width = 1.dp,
-                        color = if (shuffleEnabled) accentColor.copy(alpha = 0.55f) else overlay.chipBorder,
-                        shape = HyperCornerShape(100.dp),
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ListenPlayModeChip(
+                control = playback.listenPlayMode,
+                accentColor = accentColor,
+                compact = true,
+                bordered = false,
+                maxChipWidth = 240.dp,
+            )
+            if (showShuffle) {
+                Row(
+                    modifier = Modifier
+                        .clip(HyperCornerShape(100.dp))
+                        .background(if (shuffleEnabled) accentColor else overlay.chipSurface)
+                        .clickable(interactionSource = null, indication = null, onClick = onToggleShuffle)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppGlyph(
+                        teakIcons.drawables.ArrowLeftRight,
+                        if (shuffleEnabled) Color.White else overlay.iconNormal,
+                        size = 13.dp,
                     )
-                    .clickable(interactionSource = null, indication = null, onClick = onToggleShuffle)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                AppGlyph(
-                    teakIcons.drawables.ArrowLeftRight,
-                    if (shuffleEnabled) accentColor else overlay.iconNormal,
-                    size = 13.dp,
-                )
-                Text(
-                    text = if (shuffleEnabled) "随机中" else "随机",
-                    color = if (shuffleEnabled) accentColor else overlay.textPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                    Text(
+                        text = if (shuffleEnabled) "随机中" else "随机",
+                        color = if (shuffleEnabled) Color.White else overlay.textPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text(text = countText, color = overlay.textMuted, fontSize = 11.sp)
+        Text(text = countText, color = overlay.textMuted, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -176,7 +167,6 @@ private fun AudioCrossVideoQueueList(
     drawerActions: AudioQueueDrawerActions,
 ) {
     val listenQueue = drawerActions.listen.queue
-    val badgeLabel = queueState.sourceLabel.ifBlank { queueState.collectionTitle.ifBlank { "队列" } }
     val currentBvid = info.comments.bvid
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -189,7 +179,6 @@ private fun AudioCrossVideoQueueList(
                 item = item,
                 active = index == queueState.index,
                 playing = playing,
-                badgeLabel = badgeLabel,
                 accentColor = accentColor,
                 canMoveUp = index > 0,
                 canMoveDown = index < queueState.items.lastIndex,
@@ -222,7 +211,6 @@ private fun AudioQueueTrackRow(
     item: VideoItem,
     active: Boolean,
     playing: Boolean,
-    badgeLabel: String,
     accentColor: Color,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -234,49 +222,53 @@ private fun AudioQueueTrackRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(HyperCornerShape(12.dp))
-            .background(if (active) accentColor.copy(alpha = 0.18f) else overlay.rowSurface)
+            .background(if (active) accentColor.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(interactionSource = null, indication = null, onClick = rowActions.onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(start = 6.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "${index + 1}",
-            color = if (active) accentColor else overlay.textMuted,
-            fontSize = 11.sp,
-            modifier = Modifier.width(24.dp),
-        )
+        Box(
+            modifier = Modifier.width(20.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (active) {
+                CollectionPulse(accentColor, playing)
+            } else {
+                Text(
+                    text = "${index + 1}",
+                    color = overlay.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
+        }
         coverSlot(
             item.cover,
-            Modifier.size(width = 48.dp, height = 32.dp).clip(HyperCornerShape(6.dp))
+            Modifier.size(width = 44.dp, height = 28.dp).clip(HyperCornerShape(6.dp))
                 .background(overlay.thumbnailPlaceholder),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
                 color = if (active) accentColor else overlay.textPrimary,
                 fontSize = 13.sp,
+                lineHeight = 17.sp,
                 fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "${item.ownerName.ifBlank { "UP 主" }} · ${formatDuration(item.duration)}",
-                    color = overlay.textSecondary,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                AudioSourceBadge(badgeLabel)
-            }
+            Text(
+                text = "${item.ownerName.ifBlank { "UP 主" }} · ${formatDuration(item.duration)}",
+                color = overlay.textSecondary,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        if (active) {
-            CollectionPulse(accentColor, playing)
-            Spacer(Modifier.width(4.dp))
-        }
+        Spacer(Modifier.width(4.dp))
         AudioQueueIconAction(teakIcons.drawables.ArrowUpToLine, "上移", canMoveUp, rowActions.onMoveUp)
         AudioQueueIconAction(teakIcons.drawables.ArrowDownToLine, "下移", canMoveDown, rowActions.onMoveDown)
         AudioQueueVectorAction(teakIcons.Delete, "移除", rowActions.onRemove)
@@ -364,11 +356,11 @@ internal fun AudioSourceBadge(label: String, tint: Color = LocalAudioOverlayColo
 private fun AudioQueueIconAction(drawable: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     val overlay = LocalAudioOverlayColors.current
     Box(
-        modifier = Modifier.size(28.dp).clip(CircleShape)
+        modifier = Modifier.size(width = 22.dp, height = 28.dp).clip(CircleShape)
             .clickable(interactionSource = null, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        AppGlyph(drawable, if (enabled) overlay.iconNormal else overlay.iconDisabled, size = 15.dp)
+        AppGlyph(drawable, if (enabled) overlay.iconNormal else overlay.iconDisabled, size = 14.dp)
     }
 }
 
@@ -380,7 +372,7 @@ private fun AudioQueueVectorAction(
 ) {
     val overlay = LocalAudioOverlayColors.current
     Box(
-        modifier = Modifier.size(28.dp).clip(CircleShape)
+        modifier = Modifier.size(width = 22.dp, height = 28.dp).clip(CircleShape)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -388,7 +380,7 @@ private fun AudioQueueVectorAction(
             imageVector = imageVector,
             contentDescription = description,
             tint = overlay.textSecondary,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(14.dp),
         )
     }
 }

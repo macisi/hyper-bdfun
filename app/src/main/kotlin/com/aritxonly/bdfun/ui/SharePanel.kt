@@ -12,10 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.aritxonly.teakui.icons.TeakIcons
-import com.aritxonly.teakui.icons.lucide.Aperture
+import com.aritxonly.teakui.TeakIconButton
+import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -66,10 +68,18 @@ private fun ShareOverlay(panel: SharePanel) {
         var friends by remember(content) { mutableStateOf(false) }
         var closing by remember(content) { mutableStateOf(false) }
         var pendingSystemShare by remember(content) { mutableStateOf(false) }
-        val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val inset = rememberNavigationBarBottom()
         HyperWindowBottomSheet(
-            show = !friends && !closing, title = "分享", maxBodyHeight = 174.dp + inset,
-            contentFadeHeight = 0.dp, onDismissRequest = { closing = true },
+            show = !friends && !closing,
+            title = "分享",
+            maxBodyHeight = 204.dp + inset,
+            contentFadeHeight = 0.dp,
+            onDismissRequest = { closing = true },
+            startAction = {
+                TeakIconButton(onClick = { closing = true }) {
+                    MiuixIcon(teakIcons.Close, contentDescription = "关闭")
+                }
+            },
             onDismissFinished = {
                 if (!friends && closing) {
                     val launch = pendingSystemShare
@@ -80,11 +90,17 @@ private fun ShareOverlay(panel: SharePanel) {
             },
         ) { padding ->
             val systemColor = Color(0xFFFF831A)
-            Row(Modifier.fillMaxWidth().padding(padding), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(padding)
+                    .padding(top = 6.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
                 ShareOption("好友", MiuixIcons.Regular.Contacts, Color(0xFF24B96B)) {
                     if (owner > 0) friends = true else context.showToast("请先登录")
                 }
-                ShareOption("系统", TeakIcons.Aperture, systemColor) {
+                ShareOption("系统", MiuixIcons.Regular.Share, systemColor) {
                     if (!closing && !friends) {
                         pendingSystemShare = true
                         closing = true
@@ -155,11 +171,20 @@ private fun FriendSheet(owner: Long, content: ShareContent, close: () -> Unit) {
             relations.items.filter { it.attribute == 6 }.map { Friend(it.mid, it.name, it.face) })
             .filter { it.mid > 0 && it.mid != owner }.distinctBy { it.mid }
     }
-    val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val inset = rememberNavigationBarBottom()
     HyperWindowBottomSheet(
-        show = show, title = "分享给好友", maxBodyHeight = 254.dp + inset,
-        contentFadeHeight = 0.dp, allowDismiss = !sending,
-        onDismissRequest = { show = false }, onDismissFinished = close,
+        show = show,
+        title = "分享给好友",
+        maxBodyHeight = 268.dp + inset,
+        contentFadeHeight = 0.dp,
+        allowDismiss = !sending,
+        onDismissRequest = { show = false },
+        onDismissFinished = close,
+        startAction = {
+            TeakIconButton(onClick = { show = false }, enabled = !sending) {
+                MiuixIcon(teakIcons.Close, contentDescription = "关闭")
+            }
+        },
         bottomBar = {
             FriendSendBar(selected, sending, show) { target ->
                 sending = true

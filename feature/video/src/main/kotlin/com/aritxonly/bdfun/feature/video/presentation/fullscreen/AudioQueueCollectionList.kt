@@ -13,15 +13,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,55 +50,97 @@ internal fun AudioQueueScopeSwitcher(
     accentColor: Color,
     onSelectView: (ListenEffectiveScope) -> Unit,
 ) {
+    val overlay = LocalAudioOverlayColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .clip(HyperCornerShape(12.dp))
+            .background(overlay.segment.track)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AudioScopeChip(
-            label = if (activeScope == ListenEffectiveScope.NativeCollection) "$collectionLabel · 当前" else collectionLabel,
+        AudioScopeSegment(
+            label = collectionLabel,
             selected = viewingScope == ListenEffectiveScope.NativeCollection,
+            isActiveQueue = activeScope == ListenEffectiveScope.NativeCollection,
             accentColor = accentColor,
             onClick = { onSelectView(ListenEffectiveScope.NativeCollection) },
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
-        AudioScopeChip(
-            label = if (activeScope == ListenEffectiveScope.SourceQueue) "$queueLabel · 当前" else queueLabel,
+        AudioScopeSegment(
+            label = queueLabel,
             selected = viewingScope == ListenEffectiveScope.SourceQueue,
+            isActiveQueue = activeScope == ListenEffectiveScope.SourceQueue,
             accentColor = accentColor,
             onClick = { onSelectView(ListenEffectiveScope.SourceQueue) },
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
-private fun AudioScopeChip(
+private fun AudioScopeSegment(
     label: String,
     selected: Boolean,
+    isActiveQueue: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overlay = LocalAudioOverlayColors.current
-    Text(
-        text = label,
-        color = if (selected) accentColor else overlay.textSecondary,
-        fontSize = 11.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    val segmentColors = overlay.segment
+    val segmentShape = HyperCornerShape(9.dp)
+    val desc = if (isActiveQueue) "$label（当前播放队列）" else label
+    Row(
         modifier = modifier
-            .clip(HyperCornerShape(100.dp))
-            .background(if (selected) accentColor.copy(alpha = 0.16f) else overlay.chipSurface)
-            .border(
-                width = 1.dp,
-                color = if (selected) accentColor.copy(alpha = 0.48f) else overlay.chipBorder,
-                shape = HyperCornerShape(100.dp),
+            .then(
+                if (selected && segmentColors.shadowElevation > 0.dp) {
+                    Modifier.shadow(
+                        elevation = segmentColors.shadowElevation,
+                        shape = RoundedCornerShape(9.dp),
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.14f),
+                        spotColor = Color.Black.copy(alpha = 0.20f),
+                    )
+                } else {
+                    Modifier
+                },
             )
+            .clip(segmentShape)
+            .background(if (selected) segmentColors.active else Color.Transparent)
+            .then(
+                if (selected && segmentColors.activeBorder.alpha > 0f) {
+                    Modifier.border(0.5.dp, segmentColors.activeBorder, segmentShape)
+                } else {
+                    Modifier
+                },
+            )
+            .semantics { contentDescription = desc }
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isActiveQueue) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            color = if (selected) overlay.textPrimary else overlay.textSecondary,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -200,7 +248,7 @@ private fun AudioCollectionEpisodeRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(HyperCornerShape(12.dp))
-            .background(if (active) accentColor.copy(alpha = 0.18f) else overlay.rowSurface)
+            .background(if (active) accentColor.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(interactionSource = null, indication = null) {
                 collectionId?.let { colId ->
                     drawerActions.listen.queue.scope.selectScope(
@@ -212,7 +260,7 @@ private fun AudioCollectionEpisodeRow(
                 }
                 drawerActions.onDismiss()
             }
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -225,19 +273,13 @@ private fun AudioCollectionEpisodeRow(
             Text(
                 text = episode.title.ifBlank { "第 ${index + 1} 集" },
                 color = if (active) accentColor else overlay.textPrimary,
-                fontSize = 13.sp,
+                fontSize = 13.5.sp,
                 fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(formatDuration(episode.duration), color = overlay.textMuted, fontSize = 10.sp)
-                AudioSourceBadge(collectionTitle.ifBlank { "合集" })
-            }
+            Text(formatDuration(episode.duration), color = overlay.textMuted, fontSize = 11.sp)
         }
         if (active) CollectionPulse(accentColor, playing)
     }

@@ -46,9 +46,10 @@ internal fun CommentCopySheet(item: CommentItem?, onDismiss: () -> Unit) {
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = androidx.compose.material3.LocalTextStyle.current
+    val scrollState = rememberScrollState()
     val textHeight = remember(content, window.width, density, style, measurer) {
         with(density) {
-            val width = (minOf(window.width, 480.dp) - 40.dp).roundToPx().coerceAtLeast(1)
+            val width = (minOf(window.width, 560.dp) - 40.dp).roundToPx().coerceAtLeast(1)
             val bounds = androidx.compose.ui.unit.Constraints(maxWidth = width)
             val name = measurer.measure(content.uname, style.copy(fontSize = 12.sp), constraints = bounds)
             val body = measurer.measure(content.message, style.copy(fontSize = 14.5.sp, lineHeight = 21.sp), constraints = bounds)
@@ -58,7 +59,7 @@ internal fun CommentCopySheet(item: CommentItem?, onDismiss: () -> Unit) {
     HyperWindowBottomSheet(
         show = item != null,
         title = "自由复制",
-        maxBodyHeight = minOf(window.height * .78f, textHeight + 168.dp + rememberNavigationBarBottom()),
+        maxBodyHeight = minOf(window.height * .78f, textHeight + 236.dp + rememberNavigationBarBottom()),
         onDismissRequest = onDismiss,
         startAction = {
             TeakIconButton(onClick = onDismiss) { Icon(teakIcons.Close, "关闭") }
@@ -72,17 +73,20 @@ internal fun CommentCopySheet(item: CommentItem?, onDismiss: () -> Unit) {
                 },
                 colors = ButtonDefaults.buttonColorsPrimary(),
                 cornerRadius = 20.dp,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
             ) {
                 Text("复制全部", color = MiuixTheme.colorScheme.onPrimary)
             }
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
                 .padding(padding)
-                .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         ) {
             Text(
                 text = content.uname,
@@ -94,7 +98,8 @@ internal fun CommentCopySheet(item: CommentItem?, onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState)
+                    .padding(bottom = 20.dp),
             ) {
                 Text(
                     text = content.message,

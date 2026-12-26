@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -38,10 +39,13 @@ fun HalfScreenMoreSheet(
         Column(
             // TeakActionSheet 的内容本身已是可滚动的，这里不能再套一层 verticalScroll：
             // 内层滚动会拿到无限高约束，直接抛 IllegalStateException。
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp),
         ) {
             HalfMoreQuickRow(onDismiss, quick)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(6.dp))
             HalfMorePlaybackSettings(state, settings, timerMinutes, accentColor)
             HalfMoreExtraSettings(state, settings, accentColor)
         }
@@ -55,8 +59,8 @@ private fun HalfMoreQuickRow(onDismiss: () -> Unit, quick: HalfMoreQuickActions)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         HalfQuickAction("不感兴趣", colors.onBackground) {
             quick.onDislike()

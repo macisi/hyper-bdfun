@@ -3,10 +3,12 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.icons.AppGlyph
@@ -30,40 +35,32 @@ internal val HALF_SPEEDS = listOf(3f, 2f, 1.5f, 1.25f, 1f)
 
 @Composable
 internal fun HalfSpeedRow(speed: Float, onSelect: (Float) -> Unit, accentColor: Color) {
-
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpeedGlyph(colors.onBackground)
         Spacer(Modifier.width(12.dp))
         Text("倍速", color = colors.onBackground, fontSize = 14.sp)
         Spacer(Modifier.weight(1f))
-        HALF_SPEEDS.forEachIndexed { index, value ->
-            if (index > 0) {
-                Text(
-                    text = "|",
-                    color = colors.onBackgroundVariant.copy(alpha = 0.28f),
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HALF_SPEEDS.forEach { value ->
+                val active = abs(speed - value) < 0.01f
+                MoreTonalCapsule(
+                    label = if (value % 1f == 0f) value.toInt().toString() else value.toString(),
+                    selected = active,
+                    accentColor = accentColor,
+                    minWidth = 36.dp,
+                    horizontalPadding = 9.dp,
+                    onClick = { onSelect(value) },
                 )
             }
-            Text(
-                text = if (value % 1f == 0f) value.toInt().toString() else value.toString(),
-                color = if (kotlin.math.abs(speed - value) < 0.01f) {
-                    accentColor
-                } else {
-                    colors.onBackgroundVariant
-                },
-                // 半屏更多面板的倍速选项也比原来大一号，和全屏倍速面板一致。
-                fontSize = 12.5.sp,
-                modifier = Modifier.clickable(interactionSource = null, indication = null) {
-                    onSelect(value)
-                },
-            )
         }
     }
 }
@@ -116,7 +113,7 @@ internal fun HalfMoreSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(interactionSource = null, indication = null, onClick = onToggle)
-            .padding(horizontal = 20.dp, vertical = 11.dp),
+            .padding(horizontal = 4.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         glyph()
@@ -143,37 +140,73 @@ internal fun HalfMoreSwitchRow(
 
 @Composable
 internal fun HalfLoopRow(loopMode: Int, onSelect: (Int) -> Unit, accentColor: Color) {
-
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LoopGlyph(colors.onBackground)
         Spacer(Modifier.width(12.dp))
         Text("循环播放", color = colors.onBackground, fontSize = 14.sp)
         Spacer(Modifier.weight(1f))
-        listOf("单集循环", "列表循环", "不循环").forEachIndexed { index, label ->
-            if (index > 0) {
-                Text(
-                    text = "|",
-                    color = colors.onBackgroundVariant.copy(alpha = 0.28f),
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(horizontal = 5.dp),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf("单集循环", "列表循环", "不循环").forEachIndexed { index, label ->
+                val targetMode = if (index == 2) 0 else index + 1
+                MoreTonalCapsule(
+                    label = label,
+                    selected = loopMode == targetMode,
+                    accentColor = accentColor,
+                    minWidth = 52.dp,
+                    horizontalPadding = 10.dp,
+                    onClick = { onSelect(targetMode) },
                 )
             }
-            val active = if (index == 2) loopMode == 0 else loopMode == index + 1
-            Text(
-                text = label,
-                color = if (active) accentColor else colors.onBackgroundVariant,
-                fontSize = 11.5.sp,
-                modifier = Modifier.clickable(interactionSource = null, indication = null) {
-                    onSelect(if (index == 2) 0 else index + 1)
-                },
-            )
         }
+    }
+}
+
+@Composable
+private fun MoreTonalCapsule(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    minWidth: Dp,
+    horizontalPadding: Dp,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val containerColor = if (selected) {
+        accentColor.copy(alpha = 0.16f)
+    } else {
+        colors.onBackground.copy(alpha = 0.06f)
+    }
+    val labelColor = if (selected) accentColor else colors.onBackgroundVariant
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = minWidth, minHeight = 32.dp)
+            .clip(Capsule())
+            .background(containerColor)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = horizontalPadding, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = labelColor,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
 }
 
@@ -190,7 +223,7 @@ internal fun HalfMoreChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         glyph()

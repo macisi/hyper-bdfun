@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -52,28 +51,20 @@ private fun SpecBadgePill(
     dark: Boolean,
 ) {
     val colors = MiuixTheme.colorScheme
-    val goldText = if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
-    val goldBg = if (dark) Color(0xFFF59E0B).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
-    val goldBorder = if (dark) Color(0xFFFBBF24).copy(alpha = 0.42f) else Color(0xFFD97706).copy(alpha = 0.36f)
-    val (bg, border, textColor) = when (badge.tone) {
-        VideoSpecBadgeTone.Gold -> Triple(goldBg, goldBorder, goldText)
-        VideoSpecBadgeTone.Accent -> Triple(
-            colors.primary.copy(alpha = 0.12f),
-            colors.primary.copy(alpha = 0.34f),
-            colors.primary,
-        )
-        VideoSpecBadgeTone.Neutral -> Triple(
-            colors.onBackground.copy(alpha = 0.06f),
-            colors.onBackground.copy(alpha = 0.14f),
-            colors.onBackgroundVariant,
-        )
+    val goldBg = if (dark) Color(0xFFF59E0B).copy(alpha = 0.14f) else Color(0xFFD97706).copy(alpha = 0.10f)
+    val goldText = if (dark) Color(0xFFFCD34D).copy(alpha = 0.90f) else Color(0xFF92400E)
+    val neutralBg = colors.onBackground.copy(alpha = if (dark) 0.08f else 0.055f)
+    val (bg, textColor) = when (badge.tone) {
+        VideoSpecBadgeTone.Gold -> goldBg to goldText
+        VideoSpecBadgeTone.Accent,
+        VideoSpecBadgeTone.Neutral,
+        -> neutralBg to colors.onBackgroundVariant
     }
     val shape = HyperCornerShape(6.dp)
     Box(
         modifier = Modifier
             .clip(shape)
             .background(bg)
-            .border(0.6.dp, border, shape)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -81,7 +72,7 @@ private fun SpecBadgePill(
             text = badge.label,
             color = textColor,
             fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (badge.tone == VideoSpecBadgeTone.Gold) FontWeight.SemiBold else FontWeight.Medium,
             letterSpacing = 0.2.sp,
             maxLines = 1,
         )

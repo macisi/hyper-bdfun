@@ -23,7 +23,7 @@ internal fun VideoCollectionHeader(title: String, count: Int, currentIndex: Int,
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) { tapFeedback(); onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppGlyph(teakIcons.Playlist, colors.onBackground, size = 18.dp)

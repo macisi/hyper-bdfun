@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,7 +100,7 @@ internal fun FilterChips(
                 row.forEachIndexed { colIndex, label ->
                     val index = rowIndex * columns + colIndex
                     val active = index == selected
-                    // 胶囊底：选中粉底白字，未选中淡灰底，两者都半透明。
+                    // 胶囊底：选中跟随主题 primary / onPrimary，未选中淡灰底。
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -109,7 +108,7 @@ internal fun FilterChips(
                             .clip(Capsule())
                             .background(
                                 if (active) {
-                                    colors.primary.copy(alpha = 0.78f)
+                                    colors.primary.copy(alpha = 0.92f)
                                 } else {
                                     colors.onBackground.copy(alpha = 0.06f)
                                 },
@@ -121,7 +120,7 @@ internal fun FilterChips(
                     ) {
                         Text(
                             text = label,
-                            color = if (active) Color.White else colors.onBackground,
+                            color = if (active) colors.onPrimary else colors.onBackground,
                             fontSize = 12.sp,
                             maxLines = 1,
                         )

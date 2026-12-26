@@ -45,11 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.video.VideoChapter
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.LucideIcons
 import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal class ChapterListPalette(
@@ -187,9 +189,21 @@ internal fun ChapterControlBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        val checkedTrack = if (palette.darkOverlay) palette.accent else BdFunPalette.MediaAccent
+        val uncheckedTrack = if (palette.darkOverlay) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            MiuixTheme.colorScheme.onBackground.copy(alpha = 0.16f)
+        }
         Switch(
             checked = alwaysVisible,
             onCheckedChange = onAlwaysVisibleChanged,
+            colors = SwitchDefaults.switchColors(
+                checkedThumbColor = Color.White,
+                uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
+                checkedTrackColor = checkedTrack,
+                uncheckedTrackColor = uncheckedTrack,
+            ),
             modifier = Modifier.graphicsLayer { scaleX = 0.84f; scaleY = 0.84f },
         )
     }

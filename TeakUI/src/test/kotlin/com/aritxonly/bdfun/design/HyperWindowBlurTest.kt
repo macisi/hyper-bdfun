@@ -74,4 +74,41 @@ class HyperWindowBlurTest {
         val full = resolveHyperSheetBodyHeight(SheetHeight.FULL, windowHeight = 900.dp, systemTop = 32.dp, maxBodyHeight = null)
         assertEquals(852.dp, full)
     }
+
+    @Test
+    fun sheetSurfaceStyleSeparatesNonDimmedAndDarkSheetsCleanly() {
+        val darkBase = Color(0xFF181818)
+        val darkHigh = Color(0xFF262626)
+        val lightBase = Color(0xFFFFFFFF)
+        val lightHigh = Color(0xFFE8E8E8)
+
+        val darkNoDimBlur = resolveHyperSheetSurfaceStyle(darkBase, darkHigh, blurActive = true, isDark = true, dimBehind = false)
+        assertEquals(0.92f, darkNoDimBlur.containerColor.alpha, 0.005f)
+        assertTrue(darkNoDimBlur.containerColor.red > darkBase.red)
+        assertEquals(0.16f, darkNoDimBlur.edgeBorderColor.alpha, 0.005f)
+        assertEquals(0.42f, darkNoDimBlur.topShadowColor.alpha, 0.005f)
+        assertEquals(18.dp, darkNoDimBlur.blurBehindRadiusDp)
+
+        val lightNoDimBlur = resolveHyperSheetSurfaceStyle(lightBase, lightHigh, blurActive = true, isDark = false, dimBehind = false)
+        assertEquals(0.94f, lightNoDimBlur.containerColor.alpha, 0.005f)
+        assertEquals(0.08f, lightNoDimBlur.edgeBorderColor.alpha, 0.005f)
+        assertEquals(0.14f, lightNoDimBlur.topShadowColor.alpha, 0.005f)
+        assertEquals(18.dp, lightNoDimBlur.blurBehindRadiusDp)
+
+        val darkDimOpaque = resolveHyperSheetSurfaceStyle(darkBase, darkHigh, blurActive = false, isDark = true, dimBehind = true)
+        assertEquals(1f, darkDimOpaque.containerColor.alpha, 0.005f)
+        assertEquals(26.dp, darkDimOpaque.blurBehindRadiusDp)
+
+        val lightDimBlur = resolveHyperSheetSurfaceStyle(lightBase, lightHigh, blurActive = true, isDark = false, dimBehind = true)
+        assertEquals(0.90f, lightDimBlur.containerColor.alpha, 0.005f)
+        assertEquals(26.dp, lightDimBlur.blurBehindRadiusDp)
+    }
+
+    @Test
+    fun sheetContentBottomClearsGestureBarAndZeroesAboveBottomBar() {
+        assertEquals(0.dp, resolveHyperSheetContentBottom(hasBottomBar = true, contentFadeHeight = 24.dp, navBottom = 16.dp))
+        assertEquals(36.dp, resolveHyperSheetContentBottom(hasBottomBar = false, contentFadeHeight = 24.dp, navBottom = 16.dp))
+        assertEquals(28.dp, resolveHyperSheetContentBottom(hasBottomBar = false, contentFadeHeight = 24.dp, navBottom = 0.dp))
+        assertEquals(16.dp, resolveHyperSheetContentBottom(hasBottomBar = false, contentFadeHeight = 0.dp, navBottom = 16.dp))
+    }
 }

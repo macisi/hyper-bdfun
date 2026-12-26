@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -47,7 +46,7 @@ internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.
             onLongPress = { actions.tripleAction() },
         )
         ActionStat(
-            modifier = Modifier.weight(0.75f).graphicsLayer { alpha = if (disliked) 0.95f else 0.55f },
+            modifier = Modifier.weight(0.75f),
             label = "不喜欢",
             value = 0,
             kind = ActionKind.ThumbDown,
