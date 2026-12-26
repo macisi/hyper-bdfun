@@ -79,6 +79,7 @@ open class SettingsBindings internal constructor(
     override var scrollTopPages: Set<String> by projection.property("scrollTopPagesState", { controller.scrollTopPages }, { controller.scrollTopPages = it })
     override var blurEnabled: Boolean by projection.property("blurState", { controller.blurEnabled }, { controller.blurEnabled = it })
     override var vibrationEnabled: Boolean by projection.property("vibrationState", { controller.vibrationEnabled }, { controller.vibrationEnabled = it })
+    override var hapticIntensity: Int by projection.property("hapticIntensityState", { controller.hapticIntensity }, { controller.hapticIntensity = it })
     override var danmakuScale: Float by projection.property("danmakuScaleState", { controller.danmakuScale }, { controller.danmakuScale = it })
     override var danmakuSpeed: Float by projection.property("danmakuSpeedState", { controller.danmakuSpeed }, { controller.danmakuSpeed = it })
     override var autoRotate: Boolean by projection.property("autoRotateState", { controller.autoRotate }, { controller.autoRotate = it })
@@ -173,6 +174,7 @@ open class SettingsBindings internal constructor(
     override var decoderMode: Int by projection.property("decoderState", { controller.decoderMode }, { controller.decoderMode = it })
     override var tunneledPlayback: Boolean by projection.property("tunneledPlaybackState", { controller.tunneledPlayback }, { controller.tunneledPlayback = it })
     override var defaultAudioOnlyMode: Int by projection.property("defaultAudioOnlyModeState", { controller.defaultAudioOnlyMode }, { controller.defaultAudioOnlyMode = it })
+    override var audioQualityPreference: Int by projection.property("audioQualityPreferenceState", { controller.audioQualityPreference }, { controller.audioQualityPreference = it })
     override var codecPreference: String by projection.property("codecPreferenceState", { controller.codecPreference }, { controller.codecPreference = it })
     override var cdnService: String by projection.property("cdnServiceState", { controller.cdnService }, { controller.cdnService = it })
     override val searchHistory: List<String> by projection.readOnly("searchHistory") { controller.searchHistory }

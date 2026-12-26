@@ -17,10 +17,19 @@ internal class PlaybackQualitySettings(
     private val legacyCell = cell("qualityState", prefs.getInt("quality", 0))
     private val wifiCell = cell("wifiQualityState", prefs.getInt("wifi_quality", 0))
     private val cellularCell = cell("cellularQualityState", prefs.getInt("cellular_quality", 0))
+    private val audioQualityCell = cell("audioQualityPreferenceState", prefs.getInt("audio_quality_preference", 0).coerceIn(0, 3))
 
     val legacy: ReadWriteProperty<Any?, Int> = cellProperty(prefs, "quality", legacyCell)
     val wifi: ReadWriteProperty<Any?, Int> = cellProperty(prefs, "wifi_quality", wifiCell)
     val cellular: ReadWriteProperty<Any?, Int> = cellProperty(prefs, "cellular_quality", cellularCell)
+    val audioQuality: ReadWriteProperty<Any?, Int> = object : ReadWriteProperty<Any?, Int> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>): Int = audioQualityCell.value.coerceIn(0, 3)
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
+            val normalized = value.coerceIn(0, 3)
+            audioQualityCell.value = normalized
+            prefs.edit().putInt("audio_quality_preference", normalized).apply()
+        }
+    }
 
     private fun cellProperty(
         prefs: SettingsPreferences,

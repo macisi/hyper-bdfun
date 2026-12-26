@@ -120,6 +120,7 @@ internal class PlaybackSettingsStateHolder(
     override var qualityPreference: Int by qualitySettings.legacy
     override var wifiQualityPreference: Int by qualitySettings.wifi
     override var cellularQualityPreference: Int by qualitySettings.cellular
+    override var audioQualityPreference: Int by qualitySettings.audioQuality
 
     override var lowPower: Boolean
         get() = lowPowerState.value

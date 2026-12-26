@@ -7,6 +7,13 @@ import com.aritxonly.bdfun.core.model.video.Quality
 /** 画质面板中可选的音轨偏好。 */
 enum class PlaybackAudioPreference { Auto, Dolby, HiRes, Standard }
 
+fun playbackAudioPreferenceFromCode(code: Int): PlaybackAudioPreference = when (code) {
+    1 -> PlaybackAudioPreference.Dolby
+    2 -> PlaybackAudioPreference.HiRes
+    3 -> PlaybackAudioPreference.Standard
+    else -> PlaybackAudioPreference.Auto
+}
+
 /** 编码与音轨选择规则不依赖 JSON、设备或网络，保留旧播放器的兼容性顺序。 */
 fun <T> choosePlaybackAudio(items: List<T>, id: (T) -> Int, bandwidth: (T) -> Long): T? {
     val standard = items.filter { id(it) in setOf(30216, 30232, 30280) }

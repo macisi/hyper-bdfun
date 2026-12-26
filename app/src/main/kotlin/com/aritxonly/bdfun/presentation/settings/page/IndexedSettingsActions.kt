@@ -26,6 +26,7 @@ internal fun IndexedActionComponent(entry: Setting, runtime: SettingsPageRuntime
             runtime.settings.splashWallpaper = ""
             runtime.navigation.onNotify("已清除开屏壁纸")
         }
+        "clear_cache" -> SettingsCacheRow(entry, runtime)
         "logout" -> TeakSettingsActionRow(entry.title, color = Color(0xFFE5484D), onClick = runtime.navigation.onLogout)
         else -> SettingsDestinationAction(entry, runtime)
     }

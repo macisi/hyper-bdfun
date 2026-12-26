@@ -13,7 +13,8 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
         rememberPlayerExitHooks(), rememberPlayerDiagnostics(),
         PlayerEngineSettings({ settings.backgroundPlay }, { settings.continueAfterVideoExit },
             { settings.boostDefaultSpeed }, { forceAutoPlay || settings.autoPlay }, { settings.resumePlayback },
-            { settings.autoPlayNext = it }, { settings.loopMode = it }))
+            { settings.autoPlayNext = it }, { settings.loopMode = it },
+            { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) }))
     return PlayerEntryPorts(
         createPlayback = { dependencies.createPlayback(context, runCatching { settings.decoderMode }.getOrDefault(0)) },
         tracking = { dependencies.controllers.tracking() },

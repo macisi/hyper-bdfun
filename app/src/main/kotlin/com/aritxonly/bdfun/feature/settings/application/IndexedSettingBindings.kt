@@ -7,7 +7,7 @@ internal data class IndexedSettingBinding(val read: () -> SettingValue, val writ
 
 /** 保留原控制器的约束和通知；动作与独立存储不伪装为 settings 偏好。 */
 internal fun indexedSettingBindings(repository: SettingsRepository): Map<String, IndexedSettingBinding> =
-    appearanceBindings(repository) + playbackBindings(repository) + otherBindings(repository)
+    appearanceBindings(repository) + playbackBindings(repository) + playbackExtraBindings(repository) + otherBindings(repository)
 
 private fun appearanceBindings(repository: SettingsRepository) = mapOf(
     "dynamic_update_reminder" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.dynamicUpdateReminder) },
@@ -28,6 +28,8 @@ private fun appearanceBindings(repository: SettingsRepository) = mapOf(
         { repository.appearance.blurEnabled = (it as SettingValue.Flag).value }),
     "vibration" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.vibrationEnabled) },
         { repository.appearance.vibrationEnabled = (it as SettingValue.Flag).value }),
+    "haptic_intensity" to IndexedSettingBinding({ SettingValue.Number(repository.appearance.hapticIntensity) },
+        { repository.appearance.hapticIntensity = (it as SettingValue.Number).value }),
     "animations_enabled" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.animationsEnabled) },
         { repository.appearance.animationsEnabled = (it as SettingValue.Flag).value }),
     "tab_click_refresh" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.tabClickRefresh) },
@@ -93,6 +95,12 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
         { repository.playback.tunneledPlayback = (it as SettingValue.Flag).value }),
     "default_audio_only_mode" to IndexedSettingBinding({ SettingValue.Number(repository.playback.defaultAudioOnlyMode) },
         { repository.playback.defaultAudioOnlyMode = (it as SettingValue.Number).value }),
+    "audio_quality_preference" to IndexedSettingBinding({ SettingValue.Number(repository.playback.audioQualityPreference) },
+        { repository.playback.audioQualityPreference = (it as SettingValue.Number).value }),
+    "auto_play_next" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.autoPlayNext) },
+        { repository.playback.autoPlayNext = (it as SettingValue.Flag).value }),
+    "loop_mode" to IndexedSettingBinding({ SettingValue.Number(repository.playback.loopMode) },
+        { repository.playback.loopMode = (it as SettingValue.Number).value }),
     "codec_preference" to IndexedSettingBinding({ SettingValue.Text(repository.playback.codecPreference) },
         { repository.playback.codecPreference = (it as SettingValue.Text).value }),
     "cdn_service" to IndexedSettingBinding({ SettingValue.Text(repository.playback.cdnService) },
@@ -117,6 +125,9 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
         { repository.playback.videoImmersiveStatusBar = (it as SettingValue.Flag).value }),
     "sponsor_skip_mode" to IndexedSettingBinding({ SettingValue.Number(repository.playback.sponsorSkipMode) },
         { repository.playback.sponsorSkipMode = (it as SettingValue.Number).value }),
+)
+
+private fun playbackExtraBindings(repository: SettingsRepository) = mapOf(
     "dynamic_auto_play" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.dynamicAutoPlay) },
         { repository.playback.dynamicAutoPlay = (it as SettingValue.Flag).value }),
     "dynamic_auto_play_quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.dynamicAutoPlayQuality) },

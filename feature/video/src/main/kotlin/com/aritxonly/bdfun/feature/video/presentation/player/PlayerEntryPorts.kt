@@ -11,6 +11,8 @@ class PlayerEngineSettings(
     val boostDefaultSpeed: () -> Float, val autoPlay: () -> Boolean,
     val resumePlayback: () -> Boolean, val autoPlayNextChanged: (Boolean) -> Unit,
     val loopModeChanged: (Int) -> Unit,
+    val defaultAudioPreference: () -> com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
+        { com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto },
 )
 class PlayerEnginePorts(
     val page: PlayerPageHost, val background: ForegroundPlaybackAttachment,

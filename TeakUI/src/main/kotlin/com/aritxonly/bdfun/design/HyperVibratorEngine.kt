@@ -53,6 +53,19 @@ object HyperVibratorEngine {
     private val supportCache: ConcurrentMap<List<Int>, Boolean> = ConcurrentHashMap()
     private val envelopeCapCache: ConcurrentMap<Int, CachedEnvelopeCapabilities> = ConcurrentHashMap()
 
+    @Volatile var intensityLevel: Int = 1
+        private set
+
+    fun setIntensityLevel(level: Int) {
+        intensityLevel = level.coerceIn(0, 2)
+    }
+
+    private fun intensityScale(): Float = when (intensityLevel) {
+        0 -> 0.65f
+        2 -> 1.35f
+        else -> 1f
+    }
+
     fun defaultVibrator(context: Context): Vibrator? {
         val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
         return manager?.defaultVibrator?.takeIf { it.hasVibrator() }
@@ -80,44 +93,61 @@ object HyperVibratorEngine {
             fallbackView?.performHapticFeedback(fallbackConstant)
             return
         }
+        val level = intensityLevel
+        val scale = intensityScale()
+        val scaledEnvelope = envelope?.let { scaleEnvelope(it, scale) }
+        val scaledSteps = if (scale == 1f) steps else steps.map { it.copy(scale = (it.scale * scale).coerceIn(0.05f, 1f)) }
+        val scaledFallbackAmp = (fallbackAmplitude * scale).toInt().coerceIn(1, 255)
         if (cancelExisting) {
             HyperMiHapticBridge.stopDynamicIfActive()
             runCatching { vibrator.cancel() }
         }
-        if (miHaptic != null && tryPlayMiHaptic(context, miHaptic, cancelExisting)) {
+        if (miHaptic != null && tryPlayMiHaptic(context, miHaptic, cancelExisting, level, scale)) {
             return
         }
-        if (envelope != null && tryPlayEnvelope(vibrator, envelope)) {
+        if (scaledEnvelope != null && tryPlayEnvelope(vibrator, scaledEnvelope)) {
             return
         }
-        if (steps.isNotEmpty() && supportsAll(vibrator, steps)) {
-            val composed = buildCompositionEffect(steps)
+        if (scaledSteps.isNotEmpty() && supportsAll(vibrator, scaledSteps)) {
+            val composed = buildCompositionEffect(scaledSteps)
             if (composed != null && runCatching { vibrator.vibrate(composed) }.isSuccess) {
                 return
             }
         }
-        if (envelope != null && tryPlayAmplitudeWaveform(vibrator, envelope)) {
+        if (scaledEnvelope != null && tryPlayAmplitudeWaveform(vibrator, scaledEnvelope)) {
             return
         }
-        playOneShotOrView(vibrator, fallbackDurationMs, fallbackAmplitude, fallbackView, fallbackConstant)
+        playOneShotOrView(vibrator, fallbackDurationMs, scaledFallbackAmp, fallbackView, fallbackConstant)
+    }
+
+    private fun scaleEnvelope(envelope: HyperEnvelopeSpec, scale: Float): HyperEnvelopeSpec {
+        if (kotlin.math.abs(scale - 1f) < 0.01f) return envelope
+        val points = envelope.points.map { p -> p.copy(intensity = (p.intensity * scale).coerceIn(0f, 1f)) }
+        val amps = IntArray(envelope.waveformAmplitudes.size) { i ->
+            val raw = envelope.waveformAmplitudes[i]
+            if (raw <= 0) 0 else (raw * scale).toInt().coerceIn(1, 255)
+        }
+        return HyperEnvelopeSpec(envelope.initialSharpness, points, envelope.waveformTimingsMs, amps)
     }
 
     private fun tryPlayMiHaptic(
         context: Context,
         spec: HyperMiHapticSpec,
         cancelExisting: Boolean,
+        level: Int,
+        scale: Float,
     ): Boolean {
         val heJson = spec.heJson
-        if (heJson != null && HyperMiHapticBridge.tryPlayHeJson(heJson, cancelExisting)) {
+        if (heJson != null && HyperMiHapticBridge.tryPlayHeJson(scaleHeJsonIntensity(heJson, scale), cancelExisting)) {
             return true
         }
         val preset = spec.presetKey
-        if (preset != null && HyperMiHapticBridge.tryPlayPreset(context, preset)) {
+        if (preset != null && HyperMiHapticBridge.tryPlayPreset(context, adjustPresetKeyForIntensity(preset, level))) {
             return true
         }
         val fallbackPreset = spec.fallbackPresetKey
         if (fallbackPreset != null && fallbackPreset != preset) {
-            return HyperMiHapticBridge.tryPlayPreset(context, fallbackPreset)
+            return HyperMiHapticBridge.tryPlayPreset(context, adjustPresetKeyForIntensity(fallbackPreset, level))
         }
         return false
     }

@@ -39,6 +39,8 @@ interface AppearanceSettings {
     var blurEnabled: Boolean
     /** 全局触感/震动总开关；关闭后 App 内不再触发任何震动。 */
     var vibrationEnabled: Boolean
+    /** 触感反馈强度：0 轻柔 / 1 标准 / 2 清脆。 */
+    var hapticIntensity: Int
     var commentFontScale: Float
     var splashWallpaper: String
     var fontScale: Float
@@ -101,6 +103,8 @@ interface PlaybackSettings {
     var decoderMode: Int
     var tunneledPlayback: Boolean
     var defaultAudioOnlyMode: Int
+    /** 默认优先音质：0 自动 / 1 杜比全景声 / 2 Hi-Res 无损 / 3 仅标准高音质。 */
+    var audioQualityPreference: Int
     var codecPreference: String
     var cdnService: String
 }

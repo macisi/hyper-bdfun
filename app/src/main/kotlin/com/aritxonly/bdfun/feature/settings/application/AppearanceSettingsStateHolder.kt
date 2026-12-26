@@ -190,8 +190,12 @@ internal class AppearanceSettingsStateHolder(
 
     private val animationsEnabledState = stateCell("animationsEnabledState", prefs.getBoolean("animations_enabled", true))
 
-    /** 预测性返回默认关闭：不跟手预览，返回仍保持原有离散提交。 */
-    private val predictiveBackEnabledState = stateCell("predictiveBackEnabledState", prefs.getBoolean("predictive_back", false))
+    /** 预测性返回默认开启：支持侧滑返回跟手预览。 */
+    private val predictiveBackEnabledState = stateCell("predictiveBackEnabledState", prefs.getBoolean("predictive_back", true))
+    private val hapticIntensityState = stateCell("hapticIntensityState", prefs.getInt("haptic_intensity", 1).coerceIn(0, 2))
+    override var hapticIntensity: Int
+        get() = hapticIntensityState.value
+        set(value) { hapticIntensityState.value = value.coerceIn(0, 2); prefs.edit().putInt("haptic_intensity", hapticIntensityState.value).apply() }
 
     private val refractionState = stateCell("refractionState", prefs.getBoolean("refraction", true))
 

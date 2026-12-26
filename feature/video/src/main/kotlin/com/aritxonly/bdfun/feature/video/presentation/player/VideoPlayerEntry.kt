@@ -21,7 +21,11 @@ fun VideoPlayerEntry(
             ports.defaultSpeed(), ports.autoPlayNext(), ports.loopMode(), presentation.fullscreen, halfMoreOpen,
             initialAudioOnly = ports.initialAudioOnly(),
             statsBridge = statsBridge,
+            initialAudioPreference = ports.engine.settings.defaultAudioPreference(),
         )
+    }
+    androidx.compose.runtime.SideEffect {
+        ui.defaultAudioPreference = ports.engine.settings.defaultAudioPreference()
     }
     val slot = LocalPortraitSlot.current
     val playback = remember(slot) {

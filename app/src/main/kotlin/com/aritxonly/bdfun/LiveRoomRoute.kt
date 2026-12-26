@@ -32,7 +32,10 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
         LocalSettingsBindings provides settings,
         com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
     ) {
-        SideEffect { com.aritxonly.teakui.theme.TeakUiStyle.style = 2 }
+        SideEffect {
+            com.aritxonly.teakui.theme.TeakUiStyle.style = 2
+            com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
+        }
         TeakUITheme(mode = com.aritxonly.teakui.ThemeMode.Hyper, cornerRadius = BdFunContainerRadius, dark = true, lightColors = hyperLightColors(), darkColors = hyperDarkColors(),
             materialColors = appMaterialColors(dark = true),
             blurEnabled = settings.blurEnabled, refractionEnabled = settings.refractionEnabled, fontScale = settings.fontScale,

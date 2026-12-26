@@ -23,4 +23,13 @@ class SettingsVisibilityTest {
         assertFalse(matches(false, 1))
         assertFalse(SettingsVisibility.matches("continue_play&&control=1", emptyMap()))
     }
+    @Test fun negatedBooleanTermsValidateAndMatchOnlyWhenExplicitlyFalse() {
+        assertTrue(SettingsVisibility.valid("!continue_play", entries))
+        assertFalse(SettingsVisibility.valid("!missing", entries))
+        assertFalse(SettingsVisibility.valid("!control", entries))
+        assertFalse(SettingsVisibility.valid("!", entries))
+        assertTrue(SettingsVisibility.matches("!continue_play", mapOf("continue_play" to SettingValue.Flag(false))))
+        assertFalse(SettingsVisibility.matches("!continue_play", mapOf("continue_play" to SettingValue.Flag(true))))
+        assertFalse(SettingsVisibility.matches("!continue_play", emptyMap()))
+    }
 }

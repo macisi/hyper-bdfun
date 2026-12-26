@@ -159,3 +159,34 @@ internal object HyperMiHapticBridge {
         }
     }
 }
+
+private val heIntensityRegex = Regex(""""Intensity"\s*:\s*(\d+)(?![.\d])""")
+
+internal fun adjustPresetKeyForIntensity(presetKey: String, level: Int): String = when (level) {
+    0 -> when (presetKey) {
+        "popup_normal" -> "popup_light"
+        "mesh_normal" -> "mesh_light"
+        "mesh_heavy" -> "mesh_normal"
+        "tap_normal" -> "tap_light"
+        "hold" -> "tap_light"
+        else -> presetKey
+    }
+    2 -> when (presetKey) {
+        "tap_light" -> "tap_normal"
+        "flick_light" -> "flick_normal"
+        "gear_light" -> "gear_heavy"
+        "mesh_normal" -> "mesh_heavy"
+        "popup_normal" -> "popup_heavy"
+        else -> presetKey
+    }
+    else -> presetKey
+}
+
+internal fun scaleHeJsonIntensity(heJson: String, scale: Float): String {
+    if (kotlin.math.abs(scale - 1f) < 0.01f) return heJson
+    return heIntensityRegex.replace(heJson) { match ->
+        val raw = match.groupValues[1].toIntOrNull() ?: return@replace match.value
+        val scaled = kotlin.math.round(raw * scale).toInt().coerceIn(1, 100)
+        "\"Intensity\":$scaled"
+    }
+}

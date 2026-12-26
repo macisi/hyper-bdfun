@@ -21,6 +21,8 @@ class VideoPlayerUiStateHolder(
     val halfMoreOpen: MutableState<Boolean>,
     initialAudioOnly: Boolean = false,
     val statsBridge: VideoPlayerStatsBridge = VideoPlayerStatsBridge(),
+    initialAudioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
+        com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
 ) {
     val danmakuHit = PlayerDanmakuHit()
 
@@ -83,7 +85,8 @@ class VideoPlayerUiStateHolder(
     val hotDanmaku = mutableStateOf(com.aritxonly.bdfun.core.domain.HotDanmakuWindow())
     val inlineOrientation = mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
     val audioTrackInfo = mutableStateOf(PlaybackAudioTrackInfo())
-    val audioPreference = mutableStateOf(com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto)
+    var defaultAudioPreference = initialAudioPreference
+    val audioPreference = mutableStateOf(initialAudioPreference)
     val audioSourceRevision = mutableIntStateOf(0)
     val rewindSubtitleWindow = mutableStateOf<com.aritxonly.bdfun.core.domain.RewindSubtitleWindow?>(null)
     val rewindSubtitleAutoSelected = mutableStateOf(false)

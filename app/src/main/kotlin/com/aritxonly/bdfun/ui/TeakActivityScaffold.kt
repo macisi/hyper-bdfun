@@ -187,6 +187,9 @@ fun TeakBareTheme(
     androidx.compose.runtime.SideEffect {
         com.aritxonly.teakui.theme.TeakUiStyle.style = 2
     }
+    androidx.compose.runtime.SideEffect {
+        com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
+    }
     TeakUITheme(
         mode = com.aritxonly.teakui.ThemeMode.Hyper,
         cornerRadius = BdFunContainerRadius,

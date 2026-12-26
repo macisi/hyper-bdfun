@@ -87,7 +87,10 @@ internal val BdFunContainerRadius = 16.dp
 fun BdFunApp(settings: SettingsStore, overlay: @Composable () -> Unit = {}) {
     com.aritxonly.bdfun.ui.PageChromeScope {
         val theme = rememberMainShellTheme(settings)
-        SideEffect { TeakUiStyle.style = 2 }
+        SideEffect {
+            TeakUiStyle.style = 2
+            com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
+        }
         TeakUITheme(
             mode = ThemeMode.Hyper,
             cornerRadius = BdFunContainerRadius,

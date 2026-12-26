@@ -190,8 +190,8 @@ private fun resolveActiveAudioPreference(
     currentPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference,
 ): com.aritxonly.bdfun.core.domain.PlaybackAudioPreference {
     if (ui.preparedMediaKey.value != null && ui.preparedMediaKey.value != mediaKey) {
-        ui.audioPreference.value = com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto
-        return com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto
+        ui.audioPreference.value = ui.defaultAudioPreference
+        return ui.defaultAudioPreference
     }
     return currentPreference
 }
