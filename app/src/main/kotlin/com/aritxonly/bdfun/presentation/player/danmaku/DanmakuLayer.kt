@@ -96,8 +96,34 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
         .onSizeChanged { ui.viewSize = it },
         update = { view -> view.alpha = options.drawing.opacity.coerceIn(0f, 1f) })
     val cutoutTopPx = if (fullscreen) WindowInsets.displayCutout.getTop(LocalDensity.current) else 0
-    BindDanmakuEngineEffects(renderView, window, masks, config, playing, positionMs, options.drawing.lowRefresh,
+    BindDanmakuEffectsWithPhotoGuard(renderView, window, masks, config, playing, positionMs, options.drawing.lowRefresh,
         maxOf(hotPresentation.reservedTopPx, cutoutTopPx).toFloat(), selfItems, cid)
+}
+
+/** 仅在叶节点订阅图片查看器开关状态：打开评论图时暂停弹幕绘制，避免重组整层 DanmakuLayer。 */
+@Composable
+private fun BindDanmakuEffectsWithPhotoGuard(
+    renderView: DanmakuRenderView,
+    window: com.android.purebilibili.danmaku.engine.DanmakuWindow,
+    masks: List<com.android.purebilibili.danmaku.engine.DanmakuMaskFrame>,
+    config: com.android.purebilibili.danmaku.engine.DanmakuRenderConfig,
+    playing: Boolean,
+    positionMs: () -> Long,
+    lowRefresh: Boolean,
+    reservedTopPx: Float,
+    selfItems: List<BiliDanmakuItem>,
+    danmakuCid: Long,
+) {
+    val photoOpen = LocalPhotoViewerOrNull.current?.request != null
+    BindDanmakuEngineEffects(
+        renderView, window, masks, config,
+        playing = playing && !photoOpen,
+        positionMs = positionMs,
+        lowRefresh = lowRefresh,
+        reservedTopPx = reservedTopPx,
+        selfItems = selfItems,
+        danmakuCid = danmakuCid,
+    )
 }
 
 /** 合并分段弹幕与详情首屏弹幕：按 id 去重，无 id 的本地条目按内容去重后统一按时间排序。 */

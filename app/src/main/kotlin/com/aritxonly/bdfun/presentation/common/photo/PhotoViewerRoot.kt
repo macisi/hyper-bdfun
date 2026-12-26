@@ -53,16 +53,24 @@ internal fun PhotoViewerRoot(
         Modifier.fillMaxSize()
             .onSizeChanged { view.size = it },
     ) {
-        // 不再对整棵底层页面套逐帧 scale graphicsLayer：
-        // VideoActivity 底层含 layerBackdrop 模糊与视频 SurfaceView，逐帧改 scaleX/scaleY
-        // 会强制底层每帧重绘并拖垮 120Hz 形变动画（实测 draw 从 0.5ms 飙到 15~38ms）。
-        CompositionLocalProvider(LocalPhotoViewer provides state) { content() }
+        // 不再对整棵底层页面套逐帧 scale graphicsLayer；
+        // 当全屏黑底查看器完全落位且未开始拖动/关闭时，将底层透明度置 0 让 RenderThread 跳过合成。
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (view.settled && !view.closing && !view.morphCovering && view.dismissProgress <= 0f) 0f else 1f
+            },
+        ) {
+            CompositionLocalProvider(
+                LocalPhotoViewer provides state,
+                LocalPhotoViewerOrNull provides state,
+            ) { content() }
+        }
         PhotoViewerHost(state, view, openDurationMs, closeDurationMs, viewerBackdrop)
     }
 }
 
 @Composable
-private fun WithPhotoSourceLocals(
+internal fun WithPhotoSourceLocals(
     request: PhotoViewerRequest,
     content: @Composable () -> Unit,
 ) {
@@ -91,7 +99,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
 ) {
     // 提前挂在窗口 ContentFrameLayout 最上层（跳过 AbstractComposeView，避免抛 UnsupportedOperationException）：
     // 空闲时 INVISIBLE（0 绘制、0 触摸、0 无障碍遮挡），打开/结束只切 visibility，不再触发 AndroidView 重排。
-    val morphView = rememberPhotoMorphView(view)
+    val morphView = rememberPhotoMorphView(state, view)
     val localView = LocalView.current
     val overlayHost = remember(localView) { findPhotoOverlayHost(localView) }
     if (overlayHost != null) {
@@ -104,6 +112,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
             overlayHost.addView(morphView, lp)
             onDispose {
                 morphView.cancel()
+                state.hiddenThumb = null
                 // Dialog.dismiss() 时 ContentFrameLayout 正在遍历 mChildren 执行
                 // dispatchDetachedFromWindow()，若在子 ComposeView 的 onDispose 里同步
                 // removeView 会把后续兄弟槽位置 null 引发 NPE；延后到当前主线程栈退出后再摘除。
@@ -113,8 +122,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
             }
         }
     }
-    PhotoViewerMorphEffect(state, view, openDurationMs, closeDurationMs)
-    BindMorphAnimation(view, morphView)
+    PhotoViewerMorphEffect(state, view, morphView, openDurationMs, closeDurationMs)
     val request = view.displayed
     val morphActive = request != null && view.morphParams != null && (!view.settled || view.morphCovering)
     if (request != null) {
@@ -128,9 +136,9 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
             if (view.settled || (view.closing && !view.morphDrawn)) {
                 BindPhotoRotation(view)
                 val primary = if (view.chromeReady) rememberOpeningPhoto(request, view.size) else null
-                WithPhotoSourceLocals(request) {
-                    PhotoViewerSettledLayer(request, view, state, viewerBackdrop, primary)
-                }
+                // 落位层不包 WithPhotoSourceLocals（避免合并 40+ 个 CompositionLocal 拖慢落位帧）；
+                // 仅在延后挂载的 Chrome 和长按菜单中注入源页面 Locals。
+                PhotoViewerSettledLayer(request, view, state, viewerBackdrop, primary)
             }
             PhotoMorphCoverEffect(view, morphView)
         }
@@ -150,6 +158,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
 
 @Composable
 private fun rememberPhotoMorphView(
+    state: PhotoViewerStateHolder,
     view: PhotoViewerTransitionState,
 ): PhotoMorphView {
     val context = LocalContext.current
@@ -163,6 +172,7 @@ private fun rememberPhotoMorphView(
             onFinished = {
                 if (view.closing) {
                     clearImage()
+                    state.hiddenThumb = null
                     view.displayed = null
                     view.morphProgress = 0f
                     view.progress.floatValue = 0f
@@ -195,11 +205,12 @@ private fun BindPhotoRotation(view: PhotoViewerTransitionState) {
     androidx.compose.runtime.SideEffect { view.rotation = rotationState }
 }
 
-/** 监听打开/关闭请求；退场先保留 Compose 层，等形变层画出首帧再撤。 */
+/** 监听打开/关闭请求并在同一帧直接启动 morphView，避免多跳一次 LaunchedEffect 产生空转延迟。 */
 @Composable
 private fun PhotoViewerMorphEffect(
     state: PhotoViewerStateHolder,
     view: PhotoViewerTransitionState,
+    morphView: PhotoMorphView,
     openDurationMs: Long,
     closeDurationMs: Long,
 ) {
@@ -220,7 +231,24 @@ private fun PhotoViewerMorphEffect(
                 view.chromeReady = false
                 view.morphProgress = 0f
                 view.progress.floatValue = 0f
-                view.startMorph(request, request.index, open = true, openDurationMs)
+                val params = view.startMorph(request, request.index, open = true, openDurationMs)
+                if (params != null) {
+                    state.hiddenThumb = HiddenPhotoThumb(request.images, request.images[request.index])
+                    morphView.start(
+                        params.bitmap,
+                        params.origin,
+                        params.radius,
+                        params.open,
+                        startFrom = params.startFrom,
+                        durationMs = params.duration,
+                        dragOffsetY = params.dragOffsetY,
+                        startDim = params.startDim,
+                        visibleClip = params.visibleClip,
+                    )
+                } else {
+                    state.hiddenThumb = null
+                    morphView.cancel()
+                }
             }
             request == null && current != null -> {
                 view.settled = false
@@ -232,51 +260,44 @@ private fun PhotoViewerMorphEffect(
                 // 查看器退出时菜单不能继续挂在自己的录制层上：先撤掉菜单与背板录制，
                 // 再走形变回落，否则会看到一帧没有采样源的玻璃面板（闪一下）。
                 view.menuVisible = false
-                view.startMorph(current, view.pageIndex, open = false, closeDurationMs)
+                val params = view.startMorph(current, view.pageIndex, open = false, closeDurationMs)
+                if (params != null) {
+                    current.images.getOrNull(view.pageIndex)?.let { url ->
+                        state.hiddenThumb = HiddenPhotoThumb(current.images, url)
+                    }
+                    morphView.start(
+                        params.bitmap,
+                        params.origin,
+                        params.radius,
+                        params.open,
+                        startFrom = params.startFrom,
+                        durationMs = params.duration,
+                        dragOffsetY = params.dragOffsetY,
+                        startDim = params.startDim,
+                        visibleClip = params.visibleClip,
+                    )
+                } else {
+                    state.hiddenThumb = null
+                    morphView.cancel()
+                }
             }
         }
     }
 }
 
-/** session 变化后启动；start() 里会等到 View 真正铺满窗口再开始，避免在 1dp 预热点上跑动画。 */
-@Composable
-private fun BindMorphAnimation(
-    view: PhotoViewerTransitionState,
-    morphView: PhotoMorphView,
-) {
-    LaunchedEffect(view.morphSession) {
-        val params = view.morphParams
-        if (params == null) {
-            morphView.cancel()
-            return@LaunchedEffect
-        }
-        morphView.start(
-            params.bitmap,
-            params.origin,
-            params.radius,
-            params.open,
-            startFrom = params.startFrom,
-            durationMs = params.duration,
-            dragOffsetY = params.dragOffsetY,
-            startDim = params.startDim,
-        )
-    }
-}
-
-/** Compose 用同一张预览图接住形变层，分帧挂载顶底操作栏后再交回绘制。 */
+/** Compose 用同一张预览图接住形变层后，直接撤掉覆盖层（免去 84ms 离屏双层淡出），再下一帧挂载顶底栏。 */
 @Composable
 private fun PhotoMorphCoverEffect(view: PhotoViewerTransitionState, morphView: PhotoMorphView) {
     LaunchedEffect(view.settled, view.morphCovering) {
         if (!view.settled) return@LaunchedEffect
         withFrameNanos { }
-        view.chromeReady = true
-        if (!view.morphCovering) return@LaunchedEffect
-        withFrameNanos { }
-        morphView.fadeOut {
+        if (view.morphCovering) {
             view.morphCovering = false
             view.morphParams = null
             morphView.clearImage()
         }
+        withFrameNanos { }
+        view.chromeReady = true
     }
 }
 
@@ -304,6 +325,9 @@ private fun PhotoViewerSettledLayer(
                     if (view.pageIndex != it) {
                         view.pageIndex = it
                         view.rotationQuarter = 0
+                        request.images.getOrNull(it)?.let { url ->
+                            state.hiddenThumb = HiddenPhotoThumb(request.images, url)
+                        }
                     }
                 },
             )

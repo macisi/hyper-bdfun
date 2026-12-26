@@ -15,8 +15,8 @@ import android.util.LruCache
 internal object PhotoThumbCache {
 
     // sizeOf 返回 KB，所以上限也是 KB；32 会让任何一张缩略图都立即被淘汰。
-    // 上限 16MB：原来 64MB 会把整份列表缩略图长期按着不放，Coil 那边还各留一份。
-    private val cache = object : LruCache<String, Bitmap>(16 * 1024) {
+    // 上限 32MB：避免超长截图（4096px+ 硬件位图）超过 16MB 被淘汰导致无起飞形变动画。
+    private val cache = object : LruCache<String, Bitmap>(32 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
 

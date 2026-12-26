@@ -24,6 +24,16 @@ internal data class PhotoMorphFrame(
     val cornerRadius: Float,
 )
 
+internal data class PhotoMorphRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+}
+
 internal fun photoMorphFrame(
     progress: Float,
     originX: Float,
@@ -34,6 +44,29 @@ internal fun photoMorphFrame(
     screenHeight: Float,
     imageAspect: Float,
     originRadius: Float,
+): PhotoMorphFrame = photoMorphFrame(
+    progress = progress,
+    origin = PhotoMorphRect(originX, originY, originX + originWidth, originY + originHeight),
+    screenWidth = screenWidth,
+    screenHeight = screenHeight,
+    imageAspect = imageAspect,
+    originRadius = originRadius,
+    visibleClip = null,
+)
+
+/**
+ * 支持「未裁剪图框」与「可见裁剪框」分离：
+ * - 图片缩放倍率与中心始终基于未裁剪的 [origin] 计算，避免部分露出滚动视口的图片在首帧比例跳变；
+ * - 裁剪框则从 [visibleClip]（若为空则退回 [origin]）平滑插值到全屏图片矩形。
+ */
+internal fun photoMorphFrame(
+    progress: Float,
+    origin: PhotoMorphRect,
+    screenWidth: Float,
+    screenHeight: Float,
+    imageAspect: Float,
+    originRadius: Float,
+    visibleClip: PhotoMorphRect? = null,
 ): PhotoMorphFrame {
     val p = progress.coerceIn(0f, 1f)
     val aspect = if (imageAspect > 0.01f) imageAspect else screenWidth / screenHeight
@@ -42,28 +75,45 @@ internal fun photoMorphFrame(
     val imageHeight = imageWidth / aspect
     val imageLeft = (screenWidth - imageWidth) / 2f
     val imageTop = (screenHeight - imageHeight) / 2f
+    val imageRight = imageLeft + imageWidth
+    val imageBottom = imageTop + imageHeight
 
-    val startWidth = if (originWidth > 1f) originWidth else screenWidth
-    val startHeight = if (originHeight > 1f) originHeight else screenHeight
-    val startCenterX = originX + startWidth / 2f
-    val startCenterY = originY + startHeight / 2f
+    val useOriginFallback = origin.width <= 1f || origin.height <= 1f
+    val startLeft = if (useOriginFallback) 0f else origin.left
+    val startTop = if (useOriginFallback) 0f else origin.top
+    val startWidth = if (useOriginFallback) screenWidth else origin.width
+    val startHeight = if (useOriginFallback) screenHeight else origin.height
+    val startRight = startLeft + startWidth
+    val startBottom = startTop + startHeight
+
+    val startCenterX = startLeft + startWidth / 2f
+    val startCenterY = startTop + startHeight / 2f
     val endCenterX = imageLeft + imageWidth / 2f
     val endCenterY = imageTop + imageHeight / 2f
 
-    // p=0 需要铺满缩略图框，取两个方向里更大的那个倍率
+    // p=0 需要铺满缩略图未裁剪框，取两个方向里更大的那个倍率
     val coverScale = maxOf(startWidth / imageWidth, startHeight / imageHeight)
     val scale = coverScale + (1f - coverScale) * p
 
     val centerX = startCenterX + (endCenterX - startCenterX) * p
     val centerY = startCenterY + (endCenterY - startCenterY) * p
-    val clipWidth = startWidth + (imageWidth - startWidth) * p
-    val clipHeight = startHeight + (imageHeight - startHeight) * p
+
+    val clip = visibleClip?.takeIf { it.width > 1f && it.height > 1f }
+    val clipStartLeft = clip?.left ?: startLeft
+    val clipStartTop = clip?.top ?: startTop
+    val clipStartRight = clip?.right ?: startRight
+    val clipStartBottom = clip?.bottom ?: startBottom
+
+    val clipLeft = clipStartLeft + (imageLeft - clipStartLeft) * p
+    val clipTop = clipStartTop + (imageTop - clipStartTop) * p
+    val clipRight = clipStartRight + (imageRight - clipStartRight) * p
+    val clipBottom = clipStartBottom + (imageBottom - clipStartBottom) * p
 
     return PhotoMorphFrame(
-        clipLeft = centerX - clipWidth / 2f,
-        clipTop = centerY - clipHeight / 2f,
-        clipWidth = clipWidth,
-        clipHeight = clipHeight,
+        clipLeft = clipLeft,
+        clipTop = clipTop,
+        clipWidth = (clipRight - clipLeft).coerceAtLeast(0f),
+        clipHeight = (clipBottom - clipTop).coerceAtLeast(0f),
         imageWidth = imageWidth,
         imageHeight = imageHeight,
         imageCenterX = centerX,

@@ -53,14 +53,16 @@ internal fun ForwardedFeedBlock(
             FeedImageGrid(
                 images = item.images,
                 imageAspectRatios = item.imageAspectRatios,
-                onOpen = { url, rect, radius, origins ->
+                onOpen = { url, origin, radius, origins ->
                     photo.open(
                         source = source,
                         images = item.images,
                         index = item.images.indexOf(url),
-                        origin = rect,
+                        origin = origin.bounds,
                         originRadiusPx = radius,
-                        origins = origins,
+                        origins = origins.map { it?.bounds },
+                        originClip = origin.visibleBounds,
+                        originClips = origins.map { it?.visibleBounds },
                         imageAspectRatios = item.imageAspectRatios,
                         footerExpandedOnOpen = settings.photoViewerDynamicInfo,
                         footer = { expanded, animationsEnabled, toggle ->

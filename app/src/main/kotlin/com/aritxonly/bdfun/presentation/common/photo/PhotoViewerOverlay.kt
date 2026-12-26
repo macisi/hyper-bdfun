@@ -56,27 +56,11 @@ internal fun PhotoViewerOverlay(
     onPageChanged: (Int) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // 关闭时只把 visible 置 false，锚点保留：否则退场动画会瞬移到 (0,0)，
-    // 看起来就是"点空白后菜单乱跳一下"。
+    // 关闭时只把 visible 置 false，锚点保留：否则退场动画会瞬移到 (0,0)。
     var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     var menuUrl by remember { mutableStateOf("") }
-    val menuState = remember { com.aritxonly.teakui.navigation.TeakMorphMenuState() }
-    val menuScope = rememberCoroutineScope()
-
-    fun save(urls: List<String>) {
-        if (urls.isEmpty()) return
-        menuScope.launch {
-            val (saved, total) = ImageSaver.save(context, urls)
-            context.showToast(
-                when {
-                    saved == total && total == 1 -> "已保存到相册"
-                    saved == total -> "已保存 $saved 张图片"
-                    else -> "已保存 $saved/$total 张，部分失败"
-                },
-            )
-        }
-    }
+    var menuMounted by remember { mutableStateOf(false) }
+    if (view.menuVisible) menuMounted = true
 
     Box(Modifier.fillMaxSize().photoViewerDragGestures(view, scope, onDismiss)) {
         // 底色随进度淡入、拖动时同步变透明；在绘制阶段读取，入场动画不重组整层。
@@ -93,13 +77,40 @@ internal fun PhotoViewerOverlay(
         }
     }
 
-    val images = request.images
-    // 退场也要继续录图片层：否则一关菜单就停掉 viewerBackdrop，
-    // 玻璃面板会在回弹动画第一帧直接变成透明/纯色，看起来像"面板瞬间没了"。
+    if (menuMounted) {
+        WithPhotoSourceLocals(request) {
+            PhotoImageMenuOverlay(request.images, view, menuAnchor, menuUrl)
+        }
+    }
+}
+
+@Composable
+private fun PhotoImageMenuOverlay(
+    images: List<String>,
+    view: PhotoViewerTransitionState,
+    menuAnchor: Rect,
+    menuUrl: String,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val menuState = remember { com.aritxonly.teakui.navigation.TeakMorphMenuState() }
+    fun save(urls: List<String>) {
+        if (urls.isEmpty()) return
+        scope.launch {
+            val (saved, total) = ImageSaver.save(context, urls)
+            context.showToast(
+                when {
+                    saved == total && total == 1 -> "已保存到相册"
+                    saved == total -> "已保存 $saved 张图片"
+                    else -> "已保存 $saved/$total 张，部分失败"
+                },
+            )
+        }
+    }
+    // 退场也要继续录图片层，否则玻璃面板会在回弹首帧变成透明。
     val dismissMenu: () -> Unit = {
         menuState.close()
         scope.launch {
-            // 回弹约 200ms；只多留一帧余量就卸载窗口，避免一个不可触摸的 Dialog 长时间挂在查看器上面。
             kotlinx.coroutines.delay(400)
             view.menuVisible = false
         }
@@ -111,7 +122,6 @@ internal fun PhotoViewerOverlay(
         onDismiss = dismissMenu,
         onSaveCurrent = { save(listOf(menuUrl)) },
         onSaveAll = { save(images) },
-        // 图片举报接口还没接，先如实提示，不做假成功。
         onReport = { context.showToast("举报功能稍后接入") },
     )
 }

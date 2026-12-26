@@ -45,15 +45,23 @@ internal fun CommentRowMessage(item: CommentItem, onSeek: ((Int) -> Unit)? = nul
     ExpandableCommentText(content, textStyle, onMentionClick, onSeek)
     if (item.pictures.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        CommentPictures(item.pictures) { index, rect, radius, origins ->
+        CommentPictures(item.pictures) { index, origin, radius, origins ->
             // 独立楼中楼窗口的坐标需换算到全屏预览窗口。
             val screen = IntArray(2)
             val window = IntArray(2)
             view.getLocationOnScreen(screen)
             view.getLocationInWindow(window)
             val offset = androidx.compose.ui.geometry.Offset((screen[0] - window[0]).toFloat(), (screen[1] - window[1]).toFloat())
-            photo.open(source, item.pictures, index, rect.translate(offset), radius, origins.map { it?.translate(offset) })
-
+            photo.open(
+                source = source,
+                images = item.pictures,
+                index = index,
+                origin = origin.bounds.translate(offset),
+                originRadiusPx = radius,
+                origins = origins.map { it?.bounds?.translate(offset) },
+                originClip = origin.visibleBounds?.translate(offset),
+                originClips = origins.map { it?.visibleBounds?.translate(offset) },
+            )
         }
     }
 }

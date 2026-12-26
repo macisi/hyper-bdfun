@@ -72,7 +72,11 @@ internal fun CommentThreadPhotoHost(fullscreen: Boolean, animationsEnabled: Bool
         return
     }
 
-    CompositionLocalProvider(LocalPhotoViewer provides viewer, content = content)
+    CompositionLocalProvider(
+        LocalPhotoViewer provides viewer,
+        LocalPhotoViewerOrNull provides viewer,
+        content = content,
+    )
     var viewerVisible by remember { mutableStateOf(false) }
     LaunchedEffect(viewer.request) {
         if (viewer.request != null) {

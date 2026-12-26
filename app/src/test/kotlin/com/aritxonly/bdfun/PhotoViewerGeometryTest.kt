@@ -160,4 +160,124 @@ class PhotoViewerGeometryTest {
         assertFalse(state.morphDrawn)
         assertFalse(state.chromeReady)
     }
+
+    @Test fun clippedOriginKeepsUnclippedImageScaleAndInterpolatesClipRect() {
+        val origin = PhotoMorphRect(52f, 318f, 758f, 1573f)
+        val visible = PhotoMorphRect(52f, 390f, 758f, 1573f)
+        val screenWidth = 1280f
+        val screenHeight = 2772f
+        val aspect = 1080f / 2400f
+
+        val unclippedStart = photoMorphFrame(
+            progress = 0f,
+            origin = origin,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            imageAspect = aspect,
+            originRadius = 26f,
+        )
+        val clippedStart = photoMorphFrame(
+            progress = 0f,
+            origin = origin,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            imageAspect = aspect,
+            originRadius = 26f,
+            visibleClip = visible,
+        )
+        // 可见裁剪框裁掉顶部 72px，但图片缩放与中心严格锁在未裁剪图框上，避免首帧比例跳变。
+        assertEquals(390f, clippedStart.clipTop, 0.001f)
+        assertEquals(1183f, clippedStart.clipHeight, 0.001f)
+        assertEquals(52f, clippedStart.clipLeft, 0.001f)
+        assertEquals(706f, clippedStart.clipWidth, 0.001f)
+        assertEquals((318f + 1573f) / 2f, clippedStart.imageCenterY, 0.001f)
+        assertEquals(unclippedStart.imageScale, clippedStart.imageScale, 0.0001f)
+        assertEquals(unclippedStart.imageCenterX, clippedStart.imageCenterX, 0.001f)
+        assertEquals(unclippedStart.imageCenterY, clippedStart.imageCenterY, 0.001f)
+
+        val end = photoMorphFrame(
+            progress = 1f,
+            origin = origin,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            imageAspect = aspect,
+            originRadius = 26f,
+            visibleClip = visible,
+        )
+        val mid = photoMorphFrame(
+            progress = 0.5f,
+            origin = origin,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            imageAspect = aspect,
+            originRadius = 26f,
+            visibleClip = visible,
+        )
+        assertEquals((clippedStart.clipTop + end.clipTop) / 2f, mid.clipTop, 0.001f)
+        assertEquals((clippedStart.clipHeight + end.clipHeight) / 2f, mid.clipHeight, 0.001f)
+        assertEquals((clippedStart.imageCenterY + end.imageCenterY) / 2f, mid.imageCenterY, 0.001f)
+        assertEquals((clippedStart.imageScale + end.imageScale) / 2f, mid.imageScale, 0.0001f)
+        assertEquals(1f, end.imageScale, 0.0001f)
+        assertEquals(screenHeight, end.clipHeight, 0.01f)
+        assertEquals(0f, end.clipTop, 0.01f)
+    }
+
+    @Test fun visibleClipMatchingOriginEqualsUnclippedOverload() {
+        val origin = PhotoMorphRect(100f, 200f, 640f, 500f)
+        for (p in listOf(0f, 0.5f, 1f)) {
+            val legacy = photoMorphFrame(
+                progress = p,
+                originX = origin.left,
+                originY = origin.top,
+                originWidth = origin.width,
+                originHeight = origin.height,
+                screenWidth = screenW,
+                screenHeight = screenH,
+                imageAspect = landscape,
+                originRadius = 30f,
+            )
+            val withClip = photoMorphFrame(
+                progress = p,
+                origin = origin,
+                screenWidth = screenW,
+                screenHeight = screenH,
+                imageAspect = landscape,
+                originRadius = 30f,
+                visibleClip = origin,
+            )
+            assertEquals("p=$p", legacy, withClip)
+        }
+    }
+
+    @Test fun originClipForPrefersPerPageClipAndFallsBackToOpeningClip() {
+        val field = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }
+        val unsafe = field.get(null)
+        val alloc = unsafe.javaClass.getMethod("allocateInstance", Class::class.java)
+        val source = alloc.invoke(unsafe, PhotoViewerSource::class.java) as PhotoViewerSource
+
+        val openingClip = androidx.compose.ui.geometry.Rect(10f, 20f, 110f, 220f)
+        val page0Clip = androidx.compose.ui.geometry.Rect(1f, 2f, 3f, 4f)
+        val page1Clip = androidx.compose.ui.geometry.Rect(5f, 6f, 7f, 8f)
+
+        val requestWithPerPage = PhotoViewerRequest(
+            source = source,
+            images = listOf("a", "b", "c"),
+            index = 1,
+            originClip = openingClip,
+            originClips = listOf(page0Clip, page1Clip, null),
+        )
+        assertEquals(page0Clip, requestWithPerPage.originClipFor(0))
+        assertEquals(page1Clip, requestWithPerPage.originClipFor(1))
+        assertEquals(null, requestWithPerPage.originClipFor(2))
+
+        val requestFallback = PhotoViewerRequest(
+            source = source,
+            images = listOf("a", "b"),
+            index = 1,
+            originClip = openingClip,
+            originClips = listOf(null, null),
+        )
+        assertEquals(null, requestFallback.originClipFor(0))
+        assertEquals(openingClip, requestFallback.originClipFor(1))
+    }
 }

@@ -16,8 +16,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -28,13 +28,14 @@ internal fun FeedImageGrid(
     images: List<String>,
     imageAspectRatios: Map<String, Double?>,
     /** origins 与 images 同序：查看器靠它把每一页分别收拢回自己的缩略图。 */
-    onOpen: (String, Rect, Float, List<Rect?>) -> Unit,
+    onOpen: (String, PhotoOrigin, Float, List<PhotoOrigin?>) -> Unit,
 ) {
     if (images.isEmpty()) return
     val colors = MiuixTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
     val singleRadiusPx = with(density) { 12.dp.toPx() }
     val gridRadiusPx = with(density) { 10.dp.toPx() }
+    val photo = LocalPhotoViewer.current
     // 点击时从坐标对象取实时边界，无需监听所有祖先的位置变化。
     val coords = remember(images) { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
     if (images.size == 1) {
@@ -57,16 +58,13 @@ internal fun FeedImageGrid(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspect)
+                .hideWhenPhotoOpen(photo, images, url)
                 .clip(ContinuousCornerShape(12.dp))
                 .background(colors.surfaceContainerHigh)
                 .onPlaced { coords[url] = it }
                 .clickable(interactionSource = null, indication = null) {
-                    onOpen(
-                        url,
-                        coords[url]?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero,
-                        singleRadiusPx,
-                        images.map { coords[it]?.takeIf { coordinates -> coordinates.isAttached }?.boundsInRoot() },
-                    )
+                    val tapped = coords[url]?.toPhotoOrigin() ?: PhotoOrigin(Rect.Zero)
+                    onOpen(url, tapped, singleRadiusPx, images.map { coords[it]?.toPhotoOrigin() })
                 },
         )
         return
@@ -88,22 +86,28 @@ internal fun FeedImageGrid(
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(1f)
+                        .hideWhenPhotoOpen(photo, images, url)
                         .clip(ContinuousCornerShape(10.dp))
                         .background(colors.surfaceContainerHigh)
                         .onPlaced { coords[url] = it }
                         .clickable(interactionSource = null, indication = null) {
-                            onOpen(
-                                url,
-                                coords[url]?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero,
-                                gridRadiusPx,
-                                images.map { coords[it]?.takeIf { coordinates -> coordinates.isAttached }?.boundsInRoot() },
-                            )
+                            val tapped = coords[url]?.toPhotoOrigin() ?: PhotoOrigin(Rect.Zero)
+                            onOpen(url, tapped, gridRadiusPx, images.map { coords[it]?.toPhotoOrigin() })
                         },
                 )
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+}
+
+private fun Modifier.hideWhenPhotoOpen(
+    photo: PhotoViewerStateHolder,
+    images: List<String>,
+    url: String,
+): Modifier = graphicsLayer {
+    val h = photo.hiddenThumb
+    alpha = if (h != null && h.images === images && h.url == url) 0f else 1f
 }
 
 

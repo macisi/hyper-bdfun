@@ -45,6 +45,12 @@ private class WindowRefreshStateHolder {
 
     fun touch() {
         lastTouchAt = SystemClock.uptimeMillis()
+        if (applied != 0f) {
+            applied = 0f
+            runCatching {
+                windowRef?.get()?.decorView?.setRequestedFrameRate(0f)
+            }
+        }
     }
 
     fun apply(enabled: Boolean, playing: Boolean, fullscreen: Boolean) {

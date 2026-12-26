@@ -40,7 +40,6 @@ internal class PhotoViewerTransitionState {
     var rotationQuarter by mutableIntStateOf(0)
     var rotation: State<Float> by mutableStateOf(mutableFloatStateOf(0f))
     var morphParams by mutableStateOf<PhotoMorphParams?>(null)
-    var morphSession by mutableIntStateOf(0)
     /** 缩略图继续盖在查看器上，直到原图/缩略图真正画出来，避免中间闪一帧空。 */
     var morphCovering by mutableStateOf(false)
 
@@ -72,10 +71,9 @@ internal class PhotoViewerTransitionState {
         index: Int,
         open: Boolean,
         durationMs: Long,
-    ) {
+    ): PhotoMorphParams? {
         val bitmap = PhotoThumbCache.get(request.images.getOrNull(index).orEmpty())
         val origin = request.originFor(index)
-        morphSession++
         if (bitmap == null || origin == null || origin.isEmpty || durationMs <= 0L) {
             // 没有缩略图缓存时退回直接显示，至少不要空白或卡在半空。
             morphParams = null
@@ -89,17 +87,11 @@ internal class PhotoViewerTransitionState {
                 displayed = null
                 resetTransient()
             }
-            return
+            return null
         }
-        morphCovering = true
-        morphParams = PhotoMorphParams(
+        val params = PhotoMorphParams(
             bitmap = bitmap,
-            origin = Rect(
-                origin.left.toInt(),
-                origin.top.toInt(),
-                origin.right.toInt(),
-                origin.bottom.toInt(),
-            ),
+            origin = origin.toAndroidRect(),
             radius = request.originRadiusPx,
             open = open,
             duration = durationMs,
@@ -108,9 +100,16 @@ internal class PhotoViewerTransitionState {
             dragOffsetY = if (open) 0f else dragY,
             // 拖动时黑底已经变淡，关闭动画接着这个透明度走，否则会先闪回全黑。
             startDim = if (open) 1f else 1f - dismissProgress,
+            visibleClip = request.originClipFor(index)?.takeIf { !it.isEmpty }?.toAndroidRect(),
         )
+        morphCovering = true
+        morphParams = params
+        return params
     }
 }
+
+private fun androidx.compose.ui.geometry.Rect.toAndroidRect(): Rect =
+    Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
 
 internal data class PhotoMorphParams(
     val bitmap: Bitmap,
@@ -121,4 +120,5 @@ internal data class PhotoMorphParams(
     val startFrom: Float,
     val dragOffsetY: Float = 0f,
     val startDim: Float = 1f,
+    val visibleClip: Rect? = null,
 )
