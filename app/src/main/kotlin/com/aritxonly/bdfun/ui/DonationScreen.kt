@@ -87,7 +87,7 @@ private fun DonationMethods(pager: PagerState, select: (Int) -> Unit) {
             (((constraints.maxWidth - gap.roundToPx() - labelsWidth).coerceAtLeast(0) / 4).toDp() - 12.dp).coerceAtLeast(0.dp)
         }
         val progress = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-        MiuixTheme(colors = colors.copy(primary = lerp(WeChatGreen, AlipayBlue, progress))) {
+        MiuixTheme(colors = colors.copy(primary = lerp(WeChatGreen, AlipayBlue, progress), onPrimary = Color.White)) {
             TeakSlidingChipRow(
                 chips = donationChips,
                 selectedKey = pager.targetPage,
@@ -108,35 +108,14 @@ private fun DonationMethods(pager: PagerState, select: (Int) -> Unit) {
 private fun DonationQrCard(method: Int) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val qrWidth = (maxHeight - 76.dp).coerceAtLeast(1.dp)
-        if (method == 0) {
-            Row(
-                modifier = Modifier.widthIn(max = qrWidth * 2 + 14.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                DonationQr(
-                    image = R.drawable.donation_qr,
-                    name = "绮锡Teak",
-                    description = "绮锡Teak 微信收款码",
-                    accent = WeChatGreen,
-                    modifier = Modifier.weight(1f),
-                )
-                DonationQr(
-                    image = R.drawable.donation_qr_partner,
-                    name = "音唯AritxOnly",
-                    description = "音唯AritxOnly 微信收款码",
-                    accent = WeChatGreen,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        } else {
-            DonationQr(
-                image = R.drawable.donation_alipay,
-                name = "绮锡Teak",
-                description = "绮锡Teak 支付宝收款码",
-                accent = AlipayBlue,
-                modifier = Modifier.width(minOf(maxWidth * 0.72f, qrWidth)),
-            )
-        }
+        val isWeChat = method == 0
+        DonationQr(
+            image = if (isWeChat) R.drawable.donation_qr else R.drawable.donation_alipay,
+            name = "Max",
+            description = if (isWeChat) "Max 微信收款码" else "Max 支付宝收款码",
+            accent = if (isWeChat) WeChatGreen else AlipayBlue,
+            modifier = Modifier.width(minOf(maxWidth * 0.72f, qrWidth)),
+        )
     }
 }
 
