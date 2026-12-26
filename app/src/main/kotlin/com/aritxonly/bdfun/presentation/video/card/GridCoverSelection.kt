@@ -33,7 +33,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.GridCoverSelection(sele
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) {
-                        AppGlyph(teakIcons.Ok, size = 13.dp, tint = Color.White)
+                        AppGlyph(teakIcons.Ok, size = 13.dp, tint = MiuixTheme.colorScheme.onPrimary)
                     }
                 }
             }

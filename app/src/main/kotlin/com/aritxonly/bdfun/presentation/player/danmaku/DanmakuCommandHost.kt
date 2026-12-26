@@ -50,7 +50,8 @@ import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import com.aritxonly.teakui.material.TeakSlotButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.aritxonly.teakui.TeakDialogActions
 import com.aritxonly.bdfun.design.HyperWindowDialog
 import kotlin.math.roundToInt
@@ -320,16 +321,19 @@ internal fun CommandLinkDialog(
     onDismiss: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
+    val dismissColors = ButtonDefaults.buttonColors()
+    val confirmColors = ButtonDefaults.buttonColorsPrimary()
     HyperWindowDialog(show = true, title = "打开关联视频", summary = target.text, onDismissRequest = onDismiss) {
         TeakDialogActions(horizontalSpacing = 8.dp, dismiss = { slot ->
-            MiuixButton(onClick = onDismiss, modifier = slot) {
-                Text("取消")
+            TeakSlotButton(onClick = onDismiss, colors = dismissColors, modifier = slot) {
+                Text("取消", color = dismissColors.contentColor)
             }
         }, confirm = { slot ->
-            MiuixButton(
+            TeakSlotButton(
                 onClick = { onOpen(target.linkBvid) },
+                colors = confirmColors,
                 modifier = slot,
-            ) { Text("打开") }
+            ) { Text("打开", color = confirmColors.contentColor) }
         })
     }
 }

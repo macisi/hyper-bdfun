@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.aritxonly.teakui.material.TeakSlotButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.core.domain.DanmakuReportReason
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
@@ -101,6 +102,8 @@ private fun DanmakuReportReasonList(
     onContentChange: (String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val secondaryColors = ButtonDefaults.buttonColors()
+    val primaryColors = ButtonDefaults.buttonColorsPrimary()
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (layout.compactButtons) 4.dp else 6.dp),
@@ -108,8 +111,11 @@ private fun DanmakuReportReasonList(
         DanmakuReportReason.entries.chunked(layout.columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { option ->
+                    val isSelected = selected == option
+                    val chipColors = if (isSelected) primaryColors else secondaryColors
                     TeakSlotButton(
                         onClick = { onSelect(option) },
+                        colors = chipColors,
                         modifier = Modifier.weight(1f).heightIn(min = if (layout.compactButtons) 35.dp else 42.dp),
                         minHeight = if (layout.compactButtons) 35.dp else 42.dp,
                         insideMargin = if (layout.compactButtons) {
@@ -119,7 +125,8 @@ private fun DanmakuReportReasonList(
                         },
                     ) {
                         Text(
-                            if (selected == option) "✓ ${option.title}" else option.title,
+                            if (isSelected) "✓ ${option.title}" else option.title,
+                            color = chipColors.contentColor,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = if (layout.compactButtons) 12.sp else 13.sp,
@@ -154,22 +161,26 @@ private fun DanmakuReportDialogActions(
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
 ) {
+    val dismissColors = ButtonDefaults.buttonColors()
+    val confirmColors = ButtonDefaults.buttonColorsPrimary()
     TeakDialogActions(horizontalSpacing = 6.dp, dismiss = { slot ->
         TeakSlotButton(
             onClick = onCancel,
             enabled = cancelEnabled,
+            colors = dismissColors,
             modifier = slot.heightIn(min = 42.dp),
             minHeight = 42.dp,
             insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-        ) { Text("取消") }
+        ) { Text("取消", color = if (cancelEnabled) dismissColors.contentColor else dismissColors.disabledContentColor) }
     }, confirm = { slot ->
         TeakSlotButton(
             enabled = submitEnabled,
+            colors = confirmColors,
             modifier = slot.heightIn(min = 42.dp),
             minHeight = 42.dp,
             insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             onClick = onSubmit,
-        ) { Text("提交举报") }
+        ) { Text("提交举报", color = if (submitEnabled) confirmColors.contentColor else confirmColors.disabledContentColor) }
     })
 }
 
@@ -179,17 +190,21 @@ internal fun DanmakuFollowSendDialog(text: String?, onDismiss: () -> Unit, send:
     val content = text ?: return
     val scope = rememberCoroutineScope()
     var busy by remember(content) { mutableStateOf(false) }
+    val dismissColors = ButtonDefaults.buttonColors()
+    val confirmColors = ButtonDefaults.buttonColorsPrimary()
     HyperWindowDialog(show = true, title = "发送同款弹幕", summary = content, onDismissRequest = { if (!busy) onDismiss() }) {
         TeakDialogActions(horizontalSpacing = 6.dp, dismiss = { slot ->
-            TeakSlotButton(onClick = onDismiss, enabled = !busy, modifier = slot) { Text("取消") }
+            TeakSlotButton(onClick = onDismiss, enabled = !busy, colors = dismissColors, modifier = slot) {
+                Text("取消", color = if (!busy) dismissColors.contentColor else dismissColors.disabledContentColor)
+            }
         }, confirm = { slot ->
-            TeakSlotButton(enabled = !busy, modifier = slot, onClick = {
+            TeakSlotButton(enabled = !busy, colors = confirmColors, modifier = slot, onClick = {
                 busy = true
                 scope.launch {
                     try { if (send(content)) onDismiss() }
                     finally { busy = false }
                 }
-            }) { Text("发送") }
+            }) { Text("发送", color = if (!busy) confirmColors.contentColor else confirmColors.disabledContentColor) }
         })
     }
 }

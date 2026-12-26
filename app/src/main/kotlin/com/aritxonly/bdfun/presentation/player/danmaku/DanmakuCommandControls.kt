@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -50,7 +51,7 @@ internal fun VoteOptionRow(
 ) {
     // 投票选项：参考官方投票弹幕——圆角矩形、左标题右百分比，选中项用主题粉底。
     val shape = HyperCornerShape(8.dp)
-    val accent = MiuixTheme.colorScheme.primary
+    val accent = BrandPink
     val optionFont = (height.value * 0.7f).coerceIn(8f, 12f).sp
     val animatedRatio = animateFloatAsState(
         targetValue = if (showRatio) ratio.coerceIn(0f, 1f) else 0f,

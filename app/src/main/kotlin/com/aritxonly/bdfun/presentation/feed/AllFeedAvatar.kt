@@ -54,7 +54,7 @@ internal fun AllFeedAvatar(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                colors.primary.copy(alpha = 0.55f),
+                                BrandPink.copy(alpha = 0.72f),
                                 BrandPink,
                                 BrandPinkDeep,
                             ),

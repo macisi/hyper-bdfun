@@ -13,6 +13,7 @@ import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import kotlinx.coroutines.launch
 import com.aritxonly.bdfun.design.HyperWindowDialog
 import com.aritxonly.teakui.material.TeakSlotButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.aritxonly.teakui.TeakDialogActions
 
 @Composable
@@ -70,18 +71,22 @@ private fun DanmakuModerationConfirmation(
     val (item, action) = confirmation ?: return
     val scope = rememberCoroutineScope()
     var busy by remember(item, action) { mutableStateOf(false) }
+    val dismissColors = ButtonDefaults.buttonColors()
+    val confirmColors = ButtonDefaults.buttonColorsPrimary()
     HyperWindowDialog(show = true, title = if (action == DanmakuMenuAction.Recall) "撤回这条弹幕？" else "屏蔽这位作者的弹幕？",
         onDismissRequest = { if (!busy) onDismiss() }) {
         TeakDialogActions(horizontalSpacing = 8.dp, dismiss = { slot ->
-            TeakSlotButton(onClick = onDismiss, enabled = !busy, modifier = slot) { Text("取消") }
+            TeakSlotButton(onClick = onDismiss, enabled = !busy, colors = dismissColors, modifier = slot) {
+                Text("取消", color = if (!busy) dismissColors.contentColor else dismissColors.disabledContentColor)
+            }
         }, confirm = { slot ->
-            TeakSlotButton(enabled = !busy, modifier = slot, onClick = {
+            TeakSlotButton(enabled = !busy, colors = confirmColors, modifier = slot, onClick = {
                 busy = true
                 scope.launch {
                     try { confirm(item, action); onDismiss() }
                     finally { busy = false }
                 }
-            }) { Text("确认") }
+            }) { Text("确认", color = if (!busy) confirmColors.contentColor else confirmColors.disabledContentColor) }
         })
     }
 }

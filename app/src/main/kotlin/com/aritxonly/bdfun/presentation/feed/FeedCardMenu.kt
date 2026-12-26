@@ -248,6 +248,9 @@ internal fun DynamicReportDialog(
 ) {
     var selected by remember(item.id) { mutableStateOf<DynamicReportReason?>(null) }
     var submitted by remember(item.id) { mutableStateOf(false) }
+    val secondaryColors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors()
+    val primaryColors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary()
+    val canSubmit = selected != null && !submitted
     HyperWindowDialog(
         show = true,
         title = "举报动态",
@@ -258,15 +261,18 @@ internal fun DynamicReportDialog(
             DynamicReportReason.entries.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { option ->
+                        val chipColors = if (selected == option) primaryColors else secondaryColors
                         TeakSlotButton(
                             onClick = { if (!submitted) selected = option },
                             enabled = !submitted,
+                            colors = chipColors,
                             modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                             minHeight = 40.dp,
                             insideMargin = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 text = if (selected == option) "✓ ${option.title}" else option.title,
+                                color = if (!submitted) chipColors.contentColor else chipColors.disabledContentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontSize = 12.sp,
@@ -280,12 +286,14 @@ internal fun DynamicReportDialog(
                 TeakSlotButton(
                     onClick = onDismiss,
                     enabled = !submitted,
+                    colors = secondaryColors,
                     modifier = slot.heightIn(min = 42.dp),
                     minHeight = 42.dp,
-                ) { Text("取消") }
+                ) { Text("取消", color = if (!submitted) secondaryColors.contentColor else secondaryColors.disabledContentColor) }
             }, confirm = { slot ->
                 TeakSlotButton(
-                    enabled = selected != null && !submitted,
+                    enabled = canSubmit,
+                    colors = primaryColors,
                     modifier = slot.heightIn(min = 42.dp),
                     minHeight = 42.dp,
                     onClick = {
@@ -293,7 +301,7 @@ internal fun DynamicReportDialog(
                         submitted = true
                         onSubmit(reason)
                     },
-                ) { Text("提交举报") }
+                ) { Text("提交举报", color = if (canSubmit) primaryColors.contentColor else primaryColors.disabledContentColor) }
             })
         }
     }
