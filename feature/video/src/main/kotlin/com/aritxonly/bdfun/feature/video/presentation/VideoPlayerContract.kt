@@ -16,6 +16,7 @@ data class VideoPlayerPresentation(
     val resumePositionMs: Long, val immersiveStatusBar: Boolean, val pictureInPicture: Boolean,
     val autoFullscreen: Boolean = false, val autoExitFullscreen: Boolean = false,
     val autoRotate: Boolean = true,
+    val portraitVideoFullscreenPortrait: Boolean = true,
     val autoPlay: Boolean = true,
     val related: List<VideoItem> = emptyList(),
     val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
@@ -28,6 +29,8 @@ class VideoTransportActions(
     val onCacheAll: (Quality) -> Unit = {},
     /** 两阶段无感续期：拉取最新播放地址并在切源生效后提交状态。 */
     val onRefreshPlayInfo: (suspend () -> Pair<PlayInfo, () -> Unit>?)? = null,
+    /** 重新拉取当前视频详情（合集状态未确认/失败重试）。 */
+    val onReloadDetail: () -> Unit = {},
 )
 class VideoInteractionActions(
     val onLikeClick: () -> Unit, val onDislikeClick: () -> Unit, val onCommentClick: () -> Unit,

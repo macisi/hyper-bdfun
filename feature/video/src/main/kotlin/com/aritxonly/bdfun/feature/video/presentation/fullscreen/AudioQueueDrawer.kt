@@ -48,6 +48,9 @@ internal fun AudioQueueDrawerOverlay(
 ) {
     val drawerState = remember { AudioQueueDrawerStateHolder() }
     val pinnedIds by drawerActions.listen.queue.favorites.pinnedFolderIds.collectAsStateWithLifecycle()
+    LaunchedEffect(visible) {
+        if (visible) drawerState.viewingScope.value = null
+    }
     LaunchedEffect(visible, drawerState.activeTab.intValue) {
         if (visible && drawerState.activeTab.intValue == 2) {
             drawerState.ensureFoldersLoaded(drawerActions.listen.queue.favorites.loadFavoriteFolders)
@@ -97,24 +100,27 @@ internal fun AudioQueuePanel(
     accentColor: Color,
     coverSlot: @Composable (String, Modifier) -> Unit,
     onPageSelected: (VideoPage) -> Unit,
+    onReloadDetail: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val listenUi = playback.listenUi
     val drawerState = remember { AudioQueueDrawerStateHolder() }
     val pinnedIds by listenUi.listenPorts.queue.favorites.pinnedFolderIds.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { drawerState.viewingScope.value = null }
     LaunchedEffect(drawerState.activeTab.intValue) {
         if (drawerState.activeTab.intValue == 2) {
             drawerState.ensureFoldersLoaded(listenUi.listenPorts.queue.favorites.loadFavoriteFolders)
         }
     }
-    val drawerActions = remember(listenUi, onPageSelected, onClose, context) {
+    val drawerActions = remember(listenUi, onPageSelected, onReloadDetail, onClose, context) {
         AudioQueueDrawerActions(
             listen = listenUi.listenPorts,
             onPageSelected = onPageSelected,
             onOpenVideo = listenUi.onOpenQueueVideo,
             onToast = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() },
             onDismiss = onClose,
+            onReloadDetail = onReloadDetail,
         )
     }
     CompositionLocalProvider(
@@ -171,7 +177,7 @@ private fun AudioQueueDrawerBody(
         }
         Spacer(Modifier.height(12.dp))
         when (activeTab) {
-            0 -> AudioCurrentQueueTab(info, playback, playback.listenUi.queueState, accentColor, coverSlot, drawerActions, Modifier.weight(1f))
+            0 -> AudioCurrentQueueTab(state, info, playback, playback.listenUi.queueState, accentColor, coverSlot, drawerActions, Modifier.weight(1f))
             1 -> AudioPartsSearchTab(state, info, playback.playing, accentColor, drawerActions, Modifier.weight(1f))
             else -> AudioFavoritePlaylistsTab(state, pinnedIds, accentColor, coverSlot, drawerActions, Modifier.weight(1f))
         }

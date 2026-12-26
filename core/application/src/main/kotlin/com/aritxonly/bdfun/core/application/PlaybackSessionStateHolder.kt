@@ -1,7 +1,10 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.SleepTimerState
+import com.aritxonly.bdfun.core.domain.shouldClearExplicitSelection
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +16,7 @@ data class PlaybackSessionState(
     val video: VideoItem? = null, val liveRoomId: Long? = null, val title: String = "", val author: String = "", val cover: String = "",
     val playback: PlaybackSnapshot = PlaybackSnapshot(),
     val sleepTimer: SleepTimerState = SleepTimerState(),
+    val listenListSelection: ListenListSelection = ListenListSelection.Auto,
 )
 
 /** 唯一的进程播放会话；旧页面退场不能清掉新页面，交接前后的进度来自同一控制器。 */
@@ -42,6 +46,36 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
 
     fun setSleepTimerMode(mode: SleepTimerMode, deadlineMs: Long = 0L) {
         sleepTimerCoordinator.setMode(mode, deadlineMs)
+    }
+
+    fun setListenListSelection(selection: ListenListSelection) {
+        mutableState.update { it.copy(listenListSelection = selection) }
+    }
+
+    fun clearListenListSelection() {
+        mutableState.update { it.copy(listenListSelection = ListenListSelection.Auto) }
+    }
+
+    fun reconcileListenListSelection(
+        bvid: String,
+        collectionId: String?,
+        collectionStatus: ListenCollectionLoadStatus,
+        queue: PlaybackQueueState,
+    ) {
+        mutableState.update { current ->
+            if (shouldClearExplicitSelection(
+                    selection = current.listenListSelection,
+                    currentBvid = bvid,
+                    currentCollectionId = collectionId,
+                    collectionStatus = collectionStatus,
+                    queue = queue.toListenQueueInput(),
+                )
+            ) {
+                current.copy(listenListSelection = ListenListSelection.Auto)
+            } else {
+                current
+            }
+        }
     }
 
     fun clearSleepTimer() {

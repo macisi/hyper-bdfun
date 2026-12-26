@@ -29,10 +29,19 @@ suspend fun loadVideoShot(bvid: String, cid: Long): VideoShot? = withContext(Dis
             val width = data.optInt("img_x_size"); val height = data.optInt("img_y_size")
             if (cols <= 0 || rows <= 0 || width <= 0 || height <= 0 || index.length() < 2) return@use null
             VideoShot(cols, rows, width, height,
-                (0 until images.length()).map { images.getString(it).let { url -> if (url.startsWith("//")) "https:$url" else url } },
+                (0 until images.length()).map { normalizeVideoShotImageUrl(images.getString(it)) },
                 (1 until index.length()).map { index.getInt(it) })
         }
     } catch (e: java.io.IOException) { null } catch (e: org.json.JSONException) { null }
     result?.let { shotCache.put(key, it) }
     result
+}
+
+private fun normalizeVideoShotImageUrl(raw: String): String {
+    val trimmed = raw.trim()
+    return when {
+        trimmed.startsWith("//") -> "https:$trimmed"
+        trimmed.startsWith("http://", ignoreCase = true) -> "https://${trimmed.substring(7)}"
+        else -> trimmed
+    }
 }

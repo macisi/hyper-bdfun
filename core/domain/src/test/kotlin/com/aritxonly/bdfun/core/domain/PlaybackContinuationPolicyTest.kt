@@ -1,5 +1,8 @@
 package com.aritxonly.bdfun.core.domain
 
+import com.aritxonly.bdfun.core.model.video.VideoEpisode
+import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.core.model.video.VideoPage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -213,5 +216,38 @@ class PlaybackContinuationPolicyTest {
         assertEquals(1, resolvePreviousQueueIndex(2, 4, loopList = true, shuffleEnabled = true, shuffledOrder = shuffled))
         assertEquals(null, resolvePreviousQueueIndex(2, 4, loopList = false, shuffleEnabled = true, shuffledOrder = shuffled))
         assertEquals(3, resolvePreviousQueueIndex(0, 4, loopList = true, shuffleEnabled = false, shuffledOrder = emptyList()))
+    }
+
+    @Test
+    fun listenHistoryListLoopVsNormalVideoAndFavoritesComparison() {
+        val episodes = listOf(
+            VideoEpisode(bvid = "BV1", aid = 1L, cid = 101L, title = "Ep1", cover = "", duration = 60),
+            VideoEpisode(bvid = "BV2", aid = 2L, cid = 202L, title = "Ep2", cover = "", duration = 60),
+        )
+        val media = ListenCurrentMedia(
+            bvid = "BV1", cid = 101L, parts = listOf(VideoPage(101L, 1, "P1", 60)),
+            episodes = episodes, collectionId = "ugc:1", collectionTitle = "专辑",
+            collectionStatus = ListenCollectionLoadStatus.ConfirmedCollection,
+        )
+        val historyQueue = ListenQueueInput(
+            items = listOf(VideoItem("BV1", 1, "一", "", "", "", 0, 0, 0, 60, 0),
+                VideoItem("BV_H", 2, "历史2", "", "", "", 0, 0, 0, 60, 0)),
+            index = 0, origin = PlaybackQueueOrigin.History,
+            launchMode = PlaybackQueueLaunchMode.HistorySingleItem, autoContinue = true, sourceLabel = "历史记录",
+        )
+        val favoritesQueue = historyQueue.copy(origin = PlaybackQueueOrigin.Favorites, launchMode = PlaybackQueueLaunchMode.Default, sourceLabel = "收藏夹")
+
+        assertEquals(
+            ListenTrackDecision.PlayEpisode(episodes[1]),
+            resolveListenNaturalEnd(ListenModeInput(audioOnly = true, loopMode = 2, autoPlayNext = true), media, historyQueue),
+        )
+        assertEquals(
+            ListenTrackDecision.PlayQueueItem(historyQueue.items[1], 1),
+            resolveListenNaturalEnd(ListenModeInput(audioOnly = false, loopMode = 2, autoPlayNext = true), media, historyQueue),
+        )
+        assertEquals(
+            ListenTrackDecision.PlayQueueItem(favoritesQueue.items[1], 1),
+            resolveListenNaturalEnd(ListenModeInput(audioOnly = true, loopMode = 2, autoPlayNext = true), media, favoritesQueue),
+        )
     }
 }

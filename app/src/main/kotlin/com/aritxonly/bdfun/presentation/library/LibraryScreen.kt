@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.filterNot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
+import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
 import com.aritxonly.bdfun.feature.library.application.*
 
 @Composable
@@ -100,12 +102,28 @@ internal fun LibraryPagerPage(
         actions = LibraryModeActions(runtime.data, runtime::selectMode, runtime.interaction::toggleSelected,
             runtime::selectFolder, runtime.navigation.onOpenVideo, { runtime.loadMore(mode) },
             { items, bvid, title ->
+                val (origin, launchMode, sourceLabel) = when (mode) {
+                    1 -> Triple(PlaybackQueueOrigin.History, PlaybackQueueLaunchMode.HistorySingleItem, "历史记录")
+                    2 -> Triple(PlaybackQueueOrigin.WatchLater, PlaybackQueueLaunchMode.Default, "稍后再看")
+                    else -> Triple(PlaybackQueueOrigin.Favorites, PlaybackQueueLaunchMode.Default, "收藏夹")
+                }
                 runtime.dependencies.localCollection.clear()
-                runtime.dependencies.playbackQueue.set(items, bvid, title, libraryAutoContinue(context, mode))
+                runtime.dependencies.playbackQueue.set(
+                    items, bvid, title, libraryAutoContinue(context, mode),
+                    sourceLabel, origin, launchMode,
+                )
             },
             onHistoryCategory = runtime.interaction::setHistoryCategory,
             onPrepareCollection = { items, bvid, title ->
-                runtime.dependencies.playbackQueue.set(items, bvid, title, libraryAutoContinue(context, mode))
+                val (origin, sourceLabel) = if (mode == 0) {
+                    PlaybackQueueOrigin.Favorites to "收藏夹"
+                } else {
+                    PlaybackQueueOrigin.WatchLater to "稍后再看"
+                }
+                runtime.dependencies.playbackQueue.set(
+                    items, bvid, title, libraryAutoContinue(context, mode),
+                    sourceLabel, origin, PlaybackQueueLaunchMode.Default,
+                )
                 runtime.dependencies.localCollection.set(bvid, items, title)
                 if (mode == 0) runtime.completeFavoritePlaylist(bvid, title)
             },
@@ -160,7 +178,15 @@ internal fun LibrarySearchOverlay(
                 2 -> data.watchLater.map { it.toVideoItem() }
                 else -> results
             }
-            runtime.dependencies.playbackQueue.set(queue, video.bvid, title, libraryAutoContinue(context, mode))
+            val (origin, launchMode, sourceLabel) = when (mode) {
+                0 -> Triple(PlaybackQueueOrigin.Favorites, PlaybackQueueLaunchMode.Default, "收藏夹")
+                1 -> Triple(PlaybackQueueOrigin.History, PlaybackQueueLaunchMode.HistorySingleItem, "历史记录")
+                else -> Triple(PlaybackQueueOrigin.WatchLater, PlaybackQueueLaunchMode.Default, "稍后再看")
+            }
+            runtime.dependencies.playbackQueue.set(
+                queue, video.bvid, title, libraryAutoContinue(context, mode),
+                sourceLabel, origin, launchMode,
+            )
             if (title.isNotEmpty()) runtime.dependencies.localCollection.set(video.bvid, queue, title)
             else runtime.dependencies.localCollection.clear()
             if (mode == 0) runtime.completeFavoritePlaylist(video.bvid, title)

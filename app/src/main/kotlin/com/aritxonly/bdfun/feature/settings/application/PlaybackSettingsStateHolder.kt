@@ -34,6 +34,10 @@ internal class PlaybackSettingsStateHolder(
     private val qualitySettings = PlaybackQualitySettings(prefs) { key, initial -> stateCell(key, initial) }
     private val lowPowerState = stateCell("lowPowerState", prefs.getBoolean("low_power", false))
     private val autoRotateState = stateCell("autoRotateState", prefs.getBoolean("auto_rotate", true))
+    private val portraitVideoFullscreenPortraitState = stateCell(
+        "portraitVideoFullscreenPortraitState",
+        prefs.getBoolean("portrait_video_fullscreen_portrait", true),
+    )
     private val portraitEntryState = stateCell("portraitEntryState", prefs.getBoolean("show_portrait_entry", true))
     override var showPortraitEntry: Boolean
         get() = portraitEntryState.value
@@ -135,6 +139,10 @@ internal class PlaybackSettingsStateHolder(
             autoRotateState.value = value
             prefs.edit().putBoolean("auto_rotate", value).apply()
         }
+
+    override var portraitVideoFullscreenPortrait: Boolean
+        get() = portraitVideoFullscreenPortraitState.value
+        set(value) { portraitVideoFullscreenPortraitState.value = value; prefs.edit().putBoolean("portrait_video_fullscreen_portrait", value).apply() }
 
     override var videoImmersiveStatusBar: Boolean
         get() = immersiveStatusState.value

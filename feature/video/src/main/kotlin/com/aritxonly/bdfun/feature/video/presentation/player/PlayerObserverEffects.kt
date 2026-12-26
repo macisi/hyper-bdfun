@@ -144,6 +144,7 @@ private fun disposeObservedPlayback(
                 audioPreference = ui.audioPreference.value,
                 audioFallbackActive = playback.audioFallbackActive.value,
                 audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
+                listenListSelection = ui.listenListSelection.value,
             ),
         )
     } else {

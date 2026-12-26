@@ -98,7 +98,8 @@ fun PlayerSurface(
             }
         }
 
-        if (!picture.chapterProgressAlwaysVisible || presentation.fullscreenInfo.chapters.isEmpty()) {
+        if (!presentation.pictureInPicture &&
+            (!picture.chapterProgressAlwaysVisible || presentation.fullscreenInfo.chapters.isEmpty())) {
             PlayerAlwaysProgress(ui, fullscreen, picture.progressBarMode, picture.accentColor)
         }
         if (sponsor != null) {

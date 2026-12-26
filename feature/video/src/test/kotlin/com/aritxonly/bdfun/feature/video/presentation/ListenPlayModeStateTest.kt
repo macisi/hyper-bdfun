@@ -1,10 +1,21 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.mutableStateOf
+import com.aritxonly.bdfun.core.application.PlaybackQueueState
+import com.aritxonly.bdfun.core.application.toListenQueueInput
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.ListenPlayMode
-import com.aritxonly.bdfun.core.domain.PlaybackContinuation
+import com.aritxonly.bdfun.core.domain.ListenTrackDecision
+import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
+import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
+import com.aritxonly.bdfun.core.domain.resolveListenNaturalEnd
+import com.aritxonly.bdfun.core.model.video.VideoEpisode
+import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.core.model.video.VideoPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +32,35 @@ class ListenPlayModeStateTest {
         initialFullscreen = false,
         halfMoreOpen = mutableStateOf(false),
         initialAudioOnly = audioOnly,
+    )
+
+    private fun dummyInfo(bvid: String = "BV1", cid: Long = 10L): FullscreenPlayerInfo = FullscreenPlayerInfo(
+        video = FullscreenVideoInfo("标题", "UP", "", "", 0L, "", seasonTitle = "经典合集"),
+        interaction = FullscreenInteractionInfo(
+            liked = false, likeCount = 0, replyCount = 0, favorited = false,
+            favoriteCount = 0, shareCount = 0, folders = emptyList(), folderIds = emptySet(), loggedIn = false,
+        ),
+        media = FullscreenMediaInfo(
+            qualityLabel = "自动",
+            pages = listOf(VideoPage(10L, 1, "P1", 60), VideoPage(11L, 2, "P2", 60)),
+            partCount = 2,
+            collectionStartIndex = -1,
+            currentCid = cid,
+            subtitles = emptyList(),
+            selectedSubtitle = null,
+            subtitleCues = emptyList(),
+            comments = FullscreenCommentIdentity(1L, bvid, 7L),
+            collectionMeta = FullscreenCollectionMeta(
+                parts = listOf(VideoPage(10L, 1, "P1", 60), VideoPage(11L, 2, "P2", 60)),
+                episodes = listOf(
+                    VideoEpisode(bvid = "BV1", aid = 1L, cid = 10L, title = "Ep1", cover = "", duration = 60),
+                    VideoEpisode(bvid = "BV2", aid = 2L, cid = 20L, title = "Ep2", cover = "", duration = 60),
+                ),
+                collectionId = "ugc:1",
+                collectionTitle = "经典合集",
+                collectionStatus = ListenCollectionLoadStatus.ConfirmedCollection,
+            ),
+        ),
     )
 
     @Test
@@ -51,43 +91,21 @@ class ListenPlayModeStateTest {
         val ui = uiHolder(autoPlayNext = true, loopMode = 0, audioOnly = true)
         assertEquals(ListenPlayMode.SinglePlay, ui.cycleListenPlayMode())
 
-        // 听视频开启单曲播放时，即使有分 P / 队列 / 合集，播完也立即停止。
+        val info = dummyInfo()
+        val queue = PlaybackQueueState(
+            items = listOf(VideoItem("BV1", 1, "t1", "", "UP", "", 1, 0, 0, 60, 0),
+                VideoItem("BV2", 2, "t2", "", "UP", "", 1, 0, 0, 60, 0)),
+            index = 0, autoContinue = true,
+        )
         assertEquals(
-            PlaybackContinuation.Stop,
-            resolvePlayerContinuation(
-                loopMode = ui.fsLoopMode.intValue,
-                autoPlayNext = ui.fsAutoPlayNext.value,
-                hasNextPage = true,
-                hasNextPart = true,
-                hasNextInQueue = true,
-                hasCollection = true,
-                queueLoading = false,
-                audio = AudioContinuationInputs(
-                    audioOnly = true,
-                    singleTrackPlay = ui.fsAudioSingleTrackPlay.value,
-                    audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
-                ),
-            ),
+            ListenTrackDecision.Stop,
+            resolveListenNaturalEnd(ui.toListenModeInput(), info.toListenCurrentMedia("BV1"), queue.toListenQueueInput()),
         )
 
-        // 退出听视频回到正常视频播放时，不影响原有自动连播能力。
         ui.fsAudioOnly.value = false
         assertEquals(
-            PlaybackContinuation.NextPage,
-            resolvePlayerContinuation(
-                loopMode = ui.fsLoopMode.intValue,
-                autoPlayNext = ui.fsAutoPlayNext.value,
-                hasNextPage = true,
-                hasNextPart = true,
-                hasNextInQueue = true,
-                hasCollection = true,
-                queueLoading = false,
-                audio = AudioContinuationInputs(
-                    audioOnly = ui.fsAudioOnly.value,
-                    singleTrackPlay = ui.fsAudioSingleTrackPlay.value,
-                    audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
-                ),
-            ),
+            ListenTrackDecision.PlayPart(VideoPage(11L, 2, "P2", 60)),
+            resolveListenNaturalEnd(ui.toListenModeInput(), info.toListenCurrentMedia("BV1"), queue.toListenQueueInput()),
         )
     }
 
@@ -95,47 +113,27 @@ class ListenPlayModeStateTest {
     fun audioAutoPlayOverrideDoesNotOverwriteDisabledVideoAutoPlayNext() {
         val ui = uiHolder(autoPlayNext = false, loopMode = 0, audioOnly = true)
         assertEquals(ListenPlayMode.SinglePlay, ui.currentListenPlayMode())
-
         assertEquals(ListenPlayMode.SingleLoop, ui.cycleListenPlayMode())
         assertEquals(ListenPlayMode.ListLoop, ui.cycleListenPlayMode())
         assertFalse(ui.fsAutoPlayNext.value)
 
-        // 听视频内切换到列表循环时能够正常连播下一项。
+        val info = dummyInfo(cid = 11L)
+        val historyQueue = PlaybackQueueState(
+            items = listOf(VideoItem("BV1", 1, "t1", "", "UP", "", 1, 0, 0, 60, 0),
+                VideoItem("BV_H", 2, "t2", "", "UP", "", 1, 0, 0, 60, 0)),
+            index = 0, autoContinue = false, sourceLabel = "历史记录",
+            origin = PlaybackQueueOrigin.History, launchMode = PlaybackQueueLaunchMode.HistorySingleItem,
+        )
         assertEquals(
-            PlaybackContinuation.NextInQueue,
-            resolvePlayerContinuation(
-                loopMode = ui.fsLoopMode.intValue,
-                autoPlayNext = ui.fsAutoPlayNext.value,
-                hasNextPage = false,
-                hasNextPart = false,
-                hasNextInQueue = true,
-                hasCollection = false,
-                queueLoading = false,
-                audio = AudioContinuationInputs(
-                    audioOnly = true,
-                    singleTrackPlay = ui.fsAudioSingleTrackPlay.value,
-                    audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
-                ),
-            ),
+            "经典合集",
+            resolveAudioScopeLabel(ui.toListenModeInput(), info, "BV1", historyQueue, ListenListSelection.Auto),
         )
 
-        // 退出听视频后，视频本身的 autoPlayNext = false 保持原状。
+        ui.fsAudioOnly.value = false
+        assertNull(resolveAudioScopeLabel(ui.toListenModeInput(), info, "BV1", historyQueue, ListenListSelection.Auto))
         assertEquals(
-            PlaybackContinuation.Stop,
-            resolvePlayerContinuation(
-                loopMode = ui.fsLoopMode.intValue,
-                autoPlayNext = ui.fsAutoPlayNext.value,
-                hasNextPage = false,
-                hasNextPart = false,
-                hasNextInQueue = true,
-                hasCollection = false,
-                queueLoading = false,
-                audio = AudioContinuationInputs(
-                    audioOnly = false,
-                    singleTrackPlay = ui.fsAudioSingleTrackPlay.value,
-                    audioAutoPlayOverride = ui.fsAudioAutoPlayOverride.value,
-                ),
-            ),
+            ListenTrackDecision.Stop,
+            resolveListenNaturalEnd(ui.toListenModeInput(), info.toListenCurrentMedia("BV1"), historyQueue.toListenQueueInput()),
         )
     }
 }

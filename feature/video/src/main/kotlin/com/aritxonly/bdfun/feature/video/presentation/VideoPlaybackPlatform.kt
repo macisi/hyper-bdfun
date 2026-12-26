@@ -30,6 +30,8 @@ interface VideoPlaybackPlatform : PlaybackController {
     fun createMediaSession(
         context: Context, title: String, artist: String, artworkUrl: String?, shareUrl: String,
         onQueueSelected: (Int) -> Unit,
+        onNext: (() -> Unit)? = null,
+        onPrevious: (() -> Unit)? = null,
     ): ForegroundMediaSession
 }
 

@@ -177,6 +177,7 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
             .setSeekBackIncrementMs(AUDIO_QUICK_SEEK_STEP_MS)
             .setSeekForwardIncrementMs(AUDIO_QUICK_SEEK_STEP_MS)
             .setPlaylist(playlist)
+            .setRepeatMode(if (playlist.size > 1) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF)
             .setCurrentMediaItemIndex(if (queue.isNotEmpty()) queueIndex.coerceIn(0, playlist.lastIndex) else 0)
             .build()
     }

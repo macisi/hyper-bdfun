@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.aritxonly.bdfun.infra.playback
 
 import android.app.NotificationChannel
@@ -48,21 +50,22 @@ internal object PlaybackNotificationArbiter {
     private const val COMMAND_REWIND_15S = "com.aritxonly.bdfun.MEDIA_COMMAND_REWIND_15S"
     private const val COMMAND_FORWARD_15S = "com.aritxonly.bdfun.MEDIA_COMMAND_FORWARD_15S"
 
+    internal fun acceptControllerConnection(session: MediaSession): MediaSession.ConnectionResult {
+        val customCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            .add(SessionCommand(COMMAND_REWIND_15S, Bundle.EMPTY))
+            .add(SessionCommand(COMMAND_FORWARD_15S, Bundle.EMPTY))
+            .build()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(customCommands)
+            .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+            .build()
+    }
+
     private val sessionCallback = object : MediaSession.Callback {
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult {
-            val base = super.onConnect(session, controller)
-            val customCommands = base.availableSessionCommands.buildUpon()
-                .add(SessionCommand(COMMAND_REWIND_15S, Bundle.EMPTY))
-                .add(SessionCommand(COMMAND_FORWARD_15S, Bundle.EMPTY))
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(customCommands)
-                .setAvailablePlayerCommands(base.availablePlayerCommands)
-                .build()
-        }
+        ): MediaSession.ConnectionResult = acceptControllerConnection(session)
 
         override fun onCustomCommand(
             session: MediaSession,

@@ -120,7 +120,10 @@ private suspend fun preparePlayerSource(
         val tick = playback.refresh()
         progress.save(previous[0], previous.getOrNull(1)?.toLongOrNull() ?: 0L, tick.positionMs, tick.durationMs)
     }
-    val localResume = if (resumePlayback() && previousKey != mediaKey && presentation.resumePositionMs <= 0L) {
+    val skipLocalResumeForAudioSwitch = audioOnly && previousKey != null && previousKey != mediaKey
+    val localResume = if (!skipLocalResumeForAudioSwitch && resumePlayback() &&
+        previousKey != mediaKey && presentation.resumePositionMs <= 0L
+    ) {
         progress.resumeFor(bvid, presentation.fullscreenInfo.currentCid)
     } else 0L
     val effectiveAutoPlay = awaitEffectiveAutoPlay(activity, lifecycle, playback, autoPlay()) ?: return

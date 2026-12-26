@@ -128,4 +128,32 @@ class BackgroundQueueLoaderTest {
         assertEquals("three", selected!!.detail.bvid)
         assertEquals(2, queue.state.value.index)
     }
+
+    @Test fun failedQueueLoadKeepsOriginalCursorAndKeyCheckRejectsStaleTarget() = runBlocking {
+        val queue = PlaybackQueueStateHolder()
+        val items = listOf(
+            VideoItem("one", 1, "一", "", "", "", 0, 0, 0, 0, 0),
+            VideoItem("two", 2, "二", "", "", "", 0, 0, 0, 0, 0),
+        )
+        queue.set(items, "one")
+        val failingStreams = object : VideoPlaybackRepository {
+            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> =
+                Outcome.Failure(AppError.Network("timeout"))
+            override suspend fun danmaku(cid: Long, durationSec: Int): Outcome<List<DanmakuItem>> = error("unused")
+            override suspend fun resumePosition(detail: VideoDetail): Outcome<Long> = error("unused")
+        }
+        val singlePart = detail.copy(info = detail.info.copy(pages = listOf(VideoPage(12, 1, "一", 10))))
+        val loader = BackgroundQueueLoader(Videos(), failingStreams, queue)
+        assertNull(loader.skip(singlePart, 12, delta = 1, quality = 64, codec = "auto", cdn = "base"))
+        assertEquals(0, queue.state.value.index)
+
+        // expectedTrackKey 不命中时仍按当前 live items 匹配稳定键，找不到则返回 null 不误跳
+        val okLoader = BackgroundQueueLoader(Videos(), Streams(), queue)
+        assertNull(okLoader.selectQueueIndex(
+            singlePart, 12, queueIndex = 1,
+            expectedTrackKey = ListenTrackKey("deleted", 999L),
+            ctx = BackgroundLoadContext(64, "auto", "base", audioOnly = true),
+        ))
+        assertEquals(0, queue.state.value.index)
+    }
 }

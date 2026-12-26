@@ -90,12 +90,14 @@ internal fun FullscreenPanelHost(
                 FullscreenPanel.Episodes -> EpisodesPanel(info, actions, onClose, accentColor, playback.playing)
                 FullscreenPanel.Chapters -> ChaptersPanel(info.chapters, playback.positionMs,
                     playback.chapterProgress.alwaysVisible, playback.chapterProgress.onAlwaysVisibleChanged,
-                    { actions.onSeek(it); onClose() }, accentColor, playback.playing)
+                    { actions.onSeek(it); onClose() }, accentColor, playback.playing, slots.chapterThumbnailFrame)
                 FullscreenPanel.Speed -> SpeedPanel(playback, actions, onClose, accentColor, portrait)
                 FullscreenPanel.Quality -> QualityPanel(playback, actions, onClose, accentColor)
                 FullscreenPanel.Cache -> CachePanel(playback, actions, onClose, accentColor)
                 FullscreenPanel.Subtitles -> SubtitlesPanel(info, actions, onClose, accentColor)
-                FullscreenPanel.AudioQueue -> AudioQueuePanel(info, playback, accentColor, slots.cover, actions.onPageSelected, onClose)
+                FullscreenPanel.AudioQueue -> AudioQueuePanel(
+                    info, playback, accentColor, slots.cover, actions.onPageSelected, actions.onReloadDetail, onClose,
+                )
                 FullscreenPanel.SleepTimer -> SleepTimerPanel(
                     playback.listenUi.sleepTimer, playback.listenUi.listenPorts.sleepTimer, accentColor, onClose,
                 )

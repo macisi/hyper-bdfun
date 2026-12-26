@@ -88,7 +88,7 @@ internal fun PlayerFullscreenOverlay(
         }
         val listenUi = LocalAudioListenUi.current
         val playbackSnapshot = fullscreenPlaybackProjection(
-            media, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story,
+            media, presentation.fullscreenInfo, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story,
             FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi),
         )
         FullscreenChromeOverlayHost(
@@ -141,7 +141,7 @@ private data class FullscreenProjectionExtras(
 )
 
 private fun fullscreenPlaybackProjection(
-    media: VideoMediaInput, ui: VideoPlayerUiStateHolder,
+    media: VideoMediaInput, fullscreenInfo: FullscreenPlayerInfo, ui: VideoPlayerUiStateHolder,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long,
     settings: PlayerFullscreenVisuals,
     qualityMenu: List<PlaybackQualityOption>, story: Boolean,
@@ -168,7 +168,16 @@ private fun fullscreenPlaybackProjection(
         audioPreference = ui.audioPreference.value,
         availableAudioPreferences = extras.availableAudioPreferences,
         statsVisible = ui.statsBridge.statsVisible.value,
-        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) { ui.cycleListenPlayMode() },
+        listenPlayMode = ListenPlayModeControl(
+            mode = ui.currentListenPlayMode(),
+            scopeLabel = resolveAudioScopeLabel(
+                mode = ui.toListenModeInput(),
+                info = fullscreenInfo,
+                bvid = media.bvid,
+                queueState = extras.listenUi.queueState,
+                explicit = extras.listenUi.explicitSelection,
+            ),
+        ) { ui.cycleListenPlayMode() },
         listenUi = extras.listenUi,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(

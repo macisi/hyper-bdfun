@@ -11,8 +11,8 @@ import androidx.compose.runtime.setValue
 fun BindVideoDetailEffects(
     request: VideoScreenRequest, content: VideoScreenContent,
     holders: VideoScreenStateHolders, actions: VideoDetailViewActions, pager: PagerState,
-    load: VideoDetailLoadPorts, ports: VideoDetailEffectPorts, autoRotate: Boolean,
-    autoFullscreen: Boolean = false,
+    load: VideoDetailLoadPorts, ports: VideoDetailEffectPorts,
+    presentation: VideoScreenPresentation, portraitVideo: Boolean = false,
 ) {
     val detail = content.read.detail
     val currentCid = content.selection.cid
@@ -44,7 +44,15 @@ fun BindVideoDetailEffects(
     LoadInitialVideo(request.video, request.defaultQuality, request.epId, request.seasonId, controllers, ui, load)
     BindVideoPageMetadata(detail, currentCid, content.loggedIn, holders.metadata, controllers.interaction, ui, content.read.localItems.isNotEmpty())
     RegisterVideoDanmakuSender(detail, currentCid, holders.metadata, controllers.detail, ports)
-    BindVideoFullscreenState(ui, autoRotate, autoFullscreen)
+    BindVideoFullscreenState(
+        ui = ui,
+        autoRotate = presentation.autoRotate,
+        autoFullscreen = presentation.autoFullscreen,
+        portraitFullscreen = com.aritxonly.bdfun.core.domain.shouldUsePortraitFullscreen(
+            portraitVideo, presentation.portraitVideoFullscreenPortrait,
+        ),
+        sensorFullscreenRequest = presentation.sensorFullscreenRequest,
+    )
     BindBackgroundVideoMetadata(request.video, detail, currentCid, content.quality, ports)
     ReconcileVideoPager(pager)
 }

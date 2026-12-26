@@ -39,6 +39,8 @@ data class HandedOffPlaybackState(
         com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     val audioFallbackActive: Boolean = false,
     val audioAutoPlayOverride: Boolean = false,
+    val listenListSelection: com.aritxonly.bdfun.core.domain.ListenListSelection =
+        com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
 )
 
 /** 从后台唱片无损回收的存活播放器及其交接前 UI 状态。 */
@@ -65,6 +67,8 @@ fun nextHandedOffStateForSkippedTrack(
     audioPreference = previous?.audioPreference ?: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     audioFallbackActive = false,
     audioAutoPlayOverride = previous?.audioAutoPlayOverride ?: false,
+    listenListSelection = previous?.listenListSelection
+        ?: com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
 )
 data class PlaybackSource(
     val videoUrl: String, val audioUrl: String? = null,

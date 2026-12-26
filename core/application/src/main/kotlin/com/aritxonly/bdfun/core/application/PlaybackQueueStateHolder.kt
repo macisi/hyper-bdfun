@@ -1,5 +1,9 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.domain.ListenQueueInput
+import com.aritxonly.bdfun.core.domain.ListenTrackKey
+import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
+import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
 import com.aritxonly.bdfun.core.domain.buildShuffledOrder
 import com.aritxonly.bdfun.core.domain.resolveNextQueueIndex
 import com.aritxonly.bdfun.core.domain.resolvePreviousQueueIndex
@@ -20,6 +24,23 @@ data class PlaybackQueueState(
     val shuffleEnabled: Boolean = false,
     val shuffledOrder: List<Int> = emptyList(),
     val sourceLabel: String = "",
+    val origin: PlaybackQueueOrigin = PlaybackQueueOrigin.Legacy,
+    val launchMode: PlaybackQueueLaunchMode = PlaybackQueueLaunchMode.Default,
+    val generation: Long = 0L,
+)
+
+fun PlaybackQueueState.toListenQueueInput(): ListenQueueInput = ListenQueueInput(
+    items = items,
+    index = index,
+    origin = origin,
+    launchMode = launchMode,
+    autoContinue = autoContinue,
+    loadingMore = loadingMore,
+    shuffleEnabled = shuffleEnabled,
+    shuffledOrder = shuffledOrder,
+    sourceLabel = sourceLabel,
+    collectionTitle = collectionTitle,
+    generation = generation,
 )
 
 /** 收藏/历史/稍后再看的队列由进程容器持有，支持顺序/随机/循环与队列编辑。 */
@@ -34,6 +55,14 @@ class PlaybackQueueStateHolder {
     fun set(list: List<VideoItem>, bvid: String, collectionTitle: String, autoContinue: Boolean) =
         set(list, bvid, collectionTitle, autoContinue, "")
 
+    fun set(
+        list: List<VideoItem>,
+        bvid: String,
+        collectionTitle: String,
+        autoContinue: Boolean,
+        sourceLabel: String,
+    ) = set(list, bvid, collectionTitle, autoContinue, sourceLabel, PlaybackQueueOrigin.Legacy, PlaybackQueueLaunchMode.Default)
+
     @Synchronized
     fun set(
         list: List<VideoItem>,
@@ -41,6 +70,8 @@ class PlaybackQueueStateHolder {
         collectionTitle: String,
         autoContinue: Boolean,
         sourceLabel: String,
+        origin: PlaybackQueueOrigin,
+        launchMode: PlaybackQueueLaunchMode = PlaybackQueueLaunchMode.Default,
     ) {
         generation++
         val snapshot = list.toList()
@@ -56,6 +87,9 @@ class PlaybackQueueStateHolder {
             shuffleEnabled = shuffle,
             shuffledOrder = order,
             sourceLabel = sourceLabel,
+            origin = origin,
+            launchMode = launchMode,
+            generation = generation,
         )
     }
 
@@ -137,6 +171,44 @@ class PlaybackQueueStateHolder {
         val order = if (current.shuffleEnabled) buildShuffledOrder(list.size, nextIndex) else emptyList()
         mutableState.value = current.copy(items = list, index = nextIndex, shuffledOrder = order)
         return true
+    }
+
+    @Synchronized fun commitTarget(key: ListenTrackKey, preferredIndex: Int = -1): VideoItem? {
+        if (key.bvid.isBlank()) return null
+        val current = state.value
+        val resolvedIndex = when {
+            preferredIndex in current.items.indices &&
+                key.matches(current.items[preferredIndex].bvid, current.items[preferredIndex].cid) -> preferredIndex
+            key.cid > 0L -> current.items.indexOfFirst { it.bvid == key.bvid && it.cid == key.cid }
+                .takeIf { it >= 0 }
+                ?: current.items.indexOfFirst { it.bvid == key.bvid && it.cid <= 0L }
+            else -> current.items.indexOfFirst { it.bvid == key.bvid }
+        }
+        if (resolvedIndex < 0) return null
+        val order = if (current.shuffleEnabled && current.shuffledOrder.size != current.items.size) {
+            buildShuffledOrder(current.items.size, resolvedIndex)
+        } else {
+            current.shuffledOrder
+        }
+        mutableState.value = current.copy(index = resolvedIndex, shuffledOrder = order)
+        return current.items[resolvedIndex]
+    }
+
+    @Synchronized fun commitTargetIndex(expectedBvid: String, preferredIndex: Int = -1): VideoItem? =
+        commitTarget(ListenTrackKey(expectedBvid), preferredIndex)
+
+    @Synchronized fun selectByTrackKey(key: ListenTrackKey): VideoItem? {
+        if (key.bvid.isBlank()) return null
+        val current = state.value
+        val matchedIndex = if (key.cid > 0L) {
+            current.items.indexOfFirst { it.bvid == key.bvid && it.cid == key.cid }
+                .takeIf { it >= 0 }
+                ?: current.items.indexOfFirst { it.bvid == key.bvid }
+        } else {
+            current.items.indexOfFirst { it.bvid == key.bvid }
+        }
+        if (matchedIndex < 0) return null
+        return playAt(matchedIndex)
     }
 
     @Synchronized fun playAt(targetIndex: Int): VideoItem? {

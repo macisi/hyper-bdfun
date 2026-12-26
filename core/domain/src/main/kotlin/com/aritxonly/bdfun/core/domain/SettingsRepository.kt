@@ -60,6 +60,8 @@ interface PlaybackSettings {
     var cellularQualityPreference: Int
     var lowPower: Boolean
     var autoRotate: Boolean
+    /** 竖屏视频全屏时用竖屏播放；关闭后保持横屏并按原比例显示。 */
+    var portraitVideoFullscreenPortrait: Boolean
     var showPortraitEntry: Boolean
     var videoImmersiveStatusBar: Boolean
     var backgroundPlay: Boolean

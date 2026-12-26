@@ -67,7 +67,15 @@ internal class SpaceContentActions(private val runtime: SpaceScreenRuntime, priv
                     if (ui.submissionMode != mode || ui.selectedCollection != collection || ui.videoByPlay != order) return@launch
                     val first = videos.firstOrNull() ?: run { context.showToast("暂无可播放视频或加载失败"); return@launch }
                     val title = collection?.title.orEmpty()
-                    dependencies.playbackQueue.set(videos, first.bvid, title)
+                    dependencies.playbackQueue.set(
+                        list = videos,
+                        bvid = first.bvid,
+                        collectionTitle = title,
+                        autoContinue = true,
+                        sourceLabel = "全部播放",
+                        origin = com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.Space,
+                        launchMode = com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.ExplicitList,
+                    )
                     dependencies.localCollection.clear()
                     navigateToVideo(context, first)
                     return@launch
@@ -80,7 +88,15 @@ internal class SpaceContentActions(private val runtime: SpaceScreenRuntime, priv
                 val first = videos.firstOrNull() ?: run { context.showToast("暂无可播放视频或加载失败"); return@launch }
                 val title = "${content.snapshot.profile.space?.profile?.name.orEmpty()}的全部视频"
                 val queue = dependencies.playbackQueue
-                queue.set(videos, first.bvid, title)
+                queue.set(
+                    list = videos,
+                    bvid = first.bvid,
+                    collectionTitle = title,
+                    autoContinue = true,
+                    sourceLabel = "全部播放",
+                    origin = com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.Space,
+                    launchMode = com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.ExplicitList,
+                )
                 dependencies.localCollection.set(first.bvid, videos, title)
                 val generation = queue.generation()
                 val hasMore = !state.end

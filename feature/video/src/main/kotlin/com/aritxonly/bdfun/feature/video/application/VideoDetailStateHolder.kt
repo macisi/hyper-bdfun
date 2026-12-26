@@ -196,44 +196,47 @@ class VideoDetailStateHolder(
 
     suspend fun switchEpisode(bvid: String, request: VideoStreamRequest, onDetail: (VideoDetail) -> Unit): Boolean {
         val selection = ++revision
-        streamRevision++
-        danmakuRevision++
+        val streamStart = streamRevision
         val result = repository.videoDetail(bvid)
-        if (selection != revision || result !is Outcome.Success) return false
-        val detail = result.value
-        restoreDetail(detail)
-        onDetail(detail)
-        if (!switchStream(request.copy(detail = detail), reloadDanmaku = true)) return false
-        val stream = streamRevision
-        val related = fetchRelated(bvid)
-        if (selection != revision || stream != streamRevision) return false
-        restoreRelated(related)
-        return true
+        if (selection != revision || streamStart != streamRevision || result !is Outcome.Success) return false
+        val targetPart = result.value.forPlaybackPart(request.cid)
+        val streamReq = request.copy(detail = targetPart, cid = targetPart.cid, durationSec = targetPart.duration)
+        return commitSwitchedEpisode(selection, streamStart, targetPart, streamReq, targetPart.bvid, onDetail)
     }
 
-    /**
-     * 番剧/影视换集：按 ep_id 重新取详情、播放源与弹幕；评论区由详情里的 epId 驱动重建。
-     *
-     * 与 UGC 合集的区别只在读取入口（ep_id 而非 bvid），换集后的时序保持一致。
-     */
+    /** 番剧/影视换集：先确认详情与播放流都成功再原子提交，避免失败后破坏当前曲目。 */
     suspend fun switchPgcEpisode(
         epId: Long,
         request: VideoStreamRequest,
         onDetail: (VideoDetail) -> Unit,
     ): Boolean {
         val selection = ++revision
-        streamRevision++
-        danmakuRevision++
+        val streamStart = streamRevision
         val result = repository.pgcEpisode(epId)
-        if (selection != revision || result !is Outcome.Success) return false
+        if (selection != revision || streamStart != streamRevision || result !is Outcome.Success) return false
         val detail = result.value
-        restoreDetail(detail)
+        val streamReq = request.copy(detail = detail)
+        return commitSwitchedEpisode(selection, streamStart, detail, streamReq, detail.bvid, onDetail)
+    }
+
+    private suspend fun commitSwitchedEpisode(
+        selection: Long,
+        streamStart: Long,
+        detail: VideoDetail,
+        streamReq: VideoStreamRequest,
+        relatedBvid: String,
+        onDetail: (VideoDetail) -> Unit,
+    ): Boolean {
+        val streamOutcome = playback.playInfo(streamReq)
+        if (selection != revision || streamStart != streamRevision || streamOutcome !is Outcome.Success) return false
+        val stream = ++streamRevision
+        val commentsVersion = ++danmakuRevision
+        publish { it.copy(detail = detail, playInfo = streamOutcome.value, playError = null) }
         onDetail(detail)
-        if (!switchStream(request.copy(detail = detail), reloadDanmaku = true)) return false
-        val stream = streamRevision
-        val related = if (detail.bvid.isBlank()) emptyList() else fetchRelated(detail.bvid)
-        if (selection != revision || stream != streamRevision) return false
-        restoreRelated(related)
+        val comments = playback.danmaku(streamReq.cid, streamReq.durationSec).valueOr(emptyList())
+        if (commentsVersion == danmakuRevision) publish { it.copy(danmaku = comments, danmakuCid = streamReq.cid) }
+        val related = if (relatedBvid.isBlank()) emptyList() else fetchRelated(relatedBvid)
+        if (selection == revision && stream == streamRevision) restoreRelated(related)
         return true
     }
 

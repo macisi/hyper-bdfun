@@ -17,7 +17,9 @@ internal class FullscreenChromeAssembly(val appearance: FullscreenAppearance, va
 
 /** 原app资源、图片请求与共用设置展示只在组装壳接线，不进入视频模块。 */
 @Composable
-internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
+internal fun rememberFullscreenChromeAssembly(
+    chapterThumbnailFrame: (@Composable (Long, androidx.compose.ui.Modifier) -> Boolean)? = null,
+): FullscreenChromeAssembly {
     val settings = LocalVideoPageState.current.settings
     // 电量和网络是系统服务，只在组装壳里订阅；flow 本身是冷的，全屏顶栏离开组合就注销监听。
     val context = LocalContext.current
@@ -29,7 +31,7 @@ internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
             TeakIcon.PlayerDanmakuOff, TeakIcon.PlayerDanmakuSettings, glyphs.like(false), glyphs.like(true),
             TeakIcon.Share)
     }
-    val slots = remember {
+    val slots = remember(chapterThumbnailFrame) {
         FullscreenChromeSlots(
             avatar = { face, modifier ->
                 AsyncImage(model = rememberImageRequest(face), contentDescription = null,
@@ -90,6 +92,7 @@ internal fun rememberFullscreenChromeAssembly(): FullscreenChromeAssembly {
             // 顶栏右侧的网络/电量：订阅方是这个 composable，离开全屏（宿主移出组合）即自动注销。
             deviceStatus = { FullscreenDeviceStatusSlot(deviceStatusFlow) },
             ambientPalette = { cover -> rememberCoverAmbientPalette(cover) },
+            chapterThumbnailFrame = chapterThumbnailFrame,
         )
     }
     return FullscreenChromeAssembly(FullscreenAppearance(BrandPink, icons,

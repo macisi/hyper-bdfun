@@ -57,6 +57,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("danmakuScale", 1f, 1.2f, { it.danmakuScale }, { s, v -> s.danmakuScale = v }),
             SettingCase("danmakuSpeed", 1f, 1.2f, { it.danmakuSpeed }, { s, v -> s.danmakuSpeed = v }),
             SettingCase("autoRotate", true, false, { it.autoRotate }, { s, v -> s.autoRotate = v }),
+            SettingCase("portraitVideoFullscreenPortrait", true, false, { it.portraitVideoFullscreenPortrait }, { s, v -> s.portraitVideoFullscreenPortrait = v }),
             SettingCase("showPortraitEntry", true, false, { it.showPortraitEntry }, { s, v -> s.showPortraitEntry = v }),
             SettingCase("videoImmersiveStatusBar", false, true, { it.videoImmersiveStatusBar }, { s, v -> s.videoImmersiveStatusBar = v }),
             SettingCase("commentFontScale", 1.1f, 1.2f, { it.commentFontScale }, { s, v -> s.commentFontScale = v }),

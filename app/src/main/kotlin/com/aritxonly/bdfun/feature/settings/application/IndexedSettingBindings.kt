@@ -128,6 +128,9 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
 )
 
 private fun playbackExtraBindings(repository: SettingsRepository) = mapOf(
+    "portrait_video_fullscreen_portrait" to IndexedSettingBinding(
+        { SettingValue.Flag(repository.playback.portraitVideoFullscreenPortrait) },
+        { repository.playback.portraitVideoFullscreenPortrait = (it as SettingValue.Flag).value }),
     "dynamic_auto_play" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.dynamicAutoPlay) },
         { repository.playback.dynamicAutoPlay = (it as SettingValue.Flag).value }),
     "dynamic_auto_play_quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.dynamicAutoPlayQuality) },

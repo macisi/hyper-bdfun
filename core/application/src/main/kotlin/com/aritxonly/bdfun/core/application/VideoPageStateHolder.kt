@@ -28,6 +28,8 @@ data class VideoPageState(
     val fullscreen get() = player.fullscreen
     val controlsVisible get() = player.controlsVisible
     val orientationLocked get() = player.orientationLocked
+    val portraitVideo get() = player.portraitVideo
+    val sensorFullscreenRequest get() = requests.sensorFullscreenRequest
     val replyName get() = reply.replyName
     val replyMid get() = reply.replyMid
     val replyRoot get() = reply.replyRoot
@@ -47,6 +49,7 @@ data class VideoPageRequests(
     val consumedReplyFocus: Int = 0,
     val dismissReply: Int = 0,
     val consumedDismissReply: Int = 0,
+    val sensorFullscreenRequest: Int = 0,
 )
 
 data class VideoPagePlayerState(
@@ -57,6 +60,7 @@ data class VideoPagePlayerState(
     val fullscreen: Boolean = false,
     val controlsVisible: Boolean = false,
     val orientationLocked: Boolean = false,
+    val portraitVideo: Boolean = false,
 )
 
 data class VideoPageReplyState(

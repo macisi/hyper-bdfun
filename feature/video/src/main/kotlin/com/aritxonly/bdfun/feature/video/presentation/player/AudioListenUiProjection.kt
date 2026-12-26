@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
-import com.aritxonly.bdfun.core.domain.resolveNextQueueIndex
-import com.aritxonly.bdfun.core.domain.resolvePreviousQueueIndex
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoPage
 import kotlinx.coroutines.flow.StateFlow
@@ -27,17 +28,29 @@ import kotlinx.coroutines.flow.StateFlow
 /** 在 VideoPlayerEntry 作用域内向下传递听歌 UI 状态，避免跨越 12 参数限制。 */
 val LocalAudioListenUi = compositionLocalOf { AudioListenUi() }
 
+/** 听音乐/换集加载失败重试条状态。 */
+internal val LocalAudioRetryBanner = compositionLocalOf<ListenRetryBanner?> { null }
+
 @Composable
 internal fun rememberAudioListenUi(
     ui: VideoPlayerUiStateHolder,
     fullscreen: Boolean,
+    bvid: String,
+    fullscreenInfo: FullscreenPlayerInfo,
     queue: StateFlow<PlaybackQueueState>,
     listen: PlayerListenPorts,
-    onOpenQueueVideo: (VideoItem) -> Unit,
+    onOpenQueueVideo: (VideoItem) -> Boolean,
 ): AudioListenUi {
     val sleepTimer by listen.sleepTimer.state.collectAsStateWithLifecycle()
     val queueState by queue.collectAsStateWithLifecycle()
     val coverStyle by listen.visuals.coverStyle.collectAsStateWithLifecycle()
+    val explicitSelection by listen.queue.scope.selection.collectAsStateWithLifecycle()
+    LaunchedEffect(explicitSelection) {
+        ui.listenListSelection.value = explicitSelection
+    }
+    LaunchedEffect(bvid, fullscreenInfo.currentCid) {
+        ui.statsBridge.failedSwitchPage.value = null
+    }
     LaunchedEffect(fullscreen) {
         ui.audioQueueDrawerOpen.value = false
         ui.audioSleepTimerOpen.value = false
@@ -68,7 +81,40 @@ internal fun rememberAudioListenUi(
         },
         listenPorts = listen,
         onOpenQueueVideo = onOpenQueueVideo,
+        explicitSelection = explicitSelection,
     )
+}
+
+@Composable
+internal fun rememberListenRetryBanner(
+    ui: VideoPlayerUiStateHolder,
+    fullscreenInfo: FullscreenPlayerInfo,
+    listenUi: AudioListenUi,
+    transport: VideoTransportActions,
+): ListenRetryBanner? {
+    val failedPage = ui.statsBridge.failedSwitchPage.value
+    val colStatus = fullscreenInfo.collectionMeta.collectionStatus
+    val queueState = listenUi.queueState
+    val queueLabel = queueState.sourceLabel.ifBlank { queueState.collectionTitle.ifBlank { "来源列表" } }
+    return remember(failedPage, colStatus, queueState.items.isNotEmpty(), queueState.generation, queueLabel) {
+        when {
+            failedPage != null -> ListenRetryBanner(
+                message = "下一集加载失败",
+                onRetry = { transport.onPageSelected(failedPage) },
+            )
+            colStatus == ListenCollectionLoadStatus.Failed -> ListenRetryBanner(
+                message = "合集信息加载失败",
+                onRetry = transport.onReloadDetail,
+                fallbackLabel = if (queueState.items.isNotEmpty()) "切到$queueLabel" else null,
+                onFallback = if (queueState.items.isNotEmpty()) {
+                    { listenUi.listenPorts.queue.scope.selectScope(ListenListSelection.SourceQueue(queueState.generation)) }
+                } else {
+                    null
+                },
+            )
+            else -> null
+        }
+    }
 }
 
 @Composable
@@ -79,6 +125,7 @@ internal fun AudioListenOverlaysHost(
     accentColor: Color,
     coverSlot: @Composable (String, Modifier) -> Unit,
     onPageSelected: (VideoPage) -> Unit,
+    onReloadDetail: () -> Unit = {},
     maxSheetHeight: Dp? = null,
 ) {
     val context = LocalContext.current
@@ -94,6 +141,7 @@ internal fun AudioListenOverlaysHost(
             onOpenVideo = listenUi.onOpenQueueVideo,
             onToast = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() },
             onDismiss = { listenUi.onQueueDrawerOpenChanged(false) },
+            onReloadDetail = onReloadDetail,
         ),
         maxSheetHeight = maxSheetHeight,
     )
@@ -137,6 +185,13 @@ internal fun HalfScreenAudioListenOverlays(
     ports: PlayerRenderPorts,
     fsActions: FullscreenActions,
 ) {
+    val scopeLabel = resolveAudioScopeLabel(
+        mode = ui.toListenModeInput(),
+        info = presentation.fullscreenInfo,
+        bvid = media.bvid,
+        queueState = listenUi.queueState,
+        explicit = listenUi.explicitSelection,
+    )
     val playbackSnapshot = FullscreenPlaybackState(
         transport = FullscreenTransport(playing, 0L, 0L, 0L, ui.speed.floatValue),
         options = FullscreenPlaybackOptions(
@@ -153,7 +208,7 @@ internal fun HalfScreenAudioListenOverlays(
             sleepAtMs = ui.fsSleepAt.longValue,
             backgroundPlay = false,
         ),
-        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) { ui.cycleListenPlayMode() },
+        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel) { ui.cycleListenPlayMode() },
         listenUi = listenUi,
     )
     AudioListenOverlaysHost(
@@ -163,6 +218,7 @@ internal fun HalfScreenAudioListenOverlays(
         accentColor = ports.picture.accentColor,
         coverSlot = ports.cover,
         onPageSelected = fsActions.onPageSelected,
+        onReloadDetail = fsActions.onReloadDetail,
         maxSheetHeight = ports.fullscreenVisuals().chapterSheetMaxHeight,
     )
 }
@@ -221,38 +277,4 @@ internal fun FullscreenChromeOverlayHost(
             },
         )
     }
-}
-
-internal fun resolveAudioHasPrevious(
-    info: FullscreenPlayerInfo,
-    queueState: PlaybackQueueState,
-    loopMode: Int,
-): Boolean {
-    val pageIndex = info.pages.indexOfFirst { it.cid == info.currentCid }
-    if (pageIndex > 0) return true
-    if (!queueState.autoContinue) return false
-    return resolvePreviousQueueIndex(
-        currentIndex = queueState.index,
-        itemCount = queueState.items.size,
-        loopList = loopMode == 2,
-        shuffleEnabled = queueState.shuffleEnabled,
-        shuffledOrder = queueState.shuffledOrder,
-    ) != null
-}
-
-internal fun resolveAudioHasNext(
-    info: FullscreenPlayerInfo,
-    queueState: PlaybackQueueState,
-    loopMode: Int,
-): Boolean {
-    val pageIndex = info.pages.indexOfFirst { it.cid == info.currentCid }
-    if (pageIndex >= 0 && pageIndex < info.pages.lastIndex) return true
-    if (!queueState.autoContinue) return false
-    return resolveNextQueueIndex(
-        currentIndex = queueState.index,
-        itemCount = queueState.items.size,
-        loopList = loopMode == 2,
-        shuffleEnabled = queueState.shuffleEnabled,
-        shuffledOrder = queueState.shuffledOrder,
-    ) != null
 }

@@ -77,8 +77,9 @@ fun VideoDetailEntry(
     val scope = rememberCoroutineScope()
     val actions = rememberVideoDetailActions(isLoggedIn, request, holders, scope, events.onBack, ports.actionHost)
     val content = VideoScreenContent(request.video, detail, selection, interaction, metadata, quality, isLoggedIn())
+    val portraitVideo = isPortraitAspectRatio(videoAspectRatio) || presentation.observedPortraitVideo
     BindVideoDetailEffects(request, content, holders, actions, pager, ports.load, ports.effects,
-        presentation.autoRotate, autoFullscreen = presentation.autoFullscreen)
+        presentation, portraitVideo)
     ports.slots.layout(VideoDetailLayoutContent(request, presentation, events, pager, inlineLayout,
         holders, content, actions, scope))
     ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.metadata, actions))

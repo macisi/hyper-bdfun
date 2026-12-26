@@ -29,18 +29,27 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
     val fullscreen by pageUi.fullscreen
     val immersiveStatusBar = presentation.immersiveStatusBar
     val pictureInPicture = presentation.pictureInPicture
-    val portraitVideo = isPortraitAspectRatio(resolveVideoAspectRatio(activeQuality, detail, video))
+    val portraitVideo = isPortraitAspectRatio(resolveVideoAspectRatio(activeQuality, detail, video)) ||
+        presentation.observedPortraitVideo
+    val portraitFullscreen = com.aritxonly.bdfun.core.domain.shouldUsePortraitFullscreen(
+        portraitVideo, presentation.portraitVideoFullscreenPortrait,
+    )
+    androidx.compose.runtime.LaunchedEffect(selectionState.bvid, selectionState.cid, portraitVideo) {
+        if (portraitVideo) VideoPageBus.portraitVideo = true
+    }
     VideoDetailPlayerViewport(presentation, inlineLayout, viewport, pageUi,
         publishBottom = { VideoPageBus.playerBottomPx = it },
-        portraitVideo = portraitVideo) {
+        portraitVideo = portraitFullscreen) {
         // 画面直接铺满不断收缩的播放器窗口：BiliPai 的 continuousPlayerViewportHeight。
         // 窗口变矮时 PlayerView 会按高度贴合，视频底边始终贴住窗口底边（Tab 行）。
         val playerAssembly = assembleVideoPlayer(
             VideoPlayerContent(video, detail, playInfo, activeQuality, danmaku, selectionState,
-                interactionState, metadataState, content.loggedIn, danmakuCid = content.read.danmakuCid),
+                interactionState, metadataState, content.loggedIn, danmakuCid = content.read.danmakuCid,
+                detailLoading = content.read.loading, detailError = content.read.error != null),
             VideoPlayerFlags(fullscreen, immersiveStatusBar, pictureInPicture,
                 presentation.autoFullscreen, presentation.autoExitFullscreen, presentation.freeform,
-                autoRotate = presentation.autoRotate),
+                autoRotate = presentation.autoRotate,
+                portraitVideoFullscreenPortrait = presentation.portraitVideoFullscreenPortrait),
         )
         val localItems = content.read.localItems
         val localIndex = localItems.indexOfFirst { it.bvid == content.selection.bvid }

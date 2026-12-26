@@ -78,6 +78,17 @@ internal fun AudioPartsSearchTab(
                         .clip(HyperCornerShape(12.dp))
                         .background(if (active) accentColor.copy(alpha = 0.18f) else overlay.rowSurface)
                         .clickable(interactionSource = null, indication = null) {
+                            val isCollectionItem = info.collectionStartIndex >= 0 &&
+                                (index >= info.partCount || info.partCount <= 1)
+                            if (isCollectionItem) {
+                                info.collectionMeta.collectionId?.let { colId ->
+                                    drawerActions.listen.queue.scope.selectScope(
+                                        com.aritxonly.bdfun.core.domain.ListenListSelection.NativeCollection(
+                                            colId, info.collectionMeta.collectionTitle,
+                                        ),
+                                    )
+                                }
+                            }
                             drawerActions.onPageSelected(page)
                             drawerActions.onDismiss()
                         }

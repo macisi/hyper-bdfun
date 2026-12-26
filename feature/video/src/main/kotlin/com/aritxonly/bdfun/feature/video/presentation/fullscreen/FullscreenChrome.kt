@@ -173,7 +173,8 @@ private fun FullscreenAudioChromeHost(
     slots: FullscreenChromeSlots,
 ) {
     val listenUi = playback.listenUi
-    val loopList = playback.loopMode == 2
+    val listenMode = playback.toListenModeInput()
+    val bvid = info.comments.bvid
     FullscreenAudioMode(
         info = info,
         playback = playback,
@@ -181,31 +182,35 @@ private fun FullscreenAudioChromeHost(
         onPlayPause = actions.onPlayPause,
         onSeek = actions.onSeek,
         onPrevious = {
-            stepAudioOrPageTrack(
+            executeListenStep(
                 delta = -1,
-                pages = info.pages,
-                currentCid = info.currentCid,
-                loopList = loopList,
-                audioOnly = true,
+                mode = listenMode,
+                info = info,
+                bvid = bvid,
+                queueState = listenUi.queueState,
+                explicit = listenUi.explicitSelection,
                 onPageSelected = actions.onPageSelected,
                 onOpenVideo = listenUi.onOpenQueueVideo,
                 listen = listenUi.listenPorts,
+                onReloadDetail = actions.onReloadDetail,
             )
         },
         onNext = {
-            stepAudioOrPageTrack(
+            executeListenStep(
                 delta = 1,
-                pages = info.pages,
-                currentCid = info.currentCid,
-                loopList = loopList,
-                audioOnly = true,
+                mode = listenMode,
+                info = info,
+                bvid = bvid,
+                queueState = listenUi.queueState,
+                explicit = listenUi.explicitSelection,
                 onPageSelected = actions.onPageSelected,
                 onOpenVideo = listenUi.onOpenQueueVideo,
                 listen = listenUi.listenPorts,
+                onReloadDetail = actions.onReloadDetail,
             )
         },
-        hasPrevious = resolveAudioHasPrevious(info, listenUi.queueState, playback.loopMode),
-        hasNext = resolveAudioHasNext(info, listenUi.queueState, playback.loopMode),
+        hasPrevious = resolveAudioHasPrevious(listenMode, info, bvid, listenUi.queueState, listenUi.explicitSelection),
+        hasNext = resolveAudioHasNext(listenMode, info, bvid, listenUi.queueState, listenUi.explicitSelection),
         modifier = modifier,
         appearance = appearance,
         slots = slots,

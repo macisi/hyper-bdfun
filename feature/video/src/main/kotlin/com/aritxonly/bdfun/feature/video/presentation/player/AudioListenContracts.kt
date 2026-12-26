@@ -3,6 +3,9 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.runtime.mutableFloatStateOf
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.ListenTrackKey
 import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.SleepTimerState
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
@@ -56,31 +59,46 @@ class AudioFavoritePlaylistPort(
     val launchFolderPlaylist: (FavoriteFolder, List<VideoItem>) -> VideoItem? = { _, _ -> null },
 )
 
+/** 听音乐会话显式列表选择端口。 */
+class AudioListenScopePort(
+    val selection: StateFlow<ListenListSelection> = MutableStateFlow(ListenListSelection.Auto),
+    val selectScope: (ListenListSelection) -> Unit = {},
+    val clearScope: () -> Unit = {},
+    val reconcileScope: (bvid: String, collectionId: String?, status: ListenCollectionLoadStatus) -> Unit = { _, _, _ -> },
+)
+
+/** 纯音频下一曲预取请求参数，保持端口签名紧凑。 */
+data class AudioPreloadRequest(
+    val detail: com.aritxonly.bdfun.core.model.video.VideoDetail?,
+    val bvid: String,
+    val cid: Long,
+    val loopMode: Int,
+    val audioOnly: Boolean = true,
+    val autoPlayNext: Boolean = true,
+    val singleTrackPlay: Boolean = false,
+    val explicitSelection: ListenListSelection = ListenListSelection.Auto,
+)
+
 /** 队列编辑、随机播放、收藏夹歌单加载与跨稿件续播端口。 */
 class AudioQueuePort(
     val toggleShuffle: () -> Boolean = { false },
     val moveItem: (from: Int, to: Int) -> Boolean = { _, _ -> false },
     val removeAt: (index: Int) -> Boolean = { false },
     val playAt: (index: Int) -> VideoItem? = { null },
+    val commitTarget: (key: ListenTrackKey, preferredIndex: Int) -> VideoItem? = { _, _ -> null },
     val next: (loopList: Boolean) -> VideoItem? = { null },
     val previous: (loopList: Boolean) -> VideoItem? = { null },
     val favorites: AudioFavoritePlaylistPort = AudioFavoritePlaylistPort(),
     val requestNextEntryAudioOnly: () -> Unit = {},
     val consumeNextEntryAudioOnly: () -> Boolean = { false },
+    val scope: AudioListenScopePort = AudioListenScopePort(),
 )
 
 /** 封面风格偏好与下一首音频预加载端口。 */
 class AudioVisualPort(
     val coverStyle: StateFlow<AudioCoverStyle> = MutableStateFlow(AudioCoverStyle.Vinyl),
     val setCoverStyle: (AudioCoverStyle) -> Unit = {},
-    val preloadNextAudio: (
-        suspend (
-            detail: com.aritxonly.bdfun.core.model.video.VideoDetail?,
-            bvid: String,
-            cid: Long,
-            loopMode: Int,
-        ) -> Unit
-    )? = null,
+    val preloadNextAudio: (suspend (AudioPreloadRequest) -> Unit)? = null,
 )
 
 /** 挂在 PlayerEnginePorts 上的听视频能力集合。 */
@@ -88,6 +106,14 @@ class PlayerListenPorts(
     val sleepTimer: AudioSleepTimerPort = AudioSleepTimerPort(),
     val queue: AudioQueuePort = AudioQueuePort(),
     val visuals: AudioVisualPort = AudioVisualPort(),
+)
+
+/** 听音乐/换集加载失败时直接在播放器层呈现的重试条。 */
+data class ListenRetryBanner(
+    val message: String,
+    val onRetry: () -> Unit,
+    val fallbackLabel: String? = null,
+    val onFallback: (() -> Unit)? = null,
 )
 
 /** 听视频 UI 快照与覆盖层开关，避免半屏/全屏函数参数超上限。 */
@@ -102,5 +128,6 @@ data class AudioListenUi(
     val onQueueDrawerOpenChanged: (Boolean) -> Unit = {},
     val onSleepTimerSheetOpenChanged: (Boolean) -> Unit = {},
     val listenPorts: PlayerListenPorts = PlayerListenPorts(),
-    val onOpenQueueVideo: (VideoItem) -> Unit = {},
+    val onOpenQueueVideo: (VideoItem) -> Boolean = { false },
+    val explicitSelection: ListenListSelection = ListenListSelection.Auto,
 )

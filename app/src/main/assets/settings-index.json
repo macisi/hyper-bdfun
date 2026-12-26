@@ -323,6 +323,13 @@
             "type": "switch",
             "title": "自动旋转",
             "default": true
+          },
+          {
+            "pref_name": "portrait_video_fullscreen_portrait",
+            "type": "switch",
+            "title": "竖屏视频全屏时用竖屏播放",
+            "subtitle": "关闭后竖屏视频全屏将保持横屏并按原比例显示",
+            "default": true
           }
         ]
       },

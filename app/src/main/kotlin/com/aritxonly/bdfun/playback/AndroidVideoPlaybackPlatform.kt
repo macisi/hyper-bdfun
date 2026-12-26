@@ -28,6 +28,8 @@ internal class AndroidVideoPlaybackPlatform(
     override fun createMediaSession(
         context: Context, title: String, artist: String, artworkUrl: String?, shareUrl: String,
         onQueueSelected: (Int) -> Unit,
+        onNext: (() -> Unit)?,
+        onPrevious: (() -> Unit)?,
     ) = MediaPlaybackSession(context, registry, MediaActionReceiver::class.java, this,
-        title, artist, artworkUrl, shareUrl, onQueueSelected)
+        title, artist, artworkUrl, shareUrl, onQueueSelected, onNext, onPrevious)
 }

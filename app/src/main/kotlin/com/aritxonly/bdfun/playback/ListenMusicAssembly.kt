@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.aritxonly.bdfun.core.application.BackgroundLoadContext
 import com.aritxonly.bdfun.core.application.BackgroundQueueLoader
 import com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
@@ -11,6 +12,10 @@ import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
+import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
 import com.aritxonly.bdfun.core.domain.SettingsPreferences
 import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.VideoRepository
@@ -23,6 +28,8 @@ import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.storage.AndroidSettingsPreferences
 import com.aritxonly.bdfun.ui.AudioCoverStyle
 import com.aritxonly.bdfun.ui.AudioFavoritePlaylistPort
+import com.aritxonly.bdfun.ui.AudioListenScopePort
+import com.aritxonly.bdfun.ui.AudioPreloadRequest
 import com.aritxonly.bdfun.ui.AudioQueuePort
 import com.aritxonly.bdfun.ui.AudioSleepTimerPort
 import com.aritxonly.bdfun.ui.AudioVisualPort
@@ -98,6 +105,8 @@ internal class ListenMusicRuntime(
 
     fun clearSleepTimer() = session.clearSleepTimer()
 
+    fun clearListenListSelection() = session.clearListenListSelection()
+
     val sleepTimerState get() = session.state.value.sleepTimer
 
     fun createPlayerListenPorts(onToast: (String) -> Unit): PlayerListenPorts = PlayerListenPorts(
@@ -107,6 +116,7 @@ internal class ListenMusicRuntime(
             moveItem = queue::moveItem,
             removeAt = queue::removeAt,
             playAt = queue::playAt,
+            commitTarget = queue::commitTarget,
             next = queue::next,
             previous = queue::previous,
             favorites = AudioFavoritePlaylistPort(
@@ -118,6 +128,14 @@ internal class ListenMusicRuntime(
             ),
             requestNextEntryAudioOnly = ::requestNextEntryAudioOnly,
             consumeNextEntryAudioOnly = ::consumeNextEntryAudioOnly,
+            scope = AudioListenScopePort(
+                selection = explicitSelectionFlow,
+                selectScope = session::setListenListSelection,
+                clearScope = session::clearListenListSelection,
+                reconcileScope = { bvid, colId, status ->
+                    session.reconcileListenListSelection(bvid, colId, status, queue.state.value)
+                },
+            ),
         ),
         visuals = AudioVisualPort(
             coverStyle = prefs.coverStyle,
@@ -128,6 +146,10 @@ internal class ListenMusicRuntime(
 
     private val sleepTimerFlow by lazy {
         SleepTimerStateFlowAdapter(session.state)
+    }
+
+    private val explicitSelectionFlow by lazy {
+        SessionFieldFlowAdapter(session.state) { it.listenListSelection }
     }
 
     private fun buildSleepTimerPort() = AudioSleepTimerPort(
@@ -150,30 +172,34 @@ internal class ListenMusicRuntime(
             collectionTitle = folder.title,
             autoContinue = true,
             sourceLabel = "收藏夹",
+            origin = PlaybackQueueOrigin.Playlist,
+            launchMode = PlaybackQueueLaunchMode.ExplicitList,
         )
         localCollection.set(first.bvid, items, folder.title)
+        session.setListenListSelection(ListenListSelection.SourceQueue(queue.generation()))
         session.requestNextEntryAudioOnly()
         onToast("已载入歌单「${folder.title}」")
         return first
     }
 
-    private suspend fun preloadNextAudio(
-        cachedDetail: com.aritxonly.bdfun.core.model.video.VideoDetail?,
-        bvid: String,
-        cid: Long,
-        loopMode: Int,
-    ) {
+    private suspend fun preloadNextAudio(request: AudioPreloadRequest) {
         val ctx = appContext ?: return
-        val detail = cachedDetail?.takeIf { it.bvid == bvid }
-            ?: (videos.videoDetail(bvid) as? Outcome.Success)?.value
+        val detail = request.detail?.takeIf { it.bvid == request.bvid }
+            ?: (videos.videoDetail(request.bvid) as? Outcome.Success)?.value
             ?: return
         val nextTrack = queueLoader.preloadNextAudioTrack(
             detail = detail,
-            cid = cid,
-            quality = settings.wifiQualityPreference,
-            codec = settings.codecPreference,
-            cdn = settings.cdnService,
-            loopMode = loopMode,
+            cid = request.cid,
+            ctx = BackgroundLoadContext(
+                quality = settings.wifiQualityPreference,
+                codec = settings.codecPreference,
+                cdn = settings.cdnService,
+                loopMode = request.loopMode,
+                audioOnly = request.audioOnly,
+                autoPlayNext = request.autoPlayNext,
+                singleTrackPlay = request.singleTrackPlay,
+                explicitSelection = request.explicitSelection,
+            ),
         ) ?: return
         val mediaKey = "${nextTrack.detail.bvid}:${nextTrack.cid}"
         val dash = nextTrack.playInfo?.let { buildPlaybackDashSource(it, settings.wifiQualityPreference, audioOnly = true) }
@@ -189,6 +215,27 @@ internal class ListenMusicRuntime(
         )
         HyperMediaPreloadManager.preload(ctx, mediaKey, source)
     }
+}
+
+private class SessionFieldFlowAdapter<T>(
+    private val upstream: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackSessionState>,
+    private val selector: (com.aritxonly.bdfun.core.application.PlaybackSessionState) -> T,
+) : kotlinx.coroutines.flow.StateFlow<T> {
+    override val replayCache get() = listOf(value)
+    override val value get() = selector(upstream.value)
+    override suspend fun collect(
+        collector: kotlinx.coroutines.flow.FlowCollector<T>,
+    ): Nothing {
+        var last: Any? = Unset
+        upstream.collect { state ->
+            val current = selector(state)
+            if (current != last) {
+                last = current
+                collector.emit(current)
+            }
+        }
+    }
+    private object Unset
 }
 
 private class SleepTimerStateFlowAdapter(

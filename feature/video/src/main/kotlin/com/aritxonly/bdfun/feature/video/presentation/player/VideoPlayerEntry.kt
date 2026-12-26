@@ -22,38 +22,38 @@ fun VideoPlayerEntry(
         slot?.player ?: (reclaimed?.controller as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
             ?: ports.createPlayback()
     }
-    // 评论区时间点需要页面级的 seek 端口；播放器组合/释放时同步登记与清理。
-    val latestPresentation by androidx.compose.runtime.rememberUpdatedState(presentation)
-    androidx.compose.runtime.DisposableEffect(playback, ports.engine.page) {
-        ports.engine.page.seekAction = { positionMs ->
-            // 画中画里看不到评论面板，任何触发都只跳进度，避免视频在后台被评论误拉起播。
-            if (latestPresentation.pictureInPicture) playback.seekTo(positionMs)
-            else playback.seekToAndPlay(positionMs)
-        }
-        onDispose { ports.engine.page.seekAction = null }
-    }
+    BindPlayerPageSeekPort(playback, presentation, ports.engine.page)
     val observed = rememberPlayerObservedState(playback)
     BindPlayerAutoFullscreen(media.bvid, presentation, observed, actions.navigation)
     BindPlayerInitialEffects(playback, media, ui, ports.engine)
     val tracking = remember { ports.tracking() }
     val sponsor = rememberPlayerSponsor(media.bvid, presentation.fullscreenInfo.currentCid, tracking, observed, ports.sponsorSkipMode)
     val story = LocalPortraitMode.current?.active == true
-    BindPlayerPresentationSetup(media, presentation, ui, ports.engine, story || observed.portraitVideo.value)
+    val metadataPortrait = isPortraitAspectRatio(resolveVideoAspectRatio(media.quality, media.detail, null))
+    val effectivePortraitVideo = observed.portraitVideo.value || metadataPortrait
+    val portraitFullscreen = com.aritxonly.bdfun.core.domain.shouldUsePortraitFullscreen(
+        effectivePortraitVideo, presentation.portraitVideoFullscreenPortrait, storyMode = story,
+    )
+    BindPlayerPresentationSetup(media, presentation, ui, ports.engine, portraitFullscreen)
     val latencyMs = ports.bluetoothLatency()
     val continuing = !story && BindPlayerContinuation(
         playback = playback,
+        bvid = media.bvid,
         fullscreenInfo = presentation.fullscreenInfo,
         onPageSelected = actions.transport.onPageSelected,
         ui = ui,
         page = ports.engine.page,
         queue = ports.queue,
         listen = ports.engine.listen,
+        onReloadDetail = actions.transport.onReloadDetail,
+        onToast = ports.engine.diagnostics.toast,
     )
     BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, tracking, ports.engine, ports.queue)
     val audioOnly by ui.fsAudioOnly
     val usingFallback by ui.usingFallback
     androidx.compose.runtime.SideEffect {
         ports.engine.page.audioOnly = audioOnly
+        ports.engine.page.portraitVideo = effectivePortraitVideo
         statsBridge.audioOnly.value = audioOnly
         statsBridge.fallbackActive.value = usingFallback
     }
@@ -62,7 +62,7 @@ fun VideoPlayerEntry(
     val playing by observed.playing
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
-    BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, story || observed.portraitVideo.value, presentation.autoRotate)
+    BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, portraitFullscreen, presentation.autoRotate)
     val outputTarget by playback.videoOutputTarget.collectAsState()
     BindPlayerWindowBrightness(media.bvid)
     val visibleQualityId = outputTarget?.qualityId
@@ -73,6 +73,8 @@ fun VideoPlayerEntry(
     val listenUi = rememberAudioListenUi(
         ui = ui,
         fullscreen = presentation.fullscreen,
+        bvid = media.bvid,
+        fullscreenInfo = presentation.fullscreenInfo,
         queue = ports.queue,
         listen = ports.engine.listen,
         onOpenQueueVideo = { item -> actions.navigation.onRelatedClick(item) },
@@ -80,9 +82,28 @@ fun VideoPlayerEntry(
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSponsorSegments provides sponsor.segments,
         LocalAudioListenUi provides listenUi,
+        LocalAudioRetryBanner provides rememberListenRetryBanner(ui, presentation.fullscreenInfo, listenUi, actions.transport),
     ) {
         VideoPlayerLayout(playback, observed, media, visiblePresentation, actions, ui, danmakuVisible, latencyMs, sponsor, modifier,
             ports.render(playback, media, visiblePresentation, actions, ui), continuing)
+    }
+}
+
+@Composable
+private fun BindPlayerPageSeekPort(
+    playback: com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform,
+    presentation: VideoPlayerPresentation,
+    page: PlayerPageHost,
+) {
+    // 评论区时间点需要页面级的 seek 端口；播放器组合/释放时同步登记与清理。
+    val latestPresentation by androidx.compose.runtime.rememberUpdatedState(presentation)
+    androidx.compose.runtime.DisposableEffect(playback, page) {
+        page.seekAction = { positionMs ->
+            // 画中画里看不到评论面板，任何触发都只跳进度，避免视频在后台被评论误拉起播。
+            if (latestPresentation.pictureInPicture) playback.seekTo(positionMs)
+            else playback.seekToAndPlay(positionMs)
+        }
+        onDispose { page.seekAction = null }
     }
 }
 
@@ -120,6 +141,7 @@ private fun rememberVideoPlayerUiState(
             if (saved != null) {
                 fsAudioSingleTrackPlay.value = saved.singleTrackPlay
                 fsAudioAutoPlayOverride.value = saved.audioAutoPlayOverride
+                listenListSelection.value = saved.listenListSelection
                 initialAudioFallbackActive = saved.audioFallbackActive
                 preparedMediaKey.value = saved.mediaKey
                 preparedVideoUrl.value = saved.videoUrl
@@ -135,6 +157,19 @@ private fun rememberVideoPlayerUiState(
         if (ports.engine.listen.queue.consumeNextEntryAudioOnly()) {
             ui.fsAudioOnly.value = true
         }
+    }
+    val collectionMeta = presentation.fullscreenInfo.collectionMeta
+    androidx.compose.runtime.LaunchedEffect(
+        media.bvid, collectionMeta.collectionId, collectionMeta.collectionStatus,
+    ) {
+        if (saved != null && saved.listenListSelection != com.aritxonly.bdfun.core.domain.ListenListSelection.Auto &&
+            ports.engine.listen.queue.scope.selection.value == com.aritxonly.bdfun.core.domain.ListenListSelection.Auto
+        ) {
+            ports.engine.listen.queue.scope.selectScope(saved.listenListSelection)
+        }
+        ports.engine.listen.queue.scope.reconcileScope(
+            media.bvid, collectionMeta.collectionId, collectionMeta.collectionStatus,
+        )
     }
     return ui to reclaimed
 }

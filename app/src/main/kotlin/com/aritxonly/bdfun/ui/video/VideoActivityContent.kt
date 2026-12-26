@@ -79,9 +79,15 @@ internal fun VideoActivityContent(
         isCellular = host.isCellular, onRemoveVisit = onRemoveVisit, playRelatedTransition = relatedTransition,
     )
     val ui = remember { VideoActivityPageStateHolder(page.autoNextRequest) }
+    val reclaimingDetached = remember(video.bvid) {
+        com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(video.bvid)
+    }
     BindVideoActivityQueue(
         video, ui, host, page.dependencies.queue, { page.autoNextRequest },
         loopMode = { settings.loopMode },
+        preserveQueue = reclaimingDetached,
+        onQueueCleared = { com.aritxonly.bdfun.AppGraph.listenMusic.clearListenListSelection() },
+        consumeAutoNextTarget = page::consumeAutoNextTarget,
         onBeforeOpenNext = { if (page.audioOnly) com.aritxonly.bdfun.AppGraph.listenMusic.requestNextEntryAudioOnly() },
     )
     val initialRoute = route.takeIf { video.bvid == initialVideo.bvid && video.aid == initialVideo.aid }

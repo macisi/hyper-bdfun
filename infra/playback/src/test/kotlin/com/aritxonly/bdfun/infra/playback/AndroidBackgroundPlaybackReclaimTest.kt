@@ -10,6 +10,7 @@ import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackSettings
 import com.aritxonly.bdfun.core.domain.VideoPlaybackRepository
@@ -57,6 +58,7 @@ class AndroidBackgroundPlaybackReclaimTest {
             audioPreference = PlaybackAudioPreference.Standard,
             audioFallbackActive = true,
             audioAutoPlayOverride = true,
+            listenListSelection = ListenListSelection.NativeCollection("ugc:42", "合集"),
         )
         try {
             background.adopt(controller, context, saved)
@@ -95,6 +97,7 @@ class AndroidBackgroundPlaybackReclaimTest {
             audioPreference = PlaybackAudioPreference.HiRes,
             audioFallbackActive = true,
             audioAutoPlayOverride = true,
+            listenListSelection = ListenListSelection.SourceQueue(queueGeneration = 7L),
         )
         val next = com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack(
             prev, "BV1NEW0000000", 42L, "https://example.com/new-a.m4s",
@@ -110,6 +113,7 @@ class AndroidBackgroundPlaybackReclaimTest {
         assertEquals(PlaybackAudioPreference.HiRes, next.audioPreference)
         assertFalse(next.audioFallbackActive)
         assertTrue(next.audioAutoPlayOverride)
+        assertEquals(ListenListSelection.SourceQueue(queueGeneration = 7L), next.listenListSelection)
     }
 
     @Test fun adoptWithoutStateClearsPreviousHandedOffStateOnStop() {

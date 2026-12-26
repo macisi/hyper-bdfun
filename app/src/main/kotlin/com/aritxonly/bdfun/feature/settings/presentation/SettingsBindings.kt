@@ -83,6 +83,11 @@ open class SettingsBindings internal constructor(
     override var danmakuScale: Float by projection.property("danmakuScaleState", { controller.danmakuScale }, { controller.danmakuScale = it })
     override var danmakuSpeed: Float by projection.property("danmakuSpeedState", { controller.danmakuSpeed }, { controller.danmakuSpeed = it })
     override var autoRotate: Boolean by projection.property("autoRotateState", { controller.autoRotate }, { controller.autoRotate = it })
+    override var portraitVideoFullscreenPortrait: Boolean by projection.property(
+        "portraitVideoFullscreenPortraitState",
+        { controller.portraitVideoFullscreenPortrait },
+        { controller.portraitVideoFullscreenPortrait = it },
+    )
     override var showPortraitEntry: Boolean by projection.property("portraitEntryState", { controller.showPortraitEntry }, { controller.showPortraitEntry = it })
     override var videoImmersiveStatusBar: Boolean by projection.property("immersiveStatusState", { controller.videoImmersiveStatusBar }, { controller.videoImmersiveStatusBar = it })
     override var commentFontScale: Float by projection.property("commentFontScaleState", { controller.commentFontScale }, { controller.commentFontScale = it })

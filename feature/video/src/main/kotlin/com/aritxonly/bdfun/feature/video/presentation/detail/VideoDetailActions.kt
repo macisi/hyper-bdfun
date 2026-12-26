@@ -122,18 +122,25 @@ class VideoDetailViewActions(
     fun switchPage(page: com.aritxonly.bdfun.core.model.video.VideoPage) {
         val d = detail ?: return
         if (page.cid == currentCid) return
+        ui.statsBridge.failedSwitchPage.value = null
         // 合集里的跨 bvid 单集：在当前播放器内切换，不跳新 Activity
         val episode = d.episodes.firstOrNull { it.cid == page.cid }
         if (d.isPgc && episode != null && episode.epId > 0L) {
             // 番剧/影视必须按 ep_id 重取详情：评论挂在 ep_id 上，播放地址也要带它。
             scope.launch {
-                detailController.switchPgcEpisode(
+                val switched = detailController.switchPgcEpisode(
                     episode.epId,
                     VideoStreamRequest(d, qualityId, page.cid, page.duration,
                         settings.codecPreference, settings.cdnService),
                 ) { loaded ->
                     selectionController.selectPage(page.cid, loaded.bvid)
                     host.progressMs = 0L
+                }
+                if (switched) {
+                    ui.statsBridge.failedSwitchPage.value = null
+                } else {
+                    ui.statsBridge.failedSwitchPage.value = page
+                    host.showToast("加载下一集失败，请重试")
                 }
             }
             return
@@ -145,12 +152,16 @@ class VideoDetailViewActions(
                     VideoStreamRequest(d, qualityId, page.cid, page.duration,
                         settings.codecPreference, settings.cdnService),
                 ) { loaded ->
-                    selectionController.selectPage(page.cid, loaded.bvid)
+                    selectionController.selectPage(loaded.cid, loaded.bvid)
                     host.progressMs = 0L
                 }
                 if (switched) {
+                    ui.statsBridge.failedSwitchPage.value = null
                     val state = detailController.state.value
                     if (state.related.isNotEmpty()) readCache.putRelated(episode.bvid, state.related)
+                } else {
+                    ui.statsBridge.failedSwitchPage.value = page
+                    host.showToast("加载下一集失败，请重试")
                 }
             }
             return
@@ -162,6 +173,24 @@ class VideoDetailViewActions(
                 VideoStreamRequest(d, qualityId, page.cid, page.duration,
                     settings.codecPreference, settings.cdnService),
                 reloadDanmaku = true,
+            )
+        }
+    }
+
+    fun reloadCurrentDetail() {
+        val targetBvid = activeBvid.ifBlank { video.bvid }.takeIf { it.isNotBlank() } ?: return
+        val targetCid = currentCid
+        ui.statsBridge.failedSwitchPage.value = null
+        scope.launch {
+            detailController.load(
+                bvid = targetBvid,
+                quality = qualityId,
+                codec = settings.codecPreference,
+                cdn = settings.cdnService,
+                resume = { false },
+                onPartSelected = { partCid -> selectionController.restoreCid(partCid, targetCid) },
+                onReady = {},
+                requestedCid = targetCid,
             )
         }
     }

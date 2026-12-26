@@ -57,7 +57,8 @@ internal fun PlayerInlineControls(
         chapters = chapters, positionMs = positionMs, alwaysVisible = visuals.chapterProgressAlwaysVisible,
         onAlwaysVisibleChanged = visuals.onChapterProgressAlwaysVisibleChanged,
         maxBodyHeight = visuals.chapterSheetMaxHeight, onDismiss = { chaptersOpen = false },
-        onSelect = { fsActions.onSeek(it); chaptersOpen = false })
+        onSelect = { fsActions.onSeek(it); chaptersOpen = false },
+        fallbackFrame = ports.feedback.chapterThumbnailFrame)
     // 半屏播放器：参考官方横屏的紧凑条，不再使用竖屏那套完整控件
     if (!fullscreen && !fsAudioOnly && !pictureInPicture) {
         Box(
@@ -110,7 +111,11 @@ internal fun PlayerInlineAudio(
     fun touch() { ui.interactionTick.intValue++ }
     // 半屏听视频：不进入全屏也能用，播放器区域换成音频模式。
     if (!fullscreen && fsAudioOnly) {
-        val loopList = ui.fsLoopMode.intValue == 2
+        val listenMode = ui.toListenModeInput()
+        val bvid = fullscreenInfo.comments.bvid
+        val scopeLabel = resolveAudioScopeLabel(
+            listenMode, fullscreenInfo, bvid, listenUi.queueState, listenUi.explicitSelection,
+        )
         HalfScreenAudioMode(
             appearance = ports.inlineAppearance(),
             coverImage = ports.cover,
@@ -126,33 +131,41 @@ internal fun PlayerInlineAudio(
             episodes = HalfAudioEpisodes(
                 onPrevious = {
                     touch()
-                    stepAudioOrPageTrack(
+                    executeListenStep(
                         delta = -1,
-                        pages = fullscreenInfo.pages,
-                        currentCid = fullscreenInfo.currentCid,
-                        loopList = loopList,
-                        audioOnly = true,
+                        mode = listenMode,
+                        info = fullscreenInfo,
+                        bvid = bvid,
+                        queueState = listenUi.queueState,
+                        explicit = listenUi.explicitSelection,
                         onPageSelected = fsActions.onPageSelected,
                         onOpenVideo = listenUi.onOpenQueueVideo,
                         listen = listenUi.listenPorts,
+                        onReloadDetail = fsActions.onReloadDetail,
                     )
                 },
                 onNext = {
                     touch()
-                    stepAudioOrPageTrack(
+                    executeListenStep(
                         delta = 1,
-                        pages = fullscreenInfo.pages,
-                        currentCid = fullscreenInfo.currentCid,
-                        loopList = loopList,
-                        audioOnly = true,
+                        mode = listenMode,
+                        info = fullscreenInfo,
+                        bvid = bvid,
+                        queueState = listenUi.queueState,
+                        explicit = listenUi.explicitSelection,
                         onPageSelected = fsActions.onPageSelected,
                         onOpenVideo = listenUi.onOpenQueueVideo,
                         listen = listenUi.listenPorts,
+                        onReloadDetail = fsActions.onReloadDetail,
                     )
                 },
-                hasPrevious = resolveAudioHasPrevious(fullscreenInfo, listenUi.queueState, ui.fsLoopMode.intValue),
-                hasNext = resolveAudioHasNext(fullscreenInfo, listenUi.queueState, ui.fsLoopMode.intValue),
-                listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode()) {
+                hasPrevious = resolveAudioHasPrevious(
+                    listenMode, fullscreenInfo, bvid, listenUi.queueState, listenUi.explicitSelection,
+                ),
+                hasNext = resolveAudioHasNext(
+                    listenMode, fullscreenInfo, bvid, listenUi.queueState, listenUi.explicitSelection,
+                ),
+                listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel) {
                     touch()
                     ui.cycleListenPlayMode()
                 },

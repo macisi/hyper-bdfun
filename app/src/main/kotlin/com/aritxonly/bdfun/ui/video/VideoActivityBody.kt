@@ -37,11 +37,8 @@ internal fun VideoActivityBody(
     val PlayerUiState = VideoPageBus.playerUi
     val pipMode = layout.pictureInPicture
     val pageFullscreen = layout.fullscreen
-    val pageOverlayAlpha = layout.overlayAlpha
     val paneLayout = layout.paneLayout
-    val splitPanes = layout.splitPanes
     val statusBarDp = layout.statusBarTop
-    val playerTopInset = layout.playerTopInset
     val loadedVideo = scene.video
     val commentRequest = scene.commentRequest
     BindVideoDetailScrollTop(pageFullscreen, pager)
@@ -74,14 +71,15 @@ internal fun VideoActivityBody(
                 paneLayout = paneLayout,
                 pictureInPicture = pipMode,
                 autoRotate = settings.autoRotate,
-                autoFullscreen = settings.autoFullscreen,
-                autoExitFullscreen = settings.autoExitFullscreen,
+                portraitVideoFullscreenPortrait = settings.portraitVideoFullscreenPortrait,
+                autoFullscreen = settings.autoFullscreen, autoExitFullscreen = settings.autoExitFullscreen,
                 immersiveStatusBar = settings.videoImmersiveStatusBar,
                 // 半屏播放限制到 720P，全屏恢复原档位。
                 fullscreen = pageFullscreen,
                 // 从 Activity 根部读到的状态栏高度，避免页面内部读成 0。
-                statusBarTop = statusBarDp,
-                freeform = layout.freeform,
+                statusBarTop = statusBarDp, freeform = layout.freeform,
+                observedPortraitVideo = VideoPageBus.portraitVideo,
+                sensorFullscreenRequest = PlayerUiState.sensorFullscreenRequest,
             ),
             events = com.aritxonly.bdfun.ui.VideoScreenEvents(
                 onOpenComments = {

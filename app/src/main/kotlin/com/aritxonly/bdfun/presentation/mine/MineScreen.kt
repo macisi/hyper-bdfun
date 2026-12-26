@@ -126,7 +126,26 @@ private fun MineSectionContent(
         MineSection.Favorites -> MinePreviewKind.Favorites
         MineSection.WatchLater -> MinePreviewKind.WatchLater
     }
-    MinePreviewCard(kind, previews[kind], navigation, dependencies.playbackQueue::set) { retry(kind) }
+    MinePreviewCard(kind, previews[kind], navigation, { items, bvid ->
+        val (origin, launchMode, label) = when (kind) {
+            MinePreviewKind.History -> Triple(
+                com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.History,
+                com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.HistorySingleItem,
+                "历史记录",
+            )
+            MinePreviewKind.Favorites -> Triple(
+                com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.Favorites,
+                com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.Default,
+                "收藏夹",
+            )
+            MinePreviewKind.WatchLater -> Triple(
+                com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.WatchLater,
+                com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.Default,
+                "稍后再看",
+            )
+        }
+        dependencies.playbackQueue.set(items, bvid, "", true, label, origin, launchMode)
+    }) { retry(kind) }
 }
 
 @Composable

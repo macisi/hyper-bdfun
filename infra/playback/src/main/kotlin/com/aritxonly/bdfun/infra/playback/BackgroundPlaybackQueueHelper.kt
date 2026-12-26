@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
+import com.aritxonly.bdfun.core.application.BackgroundLoadContext
 import com.aritxonly.bdfun.core.application.BackgroundQueueLoader
 import com.aritxonly.bdfun.core.application.BackgroundTrack
 import com.aritxonly.bdfun.core.application.EffectiveMediaQueue
@@ -12,7 +13,13 @@ import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.buildEffectiveMediaQueue
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
+import com.aritxonly.bdfun.core.application.toListenQueueInput
+import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.ListenModeInput
+import com.aritxonly.bdfun.core.domain.ListenTrackDecision
 import com.aritxonly.bdfun.core.domain.PlaybackSettings
+import com.aritxonly.bdfun.core.domain.listenCurrentMediaFromDetail
+import com.aritxonly.bdfun.core.domain.resolveListenNaturalEnd
 import com.aritxonly.bdfun.core.domain.videoPlaybackPages
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoItem
@@ -51,20 +58,69 @@ internal fun teardownDetachedControllerAsync(
     }
 }
 
+internal fun buildDetachedModeInput(
+    handedOff: HandedOffPlaybackState?,
+    settings: PlaybackSettings,
+): ListenModeInput {
+    val loopMode = handedOff?.loopMode ?: settings.loopMode
+    val audioOnly = handedOff?.audioOnly ?: true
+    val autoPlayNext = if (audioOnly) {
+        settings.autoPlayNext || handedOff?.audioAutoPlayOverride == true
+    } else {
+        settings.autoPlayNext
+    }
+    val singleTrackPlay = audioOnly && (handedOff?.singleTrackPlay == true)
+    return ListenModeInput(
+        audioOnly = audioOnly,
+        loopMode = loopMode,
+        autoPlayNext = autoPlayNext,
+        singleTrackPlay = singleTrackPlay,
+    )
+}
+
+internal fun buildDetachedLoadContext(
+    qualityId: Int,
+    handedOff: HandedOffPlaybackState?,
+    settings: PlaybackSettings,
+    sessionSelection: ListenListSelection,
+): BackgroundLoadContext {
+    val mode = buildDetachedModeInput(handedOff, settings)
+    val explicit = handedOff?.listenListSelection
+        ?.takeUnless { it == ListenListSelection.Auto }
+        ?: sessionSelection
+    return BackgroundLoadContext(
+        quality = qualityId,
+        codec = settings.codecPreference,
+        cdn = settings.cdnService,
+        loopMode = mode.loopMode,
+        audioOnly = mode.audioOnly,
+        autoPlayNext = mode.autoPlayNext,
+        singleTrackPlay = mode.singleTrackPlay,
+        explicitSelection = explicit,
+    )
+}
+
 /** 后台播放器队列投影、15 秒音频预取与播完决策辅助（控制 AndroidBackgroundPlayback 文件体量）。 */
 internal fun buildDetachedQueueSnapshot(
     detail: VideoDetail?,
     currentCid: Long,
     queueState: PlaybackQueueState?,
     currentBvid: String?,
+    handedOff: HandedOffPlaybackState? = null,
+    settings: PlaybackSettings? = null,
+    sessionSelection: ListenListSelection = ListenListSelection.Auto,
 ): EffectiveMediaQueue {
     val pages = detail?.let(::videoPlaybackPages).orEmpty()
-    return buildEffectiveMediaQueue(
-        pages = pages,
-        currentCid = currentCid,
-        queueState = queueState ?: PlaybackQueueState(),
-        currentBvid = currentBvid ?: detail?.bvid.orEmpty(),
-    )
+    val bvid = currentBvid ?: detail?.bvid.orEmpty()
+    if (settings == null) {
+        return buildEffectiveMediaQueue(pages, currentCid, queueState ?: PlaybackQueueState(), bvid)
+    }
+    val mode = buildDetachedModeInput(handedOff, settings)
+    val explicit = handedOff?.listenListSelection
+        ?.takeUnless { it == ListenListSelection.Auto }
+        ?: sessionSelection
+    val media = listenCurrentMediaFromDetail(detail, bvid, currentCid)
+    return buildEffectiveMediaQueue(mode, media, pages, queueState ?: PlaybackQueueState(), explicit)
 }
 
 internal fun detachedTrackSource(
@@ -91,39 +147,32 @@ internal suspend fun preloadNextDetachedAudioIfReady(
     playback: PlaybackSnapshot,
     detail: VideoDetail?,
     currentCid: Long,
-    qualityId: Int,
-    loopMode: Int,
     lastPreloadedFromKey: String?,
     queue: BackgroundQueueLoader,
-    settings: PlaybackSettings,
+    loadCtx: BackgroundLoadContext,
     userAgent: String,
 ): String? {
     val ctx = context ?: return lastPreloadedFromKey
     val d = detail ?: return lastPreloadedFromKey
-    val currentKey = "${d.bvid}:$currentCid"
+    val currentKey = "${d.bvid}:$currentCid:${loadCtx.loopMode}:${loadCtx.explicitSelection}"
     if (lastPreloadedFromKey == currentKey) return lastPreloadedFromKey
     if (!playback.playing || playback.durationMs <= 20_000L) return lastPreloadedFromKey
     val remaining = playback.durationMs - playback.positionMs
     if (remaining !in 1L..15_000L) return lastPreloadedFromKey
-    val nextTrack = queue.preloadNextAudioTrack(
-        detail = d,
-        cid = currentCid,
-        quality = qualityId,
-        codec = settings.codecPreference,
-        cdn = settings.cdnService,
-        loopMode = loopMode,
-    ) ?: return currentKey
-    val source = detachedTrackSource(nextTrack, qualityId, userAgent, audioOnly = true)
+    val nextTrack = queue.preloadNextAudioTrack(detail = d, cid = currentCid, ctx = loadCtx) ?: return currentKey
+    val source = detachedTrackSource(nextTrack, loadCtx.quality, userAgent, audioOnly = true)
     HyperMediaPreloadManager.preload(ctx, "${nextTrack.detail.bvid}:${nextTrack.cid}", source)
     return currentKey
 }
 
-internal enum class DetachedTrackEndAction {
-    None,
-    StoppedBySleepTimer,
-    StoppedSingleTrack,
-    RepeatSingle,
-    SkipNext,
+internal sealed interface DetachedEndDecision {
+    data object None : DetachedEndDecision
+    data object StoppedBySleepTimer : DetachedEndDecision
+    data object StoppedSingleTrack : DetachedEndDecision
+    data object RepeatSingle : DetachedEndDecision
+    data class PlayDecision(val decision: ListenTrackDecision) : DetachedEndDecision
+    data object ReloadCollection : DetachedEndDecision
+    data object Stop : DetachedEndDecision
 }
 
 internal fun resolveDetachedTrackEndAction(
@@ -133,22 +182,38 @@ internal fun resolveDetachedTrackEndAction(
     currentCid: Long,
     handedOff: HandedOffPlaybackState?,
     settings: PlaybackSettings,
-): DetachedTrackEndAction {
+    queueState: PlaybackQueueState?,
+): DetachedEndDecision {
     val pages = detail?.let(::videoPlaybackPages).orEmpty()
     val partCount = detail?.pages?.size ?: 0
     val index = pages.indexOfFirst { it.cid == currentCid }
     val hasNextPart = partCount > 1 && index >= 0 && index + 1 < partCount
     if (session.consumeTrackEndSleepStop(hasNextPart)) {
-        return DetachedTrackEndAction.StoppedBySleepTimer
+        return DetachedEndDecision.StoppedBySleepTimer
     }
-    if (handedOff?.singleTrackPlay == true) {
+    val mode = buildDetachedModeInput(handedOff, settings)
+    if (mode.singleTrackPlay) {
         if (exo.refresh().playWhenReady) exo.pause()
-        return DetachedTrackEndAction.StoppedSingleTrack
+        return DetachedEndDecision.StoppedSingleTrack
     }
-    val loopMode = handedOff?.loopMode ?: settings.loopMode
-    if (loopMode == 1) {
+    if (mode.loopMode == 1) {
         exo.seekToAndPlay(0L)
-        return DetachedTrackEndAction.RepeatSingle
+        return DetachedEndDecision.RepeatSingle
     }
-    return DetachedTrackEndAction.SkipNext
+    val d = detail ?: return DetachedEndDecision.Stop
+    val media = listenCurrentMediaFromDetail(d, d.bvid, currentCid)
+    val explicit = handedOff?.listenListSelection
+        ?.takeUnless { it == ListenListSelection.Auto }
+        ?: session.state.value.listenListSelection
+    return when (val decision = resolveListenNaturalEnd(mode, media, (queueState ?: PlaybackQueueState()).toListenQueueInput(), explicit)) {
+        ListenTrackDecision.RepeatSingle -> {
+            exo.seekToAndPlay(0L)
+            DetachedEndDecision.RepeatSingle
+        }
+        is ListenTrackDecision.PlayPart,
+        is ListenTrackDecision.PlayEpisode,
+        is ListenTrackDecision.PlayQueueItem -> DetachedEndDecision.PlayDecision(decision)
+        ListenTrackDecision.ReloadCollection -> DetachedEndDecision.ReloadCollection
+        else -> DetachedEndDecision.Stop
+    }
 }

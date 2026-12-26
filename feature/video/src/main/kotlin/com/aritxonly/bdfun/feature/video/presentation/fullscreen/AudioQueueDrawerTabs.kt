@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
 import com.aritxonly.bdfun.core.common.formatDuration
+import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
+import com.aritxonly.bdfun.core.domain.ListenEffectiveScope
+import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.ListenTrackKey
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.teakui.icons.AppGlyph
@@ -38,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 
 @Composable
 internal fun AudioCurrentQueueTab(
+    state: AudioQueueDrawerStateHolder,
     info: FullscreenPlayerInfo,
     playback: FullscreenPlaybackState,
     queueState: PlaybackQueueState,
@@ -47,22 +52,56 @@ internal fun AudioCurrentQueueTab(
     modifier: Modifier = Modifier,
 ) {
     val listenQueue = drawerActions.listen.queue
+    val bvid = info.comments.bvid
+    val meta = info.collectionMeta
+    val hasCollection = meta.collectionId != null ||
+        meta.collectionStatus == ListenCollectionLoadStatus.Loading ||
+        meta.collectionStatus == ListenCollectionLoadStatus.Failed
     val hasCrossQueue = queueState.items.isNotEmpty()
+    val effectiveScope = resolveAudioEffectiveScope(
+        playback.toListenModeInput(), info, bvid, queueState, playback.listenUi.explicitSelection,
+    )
+    val viewingScope = when (val requested = state.viewingScope.value ?: effectiveScope) {
+        ListenEffectiveScope.NativeCollection -> if (hasCollection) requested else effectiveScope
+        ListenEffectiveScope.SourceQueue -> if (hasCrossQueue) requested else effectiveScope
+        ListenEffectiveScope.CurrentVideoOnly -> requested
+    }
+    val collectionLabel = "合集 · ${meta.collectionTitle.ifBlank { "当前合集" }}"
+    val queueLabel = queueState.sourceLabel.ifBlank { queueState.collectionTitle.ifBlank { "来源列表" } }
+    val countText = when (viewingScope) {
+        ListenEffectiveScope.NativeCollection -> "共 ${meta.episodes.size} 集"
+        ListenEffectiveScope.SourceQueue -> "共 ${queueState.items.size} 首"
+        ListenEffectiveScope.CurrentVideoOnly -> "共 ${info.pages.size} 集"
+    }
     Column(modifier = modifier.fillMaxSize()) {
+        if (hasCollection && hasCrossQueue) {
+            AudioQueueScopeSwitcher(
+                viewingScope = viewingScope,
+                activeScope = effectiveScope,
+                collectionLabel = collectionLabel,
+                queueLabel = queueLabel,
+                accentColor = accentColor,
+                onSelectView = { state.viewingScope.value = it },
+            )
+        }
         AudioQueueModeHeader(
             playback = playback,
+            showShuffle = viewingScope == ListenEffectiveScope.SourceQueue,
             shuffleEnabled = queueState.shuffleEnabled,
-            countText = if (hasCrossQueue) "共 ${queueState.items.size} 首" else "共 ${info.pages.size} 集",
+            countText = countText,
             accentColor = accentColor,
             onToggleShuffle = {
                 val enabled = listenQueue.toggleShuffle()
                 drawerActions.onToast(if (enabled) "已开启随机播放" else "已切回顺序序列")
             },
         )
-        if (hasCrossQueue) {
-            AudioCrossVideoQueueList(queueState, playback.playing, accentColor, coverSlot, drawerActions)
-        } else {
-            AudioPageFallbackQueueList(info, playback.playing, accentColor, drawerActions)
+        when (viewingScope) {
+            ListenEffectiveScope.NativeCollection ->
+                AudioCollectionQueueList(info, queueState, queueLabel, playback.playing, accentColor, drawerActions)
+            ListenEffectiveScope.SourceQueue ->
+                AudioCrossVideoQueueList(info, queueState, playback.playing, accentColor, coverSlot, drawerActions)
+            ListenEffectiveScope.CurrentVideoOnly ->
+                AudioPageFallbackQueueList(info, playback.playing, accentColor, drawerActions)
         }
     }
 }
@@ -70,6 +109,7 @@ internal fun AudioCurrentQueueTab(
 @Composable
 private fun AudioQueueModeHeader(
     playback: FullscreenPlaybackState,
+    showShuffle: Boolean,
     shuffleEnabled: Boolean,
     countText: String,
     accentColor: Color,
@@ -86,31 +126,33 @@ private fun AudioQueueModeHeader(
             accentColor = accentColor,
             compact = true,
         )
-        Row(
-            modifier = Modifier
-                .clip(HyperCornerShape(100.dp))
-                .background(if (shuffleEnabled) accentColor.copy(alpha = 0.16f) else overlay.chipSurface)
-                .border(
-                    width = 1.dp,
-                    color = if (shuffleEnabled) accentColor.copy(alpha = 0.55f) else overlay.chipBorder,
-                    shape = HyperCornerShape(100.dp),
+        if (showShuffle) {
+            Row(
+                modifier = Modifier
+                    .clip(HyperCornerShape(100.dp))
+                    .background(if (shuffleEnabled) accentColor.copy(alpha = 0.16f) else overlay.chipSurface)
+                    .border(
+                        width = 1.dp,
+                        color = if (shuffleEnabled) accentColor.copy(alpha = 0.55f) else overlay.chipBorder,
+                        shape = HyperCornerShape(100.dp),
+                    )
+                    .clickable(interactionSource = null, indication = null, onClick = onToggleShuffle)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppGlyph(
+                    teakIcons.drawables.ArrowLeftRight,
+                    if (shuffleEnabled) accentColor else overlay.iconNormal,
+                    size = 13.dp,
                 )
-                .clickable(interactionSource = null, indication = null, onClick = onToggleShuffle)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            AppGlyph(
-                teakIcons.drawables.ArrowLeftRight,
-                if (shuffleEnabled) accentColor else overlay.iconNormal,
-                size = 13.dp,
-            )
-            Text(
-                text = if (shuffleEnabled) "随机中" else "随机",
-                color = if (shuffleEnabled) accentColor else overlay.textPrimary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-            )
+                Text(
+                    text = if (shuffleEnabled) "随机中" else "随机",
+                    color = if (shuffleEnabled) accentColor else overlay.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
         Spacer(Modifier.weight(1f))
         Text(text = countText, color = overlay.textMuted, fontSize = 11.sp)
@@ -126,6 +168,7 @@ private class AudioQueueTrackRowActions(
 
 @Composable
 private fun AudioCrossVideoQueueList(
+    info: FullscreenPlayerInfo,
     queueState: PlaybackQueueState,
     playing: Boolean,
     accentColor: Color,
@@ -133,9 +176,8 @@ private fun AudioCrossVideoQueueList(
     drawerActions: AudioQueueDrawerActions,
 ) {
     val listenQueue = drawerActions.listen.queue
-    val badgeLabel = queueState.sourceLabel.ifBlank {
-        queueState.collectionTitle.ifBlank { "队列" }
-    }
+    val badgeLabel = queueState.sourceLabel.ifBlank { queueState.collectionTitle.ifBlank { "队列" } }
+    val currentBvid = info.comments.bvid
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp),
@@ -154,12 +196,16 @@ private fun AudioCrossVideoQueueList(
                 coverSlot = coverSlot,
                 rowActions = AudioQueueTrackRowActions(
                     onClick = {
-                        val selected = listenQueue.playAt(index)
-                        if (selected != null) {
+                        listenQueue.scope.selectScope(ListenListSelection.SourceQueue(queueState.generation))
+                        val normalized = normalizeListenQueueVideo(item, audioOnly = true)
+                        val trackKey = ListenTrackKey(normalized.bvid, normalized.cid)
+                        if (normalized.bvid == currentBvid) {
+                            listenQueue.commitTarget(trackKey, index)
+                        } else if (drawerActions.onOpenVideo(normalized)) {
                             listenQueue.requestNextEntryAudioOnly()
-                            drawerActions.onOpenVideo(selected)
-                            drawerActions.onDismiss()
+                            listenQueue.commitTarget(trackKey, index)
                         }
+                        drawerActions.onDismiss()
                     },
                     onMoveUp = { listenQueue.moveItem(index, index - 1) },
                     onMoveDown = { listenQueue.moveItem(index, index + 1) },
@@ -259,6 +305,15 @@ private fun AudioPageFallbackQueueList(
                     .clip(HyperCornerShape(12.dp))
                     .background(if (active) accentColor.copy(alpha = 0.18f) else overlay.rowSurface)
                     .clickable(interactionSource = null, indication = null) {
+                        if (!isPart) {
+                            info.collectionMeta.collectionId?.let { colId ->
+                                drawerActions.listen.queue.scope.selectScope(
+                                    com.aritxonly.bdfun.core.domain.ListenListSelection.NativeCollection(
+                                        colId, info.collectionMeta.collectionTitle,
+                                    ),
+                                )
+                            }
+                        }
                         drawerActions.onPageSelected(page)
                         drawerActions.onDismiss()
                     }

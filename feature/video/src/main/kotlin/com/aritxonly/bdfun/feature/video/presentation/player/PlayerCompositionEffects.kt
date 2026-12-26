@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +93,7 @@ fun BindPlayerEngineEffects(
     val playing by observed.playing
     val audioOnly by ui.fsAudioOnly
     val loopMode by ui.fsLoopMode
+    val explicitSelection by ports.listen.queue.scope.selection.collectAsState()
     BindPlayerMediaBridge(
         playback = playback,
         media = media,
@@ -104,14 +106,19 @@ fun BindPlayerEngineEffects(
         listen = ports.listen,
     )
     BindAudioNextPreload(
-        detail = media.detail,
-        bvid = media.bvid,
-        cid = presentation.fullscreenInfo.currentCid,
-        audioOnly = audioOnly,
+        request = AudioPreloadRequest(
+            detail = media.detail,
+            bvid = media.bvid,
+            cid = presentation.fullscreenInfo.currentCid,
+            loopMode = loopMode,
+            audioOnly = audioOnly,
+            autoPlayNext = if (audioOnly) ui.fsAutoPlayNext.value || ui.fsAudioAutoPlayOverride.value else ui.fsAutoPlayNext.value,
+            singleTrackPlay = audioOnly && ui.fsAudioSingleTrackPlay.value,
+            explicitSelection = explicitSelection,
+        ),
         playing = playing,
         positionMs = { observed.positionMs.value },
         durationMs = { observed.durationMs.value },
-        loopMode = loopMode,
         onPreloadNextAudio = ports.listen.visuals.preloadNextAudio,
     )
     BindPlayerControlVisibility(playback, presentation.fullscreen, playing, ui, ports.page)

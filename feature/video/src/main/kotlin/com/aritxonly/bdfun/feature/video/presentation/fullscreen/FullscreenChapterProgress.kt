@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,18 +19,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.core.domain.ChapterLabelDisplayMode
+import com.aritxonly.bdfun.core.domain.resolveChapterLabelDisplay
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import kotlin.math.pow
 import top.yukonga.miuix.kmp.basic.Icon
@@ -100,14 +112,83 @@ internal fun ChapterProgressLabels(
 ) {
     val intervals = remember(chapters, durationMs) { chapterIntervals(chapters, durationMs) }
     val active = chapters.chapterAt(positionMs)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        intervals.forEach { interval ->
-            Text(interval.chapter?.title.orEmpty(), modifier = Modifier.weight(interval.end - interval.start),
-                color = Color.White.copy(alpha = if (interval.chapter == active) 1f else 0.65f), fontSize = 10.sp,
-                lineHeight = 11.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = remember { TextStyle(fontSize = 10.sp, lineHeight = 11.sp) }
+    val titleWidthsPx = remember(chapters, textMeasurer, density.density, density.fontScale) {
+        chapters.associateWith { chapter ->
+            if (chapter.title.isBlank()) 0f
+            else textMeasurer.measure(chapter.title, style = labelStyle, maxLines = 1, softWrap = false).size.width.toFloat()
+        }
+    }
+    val minReadableWidthPx = with(density) { 22.dp.toPx() }
+    val horizontalInsetPx = with(density) { 3.dp.toPx() }
+
+    BoxWithConstraints(modifier) {
+        val totalWidthPx = constraints.maxWidth.toFloat()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            intervals.forEach { interval ->
+                val weight = (interval.end - interval.start).coerceAtLeast(0.0001f)
+                val chapter = interval.chapter
+                val title = chapter?.title.orEmpty()
+                val availablePx = (totalWidthPx * (interval.end - interval.start) - horizontalInsetPx).coerceAtLeast(0f)
+                val fullWidthPx = chapter?.let(titleWidthsPx::get) ?: 0f
+                val mode = resolveChapterLabelDisplay(title, availablePx, fullWidthPx, minReadableWidthPx)
+                val color = Color.White.copy(alpha = if (chapter == active) 1f else 0.65f)
+                Box(Modifier.weight(weight).padding(horizontal = 1.5.dp), contentAlignment = Alignment.Center) {
+                    when (mode) {
+                        ChapterLabelDisplayMode.Full -> Text(
+                            text = title,
+                            color = color,
+                            fontSize = 10.sp,
+                            lineHeight = 11.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ChapterLabelDisplayMode.ClippedFade -> Text(
+                            text = title,
+                            color = color,
+                            fontSize = 10.sp,
+                            lineHeight = 11.sp,
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.fillMaxWidth().trailingEdgeFade(10.dp),
+                        )
+                        ChapterLabelDisplayMode.Hidden -> Spacer(Modifier.fillMaxWidth())
+                    }
+                }
+            }
         }
     }
 }
+
+private fun Modifier.trailingEdgeFade(fadeWidth: Dp): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithCache {
+            val widthPx = fadeWidth.toPx().coerceAtMost(size.width * 0.5f)
+            val brush = if (widthPx > 0f && size.width > 0f) {
+                Brush.horizontalGradient(
+                    colors = listOf(Color.White, Color.Transparent),
+                    startX = (size.width - widthPx).coerceAtLeast(0f),
+                    endX = size.width,
+                )
+            } else null
+            onDrawWithContent {
+                drawContent()
+                if (brush != null) {
+                    drawRect(
+                        brush = brush,
+                        topLeft = Offset((size.width - widthPx).coerceAtLeast(0f), 0f),
+                        size = Size(widthPx, size.height),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+        }
 
 /**
  * 章节条自带的遮罩：顶部只高出文字一点，向下均匀压暗。

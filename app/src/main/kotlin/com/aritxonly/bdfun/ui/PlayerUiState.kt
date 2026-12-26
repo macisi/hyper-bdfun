@@ -158,6 +158,21 @@ internal class VideoPagePresentationState(
                 orientationLocked = value,
             ),
         ) }
+    override var portraitVideo: Boolean
+        get() = snapshot.portraitVideo
+        set(value) = update { it.copy(
+            player = it.player.copy(
+                portraitVideo = value,
+            ),
+        ) }
+    var sensorFullscreenRequest: Int
+        get() = snapshot.sensorFullscreenRequest
+        set(value) = update { it.copy(
+            requests = it.requests.copy(
+                sensorFullscreenRequest = value,
+            ),
+        ) }
+    fun requestSensorFullscreen() { sensorFullscreenRequest++ }
     /** 当前播放器注册的 seek；评论时间点等页面级控件只读这个端口。 */
     override var seekAction: ((Long) -> Unit)? by mutableStateOf(null)
     var replyName: String?
@@ -203,7 +218,17 @@ internal class VideoPagePresentationState(
     val playerUi get() = this
     val orientation get() = Orientation(this)
     val replyTarget get() = Reply(this)
-    override fun requestAutoNext() { autoNextRequest++ }
+    private var pendingAutoNextTarget: AutoNextTarget? = null
+    override fun requestAutoNext() {
+        pendingAutoNextTarget = null
+        autoNextRequest++
+    }
+    override fun requestAutoNextTarget(target: AutoNextTarget) {
+        pendingAutoNextTarget = target
+        autoNextRequest++
+    }
+    override fun consumeAutoNextTarget(): AutoNextTarget? =
+        pendingAutoNextTarget.also { pendingAutoNextTarget = null }
     override fun registerPause(owner: Any?, hook: (Boolean) -> Unit) = pauses.register(owner, hook)
     override fun unregisterPause(hook: (Boolean) -> Unit) = pauses.unregister(hook)
     fun pauseFor(owner: Any) = pauses.pauseFor(owner)

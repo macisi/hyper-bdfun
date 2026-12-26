@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.domain.collectionStartIndex
+import com.aritxonly.bdfun.core.domain.listenCurrentMediaFromDetail
 import com.aritxonly.bdfun.core.domain.videoPlaybackPages
 import com.aritxonly.bdfun.ui.FullscreenVideoInfo
 import com.aritxonly.bdfun.ui.FullscreenVideoStats
@@ -14,12 +15,15 @@ data class VideoPlayerContent(
     val danmaku: List<DanmakuItem>, val selection: VideoPlaybackSelection,
     val interaction: VideoInteractionState, val metadata: VideoMetadataState, val loggedIn: Boolean,
     val danmakuCid: Long = 0L,
+    val detailLoading: Boolean = false,
+    val detailError: Boolean = false,
 )
 data class VideoPlayerFlags(
     val fullscreen: Boolean, val immersiveStatusBar: Boolean, val pictureInPicture: Boolean,
     val autoFullscreen: Boolean = false, val autoExitFullscreen: Boolean = false,
     val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
     val autoRotate: Boolean = true,
+    val portraitVideoFullscreenPortrait: Boolean = true,
 )
 data class VideoPlayerAssembly(val media: VideoMediaInput, val presentation: VideoPlayerPresentation)
 
@@ -38,6 +42,7 @@ fun assembleVideoPlayer(content: VideoPlayerContent, flags: VideoPlayerFlags): V
         pictureInPicture = flags.pictureInPicture,
         autoFullscreen = flags.autoFullscreen, autoExitFullscreen = flags.autoExitFullscreen,
         autoRotate = flags.autoRotate,
+        portraitVideoFullscreenPortrait = flags.portraitVideoFullscreenPortrait,
         freeform = flags.freeform,
     ))
 }
@@ -96,6 +101,21 @@ private fun fullscreenPlayerInfo(content: VideoPlayerContent): FullscreenPlayerI
                 bvid = detail?.bvid ?: content.selection.bvid,
                 upMid = if (detail?.isPgc == true) 0L else detail?.ownerMid ?: 0L,
             ),
+            collectionMeta = listenCurrentMediaFromDetail(
+                detail = detail,
+                bvid = content.selection.bvid,
+                cid = content.selection.cid,
+                loading = content.detailLoading,
+                failed = content.detailError,
+            ).let { media ->
+                FullscreenCollectionMeta(
+                    parts = media.parts,
+                    episodes = media.episodes,
+                    collectionId = media.collectionId,
+                    collectionTitle = media.collectionTitle,
+                    collectionStatus = media.collectionStatus,
+                )
+            },
         ),
     )
 }

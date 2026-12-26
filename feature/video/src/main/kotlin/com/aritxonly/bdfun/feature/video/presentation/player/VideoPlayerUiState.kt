@@ -46,6 +46,9 @@ class VideoPlayerUiStateHolder(
     val fsAudioOnly = mutableStateOf(initialAudioOnly)
     val fsAudioSingleTrackPlay = mutableStateOf(false)
     val fsAudioAutoPlayOverride = mutableStateOf(false)
+    val listenListSelection = mutableStateOf<com.aritxonly.bdfun.core.domain.ListenListSelection>(
+        com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
+    )
     val fsAutoPlayNext = mutableStateOf(initialAutoPlayNext)
     val fsLoopMode = mutableIntStateOf(initialLoopMode.coerceIn(0, 2))
     val fsMirror = mutableStateOf(false)

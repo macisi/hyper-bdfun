@@ -26,6 +26,7 @@ class VideoDetailPlayerActionBindings(
         onCacheVideo = { actions.cacheVideo(it) },
         onCacheAll = { actions.cacheAll(it) },
         onRefreshPlayInfo = { actions.refreshPlayInfo() },
+        onReloadDetail = { actions.reloadCurrentDetail() },
     ),
     interaction = VideoInteractionActions(
         onLikeClick = { actions.toggleLike() },

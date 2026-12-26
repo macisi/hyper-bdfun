@@ -14,14 +14,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aritxonly.bdfun.core.application.EffectiveMediaQueue
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackAttachment
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
 import com.aritxonly.bdfun.core.application.buildEffectiveMediaQueue
+import com.aritxonly.bdfun.core.domain.ListenEffectiveScope
+import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.ListenModeInput
+import com.aritxonly.bdfun.core.domain.ListenTrackKey
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private class ProjectedQueueHolder {
+    var current: EffectiveMediaQueue = EffectiveMediaQueue(emptyList(), 0, isCrossVideoQueue = false)
+}
 
 @Composable
 fun BindPlayerMediaBridge(
@@ -41,30 +50,32 @@ fun BindPlayerMediaBridge(
     val cover = media.cover
     val fullscreenInfo = presentation.fullscreenInfo
     val queueState by queue.collectAsState()
+    val explicitSelection by listen.queue.scope.selection.collectAsState()
+    val projectedHolder = remember { ProjectedQueueHolder() }
     var mediaSession by ui.mediaSession
     val latestSelectQueue by rememberUpdatedState<(Int) -> Unit> { index ->
         selectUnifiedQueueIndex(
             index = index,
-            pages = fullscreenInfo.pages,
-            currentCid = fullscreenInfo.currentCid,
+            projected = projectedHolder.current,
+            info = fullscreenInfo,
             queueState = queueState,
-            currentBvid = media.bvid,
             audioOnly = ui.fsAudioOnly.value,
             actions = actions,
             listen = listen,
         )
     }
+    val latestStepTrack = rememberStepTrack(
+        ui, fullscreenInfo, media.bvid, queueState, explicitSelection, actions, listen,
+    )
     val shareUrl = remember(media.bvid) {
         media.bvid.takeIf { it.isNotBlank() }?.let { "https://www.bilibili.com/video/$it" }.orEmpty()
     }
     DisposableEffect(playback, context) {
         val session = playback.createMediaSession(
-            context = context,
-            title = title,
-            artist = author,
-            artworkUrl = cover,
-            shareUrl = shareUrl,
+            context, title, author, cover, shareUrl,
             onQueueSelected = { index -> latestSelectQueue(index) },
+            onNext = { latestStepTrack(1) },
+            onPrevious = { latestStepTrack(-1) },
         )
         mediaSession = session
         onDispose {
@@ -73,18 +84,21 @@ fun BindPlayerMediaBridge(
         }
     }
 
-    SideEffect {
-        mediaSession?.updateMedia(title, author, cover, shareUrl)
-    }
+    SideEffect { mediaSession?.updateMedia(title, author, cover, shareUrl) }
 
-    // 系统媒体控件与蓝牙 AVRCP 的队列同步：兼顾同稿件分 P 与跨稿件歌单队列。
-    LaunchedEffect(fullscreenInfo.pages, fullscreenInfo.currentCid, queueState, media.bvid, mediaSession) {
+    val listenMode = ui.toListenModeInput()
+    LaunchedEffect(
+        fullscreenInfo.pages, fullscreenInfo.collectionMeta, fullscreenInfo.currentCid,
+        queueState, media.bvid, listenMode, explicitSelection, mediaSession,
+    ) {
         val effective = buildEffectiveMediaQueue(
+            mode = listenMode,
+            media = fullscreenInfo.toListenCurrentMedia(media.bvid),
             pages = fullscreenInfo.pages,
-            currentCid = fullscreenInfo.currentCid,
             queueState = queueState,
-            currentBvid = media.bvid,
+            explicit = explicitSelection,
         )
+        projectedHolder.current = effective
         if (effective.entries.isNotEmpty()) {
             mediaSession?.updateQueue(effective.entries, effective.currentIndex)
         }
@@ -99,6 +113,8 @@ fun BindPlayerMediaBridge(
         background = background,
         boostDefaultSpeed = boostDefaultSpeed,
         queueState = queueState,
+        explicitSelection = explicitSelection,
+        projectedHolder = projectedHolder,
         listen = listen,
     )
 }
@@ -113,6 +129,8 @@ private fun BindPlayerBackgroundBridge(
     background: ForegroundPlaybackAttachment,
     boostDefaultSpeed: () -> Float,
     queueState: PlaybackQueueState,
+    explicitSelection: ListenListSelection,
+    projectedHolder: ProjectedQueueHolder,
     listen: PlayerListenPorts,
 ) {
     val context = LocalContext.current
@@ -128,6 +146,8 @@ private fun BindPlayerBackgroundBridge(
         actions = actions,
         ui = ui,
         queueState = queueState,
+        explicitSelection = explicitSelection,
+        projectedHolder = projectedHolder,
         listen = listen,
         boostDefaultSpeed = boostDefaultSpeed,
         host = host,
@@ -156,49 +176,41 @@ private fun rememberForegroundBridgeControls(
     actions: VideoPlayerActions,
     ui: VideoPlayerUiStateHolder,
     queueState: PlaybackQueueState,
+    explicitSelection: ListenListSelection,
+    projectedHolder: ProjectedQueueHolder,
     listen: PlayerListenPorts,
     boostDefaultSpeed: () -> Float,
     host: android.content.Context,
 ): ForegroundPlaybackAttachment.Actions {
     val bgInfo by rememberUpdatedState(presentation.fullscreenInfo)
     val bgQueue by rememberUpdatedState(queueState)
+    val bgExplicit by rememberUpdatedState(explicitSelection)
     val bgBvid by rememberUpdatedState(media.bvid)
     val bgSpeed by rememberUpdatedState(ui.speed.floatValue)
-    return remember(playback, host, actions, ui, listen) {
+    return remember(playback, host, actions, ui, listen, projectedHolder) {
         object : ForegroundPlaybackAttachment.Actions {
-            override fun next() {
-                stepAudioOrPageTrack(
-                    delta = 1,
-                    pages = bgInfo.pages,
-                    currentCid = bgInfo.currentCid,
-                    loopList = ui.fsLoopMode.intValue == 2,
-                    audioOnly = ui.fsAudioOnly.value,
-                    onPageSelected = actions.transport.onPageSelected,
-                    onOpenVideo = { item -> actions.navigation.onRelatedClick(item) },
-                    listen = listen,
-                )
-            }
+            override fun next() = stepTrack(1)
+            override fun previous() = stepTrack(-1)
 
-            override fun previous() {
-                stepAudioOrPageTrack(
-                    delta = -1,
-                    pages = bgInfo.pages,
-                    currentCid = bgInfo.currentCid,
-                    loopList = ui.fsLoopMode.intValue == 2,
-                    audioOnly = ui.fsAudioOnly.value,
-                    onPageSelected = actions.transport.onPageSelected,
-                    onOpenVideo = { item -> actions.navigation.onRelatedClick(item) },
-                    listen = listen,
-                )
-            }
+            private fun stepTrack(delta: Int) = executeListenStep(
+                delta = delta,
+                mode = ui.toListenModeInput(),
+                info = bgInfo,
+                bvid = bgBvid,
+                queueState = bgQueue,
+                explicit = bgExplicit,
+                onPageSelected = actions.transport.onPageSelected,
+                onOpenVideo = actions.navigation.onRelatedClick,
+                listen = listen,
+                onReloadDetail = actions.transport.onReloadDetail,
+            )
 
             override fun selectQueueItem(index: Int) {
                 selectUnifiedQueueIndex(
                     index = index,
-                    pages = bgInfo.pages,
-                    currentCid = bgInfo.currentCid,
+                    projected = projectedHolder.current,
+                    info = bgInfo,
                     queueState = bgQueue,
-                    currentBvid = bgBvid,
                     audioOnly = ui.fsAudioOnly.value,
                     actions = actions,
                     listen = listen,
@@ -223,9 +235,7 @@ private fun rememberForegroundBridgeControls(
                 ui.boosting.value = false
             }
 
-            override fun seekTo(ms: Long) {
-                playback.seekTo(ms)
-            }
+            override fun seekTo(ms: Long) { playback.seekTo(ms) }
 
             override fun exit() {
                 playback.pause()
@@ -235,46 +245,89 @@ private fun rememberForegroundBridgeControls(
     }
 }
 
-internal fun stepAudioOrPageTrack(
-    delta: Int,
-    pages: List<com.aritxonly.bdfun.core.model.video.VideoPage>,
-    currentCid: Long,
-    loopList: Boolean,
-    audioOnly: Boolean,
-    onPageSelected: (com.aritxonly.bdfun.core.model.video.VideoPage) -> Unit,
-    onOpenVideo: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit,
-    listen: PlayerListenPorts,
-) {
-    val index = pages.indexOfFirst { it.cid == currentCid }
-    val targetPage = if (index >= 0) pages.getOrNull(index + delta) else null
-    if (targetPage != null) {
-        onPageSelected(targetPage)
-        return
-    }
-    val nextVideo = if (delta > 0) listen.queue.next(loopList) else listen.queue.previous(loopList)
-    if (nextVideo != null) {
-        if (audioOnly) listen.queue.requestNextEntryAudioOnly()
-        onOpenVideo(nextVideo)
-    }
-}
-
 private fun selectUnifiedQueueIndex(
     index: Int,
-    pages: List<com.aritxonly.bdfun.core.model.video.VideoPage>,
-    currentCid: Long,
+    projected: EffectiveMediaQueue,
+    info: FullscreenPlayerInfo,
     queueState: PlaybackQueueState,
-    currentBvid: String,
     audioOnly: Boolean,
     actions: VideoPlayerActions,
     listen: PlayerListenPorts,
 ) {
-    val effective = buildEffectiveMediaQueue(pages, currentCid, queueState, currentBvid)
-    if (effective.isCrossVideoQueue) {
-        val target = listen.queue.playAt(index) ?: return
-        if (audioOnly) listen.queue.requestNextEntryAudioOnly()
-        actions.navigation.onRelatedClick(target)
-    } else {
-        pages.getOrNull(index)?.let(actions.transport.onPageSelected)
+    val expectedKey = projected.targetKeys.getOrNull(index)
+    when (projected.scope) {
+        ListenEffectiveScope.NativeCollection -> {
+            val episode = if (expectedKey != null && expectedKey.bvid.isNotBlank()) {
+                info.collectionMeta.episodes.firstOrNull { expectedKey.matches(it.bvid, it.cid) }
+            } else {
+                info.collectionMeta.episodes.getOrNull(index)
+            } ?: return
+            actions.transport.onPageSelected(episode.toSwitchPage(index))
+        }
+        ListenEffectiveScope.SourceQueue -> {
+            val resolved = resolveLiveSourceQueueTarget(queueState, index, expectedKey) ?: return
+            val targetKey = ListenTrackKey(resolved.second.bvid, resolved.second.cid)
+            val target = normalizeListenQueueVideo(resolved.second, audioOnly)
+            val sameTrack = target.bvid == info.comments.bvid && (target.cid <= 0L || target.cid == info.currentCid)
+            if (sameTrack) {
+                listen.queue.commitTarget(targetKey, resolved.first)
+            } else if (actions.navigation.onRelatedClick(target)) {
+                if (audioOnly) listen.queue.requestNextEntryAudioOnly()
+                listen.queue.commitTarget(targetKey, resolved.first)
+            }
+        }
+        ListenEffectiveScope.CurrentVideoOnly -> {
+            val page = if (expectedKey != null && expectedKey.cid > 0L) {
+                info.pages.firstOrNull { it.cid == expectedKey.cid }
+            } else {
+                info.pages.getOrNull(index)
+            } ?: return
+            actions.transport.onPageSelected(page)
+        }
+    }
+}
+
+private fun resolveLiveSourceQueueTarget(
+    queueState: PlaybackQueueState,
+    index: Int,
+    expectedKey: ListenTrackKey?,
+): Pair<Int, com.aritxonly.bdfun.core.model.video.VideoItem>? {
+    if (expectedKey != null && expectedKey.bvid.isNotBlank()) {
+        val matched = queueState.items.indexOfFirst { expectedKey.matches(it.bvid, it.cid) }
+        return if (matched >= 0) matched to queueState.items[matched] else null
+    }
+    return queueState.items.getOrNull(index)?.let { index to it }
+}
+
+@Composable
+private fun rememberStepTrack(
+    ui: VideoPlayerUiStateHolder,
+    fullscreenInfo: FullscreenPlayerInfo,
+    bvid: String,
+    queueState: PlaybackQueueState,
+    explicitSelection: ListenListSelection,
+    actions: VideoPlayerActions,
+    listen: PlayerListenPorts,
+): (Int) -> Unit {
+    val latestInfo by rememberUpdatedState(fullscreenInfo)
+    val latestBvid by rememberUpdatedState(bvid)
+    val latestQueue by rememberUpdatedState(queueState)
+    val latestExplicit by rememberUpdatedState(explicitSelection)
+    return remember(ui, actions, listen) {
+        { delta ->
+            executeListenStep(
+                delta = delta,
+                mode = ui.toListenModeInput(),
+                info = latestInfo,
+                bvid = latestBvid,
+                queueState = latestQueue,
+                explicit = latestExplicit,
+                onPageSelected = actions.transport.onPageSelected,
+                onOpenVideo = actions.navigation.onRelatedClick,
+                listen = listen,
+                onReloadDetail = actions.transport.onReloadDetail,
+            )
+        }
     }
 }
 

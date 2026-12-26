@@ -148,4 +148,39 @@ class VideoDetailStateHolderTest {
         // 详情本身有 bvid，仍会补一次相关推荐；不应再按空 bvid 查详情。
         assertEquals(listOf(detail.bvid), repository.requests)
     }
+
+    @Test fun failedSwitchEpisodePreservesOriginalDetailPlayInfoAndCallback() = runBlocking {
+        val originalDetail = VideoDetail(
+            bvid = "one", aid = 1L, title = "第一集", cover = "", desc = "",
+            owner = VideoDetailOwner("UP", "", 7, ""),
+            counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+            info = VideoDetailInfo(0L, 100, cid = 11L, tname = "", pages = listOf(VideoPage(11L, 1, "P1", 100))),
+        )
+        val originalPlayInfo = PlayInfo(emptyList(), "a1", "f1", 100_000L, emptyList())
+        val nextDetail = originalDetail.copy(
+            bvid = "two", aid = 2L, title = "第二集",
+            info = VideoDetailInfo(0L, 120, cid = 22L, tname = "", pages = listOf(VideoPage(22L, 1, "P1", 120))),
+        )
+        val repo = Fake().apply { detailResult = Outcome.Success(nextDetail) }
+        val partialPlayback = object : VideoPlaybackRepository {
+            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> =
+                Outcome.Failure(AppError.Network("stream failed"))
+            override suspend fun danmaku(cid: Long, durationSec: Int): Outcome<List<DanmakuItem>> = Outcome.Success(emptyList())
+            override suspend fun resumePosition(detail: VideoDetail): Outcome<Long> = Outcome.Success(0L)
+        }
+        val holder = VideoDetailStateHolder(repo, emptyList(), partialPlayback)
+        holder.restore(originalDetail, originalPlayInfo, emptyList(), emptyList(), danmakuCid = 11L)
+
+        var onDetailCalled = false
+        val ok = holder.switchEpisode(
+            bvid = "two",
+            request = VideoStreamRequest(originalDetail, 80, 22L, 120, "auto", "base"),
+            onDetail = { onDetailCalled = true },
+        )
+
+        assertFalse(ok)
+        assertFalse(onDetailCalled)
+        assertEquals(originalDetail, holder.state.value.detail)
+        assertEquals(originalPlayInfo, holder.state.value.playInfo)
+    }
 }

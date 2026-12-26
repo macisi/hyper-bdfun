@@ -6,8 +6,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
+import android.os.Looper
+import androidx.media3.common.Player
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.application.MediaControlsRegistry
+import com.aritxonly.bdfun.core.application.MediaQueueEntry
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.application.PlaybackSessionState
@@ -149,6 +152,72 @@ class PlaybackNotificationHandoffTest {
             assertEquals(0L, service.get().lastSeekTargetMs)
             service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_FORWARD), 0, 3)
             assertEquals(15_000L, service.get().lastSeekTargetMs)
+        } finally {
+            PlaybackNotificationArbiter.stopService(context)
+            service.destroy()
+        }
+    }
+
+    @Test fun sessionPlayerAdapterRoutesSkipToNextAndPreviousAtQueueBoundaries() {
+        val adapter = SessionPlayerAdapter(Looper.getMainLooper())
+        val events = mutableListOf<String>()
+        adapter.setTransportHandler(object : SessionTransportHandler {
+            override fun onPlay() = Unit
+            override fun onPause() = Unit
+            override fun onSeekTo(positionMs: Long) = Unit
+            override fun onSeekBy(deltaMs: Long) = Unit
+            override fun onSkipToNext() { events += "next" }
+            override fun onSkipToPrevious() { events += "prev" }
+            override fun onSelectQueueItem(index: Int) = Unit
+            override fun onStop() = Unit
+        })
+        val entries = listOf(MediaQueueEntry("b1:1", "Track 1"), MediaQueueEntry("b2:2", "Track 2"))
+        adapter.updateQueue(entries, currentIndex = 0)
+        adapter.seekToPrevious()
+        adapter.seekToPreviousMediaItem()
+        adapter.updateQueue(entries, currentIndex = 1)
+        adapter.seekToNext()
+        adapter.seekToNextMediaItem()
+        assertEquals(listOf("prev", "prev", "next", "next"), events)
+    }
+
+    @Test fun mediaPlaybackSessionUsesCustomNextAndPreviousCallbacksAtBoundaries() {
+        val context = RuntimeEnvironment.getApplication()
+        val events = mutableListOf<String>()
+        val page = MediaPlaybackSession(
+            context = context,
+            registry = MediaControlsRegistry(),
+            actionReceiver = TestReceiver::class.java,
+            playback = TestController(),
+            title = TestTitle,
+            artist = TestAuthor,
+            onNext = { events += "custom-next" },
+            onPrevious = { events += "custom-prev" },
+        )
+        try {
+            page.updateQueue(listOf(MediaQueueEntry("b1:1", "Track 1")), currentIndex = 0)
+            page.previous()
+            page.next()
+            assertEquals(listOf("custom-prev", "custom-next"), events)
+        } finally {
+            page.release()
+        }
+    }
+
+    @Test fun sessionConnectAcceptsDefaultPlayerCommandsAndQuickSeekActions() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        try {
+            val shared = PlaybackNotificationArbiter.session(context)
+            val result = PlaybackNotificationArbiter.acceptControllerConnection(shared)
+            assertTrue(result.isAccepted)
+            assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_PLAY_PAUSE))
+            assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
+            assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
+            assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_GET_TIMELINE))
+            val actions = result.availableSessionCommands.commands.map { it.customAction }
+            assertTrue("com.aritxonly.bdfun.MEDIA_COMMAND_REWIND_15S" in actions)
+            assertTrue("com.aritxonly.bdfun.MEDIA_COMMAND_FORWARD_15S" in actions)
         } finally {
             PlaybackNotificationArbiter.stopService(context)
             service.destroy()

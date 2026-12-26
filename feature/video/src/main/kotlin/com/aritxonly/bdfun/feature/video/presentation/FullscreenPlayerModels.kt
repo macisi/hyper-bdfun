@@ -56,6 +56,7 @@ data class FullscreenPlayerInfo(
     val partCount get() = media.partCount
     /** 合集第一集在 [pages] 里的下标；-1 表示这个视频没有合集。 */
     val collectionStartIndex get() = media.collectionStartIndex
+    val collectionMeta get() = media.collectionMeta
     val currentCid get() = media.currentCid
     val folders get() = interaction.folders
     val folderIds get() = interaction.folderIds
@@ -110,6 +111,15 @@ data class FullscreenInteractionInfo(
     val coined: Boolean = false,
 )
 
+data class FullscreenCollectionMeta(
+    val parts: List<VideoPage> = emptyList(),
+    val episodes: List<com.aritxonly.bdfun.core.model.video.VideoEpisode> = emptyList(),
+    val collectionId: String? = null,
+    val collectionTitle: String = "",
+    val collectionStatus: com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus =
+        com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus.ConfirmedNone,
+)
+
 data class FullscreenMediaInfo(
     val qualityLabel: String,
     val pages: List<VideoPage>,
@@ -123,6 +133,7 @@ data class FullscreenMediaInfo(
     val subtitleCues: List<SubtitleCue>,
     val danmakuItems: List<DanmakuItem> = emptyList(),
     val comments: FullscreenCommentIdentity,
+    val collectionMeta: FullscreenCollectionMeta = FullscreenCollectionMeta(),
 )
 
 
@@ -166,6 +177,7 @@ data class FullscreenPlaybackState(
 data class ListenPlayModeControl(
     val mode: com.aritxonly.bdfun.core.domain.ListenPlayMode =
         com.aritxonly.bdfun.core.domain.ListenPlayMode.Sequential,
+    val scopeLabel: String? = null,
     val onCycleMode: () -> com.aritxonly.bdfun.core.domain.ListenPlayMode = { mode },
 )
 
@@ -230,6 +242,7 @@ class FullscreenActions(
     val onAddWatchLater get() = social.onAddWatchLater
     val onPictureInPicture get() = navigation.onPictureInPicture
     val onCast get() = navigation.onCast
+    val onReloadDetail get() = navigation.onReloadDetail
     val onAudioOnlyChanged get() = preferences.onAudioOnlyChanged
     val onAutoPlayNextChanged get() = preferences.onAutoPlayNextChanged
     val onLoopModeChanged get() = preferences.onLoopModeChanged
@@ -253,6 +266,7 @@ data class FullscreenNavigationActions(
     val onPageSelected: (VideoPage) -> Unit,
     val onPictureInPicture: () -> Unit,
     val onCast: () -> Unit,
+    val onReloadDetail: () -> Unit = {},
 )
 
 data class FullscreenSocialActions(

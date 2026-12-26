@@ -37,7 +37,11 @@ internal fun rememberPlayerRenderPorts(
         settings = settings,
     )
     val viewer = AppGraph.session.value
-    val fullscreenChrome = rememberFullscreenChromeAssembly()
+    val currentCid = presentation.fullscreenInfo.currentCid
+    val chapterThumbnailFrame: @Composable (Long, Modifier) -> Boolean = remember(media.bvid, currentCid) {
+        { position, modifier -> PlayerChapterThumbnailFrame(media.bvid, currentCid, position, modifier) }
+    }
+    val fullscreenChrome = rememberFullscreenChromeAssembly(chapterThumbnailFrame)
     val listenUi = LocalAudioListenUi.current
     val fsActions = VideoFullscreenActionBindings(
         context, playback, presentation.fullscreenInfo, actions, ui, page,
@@ -63,7 +67,7 @@ internal fun rememberPlayerRenderPorts(
             danmakuOpacity = effectiveDanmakuOpacity, playIcon = TeakIcon.PlayerPlay,
             chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible),
         surface = rememberPlayerSurfaceSlots(hdrDanmakuScale),
-        feedback = playerFeedbackSlots(playback, media.bvid, presentation.fullscreenInfo.currentCid) {
+        feedback = playerFeedbackSlots(playback, media.bvid, currentCid, chapterThumbnailFrame) {
             settings.showFullscreenRecommendations
         },
         cover = { cover, modifier -> InlinePlayerCover(cover, modifier) },
@@ -161,6 +165,7 @@ private fun BoxScope.PlayerCommandOverlays(
 
 private fun playerFeedbackSlots(
     playback: VideoPlaybackPlatform, bvid: String, cid: Long,
+    chapterThumbnailFrame: @Composable (Long, Modifier) -> Boolean,
     showFullscreenRecommendations: () -> Boolean,
 ) = PlayerFeedbackSlots(
     buffering = { modifier ->
@@ -174,4 +179,5 @@ private fun playerFeedbackSlots(
     seekFilmstrip = { position, cancelArmed, modifier ->
         PlayerSeekFilmstrip(bvid, cid, position, modifier, cancelArmed)
     },
+    chapterThumbnailFrame = chapterThumbnailFrame,
 )

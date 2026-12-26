@@ -37,11 +37,17 @@ fun BindVideoActivityQueue(
     queue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder,
     autoNextRequest: () -> Int,
     loopMode: () -> Int = { 0 },
+    preserveQueue: Boolean = false,
+    onQueueCleared: () -> Unit = {},
+    consumeAutoNextTarget: () -> AutoNextTarget? = { null },
     onBeforeOpenNext: () -> Unit = {},
 ) {
     LaunchedEffect(video.bvid) {
         if (!queue.contains(video.bvid)) {
-            queue.clear()
+            if (!preserveQueue) {
+                queue.clear()
+                onQueueCleared()
+            }
         } else queue.select(video.bvid)
     }
     var consumedAutoNext by ui.consumedAutoNext
@@ -49,6 +55,14 @@ fun BindVideoActivityQueue(
         val tick = autoNextRequest()
         if (tick == consumedAutoNext) return@LaunchedEffect
         consumedAutoNext = tick
+        val planned = consumeAutoNextTarget()
+        if (planned != null) {
+            onBeforeOpenNext()
+            host.openVideo(planned.item)
+            queue.commitTarget(planned.trackKey, planned.targetIndex)
+            host.finish()
+            return@LaunchedEffect
+        }
         val next = queue.next(loopList = loopMode() == 2) ?: return@LaunchedEffect
         onBeforeOpenNext()
         host.openVideo(next)

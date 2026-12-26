@@ -38,6 +38,8 @@ class MediaPlaybackSession(
     artworkUrl: String? = null,
     shareUrl: String = "",
     private val onQueueSelected: (Int) -> Unit = {},
+    private val onNext: (() -> Unit)? = null,
+    private val onPrevious: (() -> Unit)? = null,
 ) : ForegroundMediaSession {
     companion object {
         const val ACTION_TOGGLE = "com.aritxonly.bdfun.MEDIA_TOGGLE"
@@ -180,11 +182,19 @@ class MediaPlaybackSession(
     }
 
     override fun next() {
-        if (queueIndex + 1 in queue.indices) onQueueSelected(queueIndex + 1)
+        if (onNext != null) {
+            onNext.invoke()
+        } else if (queueIndex + 1 in queue.indices) {
+            onQueueSelected(queueIndex + 1)
+        }
     }
 
     override fun previous() {
-        if (queueIndex - 1 in queue.indices) onQueueSelected(queueIndex - 1)
+        if (onPrevious != null) {
+            onPrevious.invoke()
+        } else if (queueIndex - 1 in queue.indices) {
+            onQueueSelected(queueIndex - 1)
+        }
     }
 
     override fun onPlayerState(snapshot: PlaybackSnapshot) {

@@ -52,6 +52,7 @@ internal fun audioOverlayColors(fullscreen: Boolean): AudioOverlayColors {
 /** 听歌播放队列抽屉的状态持有者：管理 Tab、分 P 搜索与收藏夹歌单异步加载。 */
 internal class AudioQueueDrawerStateHolder {
     val activeTab = mutableIntStateOf(0)
+    val viewingScope = mutableStateOf<com.aritxonly.bdfun.core.domain.ListenEffectiveScope?>(null)
     val searchFieldState = TextFieldState()
     val folders = mutableStateOf<List<FavoriteFolder>>(emptyList())
     val foldersLoading = mutableStateOf(false)
@@ -110,7 +111,8 @@ internal class AudioQueueDrawerStateHolder {
 internal class AudioQueueDrawerActions(
     val listen: PlayerListenPorts,
     val onPageSelected: (VideoPage) -> Unit,
-    val onOpenVideo: (VideoItem) -> Unit,
+    val onOpenVideo: (VideoItem) -> Boolean,
     val onToast: (String) -> Unit,
     val onDismiss: () -> Unit,
+    val onReloadDetail: () -> Unit = {},
 )

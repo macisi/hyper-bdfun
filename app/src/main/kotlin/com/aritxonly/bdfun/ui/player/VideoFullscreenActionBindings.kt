@@ -265,6 +265,7 @@ internal class VideoFullscreenActionBindings(
             onPageSelected = onPageSelected,
             onPictureInPicture = onPictureInPicture,
             onCast = onCast,
+            onReloadDetail = actions.transport.onReloadDetail,
         ),
         playback = FullscreenTransportActions(
             onPlayPause = onPlayPause,

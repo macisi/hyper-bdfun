@@ -73,10 +73,13 @@ internal fun FullscreenAudioMode(
         FullscreenAudioBody(info, playback, actions, appearance, slots, notifyMode)
         FullscreenAudioTopBar(info.title, onBack)
         FullscreenAudioStatus(appearance.showTime)
-        AudioQuickSeekFeedbackPill(
-            modeFeedback ?: quickSeek.feedbackLabel,
-            Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
-        )
+        val pillFeedback = modeFeedback ?: quickSeek.feedbackLabel
+        val pillModifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp)
+        if (pillFeedback != null) {
+            AudioQuickSeekFeedbackPill(pillFeedback, pillModifier)
+        } else {
+            LocalAudioRetryBanner.current?.let { AudioListenRetryPill(it, appearance.accentColor, pillModifier) }
+        }
     }
 }
 
@@ -126,7 +129,10 @@ private fun FullscreenAudioBody(
         Column(modifier = Modifier.weight(1f)) {
             FullscreenAudioMetadata(info, listenUi)
             FullscreenAudioTimeline(playback, actions.onSeek, appearance.accentColor)
-            FullscreenAudioTransport(playback, actions, appearance, onModeToggled)
+            val showShuffle = resolveAudioEffectiveScope(
+                playback.toListenModeInput(), info, info.comments.bvid, listenUi.queueState, listenUi.explicitSelection,
+            ) == com.aritxonly.bdfun.core.domain.ListenEffectiveScope.SourceQueue
+            FullscreenAudioTransport(playback, actions, appearance, showShuffle, onModeToggled)
         }
     }
 }
@@ -194,6 +200,7 @@ private fun FullscreenAudioTransport(
     playback: FullscreenPlaybackState,
     actions: FullscreenAudioActions,
     appearance: FullscreenAppearance,
+    showShuffle: Boolean,
     onModeToggled: (ListenPlayMode) -> Unit,
 ) {
     val listenUi = playback.listenUi
@@ -224,13 +231,15 @@ private fun FullscreenAudioTransport(
             compact = false,
             onToggled = onModeToggled,
         )
-        AudioControlPill(
-            drawable = teakIcons.drawables.ArrowLeftRight,
-            label = if (listenUi.queueState.shuffleEnabled) "随机中" else "随机",
-            active = listenUi.queueState.shuffleEnabled,
-            accentColor = appearance.accentColor,
-            onClick = { listenUi.listenPorts.queue.toggleShuffle() },
-        )
+        if (showShuffle) {
+            AudioControlPill(
+                drawable = teakIcons.drawables.ArrowLeftRight,
+                label = if (listenUi.queueState.shuffleEnabled) "随机中" else "随机",
+                active = listenUi.queueState.shuffleEnabled,
+                accentColor = appearance.accentColor,
+                onClick = { listenUi.listenPorts.queue.toggleShuffle() },
+            )
+        }
         AudioSleepTimerControlPill(
             sleepTimer = listenUi.sleepTimer,
             accentColor = appearance.accentColor,

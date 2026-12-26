@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import com.aritxonly.bdfun.core.model.video.VideoDetail
 import kotlinx.coroutines.flow.first
 
 private class AudioNextPreloadStateHolder {
@@ -17,23 +16,22 @@ private class AudioNextPreloadStateHolder {
 /** 听视频模式在当前曲目剩余不足 15 秒时静默预取下一首纯音频分片（每曲仅触发一次）。 */
 @Composable
 fun BindAudioNextPreload(
-    detail: VideoDetail?,
-    bvid: String,
-    cid: Long,
-    audioOnly: Boolean,
+    request: AudioPreloadRequest,
     playing: Boolean,
     positionMs: () -> Long,
     durationMs: () -> Long,
-    loopMode: Int,
-    onPreloadNextAudio: (suspend (VideoDetail?, String, Long, Int) -> Unit)?,
+    onPreloadNextAudio: (suspend (AudioPreloadRequest) -> Unit)?,
 ) {
     val state = remember { AudioNextPreloadStateHolder() }
-    val latestDetail by rememberUpdatedState(detail)
+    val latestRequest by rememberUpdatedState(request)
     val latestPreload by rememberUpdatedState(onPreloadNextAudio)
-    LaunchedEffect(bvid, cid, audioOnly, playing, loopMode) {
+    LaunchedEffect(
+        request.bvid, request.cid, request.audioOnly, playing,
+        request.loopMode, request.autoPlayNext, request.singleTrackPlay, request.explicitSelection,
+    ) {
         val preload = latestPreload ?: return@LaunchedEffect
-        if (!audioOnly || !playing || bvid.isBlank() || cid <= 0L) return@LaunchedEffect
-        val key = "$bvid:$cid:$loopMode"
+        if (!request.audioOnly || !playing || request.bvid.isBlank() || request.cid <= 0L) return@LaunchedEffect
+        val key = "${request.bvid}:${request.cid}:${request.loopMode}:${request.autoPlayNext}:${request.singleTrackPlay}:${request.explicitSelection}"
         if (state.lastTriggeredKey == key) return@LaunchedEffect
         snapshotFlow {
             val d = durationMs()
@@ -41,6 +39,6 @@ fun BindAudioNextPreload(
             d > 20_000L && (d - p) in 1L..15_000L
         }.first { it }
         state.lastTriggeredKey = key
-        runCatching { preload(latestDetail, bvid, cid, loopMode) }
+        runCatching { preload(latestRequest) }
     }
 }

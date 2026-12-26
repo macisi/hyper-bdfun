@@ -40,6 +40,8 @@ import com.aritxonly.bdfun.infra.bili.loadVideoShot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private val chapterSpriteCache = android.util.LruCache<String, Bitmap>(8)
+
 private data class SeekFrameSnapshot(
     val bitmap: Bitmap,
     val offset: IntOffset,
@@ -193,6 +195,51 @@ internal fun PlayerSeekFilmstrip(
         } else {
             Spacer(Modifier.weight(0.56f))
         }
+    }
+    return true
+}
+
+@Composable
+internal fun PlayerChapterThumbnailFrame(
+    bvid: String,
+    cid: Long,
+    positionMs: Long,
+    modifier: Modifier,
+): Boolean {
+    if (bvid.isBlank() || cid <= 0L) return false
+    val shot by produceState<VideoShot?>(null, bvid, cid) {
+        value = null
+        value = loadVideoShot(bvid, cid)
+    }
+    val data = shot ?: return false
+    val rawIndex = data.times.binarySearch((positionMs / 1000L).toInt())
+    val frame = (if (rawIndex >= 0) rawIndex else (-rawIndex - 2))
+        .coerceIn(0, data.times.lastIndex.coerceAtLeast(0))
+    val perImage = (data.columns * data.rows).coerceAtLeast(1)
+    val url = data.images.getOrNull(frame / perImage) ?: return false
+    val local = frame % perImage
+    val x = (local % data.columns) * data.width
+    val y = (local / data.columns) * data.height
+    val context = LocalContext.current
+    var sheetBitmap by remember(url) { mutableStateOf(chapterSpriteCache.get(url)) }
+    LaunchedEffect(url) {
+        if (sheetBitmap == null) {
+            val loaded = loadSpriteSheetBitmap(context, url) ?: return@LaunchedEffect
+            chapterSpriteCache.put(url, loaded)
+            sheetBitmap = loaded
+        }
+    }
+    val bmp = sheetBitmap ?: return false
+    if (x < 0 || y < 0 || x + data.width > bmp.width || y + data.height > bmp.height) return false
+    val offset = IntOffset(x, y)
+    val frameSize = IntSize(data.width, data.height)
+    Canvas(modifier) {
+        drawImage(
+            bmp.asImageBitmap(),
+            srcOffset = offset,
+            srcSize = frameSize,
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+        )
     }
     return true
 }

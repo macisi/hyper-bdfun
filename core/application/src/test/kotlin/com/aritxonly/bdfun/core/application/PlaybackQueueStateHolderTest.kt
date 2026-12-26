@@ -85,4 +85,44 @@ class PlaybackQueueStateHolderTest {
         assertEquals(2, queue.state.value.shuffledOrder.size)
         assertEquals(1, queue.state.value.shuffledOrder.first())
     }
+
+    @Test fun originLaunchModeGenerationAndCommitTargetWork() {
+        val queue = PlaybackQueueStateHolder()
+        queue.set(
+            list = listOf(video("a"), video("b"), video("c")),
+            bvid = "a",
+            collectionTitle = "历史记录",
+            autoContinue = false,
+            sourceLabel = "历史记录",
+            origin = com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.History,
+            launchMode = com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.HistorySingleItem,
+        )
+        val gen1 = queue.generation()
+        assertEquals(com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.History, queue.state.value.origin)
+        assertEquals(com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.HistorySingleItem, queue.state.value.launchMode)
+        assertEquals(gen1, queue.state.value.generation)
+
+        assertNull(queue.commitTargetIndex("missing", 1))
+        assertEquals(0, queue.state.value.index)
+        assertEquals("c", queue.commitTargetIndex("c", 2)?.bvid)
+        assertEquals(2, queue.state.value.index)
+
+        assertEquals("b", queue.selectByTrackKey(com.aritxonly.bdfun.core.domain.ListenTrackKey("b"))?.bvid)
+        assertEquals(1, queue.state.value.index)
+    }
+
+    @Test fun commitTargetDistinguishesBvidWithCidParts() {
+        val queue = PlaybackQueueStateHolder()
+        val p1 = video("same").copy(extras = com.aritxonly.bdfun.core.model.video.VideoItemExtras(cid = 101L))
+        val p2 = video("same").copy(extras = com.aritxonly.bdfun.core.model.video.VideoItemExtras(cid = 202L))
+        queue.set(listOf(p1, p2), "same")
+        assertEquals(0, queue.state.value.index)
+
+        assertNull(queue.commitTarget(com.aritxonly.bdfun.core.domain.ListenTrackKey("same", 999L), preferredIndex = 0))
+        assertEquals(0, queue.state.value.index)
+
+        val committed = queue.commitTarget(com.aritxonly.bdfun.core.domain.ListenTrackKey("same", 202L), preferredIndex = 0)
+        assertEquals(202L, committed?.cid)
+        assertEquals(1, queue.state.value.index)
+    }
 }

@@ -10,6 +10,7 @@ class VideoPlayerStatsBridge {
     val statsVisible: MutableState<Boolean> = mutableStateOf(false)
     val audioOnly: MutableState<Boolean> = mutableStateOf(false)
     val fallbackActive: MutableState<Boolean> = mutableStateOf(false)
+    val failedSwitchPage: MutableState<com.aritxonly.bdfun.core.model.video.VideoPage?> = mutableStateOf(null)
 }
 
 /** 页面瞬时控制；真实播放、请求和互动状态仍由各应用层容器发布。 */

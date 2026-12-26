@@ -48,4 +48,6 @@ class FullscreenChromeSlots(
     val ambientPalette: @Composable (String) -> com.aritxonly.bdfun.core.domain.AudioAmbientPalette = {
         com.aritxonly.bdfun.core.domain.DefaultAudioAmbientPalette
     },
+    /** 章节缺图时复用预览雪碧帧；由 app 侧 PlayerChapterThumbnailFrame 提供。 */
+    val chapterThumbnailFrame: (@Composable (Long, Modifier) -> Boolean)? = null,
 )
