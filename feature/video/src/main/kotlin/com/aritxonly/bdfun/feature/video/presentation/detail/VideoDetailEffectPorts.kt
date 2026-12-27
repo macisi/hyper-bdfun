@@ -23,4 +23,5 @@ class VideoDetailEffectPorts(
     val sentHistory: () -> SentHistoryRepository,
     val publishFullscreen: (Boolean) -> Unit,
     val updateBackground: (VideoItem, VideoDetail?, Long, Int) -> Unit,
+    val ownsBackgroundPlayback: () -> Boolean = { false },
 )

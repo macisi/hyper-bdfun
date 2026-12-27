@@ -225,7 +225,17 @@ open class VideoActivity : VendorTransitionActivity() {
             browsing.transitionParent = it.transitionParent
             browsing.transitionChildKey = it.snapshot.current?.key
         }
-        val route = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(intent, readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video)
+        val intentRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(intent, readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video)
+        val capsuleTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, intentRoute)
+        if (capsuleTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
+            startActivity(
+                android.content.Intent(this, LiveRoomActivity::class.java)
+                    .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, capsuleTarget.roomId),
+            )
+            finish()
+            return
+        }
+        val route = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
         val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
         val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
         // 同一视频从后台唱片点回时保留存活播放器交由 VideoPlayerEntry 无损回收；其它视频仍先停旧声。

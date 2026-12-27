@@ -111,12 +111,27 @@ internal fun VideoActivity.applyVideoExitPlayback(pause: () -> Unit) {
  * 退出视频页（finish）不触发；暂停/播完也不触发，免得小窗里是个停住的画面。
  */
 internal fun VideoActivity.handleVideoNewIntent(newIntent: android.content.Intent, currentIntent: android.content.Intent?) {
+    // 当前页面本身就是活跃前台播放宿主时，点击超级岛只需回前台，不能用旧快照或切集间隙触发 recreate() 打断播放。
+    if (newIntent.getBooleanExtra(com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE, false) &&
+        BackgroundPlayback.ownsForeground(this)
+    ) {
+        return
+    }
     val prevVideo = browsing.stateHolder.state.value.current?.video
     val prevBvid = prevVideo?.bvid?.takeIf { it.isNotBlank() } ?: currentIntent?.getStringExtra("bvid")
-    val nextRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
+    val intentRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
         newIntent,
         com.aritxonly.bdfun.navigation.readRouteIntent(newIntent) as? com.aritxonly.bdfun.core.navigation.Route.Video,
     )
+    val capsuleTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(newIntent, intentRoute)
+    if (capsuleTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
+        startActivity(
+            android.content.Intent(this, com.aritxonly.bdfun.LiveRoomActivity::class.java)
+                .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_ROOM_ID, capsuleTarget.roomId),
+        )
+        return
+    }
+    val nextRoute = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
     val nextBvid = nextRoute?.bvid?.takeIf { it.isNotBlank() } ?: newIntent.getStringExtra("bvid")
     val nextAid = nextRoute?.aid ?: newIntent.getLongExtra("aid", 0L)
     val switchesVideo = (!nextBvid.isNullOrBlank() && nextBvid != prevBvid) ||

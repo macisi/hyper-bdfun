@@ -102,8 +102,13 @@ fun BindBackgroundVideoMetadata(video: VideoItem, detail: VideoDetail?, currentC
                 cid = currentCid,
             ),
         )
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        // 后台播放中自动切 P / 切合集时 Activity 处于 STOPPED，仍持有前台会话时也必须即时同步元数据。
+        if (ports.ownsBackgroundPlayback()) {
             ports.updateBackground(item, d, currentCid, activeQuality?.id ?: 0)
+        } else {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                ports.updateBackground(item, d, currentCid, activeQuality?.id ?: 0)
+            }
         }
     }
 }

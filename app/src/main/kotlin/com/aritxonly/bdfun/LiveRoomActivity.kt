@@ -52,6 +52,26 @@ class LiveRoomActivity : BdFunActivity() {
         setContent { LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId) } }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        val prevRoomId = this.intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val liveTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, null)
+        if (liveTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
+            if (liveTarget.roomId != prevRoomId) recreate()
+            return
+        }
+        if (intent.getBooleanExtra(com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE, false) &&
+            liveTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video && liveTarget.route != null
+        ) {
+            startActivity(com.aritxonly.bdfun.navigation.createRouteIntent(this, liveTarget.route))
+            finish()
+            return
+        }
+        val nextRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        if (nextRoomId > 0L && nextRoomId != prevRoomId) recreate()
+    }
+
     override fun onStart() {
         super.onStart()
         if (!pipReceiverRegistered) {

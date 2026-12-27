@@ -20,9 +20,17 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         if (roomId != null) {
             val intent = Intent(this, LiveRoomActivity::class.java)
                 .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId)
+                .putExtra(EXTRA_FROM_PLAYBACK_CAPSULE, true)
+                .apply {
+                    flags = if (snapshot.detached) {
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    } else {
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+                }
             return PendingIntent.getActivity(
                 this,
-                roomId.toInt(),
+                PLAYBACK_CONTENT_REQUEST_CODE,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -30,6 +38,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         val video = snapshot.video ?: return null
         if (video.bvid.isBlank() && video.aid <= 0L) return null
         val intent = createRouteIntent(this, Route.Video(video.bvid, video.aid, video)).apply {
+            putExtra(EXTRA_FROM_PLAYBACK_CAPSULE, true)
             if (!snapshot.detached &&
                 AppGraph.backgroundPlayback.foregroundHostClassName == PortraitFeedActivity::class.java.name
             ) {
@@ -41,10 +50,9 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
                 Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
         }
-        val requestCode = video.bvid.hashCode().takeIf { it != 0 } ?: video.aid.toInt()
         return PendingIntent.getActivity(
             this,
-            requestCode,
+            PLAYBACK_CONTENT_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -55,5 +63,30 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         const val ACTION_PREV = PlaybackForegroundService.ACTION_PREV
         const val ACTION_NEXT = PlaybackForegroundService.ACTION_NEXT
         const val ACTION_STOP = PlaybackForegroundService.ACTION_STOP
+        const val EXTRA_FROM_PLAYBACK_CAPSULE = "com.aritxonly.bdfun.FROM_PLAYBACK_CAPSULE"
+        private const val PLAYBACK_CONTENT_REQUEST_CODE = 4201
+
+        /** 超级岛点击时刻可能已自动切歌/切换直播间，优先解析后台播放器当前真实目标，避免用旧快照误停播放器。 */
+        internal fun resolveLiveCapsuleRoute(
+            intent: Intent,
+            fallbackRoute: Route.Video?,
+        ): LiveCapsuleTarget {
+            if (!intent.getBooleanExtra(EXTRA_FROM_PLAYBACK_CAPSULE, false)) {
+                return LiveCapsuleTarget.Video(fallbackRoute)
+            }
+            val state = AppGraph.backgroundPlayback.state.value
+            val liveRoomId = state.liveRoomId?.takeIf { it > 0L }
+            if (liveRoomId != null) return LiveCapsuleTarget.Live(liveRoomId)
+            val liveVideo = state.video?.takeIf { state.active || state.detached }
+            if (liveVideo != null && (liveVideo.bvid.isNotBlank() || liveVideo.aid > 0L)) {
+                return LiveCapsuleTarget.Video(Route.Video(liveVideo.bvid, liveVideo.aid, liveVideo))
+            }
+            return LiveCapsuleTarget.Video(fallbackRoute)
+        }
     }
+}
+
+internal sealed interface LiveCapsuleTarget {
+    data class Live(val roomId: Long) : LiveCapsuleTarget
+    data class Video(val route: Route.Video?) : LiveCapsuleTarget
 }
