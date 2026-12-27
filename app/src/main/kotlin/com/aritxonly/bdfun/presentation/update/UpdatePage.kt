@@ -16,28 +16,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.update.*
 import com.aritxonly.bdfun.feature.update.application.UpdateUiState
-import com.aritxonly.teakui.chrome.TeakPageMaterialFrom
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
-import com.aritxonly.teakui.material.LocalTeakBackdrop
-import com.aritxonly.teakui.material.TeakGlassButton
 import com.aritxonly.teakui.material.TeakTextAction
 import com.aritxonly.teakui.teakContainerShape
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 data class UpdatePageActions(
@@ -72,7 +65,7 @@ fun UpdatePage(
         label = "updateChangelogNavigation",
     ) { showLogs ->
         if (showLogs) com.aritxonly.bdfun.ui.ChangelogContent(state.releases, state.checking, state.error, actions.onCheck)
-        else UpdateCheckContent(current, state.copy(history = false), download, actions)
+        else UpdateCheckContent(current, state, download, actions)
     }
 }
 
@@ -85,17 +78,13 @@ private fun UpdateCheckContent(
 ) {
     val scroll = rememberScrollState()
     TrackTeakPageScroll(scroll)
-    val surface = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop { drawRect(surface); drawContent() }
     val cleanCurrent = current.removeSuffix("-debug")
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+        // 操作区随进度和字号增长，滚动区只占它上方剩余的高度。
         Column(
-            Modifier.fillMaxSize().layerBackdrop(backdrop).verticalScroll(scroll)
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(horizontal = 24.dp)
-                .padding(
-                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp,
-                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 210.dp,
-                ),
+                .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -120,11 +109,7 @@ private fun UpdateCheckContent(
                 }
             }
         }
-        CompositionLocalProvider(LocalTeakBackdrop provides backdrop) {
-            TeakPageMaterialFrom(backdrop) {
-                UpdateBottomActions(state, download, actions, Modifier.align(Alignment.BottomCenter))
-            }
-        }
+        UpdateBottomActions(state, download, actions)
     }
 }
 
@@ -160,41 +145,26 @@ private fun UpdateBottomActions(
     state: UpdateUiState,
     download: UpdateDownloadState,
     actions: UpdatePageActions,
-    modifier: Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
-    val primaryButtons = ButtonDefaults.buttonColorsPrimary(
-        color = colors.primary,
-        disabledColor = colors.primary.copy(alpha = .38f),
-        contentColor = colors.onPrimary,
-        disabledContentColor = colors.onPrimary.copy(alpha = .7f),
-    )
+    HorizontalDivider(thickness = .5.dp, color = MiuixTheme.colorScheme.dividerLine)
     Column(
-        modifier.fillMaxWidth().background(
-            Brush.verticalGradient(listOf(colors.surface.copy(alpha = 0f), colors.surface.copy(alpha = .72f), colors.surface.copy(alpha = .97f))),
-        ).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 36.dp, bottom = 16.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp)
+            .padding(top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         UpdateDownloadProgressBanner(download)
-        if (state.release != null && !state.history) {
-            UpdateReleaseActionRow(state.release, download, primaryButtons, actions)
+        if (state.release != null) {
+            UpdateReleaseActionRow(state.release, download, actions)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TeakGlassButton(
+                UpdateActionButton(
+                    label = if (state.checking) "正在检查…" else "检查更新",
                     onClick = actions.onCheck,
                     enabled = !state.checking,
-                    prominent = true,
-                    colors = primaryButtons,
-                    capsule = true,
-                    minHeight = 48.dp,
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                ) { Text(if (state.checking) "正在检查…" else "检查更新", color = colors.onPrimary) }
-                TeakGlassButton(
-                    onClick = actions.onHistory,
-                    capsule = true,
-                    minHeight = 48.dp,
-                    modifier = Modifier.weight(1f),
-                ) { Text(if (state.history) "返回检查" else "更新日志", color = colors.onSurface) }
+                )
+                UpdateActionButton("更新日志", actions.onHistory, Modifier.weight(1f))
             }
         }
     }

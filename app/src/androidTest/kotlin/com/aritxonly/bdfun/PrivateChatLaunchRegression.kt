@@ -27,6 +27,7 @@ class PrivateChatLaunchRegression : Instrumentation() {
         if (suite == "photo-return") { PhotoReturnRegression(this).run(); return }
         if (suite == "dock-motion") { AdaptiveShellRegression(this, "device").verifyLiquidChrome(dockOnly = true); return }
         if (suite == "adaptive-icons") { AdaptiveShellRegression(this, "device").captureIcons(); return }
+        if (suite == "update-page") { UpdatePageRegression(this).run(); return }
         if (suite == "message-navigation") { MessageNavigationRegression(this).run(); return }
         if (suite in setOf("adaptive-shell", "adaptive-interactions", "settings-material")) {
             AdaptiveShellRegression(this, material).run(
