@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.infra.storage.update
 
 import com.aritxonly.bdfun.core.domain.update.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -19,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
 
@@ -176,7 +178,12 @@ class UpdateDownloadPipelineTest {
                     .header("Content-Type", "application/vnd.android.package-archive")
                     .body(
                         if (isProbe) validPayload.copyOfRange(0, 1).toResponseBody("application/octet-stream".toMediaType())
-                        else throttledBody(totalBytes = 100_000L, delayPerChunkMs = 80L, chunkSize = 64)
+                        else throttledBody(
+                            totalBytes = 100_000L,
+                            delayPerChunkMs = 80L,
+                            chunkSize = 64,
+                            isCanceled = { chain.call().isCanceled() },
+                        )
                     )
                     .build()
                 url.startsWith("https://healthy-mirror.test/") -> {
@@ -226,10 +233,13 @@ class UpdateDownloadPipelineTest {
             mirrorPrefixes = listOf("https://drip-mirror.test/", "https://healthy-mirror.test/"),
             mode = UpdateDownloadMode.AUTO_ACCELERATE,
         )
-        while (downloader.state.value !is UpdateDownloadState.ReadyToInstall &&
-            downloader.state.value !is UpdateDownloadState.Failed
-        ) {
-            kotlinx.coroutines.delay(15)
+        // 慢速通道应在秒级被看门狗切断；若看门狗失效，不要再次拖慢整个测试套件。
+        withTimeout(8_000) {
+            while (downloader.state.value !is UpdateDownloadState.ReadyToInstall &&
+                downloader.state.value !is UpdateDownloadState.Failed
+            ) {
+                kotlinx.coroutines.delay(15)
+            }
         }
         val finalState = downloader.state.value
         assertTrue("Expected ReadyToInstall, got $finalState", finalState is UpdateDownloadState.ReadyToInstall)
@@ -380,12 +390,19 @@ class UpdateDownloadPipelineTest {
         assertEquals(UpdateDownloadState.Idle, downloader.state.value)
     }
 
-    private fun throttledBody(totalBytes: Long, delayPerChunkMs: Long, chunkSize: Int): ResponseBody {
+    private fun throttledBody(
+        totalBytes: Long,
+        delayPerChunkMs: Long,
+        chunkSize: Int,
+        isCanceled: () -> Boolean = { false },
+    ): ResponseBody {
         val source = object : Source {
             private var remaining = totalBytes
             override fun read(sink: Buffer, byteCount: Long): Long {
                 if (remaining <= 0L) return -1L
+                if (isCanceled()) throw IOException("canceled")
                 Thread.sleep(delayPerChunkMs)
+                if (isCanceled()) throw IOException("canceled")
                 val toWrite = minOf(remaining, byteCount, chunkSize.toLong()).toInt()
                 sink.write(ByteArray(toWrite))
                 remaining -= toWrite
