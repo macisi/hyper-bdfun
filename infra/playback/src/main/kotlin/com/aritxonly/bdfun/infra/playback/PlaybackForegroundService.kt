@@ -49,6 +49,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         val url: String,
         val playing: Boolean,
         val art: Bitmap?,
+        val targetKey: String,
+        val detached: Boolean,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -104,7 +106,9 @@ abstract class PlaybackForegroundService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        PlaybackNotificationArbiter.attachService(this)
+        val stopRequested = PlaybackNotificationArbiter.attachService(this)
+        val page = PlaybackNotificationArbiter.pageSession
+        val keepBackground = shouldKeepBackgroundNotification()
         when (intent?.action) {
             ACTION_TOGGLE -> playback.togglePlayPause()
             ACTION_REWIND -> seekBy(-AUDIO_QUICK_SEEK_STEP_MS)
@@ -113,20 +117,20 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             ACTION_NEXT -> playback.next()
             ACTION_STOP -> {
                 playback.exit()
+                ensureForeground(page = null, allowBackground = false)
                 stopPlaybackForeground()
                 return START_NOT_STICKY
             }
         }
-        val page = PlaybackNotificationArbiter.pageSession
-        if (page == null && !shouldKeepBackgroundNotification()) {
+        val shouldStop = (stopRequested && !keepBackground) || (page == null && !keepBackground)
+        if (shouldStop) {
+            // 每次 startForegroundService() 都必须先调用 startForeground() 再 stopSelf()，避免超时崩溃。
+            ensureForeground(page, allowBackground = false)
             stopPlaybackForeground()
             return START_NOT_STICKY
         }
         if (!foreground) {
-            PlaybackNotificationArbiter.createChannel(this)
-            val notification = page?.currentNotification() ?: backgroundNotification()
-            startForeground(PlaybackNotificationArbiter.NOTIFICATION_ID, notification)
-            foreground = true
+            ensureForeground(page, allowBackground = true)
         } else if (page == null) {
             refreshBackgroundNotification()
         }
@@ -141,6 +145,18 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun ensureForeground(page: MediaPlaybackSession?, allowBackground: Boolean) {
+        if (foreground) return
+        PlaybackNotificationArbiter.createChannel(this)
+        val notification = when {
+            page != null -> page.currentNotification()
+            allowBackground -> backgroundNotification()
+            else -> TeakMediaNotificationProvider.buildPlaceholderNotification(this)
+        }
+        startForeground(PlaybackNotificationArbiter.NOTIFICATION_ID, notification)
+        foreground = true
     }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
@@ -239,12 +255,17 @@ abstract class PlaybackForegroundService : MediaSessionService() {
 
     private fun notificationContent(snapshot: PlaybackSnapshot): NotificationContent {
         ensureArtwork(playback.cover)
+        val session = playback.state.value
+        val targetKey = session.liveRoomId?.takeIf { it > 0L }?.let { "live:$it" }
+            ?: session.video?.let { "video:${it.bvid}:${it.aid}" }.orEmpty()
         return NotificationContent(
             playback.title.ifBlank { "正在播放" },
             playback.author.ifBlank { "bdFun Neo" },
             playback.shareUrl,
             playbackIntentIsPlaying(snapshot.ended, snapshot.playWhenReady),
             artBitmap,
+            targetKey,
+            session.detached,
         )
     }
 

@@ -22,12 +22,14 @@ internal object PlaybackNotificationArbiter {
     const val CHANNEL_ID = "teak_playback"
     const val NOTIFICATION_ID = 4201
 
+    internal enum class ServiceLifecycle { Idle, Starting, Running, Stopping }
+
     private val pages = mutableListOf<WeakReference<MediaPlaybackSession>>()
     val pageSession: MediaPlaybackSession? get() = pages.lastOrNull()?.get()
     private var playerAdapter: SessionPlayerAdapter? = null
     private var session: MediaSession? = null
     private var artwork: Pair<String, Bitmap>? = null
-    private var startPending = false
+    private var serviceLifecycle = ServiceLifecycle.Idle
     private var service: PlaybackForegroundService? = null
     private var contentIntentProvider: (() -> android.app.PendingIntent?)? = null
 
@@ -147,34 +149,79 @@ internal object PlaybackNotificationArbiter {
         }
     }
 
-    fun reserveServiceStart(): Boolean {
-        if (startPending || service != null) return false
-        startPending = true
-        return true
+    fun reserveServiceStart(): Boolean = when (serviceLifecycle) {
+        ServiceLifecycle.Starting, ServiceLifecycle.Running -> false
+        ServiceLifecycle.Stopping -> {
+            val needsRestart = service != null
+            serviceLifecycle = ServiceLifecycle.Starting
+            needsRestart
+        }
+        ServiceLifecycle.Idle -> {
+            serviceLifecycle = ServiceLifecycle.Starting
+            true
+        }
     }
 
-    fun attachService(owner: PlaybackForegroundService) {
-        startPending = false
+    /** 标记服务已进入 onStartCommand，并返回启动排队期间是否收到过停止请求。 */
+    fun attachService(owner: PlaybackForegroundService): Boolean {
+        val stopRequested = serviceLifecycle == ServiceLifecycle.Stopping
         service = owner
+        serviceLifecycle = ServiceLifecycle.Running
+        return stopRequested
     }
 
-    /** 返回 true 表示系统仍在排队启动服务，需要撤销这个请求。 */
-    fun stopService(context: Context): Boolean {
-        val pending = startPending
-        startPending = false
-        service?.stopPlaybackForeground()
-        releaseIfUnused(context)
-        return pending
+    /**
+     * 停止保活服务。若 `startForegroundService()` 仍在排队尚未到达 `onStartCommand()`，
+     * 不再调用 `stopService()` 取消，而是标记 Stopping，等 `onStartCommand()` 先满足
+     * `startForeground()` 契约后立刻自行停止，避免 Android 12+ 前台服务超时崩溃。
+     */
+    fun stopService(context: Context): Boolean = when (serviceLifecycle) {
+        ServiceLifecycle.Starting -> {
+            serviceLifecycle = ServiceLifecycle.Stopping
+            false
+        }
+        ServiceLifecycle.Stopping -> false
+        ServiceLifecycle.Running -> {
+            serviceLifecycle = ServiceLifecycle.Stopping
+            service?.stopPlaybackForeground()
+            false
+        }
+        ServiceLifecycle.Idle -> {
+            service?.stopPlaybackForeground()
+            releaseIfUnused(context)
+            false
+        }
     }
 
     fun detachService(owner: PlaybackForegroundService) {
         if (service !== owner) return
         service = null
+        if (serviceLifecycle != ServiceLifecycle.Starting) {
+            serviceLifecycle = ServiceLifecycle.Idle
+        }
         releaseIfUnused(owner)
     }
 
+    /** 仅在 `startForegroundService()` 同步抛异常（不会再触发 `onStartCommand()`）时回滚 Starting 状态。 */
+    fun cancelFailedStart(context: Context) {
+        if (serviceLifecycle == ServiceLifecycle.Starting || serviceLifecycle == ServiceLifecycle.Stopping) {
+            serviceLifecycle = ServiceLifecycle.Idle
+        }
+        releaseIfUnused(context)
+    }
+
+    /** 仅用于未实际调度 `onStartCommand()` 的单元测试清理单例状态。 */
+    internal fun resetServiceStateForTest(context: Context) {
+        serviceLifecycle = ServiceLifecycle.Idle
+        service?.stopPlaybackForeground()
+        service = null
+        releaseIfUnused(context)
+    }
+
     private fun releaseIfUnused(context: Context) {
-        if (pageSession != null || service != null || startPending) return
+        if (pageSession != null || service != null ||
+            serviceLifecycle == ServiceLifecycle.Starting || serviceLifecycle == ServiceLifecycle.Stopping
+        ) return
         val currentSession = session
         val currentPlayer = playerAdapter
         session = null

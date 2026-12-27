@@ -140,6 +140,16 @@ internal class TeakMediaNotificationProvider(
             return builder.build()
         }
 
+        internal fun buildPlaceholderNotification(context: Context): Notification =
+            NotificationCompat.Builder(context, PlaybackNotificationArbiter.CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle("正在同步播放状态")
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .build()
+
         internal fun launchPendingIntent(context: Context): PendingIntent? =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(

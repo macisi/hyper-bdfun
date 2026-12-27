@@ -79,7 +79,7 @@ class AndroidBackgroundPlaybackReclaimTest {
             assertEquals(listOf(Triple(true, false, false)), controller.audioModeCalls)
         } finally {
             background.stopDetached()
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             scope.cancel()
         }
     }
@@ -133,7 +133,38 @@ class AndroidBackgroundPlaybackReclaimTest {
             assertFalse(background.matchesDetachedVideo("BV1MATCH"))
             assertNull(background.reclaim("BV1MATCH"))
         } finally {
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            scope.cancel()
+        }
+    }
+
+    @Test fun endedDetachedPlaybackDoesNotBusySpinRefresh() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val context = RuntimeEnvironment.getApplication()
+        val session = PlaybackSessionStateHolder(scope)
+        val background = AndroidBackgroundPlayback(
+            session = session,
+            queue = BackgroundQueueLoader(noopProxy(), noopProxy()),
+            ports = testPorts(),
+        )
+        val controller = RecordingController().apply {
+            state.value = PlaybackSnapshot(
+                phase = PlaybackPhase.Ended,
+                ready = true,
+                playing = false,
+                playWhenReady = false,
+                ended = true,
+                durationMs = 60_000L,
+            )
+        }
+        try {
+            background.adopt(controller, context, HandedOffPlaybackState(bvid = "BV1ENDTEST00", audioOnly = true))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            // 旧实现会在 ended=true 时死循环调用 refresh()；新实现应自然挂起，仅在 adopt 日志采样时调用 1 次。
+            assertTrue("Expected bounded refresh calls, got ${controller.refreshCalls}", controller.refreshCalls <= 2)
+        } finally {
+            background.stopDetached()
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             scope.cancel()
         }
     }
@@ -169,8 +200,12 @@ class AndroidBackgroundPlaybackReclaimTest {
             PlaybackSnapshot(phase = PlaybackPhase.Ready, ready = true, playing = true, playWhenReady = true, durationMs = 60_000L),
         )
         var released = false
+        var refreshCalls = 0
         val audioModeCalls = mutableListOf<Triple<Boolean, Boolean, Boolean>>()
-        override fun refresh() = state.value
+        override fun refresh(): PlaybackSnapshot {
+            refreshCalls++
+            return state.value
+        }
         override fun prepare(source: PlaybackSource) = Unit
         override fun play() = Unit
         override fun pause() = Unit

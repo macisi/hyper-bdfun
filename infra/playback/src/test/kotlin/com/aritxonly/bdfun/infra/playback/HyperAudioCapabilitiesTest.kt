@@ -315,7 +315,7 @@ class HyperAudioCapabilitiesTest {
             assertTrue(background.detached)
         } finally {
             background.stopDetached()
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             scope.cancel()
         }
     }

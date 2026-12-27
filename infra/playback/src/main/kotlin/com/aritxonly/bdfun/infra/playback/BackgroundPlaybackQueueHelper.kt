@@ -26,6 +26,13 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
 
 internal fun VideoDetail.toBackgroundVideoItem(
@@ -215,5 +222,52 @@ internal fun resolveDetachedTrackEndAction(
         is ListenTrackDecision.PlayQueueItem -> DetachedEndDecision.PlayDecision(decision)
         ListenTrackDecision.ReloadCollection -> DetachedEndDecision.ReloadCollection
         else -> DetachedEndDecision.Stop
+    }
+}
+
+/**
+ * 后台播放监测：
+ * 1) 播完边沿通过 `distinctUntilChanged` 触发，避免 `StateFlow` 在 `ended=true` 时立即返回造成主线程死循环；
+ * 2) 仅在 `playing=true` 时每 1s 刷新进度与检查 15s 预加载，暂停/播完后自然挂起，零轮询。
+ */
+internal fun launchDetachedMonitoring(
+    exo: PlaybackController,
+    scope: CoroutineScope,
+    isCurrent: () -> Boolean,
+    endKeyProvider: () -> String,
+    isSkipActive: () -> Boolean,
+    readHandledEndKey: () -> String?,
+    writeHandledEndKey: (String?) -> Unit,
+    onTrackEnd: () -> Unit,
+    onPlayingTick: suspend (PlaybackSnapshot) -> Unit,
+) {
+    scope.launch {
+        exo.state
+            .map { it.playing to it.ended }
+            .distinctUntilChanged()
+            .collect { (_, ended) ->
+                if (!isCurrent()) return@collect
+                val endKey = endKeyProvider()
+                if (ended && readHandledEndKey() != endKey && !isSkipActive()) {
+                    writeHandledEndKey(endKey)
+                    onTrackEnd()
+                } else if (!ended && readHandledEndKey() == endKey) {
+                    writeHandledEndKey(null)
+                }
+            }
+    }
+    scope.launch {
+        exo.state
+            .map { it.playing }
+            .distinctUntilChanged()
+            .collectLatest { isPlaying ->
+                if (!isPlaying) return@collectLatest
+                while (currentCoroutineContext().isActive && isCurrent()) {
+                    val playback = exo.refresh()
+                    onPlayingTick(playback)
+                    if (!playback.playing) break
+                    delay(1_000L)
+                }
+            }
     }
 }

@@ -22,8 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -206,9 +204,20 @@ open class AndroidBackgroundPlayback(
         activeSkipJob = null
         preloadedNextForKey = null
         handledEndMediaKey = null
-        scope.launch {
-            while (isActive) {
-                val playback = exo.refresh()
+        launchDetachedMonitoring(
+            exo = exo,
+            scope = scope,
+            isCurrent = { detachedPlayer === exo && detached },
+            endKeyProvider = { "${detail?.bvid.orEmpty()}:$currentCid" },
+            isSkipActive = { activeSkipJob?.isActive == true },
+            readHandledEndKey = { handledEndMediaKey },
+            writeHandledEndKey = { handledEndMediaKey = it },
+            onTrackEnd = {
+                val s = ports.settings()
+                val loadCtx = buildDetachedLoadContext(qualityId, handedOffState, s, session.state.value.listenListSelection)
+                handleDetachedTrackEnd(exo, scope, loadCtx, s)
+            },
+            onPlayingTick = { playback ->
                 if (ports.debug) {
                     ports.debugLog("BGP_STATE", "id=${System.identityHashCode(exo)} position=${playback.positionMs} playing=${playback.playing} speed=${playback.speed}")
                 }
@@ -218,27 +227,26 @@ open class AndroidBackgroundPlayback(
                     appContext, playback, detail, currentCid,
                     preloadedNextForKey, queue, loadCtx, ports.userAgent,
                 )
-                val endKey = "${detail?.bvid.orEmpty()}:$currentCid"
-                if (playback.ended && handledEndMediaKey != endKey && activeSkipJob?.isActive != true) {
-                    handledEndMediaKey = endKey
-                    val endDecision = resolveDetachedTrackEndAction(
-                        session, exo, detail, currentCid, handedOffState, s, queueState?.state?.value,
-                    )
-                    when (endDecision) {
-                        is DetachedEndDecision.PlayDecision -> launchDetachedTrackLoad(exo, scope) {
-                            detail?.let { d -> queue.loadDecision(d, currentCid, endDecision.decision, loadCtx) }
-                        }
-                        DetachedEndDecision.ReloadCollection -> launchCollectionReload(exo, scope, loadCtx)
-                        else -> Unit
-                    }
-                } else if (!playback.ended && handledEndMediaKey == endKey) {
-                    handledEndMediaKey = null
-                }
-                // 播放中每秒发布进度，暂停后依赖控制器的播放状态回调恢复。
-                if (playback.playing) delay(1_000L) else exo.state.first { it.playing || it.ended }
-            }
-        }
+            },
+        )
         startKeepAlive(context)
+    }
+
+    private fun handleDetachedTrackEnd(
+        exo: PlaybackController,
+        scope: CoroutineScope,
+        loadCtx: BackgroundLoadContext,
+        settings: com.aritxonly.bdfun.core.domain.PlaybackSettings,
+    ) {
+        when (val endDecision = resolveDetachedTrackEndAction(
+            session, exo, detail, currentCid, handedOffState, settings, queueState?.state?.value,
+        )) {
+            is DetachedEndDecision.PlayDecision -> launchDetachedTrackLoad(exo, scope) {
+                detail?.let { d -> queue.loadDecision(d, currentCid, endDecision.decision, loadCtx) }
+            }
+            DetachedEndDecision.ReloadCollection -> launchCollectionReload(exo, scope, loadCtx)
+            else -> Unit
+        }
     }
 
     /** 判定当前后台唱片里是否正播着目标视频，供新开 VideoActivity 决定无损回收还是销毁重建。 */
@@ -267,7 +275,7 @@ open class AndroidBackgroundPlayback(
         if (!PlaybackNotificationArbiter.reserveServiceStart()) return
         runCatching {
             ContextCompat.startForegroundService(context, Intent(context, ports.serviceClass).setAction(ports.startAction))
-        }.onFailure { PlaybackNotificationArbiter.stopService(context) }
+        }.onFailure { PlaybackNotificationArbiter.cancelFailedStart(context) }
     }
 
     fun stopKeepAlive() {

@@ -74,7 +74,7 @@ class PlaybackNotificationHandoffTest {
             )
         } finally {
             PlaybackNotificationArbiter.player(context).setTransportHandler(null)
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             service.destroy()
         }
     }
@@ -126,7 +126,7 @@ class PlaybackNotificationHandoffTest {
             assertNull(notifications.getNotification(4401))
         } finally {
             page.release()
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             service.destroy()
         }
     }
@@ -153,7 +153,7 @@ class PlaybackNotificationHandoffTest {
             service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_FORWARD), 0, 3)
             assertEquals(15_000L, service.get().lastSeekTargetMs)
         } finally {
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             service.destroy()
         }
     }
@@ -219,7 +219,53 @@ class PlaybackNotificationHandoffTest {
             assertTrue("com.aritxonly.bdfun.MEDIA_COMMAND_REWIND_15S" in actions)
             assertTrue("com.aritxonly.bdfun.MEDIA_COMMAND_FORWARD_15S" in actions)
         } finally {
-            PlaybackNotificationArbiter.stopService(context)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            service.destroy()
+        }
+    }
+
+    @Test fun stopWhileStartPendingDefersStopAndStillCallsStartForeground() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        try {
+            assertTrue(PlaybackNotificationArbiter.reserveServiceStart())
+            // 不得在 onStartCommand 到达前返回 true 触发 ctx.stopService()
+            assertEquals(false, PlaybackNotificationArbiter.stopService(context))
+            service.get().playbackState.value = PlaybackSessionState(active = false, detached = false)
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_START), 0, 1)
+            assertTrue(shadowOf(service.get()).isForegroundStopped)
+            assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        } finally {
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            service.destroy()
+        }
+    }
+
+    @Test fun actionStopBeforeForegroundStillCallsStartForegroundBeforeStopping() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        try {
+            service.get().playbackState.value = PlaybackSessionState(active = false, detached = false)
+            assertTrue(PlaybackNotificationArbiter.reserveServiceStart())
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_STOP), 0, 1)
+            assertTrue(shadowOf(service.get()).isForegroundStopped)
+            assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        } finally {
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            service.destroy()
+        }
+    }
+
+    @Test fun restartWhilePendingStopReusesInFlightServiceStart() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        try {
+            assertTrue(PlaybackNotificationArbiter.reserveServiceStart())
+            assertEquals(false, PlaybackNotificationArbiter.stopService(context))
+            assertEquals(false, PlaybackNotificationArbiter.reserveServiceStart())
+            assertEquals(false, PlaybackNotificationArbiter.attachService(service.get()))
+        } finally {
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
             service.destroy()
         }
     }
