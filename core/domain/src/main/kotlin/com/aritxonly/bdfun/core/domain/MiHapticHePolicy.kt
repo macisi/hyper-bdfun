@@ -32,7 +32,8 @@ sealed interface MiHapticEvent {
 
 /**
  * 澎湃 OS 4 双通道触感映射与 MiHaptic (RichTap 2.0) HE 1.0 波形策略（偏克制清脆风格）：
- * - L1 微触 / L2 物理刻度与边界：优先使用 `miui.util.HapticFeedbackUtil` 系统 HAL 预置波形，零解析开销且与系统同源；
+ * - L1 微触 / L2 常规拖动刻度：优先使用 `miui.util.HapticFeedbackUtil` 系统 HAL 预置波形，零解析开销且与系统同源；
+ * - 章节 / 空降边界：使用双段瞬态 HE 波形与常规刻度区分，`gear_heavy` 预置兜底；
  * - L3 情感确认（点赞/投币/收藏）/ L4 仪式高潮（一键三连蓄力+引爆）：生成严格符合 HyperOS 4
  *   `DynamicEffect.create(String)` 校验规则的 HE 1.0 JSON（连续曲线强制 4..16 点且起止强度归零）。
  */
@@ -42,7 +43,7 @@ object MiHapticHePolicy {
         HapticCue.SEARCH_INPUT -> "tap_light"
         HapticCue.TAB_SWITCH -> "flick_light"
         HapticCue.SWITCH_TOGGLE -> "switch"
-        HapticCue.SEEK_BOUNDARY_TICK -> "gear_light"
+        HapticCue.SEEK_BOUNDARY_TICK -> "gear_heavy"
         HapticCue.STEP_DETENT -> "mesh_normal"
         HapticCue.PULL_REFRESH_THRESHOLD -> "popup_normal"
         HapticCue.BOUNDARY_LIMIT -> "boundary_spatial"
@@ -89,6 +90,11 @@ object MiHapticHePolicy {
                     MiHapticCurvePoint(32, 0.0, -10),
                 ),
             ),
+        )
+
+        HapticCue.SEEK_BOUNDARY_TICK -> listOf(
+            MiHapticEvent.Transient(relativeTimeMs = 0, intensity = 72, frequency = 96),
+            MiHapticEvent.Transient(relativeTimeMs = 32, intensity = 44, frequency = 58),
         )
 
         HapticCue.TRIPLE_CHARGE_PULSE -> chargeEvents(chargeStage.coerceIn(0, 3))

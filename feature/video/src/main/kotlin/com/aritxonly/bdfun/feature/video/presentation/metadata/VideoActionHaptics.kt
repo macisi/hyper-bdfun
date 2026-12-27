@@ -20,7 +20,7 @@ import com.aritxonly.bdfun.design.HyperVibratorEngine
  * 视频页交互与进度条刻度线性马达反馈：
  * - 点赞 / 投币 / 收藏各自独立波形；
  * - 一键三连长按蓄力递增强度与节拍，完成瞬间 `QUICK_RISE` + `CLICK` + `THUD` 组合重击；
- * - 进度条拖动越过章节 / 空降助手边界给予机械刻度吸附感。
+ * - 进度条常规拖动给予单次轻刻度；越过章节 / 空降助手边界改为更明显的双段确认。
  */
 internal class VideoActionHaptics(
     private val context: Context,

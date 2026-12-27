@@ -63,6 +63,7 @@ fun FullscreenSeekBar(
         ui.chapters = chapters
         ui.sponsorSegments = sponsorSegments
         ui.onBoundaryTick = haptics::seekTick
+        ui.onScrubTick = haptics::stepDetent
     }
     val pressed by ui.pressed
     val dragRatio by ui.dragRatio
@@ -123,6 +124,7 @@ private fun Modifier.fullscreenSeekGestures(
             var cancelArmed = false
             var snappedChapterMs = -1L
             ui.boundaryTracker.reset()
+            ui.scrubTracker.reset()
             latestScrub.onScrubStart()
             latestScrub.onScrubLook(0f)
             latestScrub.onScrubCancelChanged(false)
@@ -131,6 +133,7 @@ private fun Modifier.fullscreenSeekGestures(
             if (durationMs > 0) {
                 dragRatio = (down.position.x / size.width).coerceIn(0f, 1f)
                 lastScrubMs = (dragRatio * durationMs).toLong()
+                ui.scrubTracker.start(lastScrubMs)
                 latestScrub.onScrubPreview(lastScrubMs)
                 latestScrub.onScrubRatio(dragRatio)
             }
@@ -148,15 +151,17 @@ private fun Modifier.fullscreenSeekGestures(
                 val nextArmed = isSeekCancelArmed(change.position.y - down.position.y, cancelThresholdPx, cancelArmed)
                 if (nextArmed != cancelArmed) {
                     cancelArmed = nextArmed
-                    latestScrub.onScrubCancelChanged(nextArmed)
-                    if (nextArmed) ui.onBoundaryTick()
+                    handleSeekCancelTransition(ui, nextArmed, lastScrubMs, latestScrub.onScrubCancelChanged)
                 }
                 if (durationMs > 0) {
                     val rawRatio = (change.position.x / size.width).coerceIn(0f, 1f)
                     val snapRadiusRatio = if (size.width > 0) (snapRadiusPx / size.width).coerceAtMost(0.015f) else 0f
                     dragRatio = snapSeekRatioToChapter(rawRatio, durationMs, ui.chapters, snapRadiusRatio)
                     val currentMs = (dragRatio * durationMs).toLong()
-                    snappedChapterMs = notifyScrubTicks(ui, lastScrubMs, currentMs, dragRatio != rawRatio, snappedChapterMs)
+                    snappedChapterMs = notifyScrubTicks(
+                        ui, lastScrubMs, currentMs, durationMs, dragRatio != rawRatio, snappedChapterMs,
+                        suppressHaptic = cancelArmed,
+                    )
                     lastScrubMs = currentMs
                     latestScrub.onScrubPreview(currentMs)
                     latestScrub.onScrubRatio(dragRatio)
@@ -179,19 +184,35 @@ private fun Modifier.fullscreenSeekGestures(
     }
 }
 
+private fun handleSeekCancelTransition(
+    ui: FullscreenSeekBarUiStateHolder,
+    armed: Boolean,
+    lastScrubMs: Long,
+    onCancelChanged: (Boolean) -> Unit,
+) {
+    onCancelChanged(armed)
+    if (lastScrubMs >= 0L) {
+        ui.scrubTracker.suppress(lastScrubMs, android.os.SystemClock.elapsedRealtime())
+    }
+    if (armed) ui.onBoundaryTick()
+}
+
 private fun notifyScrubTicks(
     ui: FullscreenSeekBarUiStateHolder,
     previousMs: Long,
     currentMs: Long,
+    durationMs: Long,
     snapped: Boolean,
     lastSnappedMs: Long,
+    suppressHaptic: Boolean,
 ): Long {
+    val nowMs = android.os.SystemClock.elapsedRealtime()
     var tickFired = ui.boundaryTracker.onScrub(
         previousMs = previousMs,
         currentMs = currentMs,
         chapters = ui.chapters,
         sponsorSegments = ui.sponsorSegments,
-        nowMs = android.os.SystemClock.elapsedRealtime(),
+        nowMs = nowMs,
     )
     val nextSnappedMs = if (snapped) {
         if (lastSnappedMs != currentMs) tickFired = true
@@ -199,7 +220,14 @@ private fun notifyScrubTicks(
     } else {
         -1L
     }
-    if (tickFired) ui.onBoundaryTick()
+    if (tickFired || suppressHaptic) {
+        // 边界/吸附优先；短暂压住常规刻度，避免截断双段提示或同一段位移重复触发。
+        ui.scrubTracker.suppress(currentMs, nowMs)
+        // 取消预备那一帧已经提示过，不再叠加边界/吸附触感；取消态后续帧也保持静默。
+        if (tickFired && !suppressHaptic) ui.onBoundaryTick()
+    } else if (ui.scrubTracker.onScrub(currentMs, durationMs, nowMs)) {
+        ui.onScrubTick()
+    }
     return nextSnappedMs
 }
 

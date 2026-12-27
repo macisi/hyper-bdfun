@@ -44,7 +44,7 @@ enum class HapticCue {
  * 小米 X 轴线性马达波形策略：
  * - 轻点 / Tab 切换 / 搜索输入：极短清脆低幅 LOW_TICK；
  * - 点赞 / 投币 / 收藏 / 下拉刷新过阈值：区分强度与锐度；
- * - 进度条拖动越过章节 / 空降助手边界：机械刻度 TICK；
+ * - 进度条常规拖动：单次轻 TICK 棘轮；越过章节 / 空降助手边界：CLICK + TICK 双段确认；
  * - 一键三连蓄力递增微震 + 完成瞬间 QUICK_RISE + CLICK + THUD 组合重击。
  */
 object HapticWaveformPolicy {
@@ -78,7 +78,8 @@ object HapticWaveformPolicy {
             HapticPrimitiveStep(HapticPrimitive.CLICK, 0.68f, delayMs = 16),
         )
         HapticCue.SEEK_BOUNDARY_TICK -> listOf(
-            HapticPrimitiveStep(HapticPrimitive.TICK, 0.58f),
+            HapticPrimitiveStep(HapticPrimitive.CLICK, 0.64f),
+            HapticPrimitiveStep(HapticPrimitive.TICK, 0.70f, delayMs = 24),
         )
         HapticCue.STEP_DETENT -> listOf(
             HapticPrimitiveStep(HapticPrimitive.TICK, 0.46f),
@@ -114,7 +115,7 @@ object HapticWaveformPolicy {
         HapticCue.COIN -> HapticFallbackOneShot(28L, 156)
         HapticCue.FAVORITE -> HapticFallbackOneShot(24L, 118)
         HapticCue.PULL_REFRESH_THRESHOLD -> HapticFallbackOneShot(20L, 120)
-        HapticCue.SEEK_BOUNDARY_TICK -> HapticFallbackOneShot(14L, 88)
+        HapticCue.SEEK_BOUNDARY_TICK -> HapticFallbackOneShot(18L, 104)
         HapticCue.STEP_DETENT -> HapticFallbackOneShot(12L, 72)
         HapticCue.BOUNDARY_LIMIT -> HapticFallbackOneShot(16L, 84)
         HapticCue.HOLD_CONFIRM -> HapticFallbackOneShot(18L, 96)

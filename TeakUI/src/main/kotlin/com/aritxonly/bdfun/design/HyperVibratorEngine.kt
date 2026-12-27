@@ -61,8 +61,8 @@ object HyperVibratorEngine {
     }
 
     private fun intensityScale(): Float = when (intensityLevel) {
-        0 -> 0.65f
-        2 -> 1.35f
+        0 -> 0.35f
+        2 -> 1.7f
         else -> 1f
     }
 
@@ -105,6 +105,7 @@ object HyperVibratorEngine {
         if (miHaptic != null && tryPlayMiHaptic(context, miHaptic, cancelExisting, level, scale)) {
             return
         }
+        if (miHaptic == null) HyperMiHapticBridge.stopDynamicIfActive()
         if (scaledEnvelope != null && tryPlayEnvelope(vibrator, scaledEnvelope)) {
             return
         }
@@ -141,13 +142,16 @@ object HyperVibratorEngine {
         if (heJson != null && HyperMiHapticBridge.tryPlayHeJson(scaleHeJsonIntensity(heJson, scale), cancelExisting)) {
             return true
         }
+        // 本次未走 HE（或 HE 失败）时结束共享 player 的会话，避免残留状态影响预置/组合通道。
+        HyperMiHapticBridge.stopDynamicIfActive()
         val preset = spec.presetKey
-        if (preset != null && HyperMiHapticBridge.tryPlayPreset(context, adjustPresetKeyForIntensity(preset, level))) {
+        // 系统预置键没有连续的幅度参数；非标准档跳过预置，交给按档位缩放的包络/波形/单次震动。
+        if (level == 1 && preset != null && HyperMiHapticBridge.tryPlayPreset(context, preset)) {
             return true
         }
         val fallbackPreset = spec.fallbackPresetKey
-        if (fallbackPreset != null && fallbackPreset != preset) {
-            return HyperMiHapticBridge.tryPlayPreset(context, adjustPresetKeyForIntensity(fallbackPreset, level))
+        if (level == 1 && fallbackPreset != null && fallbackPreset != preset) {
+            return HyperMiHapticBridge.tryPlayPreset(context, fallbackPreset)
         }
         return false
     }

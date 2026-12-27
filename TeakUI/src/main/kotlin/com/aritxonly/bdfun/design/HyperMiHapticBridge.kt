@@ -6,6 +6,7 @@ import android.os.Looper
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
+import java.util.Locale
 
 /** 传入 [HyperVibratorEngine] 的澎湃原生双通道描述。 */
 data class HyperMiHapticSpec(
@@ -27,8 +28,10 @@ internal object HyperMiHapticBridge {
 
     @Volatile private var heApiResolved = false
     @Volatile private var heAvailable = false
+    @Volatile private var heActive = false
     @Volatile private var createEffectMethod: Method? = null
-    @Volatile private var startEffectMethod: Method? = null
+    @Volatile private var setDataSourceMethod: Method? = null
+    @Volatile private var startPlayerMethod: Method? = null
     @Volatile private var stopPlayerMethod: Method? = null
     @Volatile private var sharedPlayer: Any? = null
 
@@ -46,6 +49,9 @@ internal object HyperMiHapticBridge {
             sharedPlayer = null
             heApiResolved = false
             heAvailable = false
+            heActive = false
+            setDataSourceMethod = null
+            startPlayerMethod = null
         }
         synchronized(presetLock) {
             sharedFeedbackUtil = null
@@ -54,9 +60,11 @@ internal object HyperMiHapticBridge {
     }
 
     fun stopDynamicIfActive() {
-        val player = sharedPlayer ?: return
         val stop = stopPlayerMethod ?: return
+        val player = sharedPlayer ?: return
         synchronized(playerLock) {
+            if (!heActive) return
+            heActive = false
             runCatching { stop.invoke(player) }
         }
     }
@@ -66,15 +74,21 @@ internal object HyperMiHapticBridge {
         ensureHeApiResolved()
         if (!heAvailable) return false
         val create = createEffectMethod ?: return false
-        val start = startEffectMethod ?: return false
+        val setDataSource = setDataSourceMethod ?: return false
+        val start = startPlayerMethod ?: return false
         val effect = getOrParseEffect(heJson, create) ?: return false
         synchronized(playerLock) {
             val player = sharedPlayer ?: return false
             if (cancelExisting) {
+                heActive = false
                 runCatching { stopPlayerMethod?.invoke(player) }
             }
             return runCatching {
-                start.invoke(player, effect)
+                // 对齐官方用法 new HapticPlayer(effect).start()：
+                // setDataSource 写入 mEffect，无参 start() 再异步读取它播放。
+                setDataSource.invoke(player, effect)
+                start.invoke(player)
+                heActive = true
                 true
             }.getOrDefault(false)
         }
@@ -110,11 +124,13 @@ internal object HyperMiHapticBridge {
                 val isAvail = playerClass.getMethod("isAvailable")
                 if ((isAvail.invoke(null) as? Boolean) != true) return@runCatching
                 val create = effectClass.getMethod("create", String::class.java)
-                val start = playerClass.getMethod("start", effectClass)
+                val setDataSource = playerClass.getMethod("setDataSource", effectClass)
+                val start = playerClass.getMethod("start")
                 val stop = playerClass.getMethod("stop")
                 val player = playerClass.getConstructor().newInstance()
                 createEffectMethod = create
-                startEffectMethod = start
+                setDataSourceMethod = setDataSource
+                startPlayerMethod = start
                 stopPlayerMethod = stop
                 sharedPlayer = player
                 heAvailable = true
@@ -160,36 +176,22 @@ internal object HyperMiHapticBridge {
     }
 }
 
-private val heIntensityRegex = Regex(""""Intensity"\s*:\s*(\d+)(?![.\d])""")
-
-internal fun adjustPresetKeyForIntensity(presetKey: String, level: Int): String = when (level) {
-    0 -> when (presetKey) {
-        "popup_normal" -> "popup_light"
-        "mesh_normal" -> "mesh_light"
-        "mesh_heavy" -> "mesh_normal"
-        "tap_normal" -> "tap_light"
-        "hold" -> "tap_light"
-        else -> presetKey
-    }
-    2 -> when (presetKey) {
-        "tap_light" -> "tap_normal"
-        "flick_light" -> "flick_normal"
-        "gear_light" -> "gear_heavy"
-        "mesh_normal" -> "mesh_heavy"
-        "popup_normal" -> "popup_heavy"
-        else -> presetKey
-    }
-    else -> presetKey
-}
+private val heIntensityRegex = Regex(""""Intensity"\s*:\s*(\d+(?:\.\d+)?)""")
 
 internal fun scaleHeJsonIntensity(heJson: String, scale: Float): String {
     if (kotlin.math.abs(scale - 1f) < 0.01f) return heJson
     return heIntensityRegex.replace(heJson) { match ->
-        val raw = match.groupValues[1].toIntOrNull() ?: return@replace match.value
-        // HE 曲线的起止点用整数 0 表示归零；把它当普通强度缩放并夹到 1，
-        // 会让收尾不再为零，马达在主震动后继续拖出轻微余震。
-        if (raw <= 0) return@replace match.value
-        val scaled = kotlin.math.round(raw * scale).toInt().coerceIn(1, 100)
-        "\"Intensity\":$scaled"
+        val raw = match.groupValues[1]
+        val value = raw.toDoubleOrNull() ?: return@replace match.value
+        // HE 曲线的起止点用整数 0 表示归零，必须原样保留。
+        if (value <= 0.0) return@replace match.value
+        val isCurvePoint = raw.contains('.')
+        val scaled = if (isCurvePoint) {
+            (value * scale).coerceIn(0.01, 1.0)
+        } else {
+            kotlin.math.round(value * scale).toInt().coerceIn(1, 100).toDouble()
+        }
+        val text = if (isCurvePoint) String.format(Locale.US, "%.2f", scaled) else scaled.toInt().toString()
+        "\"Intensity\":$text"
     }
 }

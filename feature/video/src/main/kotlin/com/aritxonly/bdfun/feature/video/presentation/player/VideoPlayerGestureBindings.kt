@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.domain.RatioBoundaryTracker
 import com.aritxonly.bdfun.core.domain.SeekBoundaryTickTracker
+import com.aritxonly.bdfun.core.domain.SeekScrubTickTracker
 import com.aritxonly.bdfun.core.domain.computeHorizontalSeekDeltaMs
 import com.aritxonly.bdfun.core.domain.isSeekCancelArmed
 import com.aritxonly.bdfun.core.model.video.SponsorSegment
@@ -74,6 +75,7 @@ private class VideoPlayerGestureBindings(
     var sponsorSegments: List<SponsorSegment> = emptyList()
     var onRewindSeek: (Long, Long) -> Unit = { _, _ -> }
     private val boundaryTracker = SeekBoundaryTickTracker()
+    private val scrubTracker = SeekScrubTickTracker()
     private val verticalEdgeTracker = RatioBoundaryTracker()
     private var lastScrubPreviewMs = -1L
     private val activity = context as? Activity
@@ -132,6 +134,7 @@ private class VideoPlayerGestureBindings(
             seekBarAnchorRatio = -1f
             boundaryTracker.reset()
             seekBaseMs = playback.refresh().positionMs
+            scrubTracker.start(seekBaseMs)
             seekPreviewMs = seekBaseMs
             lastScrubPreviewMs = seekBaseMs
             controlsVisible = true
@@ -172,15 +175,21 @@ private class VideoPlayerGestureBindings(
         if (duration > 0) {
             val delta = computeHorizontalSeekDeltaMs(fraction, duration)
             val nextMs = (seekBaseMs + delta).coerceIn(0L, duration)
-            if (options.hapticsEnabled() && boundaryTracker.onScrub(
+            if (options.hapticsEnabled() && !seekCancelArmed) {
+                val nowMs = android.os.SystemClock.elapsedRealtime()
+                val boundaryTick = boundaryTracker.onScrub(
                     previousMs = lastScrubPreviewMs,
                     currentMs = nextMs,
                     chapters = chapters,
                     sponsorSegments = sponsorSegments,
-                    nowMs = android.os.SystemClock.elapsedRealtime(),
+                    nowMs = nowMs,
                 )
-            ) {
-                VideoActionHaptics(context, enabled = true).seekTick()
+                if (boundaryTick) {
+                    scrubTracker.suppress(nextMs, nowMs)
+                    VideoActionHaptics(context, enabled = true).seekTick()
+                } else if (scrubTracker.onScrub(nextMs, duration, nowMs)) {
+                    VideoActionHaptics(context, enabled = true).stepDetent()
+                }
             }
             lastScrubPreviewMs = nextMs
             seekPreviewMs = nextMs
@@ -191,8 +200,12 @@ private class VideoPlayerGestureBindings(
         val nextArmed = isSeekCancelArmed(totalDy, cancelThresholdPx, seekCancelArmed)
         if (nextArmed != seekCancelArmed) {
             seekCancelArmed = nextArmed
-            if (nextArmed && options.hapticsEnabled()) {
-                VideoActionHaptics(context, enabled = true, view = activity?.window?.decorView).boundaryLimit()
+            if (options.hapticsEnabled()) {
+                // 进入/退出取消区都重新对齐刻度基准，取消期间不再叠加常规或边界刻度。
+                scrubTracker.suppress(lastScrubPreviewMs, android.os.SystemClock.elapsedRealtime())
+                if (nextArmed) {
+                    VideoActionHaptics(context, enabled = true, view = activity?.window?.decorView).boundaryLimit()
+                }
             }
         }
     }

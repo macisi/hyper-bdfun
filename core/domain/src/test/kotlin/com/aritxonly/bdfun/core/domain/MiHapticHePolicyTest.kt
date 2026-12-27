@@ -19,17 +19,17 @@ class MiHapticHePolicyTest {
     }
 
     @Test
-    fun systemPresetsCoverL1AndL2WithoutJsonOverhead() {
+    fun presetMappingKeepsLightCuesOnSystemChannel() {
         assertEquals("tap_light", MiHapticHePolicy.presetKeyFor(HapticCue.TAP_LIGHT))
         assertEquals("flick_light", MiHapticHePolicy.presetKeyFor(HapticCue.TAB_SWITCH))
         assertEquals("switch", MiHapticHePolicy.presetKeyFor(HapticCue.SWITCH_TOGGLE))
-        assertEquals("gear_light", MiHapticHePolicy.presetKeyFor(HapticCue.SEEK_BOUNDARY_TICK))
+        assertEquals("gear_heavy", MiHapticHePolicy.presetKeyFor(HapticCue.SEEK_BOUNDARY_TICK))
         assertEquals("mesh_normal", MiHapticHePolicy.presetKeyFor(HapticCue.STEP_DETENT))
         assertEquals("popup_normal", MiHapticHePolicy.presetKeyFor(HapticCue.PULL_REFRESH_THRESHOLD))
         assertEquals("boundary_spatial", MiHapticHePolicy.presetKeyFor(HapticCue.BOUNDARY_LIMIT))
         assertEquals("hold", MiHapticHePolicy.presetKeyFor(HapticCue.HOLD_CONFIRM))
         assertNull(MiHapticHePolicy.heJsonFor(HapticCue.TAP_LIGHT))
-        assertNull(MiHapticHePolicy.heJsonFor(HapticCue.SEEK_BOUNDARY_TICK))
+        assertNotNull(MiHapticHePolicy.heJsonFor(HapticCue.SEEK_BOUNDARY_TICK))
     }
 
     @Test
@@ -38,6 +38,7 @@ class MiHapticHePolicyTest {
             HapticCue.LIKE to 0,
             HapticCue.COIN to 0,
             HapticCue.FAVORITE to 0,
+            HapticCue.SEEK_BOUNDARY_TICK to 0,
             HapticCue.TRIPLE_CHARGE_PULSE to 0,
             HapticCue.TRIPLE_CHARGE_PULSE to 1,
             HapticCue.TRIPLE_CHARGE_PULSE to 2,
@@ -74,6 +75,26 @@ class MiHapticHePolicyTest {
             assertTrue(json.contains("\"Version\":1"))
             assertTrue(json.contains("\"Pattern\":["))
         }
+    }
+
+    @Test
+    fun boundaryTickHasDoublePulseDistinctFromRegularScrubDetent() {
+        val boundaryEvents = MiHapticHePolicy.eventsFor(HapticCue.SEEK_BOUNDARY_TICK)!!
+        assertEquals(2, boundaryEvents.size)
+        assertTrue(boundaryEvents.all { it is MiHapticEvent.Transient })
+        assertTrue(boundaryEvents[1].relativeTimeMs > boundaryEvents[0].relativeTimeMs)
+        assertNull(MiHapticHePolicy.eventsFor(HapticCue.STEP_DETENT))
+
+        val boundarySteps = HapticWaveformPolicy.stepsFor(HapticCue.SEEK_BOUNDARY_TICK)
+        val detentSteps = HapticWaveformPolicy.stepsFor(HapticCue.STEP_DETENT)
+        assertEquals(2, boundarySteps.size)
+        assertEquals(1, detentSteps.size)
+        assertTrue(boundarySteps.maxOf { it.scale } > detentSteps.maxOf { it.scale })
+
+        val boundaryFallback = HapticWaveformPolicy.fallbackOneShotFor(HapticCue.SEEK_BOUNDARY_TICK)
+        val detentFallback = HapticWaveformPolicy.fallbackOneShotFor(HapticCue.STEP_DETENT)
+        assertTrue(boundaryFallback.durationMs > detentFallback.durationMs)
+        assertTrue(boundaryFallback.amplitude > detentFallback.amplitude)
     }
 
     @Test

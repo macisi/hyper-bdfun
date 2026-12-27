@@ -84,10 +84,12 @@ object HapticEnvelopePolicy {
         )
 
         HapticCue.SEEK_BOUNDARY_TICK -> HapticEnvelopeSpec(
-            initialSharpness = 0.92f,
+            initialSharpness = 0.90f,
             points = listOf(
-                HapticEnvelopePoint(0.62f, 0.96f, 10L),
-                HapticEnvelopePoint(0f, 0.45f, 12L),
+                HapticEnvelopePoint(0.72f, 0.96f, 10L),
+                HapticEnvelopePoint(0.18f, 0.60f, 10L),
+                HapticEnvelopePoint(0.54f, 0.88f, 10L),
+                HapticEnvelopePoint(0f, 0.40f, 14L),
             ),
         )
 

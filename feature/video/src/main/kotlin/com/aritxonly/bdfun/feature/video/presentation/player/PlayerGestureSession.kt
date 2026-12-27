@@ -107,8 +107,8 @@ internal class PlayerGestureSession(
                 centerSwipeDy = totalDy
                 consume()
             } else if (horizontal) {
-                callbacks().onHorizontalDrag(totalDx / width())
                 callbacks().onHorizontalDragDy(totalDy)
+                callbacks().onHorizontalDrag(totalDx / width())
             } else if (dragVertical) {
                 callbacks().onDrag(leftSide, totalDy)
             }
