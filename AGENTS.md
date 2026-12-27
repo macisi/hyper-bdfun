@@ -48,7 +48,7 @@ gradlew.bat :danmaku-engine:test
 **构建前必须知道的三件事**：
 
 1. 先运行 `python3 tools/setup-adaptive-teakui.py` 和 `python3 tools/setup-miuix.py`。宿主组合构建组件库根工程，双方共用该固定检出中 `.local/` 下的定制 Miuix 快照；缺失时构建失败。`MIUIX_SOURCE` 可显式指定由相同组件库脚本准备的快照。
-2. 每次构建会把时间戳写进 `BuildConfig.BUILD_STAMP` / `BUILD_TIME`；`versionName` 由 `releaseVersion`（默认 `2.5.1`）决定，debug 只加 `-debug` 后缀，不要为了时间戳改版本逻辑。
+2. 每次构建会把时间戳写进 `BuildConfig.BUILD_STAMP` / `BUILD_TIME`；`versionName` 由 `releaseVersion`（默认 `2.5.2`）决定，debug 只加 `-debug` 后缀，不要为了时间戳改版本逻辑。
 3. 可以用 `-Ppkg=com.example.app` 覆盖应用 ID 做实验，不加时 debug 应用 ID 是 `com.macisi.hyperbdfun.debug`。
 
 ---
