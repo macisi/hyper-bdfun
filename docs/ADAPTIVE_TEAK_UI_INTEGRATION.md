@@ -2,6 +2,10 @@
 
 bdFun 通过 Gradle composite build 接入 AdaptiveTeakUI。固定版本由 `gradle/adaptive-teakui/revision` 管理。公共组件用法见 [AdaptiveTeakUI API 参考](https://github.com/AritxOnly/AdaptiveTeakUI/tree/main/apiref)。
 
+## 主题范围
+
+bdFun 只面向 HyperOS，主题固定为 AdaptiveTeakUI 的 `ThemeMode.Hyper`，界面预设固定为 `HyperOS 4`（`TeakUiStyle.style = 2`）。应用入口统一经 [BdFunTheme.kt](../app/src/main/kotlin/com/aritxonly/bdfun/ui/BdFunTheme.kt) 注入，页面不要直接调用 `TeakUITheme`。AdaptiveTeakUI 仍保留 Color / Origin 适配供其他项目使用，bdFun 不启用，也不开放主题切换。
+
 ## 播放器图标
 
 [PlayerGlyphs.kt](../TeakUI/src/main/kotlin/com/aritxonly/bdfun/design/PlayerGlyphs.kt) 为 bdFun 的视频与直播共用播放图标提供绘制。调用方从 `com.aritxonly.bdfun.design` 导入：
@@ -16,7 +20,7 @@ bdFun 通过 Gradle composite build 接入 AdaptiveTeakUI。固定版本由 `gra
 
 ## 界面预设
 
-bdFun 将主题厂商模式和界面预设分别保存。厂商模式使用 AdaptiveTeakUI 的 `ThemeMode`；下表是 bdFun 的 `interface_style` 存储约定：
+bdFun 当前只启用 `HyperOS 4` 预设（`interface_style = 2`），应用入口固定把 `TeakUiStyle.style` 设为 `2`，不再根据保存值切换布局。`design_style` 与 `interface_style` 仍保留固定 getter（`1` / `2`）以兼容旧设置字段和迁移测试。下表是历史存储约定，其余取值不再启用：
 
 | 存储值 | 预设 | bdFun 布局 |
 | --- | --- | --- |
@@ -24,9 +28,9 @@ bdFun 将主题厂商模式和界面预设分别保存。厂商模式使用 Adap
 | `1` | 经典 `Classic` | 贴边导航、分隔线与下划线分段；列表与评论区按对应场景采用平面布局。 |
 | `2` | `HyperOS 4`（`HyperOs4`） | 保留现代卡片几何，启用底部搜索栏及其转场。 |
 
-[主壳](../app/src/main/kotlin/com/aritxonly/bdfun/App.kt) 将保存值同步给 `TeakUiStyle.style`；`TeakStyle.fromStoredValue` 将未知值回退为 `Official`。`TeakDesign` 决定卡片形状、分组标题留白、列表间距，`TeakLayout` 决定贴边布局与底部搜索。主导航的应用级组合见 [MainBottomNavigation.kt](../app/src/main/kotlin/com/aritxonly/bdfun/presentation/shell/MainBottomNavigation.kt)。
+应用入口统一经 [BdFunTheme.kt](../app/src/main/kotlin/com/aritxonly/bdfun/ui/BdFunTheme.kt) 固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`，不再读取保存值。`TeakDesign` 决定卡片形状、分组标题留白、列表间距，`TeakLayout` 决定贴边布局与底部搜索。主导航的应用级组合见 [MainBottomNavigation.kt](../app/src/main/kotlin/com/aritxonly/bdfun/presentation/shell/MainBottomNavigation.kt)。
 
-现有库版本保留这组兼容入口。经典分组用 `teakSectionSurface` 绘制不裁切子内容的表面，`teakClassicBarGlass` 为经典顶栏和底栏绘制等强度模糊；关闭高级材质时回退为平面底色。公共组件的主题接入仍使用 `TeakUITheme`。[v0.1.0 样式声明](https://github.com/AritxOnly/AdaptiveTeakUI/blob/v0.1.0/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakStyle.kt)
+AdaptiveTeakUI 保留这组通用预设兼容入口，bdFun 只使用 `HyperOS 4` 对应的 `TeakDesign` / `TeakLayout`；关闭高级材质时回退为平面底色。`BdFunTheme` 内部仍使用 `TeakUITheme` 注入主题。[v0.1.0 样式声明](https://github.com/AritxOnly/AdaptiveTeakUI/blob/v0.1.0/components/src/main/kotlin/com/aritxonly/teakui/theme/TeakStyle.kt)
 
 ## 首页与视频页材质
 

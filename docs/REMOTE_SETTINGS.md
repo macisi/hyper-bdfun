@@ -6,6 +6,6 @@
 
 顶层 `settings` 适用于所有客户端。可选的 `rollout.settings` 在命中灰度时覆盖对应字段。`rollout.percent` 使用 0–100 的整数，`rollout.minVersionCode` 可限制最低 Android versionCode。已有分桶保存在本地，同一安装上比例扩大会保留原有成员。拉取配置时不会发送分桶。
 
-初始配置仅开放 Hyper。「设计风格」使用整行的 `visible` 开关，打开时同时开放 OriginUI 与 COUI，实际风格由用户选择。开始送测时递增 `revision`，调整 `rollout.percent`，然后把同一份 JSON 同步到镜像。暂停送测时把比例改回 0 并递增 `revision`。如果回退前选过 OriginUI 或 COUI，客户端会暂时采用 Hyper，重新开放时可以恢复原选择。
+bdFun 只面向 HyperOS，主题固定为 HyperOS 4（`ThemeMode.Hyper`），不再通过云控开放 OriginUI / COUI 或「设计风格」开关。设置清单中已没有 `design_style`、`interface_style` 等主题条目；旧配置即使继续下发也没有对应设置项可作用。开始送测时递增 `revision`，调整 `rollout.percent`，然后把同一份 JSON 同步到镜像。暂停送测时把比例改回 0 并递增 `revision`。
 
 同一进程内前台拉取间隔为 15 分钟。有网络错误、非法响应或旧版本时，客户端可继续使用 24 小时内的有效缓存。缓存过期后按 APK 自带的可见性恢复。

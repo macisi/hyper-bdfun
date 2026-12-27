@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.LocalContentColor as MaterialContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
@@ -53,13 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.aritxonly.teakui.LocalTeakThemeMode
 import com.aritxonly.teakui.TeakDialogActions
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.material.LocalTeakMaterialSpec
-import com.aritxonly.teakui.modal.AlertDialog as TeakLegacyAlertDialog
-import com.aritxonly.teakui.modal.TeakAnchoredGlassMenu
-import com.aritxonly.teakui.modal.TeakWindowDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,8 +73,8 @@ fun rememberHyperModalBlurActive(enabled: Boolean = true): Boolean {
 /**
  * HyperOS 4 系统级模糊独立 AlertDialog。
  *
- * 在 Hyper 主题下直连 Miuix [WindowDialog] + SurfaceFlinger [WindowManager.LayoutParams.FLAG_BLUR_BEHIND]，
- * 绕开应用内 AGSL LayerBackdrop 离屏采样。Color / Origin 主题保持原有适配行为。
+ * bdFun 只运行 Hyper 主题，这里直连 Miuix [WindowDialog] + SurfaceFlinger
+ * [WindowManager.LayoutParams.FLAG_BLUR_BEHIND]，绕开应用内 AGSL LayerBackdrop 离屏采样。
  */
 @Composable
 fun HyperAlertDialog(
@@ -92,31 +85,11 @@ fun HyperAlertDialog(
     dismissButton: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
-    shape: Shape = AlertDialogDefaults.shape,
-    containerColor: Color = AlertDialogDefaults.containerColor,
     renderTextContentInMiuix: Boolean = false,
     miuixTitle: String? = null,
     miuixSummary: String? = null,
     miuixMaxWidth: Dp = 360.dp,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
-        TeakLegacyAlertDialog(
-            show = show,
-            onDismissRequest = onDismissRequest,
-            confirmButton = confirmButton,
-            modifier = modifier,
-            dismissButton = dismissButton,
-            title = title,
-            text = text,
-            shape = shape,
-            containerColor = containerColor,
-            renderTextContentInMiuix = renderTextContentInMiuix,
-            miuixTitle = miuixTitle,
-            miuixSummary = miuixSummary,
-            miuixMaxWidth = miuixMaxWidth,
-        )
-        return
-    }
     val blurActive = rememberHyperModalBlurActive()
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val modalBg = resolveHyperModalContainerColor(
@@ -170,17 +143,6 @@ fun HyperWindowDialog(
     blurBehindRadius: Dp = 26.dp,
     content: @Composable () -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
-        TeakWindowDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismissRequest,
-            insideMargin = insideMargin,
-            content = content,
-        )
-        return
-    }
     val blurActive = rememberHyperModalBlurActive()
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val modalBg = resolveHyperModalContainerColor(
@@ -228,19 +190,6 @@ fun HyperAnchoredGlassMenu(
     maxHeight: Dp = 420.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
-        TeakAnchoredGlassMenu(
-            visible = visible,
-            onDismiss = onDismiss,
-            anchorInWindow = anchorInWindow,
-            modifier = modifier,
-            minWidth = minWidth,
-            maxWidth = maxWidth,
-            maxHeight = maxHeight,
-            content = content,
-        )
-        return
-    }
     var mounted by remember { mutableStateOf(false) }
     if (visible) mounted = true
     LaunchedEffect(visible) {

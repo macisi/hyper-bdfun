@@ -2,7 +2,7 @@
 
 来源：用户导出的 `issue-16.json`（基线 main 3566d1c）。本轮只实现图标部分。
 
-当前应用通过 AdaptiveTeakUIIcons 使用这套预设。Hyper 沿用下方选型，Color 使用对应的 COUI 语义，Origin 使用加粗轮廓。播放器自有素材仍由 bdFun 维护。
+当前应用通过 AdaptiveTeakUIIcons 使用这套预设，固定使用 Hyper 选型；Color 与 Origin 的语义映射仅保留在 AdaptiveTeakUI 供其他项目使用，bdFun 不启用。播放器自有素材仍由 bdFun 维护。
 
 ## 规则与边界
 

@@ -9,10 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import com.aritxonly.teakui.ThemeMode
-import com.aritxonly.teakui.theme.TeakUiStyle
 import com.aritxonly.teakui.material.LocalTeakBackdrop
-import com.aritxonly.teakui.TeakUITheme
 import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.data.registerProcessMemoryBudgetGuard
 import com.aritxonly.bdfun.di.trimAppImageMemory
@@ -21,6 +18,7 @@ import com.aritxonly.bdfun.infra.bili.warmupBiliNetworkAsync
 import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.playback.restoreStrategyLoadControlMemory
 import com.aritxonly.bdfun.infra.playback.trimStrategyLoadControlMemory
+import com.aritxonly.bdfun.ui.BdFunTheme
 
 /**
  * 进程级生命周期入口：
@@ -88,12 +86,9 @@ fun BdFunApp(settings: SettingsStore, overlay: @Composable () -> Unit = {}) {
     com.aritxonly.bdfun.ui.PageChromeScope {
         val theme = rememberMainShellTheme(settings)
         SideEffect {
-            TeakUiStyle.style = 2
             com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
         }
-        TeakUITheme(
-            mode = ThemeMode.Hyper,
-            cornerRadius = BdFunContainerRadius,
+        BdFunTheme(
             dark = theme.dark,
             lightColors = theme.light,
             darkColors = theme.darkColors,

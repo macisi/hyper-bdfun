@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.bdfun.BdFunContainerRadius
 import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.PageBottomShade
 import androidx.compose.foundation.background
@@ -28,7 +27,6 @@ import com.aritxonly.teakui.chrome.TeakRootTransition
 import com.aritxonly.teakui.chrome.TeakRootOverlays
 import com.aritxonly.teakui.chrome.TeakPageScrollState
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
-import com.aritxonly.teakui.TeakUITheme
 
 /**
  * 独立 Activity 的统一外壳：主题 + 玻璃页面 chrome（顶栏 / 返回键 / backdrop）。
@@ -185,14 +183,9 @@ fun TeakBareTheme(
     val darkColors = remember(settings.colorStyle) { hyperDarkColors() }
     val materialColors = appMaterialColors(dark)
     androidx.compose.runtime.SideEffect {
-        com.aritxonly.teakui.theme.TeakUiStyle.style = 2
-    }
-    androidx.compose.runtime.SideEffect {
         com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
     }
-    TeakUITheme(
-        mode = com.aritxonly.teakui.ThemeMode.Hyper,
-        cornerRadius = BdFunContainerRadius,
+    BdFunTheme(
         dark = dark,
         lightColors = lightColors,
         darkColors = darkColors,

@@ -23,14 +23,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.aritxonly.teakui.LocalTeakThemeMode
 import com.aritxonly.teakui.TeakIconButton
-import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons
-import com.aritxonly.teakui.modal.MiuixBottomSheet
 import com.aritxonly.teakui.modal.SheetHeight
-import com.aritxonly.teakui.modal.TeakActionSheet
-import com.aritxonly.teakui.modal.TeakOverlaySheet
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixContentColor
@@ -134,18 +129,6 @@ fun HyperWindowBottomSheet(
     enableWindowDim: Boolean = (maxBodyHeight == null),
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
-        CompositionLocalProvider(LocalHyperSheetTitle provides title) {
-            MiuixBottomSheet(
-                show = show, title = title, onDismissRequest = onDismissRequest, onDismissFinished = onDismissFinished,
-                modifier = modifier, startAction = startAction, endAction = endAction, allowDismiss = allowDismiss,
-                sheetHeight = sheetHeight, maxBodyHeight = maxBodyHeight, enterFrom = enterFrom, bottomBar = bottomBar,
-                headerContent = headerContent, sampleContentForBottomBar = sampleContentForBottomBar,
-                contentFadeHeight = contentFadeHeight, content = content,
-            )
-        }
-        return
-    }
     val systemTop = maxOf(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
         WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
@@ -326,14 +309,6 @@ fun HyperActionSheet(
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val hyper = LocalTeakThemeMode.current == ThemeMode.Hyper
-    if (!hyper && onDismissFinished == null) {
-        CompositionLocalProvider(LocalHyperSheetTitle provides (title ?: "操作")) {
-            TeakActionSheet(visible = visible, onDismiss = onDismiss, title = title,
-                allowDismiss = allowDismiss, maxBodyHeight = maxBodyHeight, content = content)
-        }
-        return
-    }
     HyperWindowBottomSheet(
         show = visible,
         title = title ?: "操作",
@@ -354,7 +329,7 @@ fun HyperActionSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(horizontal = 20.dp)
-                .padding(bottom = if (hyper) 12.dp else 24.dp),
+                .padding(bottom = 12.dp),
             content = content,
         )
     }
@@ -369,10 +344,6 @@ fun HyperOverlaySheet(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
-        TeakOverlaySheet(visible = visible, title = title, onDismiss = onDismiss, modifier = modifier, content = content)
-        return
-    }
     HyperWindowBottomSheet(
         show = visible,
         title = title,

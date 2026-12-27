@@ -23,7 +23,7 @@ import com.aritxonly.bdfun.ui.LiveRoomScreen
 import com.aritxonly.bdfun.ui.LiveRoomContent
 import com.aritxonly.bdfun.ui.LiveRoomActions
 import com.aritxonly.bdfun.ui.showToast
-import com.aritxonly.teakui.TeakUITheme
+import com.aritxonly.bdfun.ui.BdFunTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,10 +33,12 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
         com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
     ) {
         SideEffect {
-            com.aritxonly.teakui.theme.TeakUiStyle.style = 2
             com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
         }
-        TeakUITheme(mode = com.aritxonly.teakui.ThemeMode.Hyper, cornerRadius = BdFunContainerRadius, dark = true, lightColors = hyperLightColors(), darkColors = hyperDarkColors(),
+        BdFunTheme(
+            dark = true,
+            lightColors = hyperLightColors(),
+            darkColors = hyperDarkColors(),
             materialColors = appMaterialColors(dark = true),
             blurEnabled = settings.blurEnabled, refractionEnabled = settings.refractionEnabled, fontScale = settings.fontScale,
             hapticsEnabled = settings.vibrationEnabled,

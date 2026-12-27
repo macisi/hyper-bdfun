@@ -24,7 +24,8 @@
 
 - **bdFun**：第三方哔哩哔哩 Android 客户端（非官方，仅学习研究）。
 - **包名**：`com.aritxonly.bdfun`（debug 构建会自动加 `.debug` 后缀，两者可共存）。
-- **技术栈**：Kotlin 2.4.21 + Jetpack Compose 1.13.0-rc01 + AdaptiveTeakUI（Hyper 使用 Miuix 0.9.5-rc01，Color 使用 COUI 2.1.0）+ OkHttp + Media3/ExoPlayer + Coil。
+- **技术栈**：Kotlin 2.4.21 + Jetpack Compose 1.13.0-rc01 + AdaptiveTeakUI（Hyper 使用 Miuix 0.9.5-rc01）+ OkHttp + Media3/ExoPlayer + Coil。
+- **主题**：只面向 HyperOS，生产入口统一走 `BdFunTheme`（[BdFunTheme.kt](app/src/main/kotlin/com/aritxonly/bdfun/ui/BdFunTheme.kt)），固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`。页面不要直接调用 `TeakUITheme`，也不要新增 Color / Origin 主题入口；AdaptiveTeakUI 中的其他系统适配保留给其他项目。
 - **系统要求**：`minSdk 33` / `compileSdk 37` / JDK 21。
 - **界面语言**：简体中文，文案直接写在 Kotlin 里（**历史现状，暂不引入 `strings.xml`**，见 §5）。
 
