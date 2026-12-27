@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import com.aritxonly.bdfun.core.domain.HapticCue
@@ -19,6 +20,7 @@ import com.aritxonly.bdfun.design.HyperEnvelopeSpec
 import com.aritxonly.bdfun.design.HyperMiHapticSpec
 import com.aritxonly.bdfun.design.HyperPrimitiveStep
 import com.aritxonly.bdfun.design.HyperVibratorEngine
+import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
 
 /**
@@ -103,6 +105,13 @@ private fun HapticPrimitive.toCompositionId(): Int = when (this) {
     HapticPrimitive.CLICK -> VibrationEffect.Composition.PRIMITIVE_CLICK
     HapticPrimitive.THUD -> VibrationEffect.Composition.PRIMITIVE_THUD
     HapticPrimitive.QUICK_RISE -> VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
+}
+
+@Composable
+internal fun BindHapticIntensity(settings: SettingsBindings) {
+    // 在组合期读取：SideEffect 内的状态读取不属于重组依赖，改档位后不会刷新引擎。
+    val hapticIntensity = settings.hapticIntensity
+    SideEffect { HyperVibratorEngine.setIntensityLevel(hapticIntensity) }
 }
 
 @Composable

@@ -60,6 +60,7 @@ internal fun FullscreenCommentPanel(
                     bottomEndRadius = 0.dp,
                     bottomStartRadius = 28.dp,
                     blurRadius = 28.dp,
+                    alpha = reveal,
                 )
                 .teakVideoOverlaySurface(HyperCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 // 空白处的点击不能穿透到底下的画面，否则点列表边缘会顺手收起面板。

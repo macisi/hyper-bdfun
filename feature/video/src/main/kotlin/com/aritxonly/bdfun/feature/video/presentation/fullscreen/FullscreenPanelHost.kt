@@ -82,6 +82,7 @@ internal fun FullscreenPanelHost(
                     bottomEndRadius = 0.dp,
                     bottomStartRadius = if (portrait) 0.dp else 28.dp,
                     blurRadius = 28.dp,
+                    alpha = reveal,
                 )
                 .graphicsLayer {
                     val progress = reveal()

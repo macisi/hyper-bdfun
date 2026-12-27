@@ -2,8 +2,13 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
@@ -78,7 +83,8 @@ internal fun rememberVideoSurfaceBlurRegistry(
 
 /**
  * 声明当前浮层需要对其背后的视频 `SurfaceView` 做硬件级圆角高斯模糊。
- * 随节点脱离组合自动注销，避免隐藏后残余模糊矩形留在视频帧上。
+ * [alpha] 应与浮层自身淡入淡出共用同一进度；归零时区域不再投影到 Surface，
+ * 节点脱离组合也会自动注销。
  */
 @Composable
 internal fun Modifier.videoSurfaceBlurRegion(
@@ -88,7 +94,7 @@ internal fun Modifier.videoSurfaceBlurRegion(
     bottomEndRadius: Dp = cornerRadius,
     bottomStartRadius: Dp = cornerRadius,
     blurRadius: Dp = 24.dp,
-    alpha: Float = 1f,
+    alpha: () -> Float = { 1f },
     enabled: Boolean = true,
 ): Modifier {
     val registry = LocalVideoSurfaceBlurRegistry.current
@@ -104,27 +110,46 @@ internal fun Modifier.videoSurfaceBlurRegion(
             bottomStart = bottomStartRadius.toPx(),
         )
     }
+    val bounds = remember { mutableStateOf<WindowBoundsRect?>(null) }
+    val currentRegistry by rememberUpdatedState(registry)
+    val currentAlpha by rememberUpdatedState(alpha)
+    val currentCorners by rememberUpdatedState(cornersPx)
+    val currentBlurPx by rememberUpdatedState(blurPx)
+    fun publish() {
+        val rect = bounds.value ?: return
+        currentRegistry.register(
+            key,
+            WindowOverlayBlurRequest(
+                overlayInWindow = rect,
+                corners = currentCorners,
+                blurRadiusPx = currentBlurPx,
+                alpha = currentAlpha().coerceIn(0f, 1f),
+            ),
+        )
+    }
     DisposableEffect(registry, key) {
-        onDispose { registry.unregister(key) }
+        onDispose {
+            bounds.value = null
+            registry.unregister(key)
+        }
+    }
+    // 模糊 Alpha 必须与面板淡入淡出共用同一进度；否则面板淡出后 Surface 模糊会多停留一段。
+    LaunchedEffect(registry, key) {
+        snapshotFlow { currentAlpha() }.collect { publish() }
     }
     return this.onGloballyPositioned { coords ->
         if (!coords.isAttached) {
+            bounds.value = null
             registry.unregister(key)
             return@onGloballyPositioned
         }
-        val bounds = coords.boundsInWindow()
-        if (bounds.width <= 1f || bounds.height <= 1f) {
+        val rect = coords.boundsInWindow()
+        if (rect.width <= 1f || rect.height <= 1f) {
+            bounds.value = null
             registry.unregister(key)
             return@onGloballyPositioned
         }
-        registry.register(
-            key,
-            WindowOverlayBlurRequest(
-                overlayInWindow = WindowBoundsRect(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                corners = cornersPx,
-                blurRadiusPx = blurPx,
-                alpha = alpha,
-            ),
-        )
+        bounds.value = WindowBoundsRect(rect.left, rect.top, rect.right, rect.bottom)
+        publish()
     }
 }

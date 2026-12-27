@@ -30,4 +30,19 @@ class HyperHapticIntensityTest {
         val clamped = scaleHeJsonIntensity("""{"Parameters":{"Intensity":90}}""", 1.35f)
         assertTrue(clamped.contains("\"Intensity\":100"))
     }
+
+    @Test fun scaleHeJsonIntensityKeepsIntegerZeroCurveEndpointsAtZero() {
+        // MiHapticHePolicy.serializeHe10 对 0 输出整数 "0"（非 0 才保留两位小数）。
+        val sample = """{"Pattern":[{"Event":{"Type":"continuous","Parameters":{"Intensity":54,"Frequency":28},"Curve":[{"Time":0,"Intensity":0},{"Time":10,"Intensity":0.85},{"Time":22,"Intensity":0.40},{"Time":32,"Intensity":0}]}}]}"""
+        for (scale in listOf(0.65f, 1.35f)) {
+            val scaled = scaleHeJsonIntensity(sample, scale)
+            assertEquals(2, Regex("\"Intensity\":0(?![.\\d])").findAll(scaled).count())
+            assertTrue(scaled.contains("\"Intensity\":0.85"))
+            assertTrue(scaled.contains("\"Intensity\":0.40"))
+            assertTrue(!scaled.contains("\"Intensity\":1,"))
+            assertTrue(!scaled.contains("\"Intensity\":1}"))
+        }
+        assertTrue(scaleHeJsonIntensity(sample, 1.35f).contains("\"Intensity\":73"))
+        assertTrue(scaleHeJsonIntensity(sample, 0.65f).contains("\"Intensity\":35"))
+    }
 }

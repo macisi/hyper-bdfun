@@ -186,6 +186,9 @@ internal fun scaleHeJsonIntensity(heJson: String, scale: Float): String {
     if (kotlin.math.abs(scale - 1f) < 0.01f) return heJson
     return heIntensityRegex.replace(heJson) { match ->
         val raw = match.groupValues[1].toIntOrNull() ?: return@replace match.value
+        // HE 曲线的起止点用整数 0 表示归零；把它当普通强度缩放并夹到 1，
+        // 会让收尾不再为零，马达在主震动后继续拖出轻微余震。
+        if (raw <= 0) return@replace match.value
         val scaled = kotlin.math.round(raw * scale).toInt().coerceIn(1, 100)
         "\"Intensity\":$scaled"
     }

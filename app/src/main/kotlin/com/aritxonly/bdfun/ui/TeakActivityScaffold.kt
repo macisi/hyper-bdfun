@@ -182,9 +182,7 @@ fun TeakBareTheme(
     val lightColors = remember(settings.colorStyle) { hyperLightColors() }
     val darkColors = remember(settings.colorStyle) { hyperDarkColors() }
     val materialColors = appMaterialColors(dark)
-    androidx.compose.runtime.SideEffect {
-        com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
-    }
+    BindHapticIntensity(settings)
     BdFunTheme(
         dark = dark,
         lightColors = lightColors,

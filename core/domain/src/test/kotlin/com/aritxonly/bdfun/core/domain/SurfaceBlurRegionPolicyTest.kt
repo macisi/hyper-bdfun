@@ -74,4 +74,18 @@ class SurfaceBlurRegionPolicyTest {
         assertEquals(24.5f, spec.blurRadiusPx, 0.01f)
         assertEquals(1.0f, spec.alpha, 0.01f)
     }
+
+    @Test
+    fun fadingBlurRegionIsDroppedOncePanelBecomesTransparent() {
+        val panel = WindowOverlayBlurRequest(
+            overlayInWindow = WindowBoundsRect(left = 700f, top = 0f, right = 1100f, bottom = 650f),
+            corners = BlurCornerRadiiPx.uniform(28f),
+            blurRadiusPx = 28f,
+            alpha = 0.5f,
+        )
+        assertEquals(0.5f, projectToSurfaceBlurRegion(panel, surface)!!.alpha, 0.01f)
+        // 面板退场进度归零后，模糊请求不再投影到 Surface，硬件模糊随面板一起清空。
+        assertNull(projectToSurfaceBlurRegion(panel.copy(alpha = 0f), surface))
+        assertNull(projectToSurfaceBlurRegion(panel.copy(alpha = 0.01f), surface))
+    }
 }

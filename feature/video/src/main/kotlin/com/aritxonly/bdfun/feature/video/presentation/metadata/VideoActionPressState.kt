@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.aritxonly.bdfun.core.domain.HapticWaveformPolicy
@@ -49,13 +50,15 @@ internal fun VideoActionLongPress(state: VideoActionPressStateHolder, onLongPres
         com.aritxonly.teakui.theme.LocalHapticsEnabled.current,
         LocalView.current,
     )
-    LaunchedEffect(state.isPressing, onLongPress) {
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    // 不能把 onLongPress 放进 key：父级重组会换 lambda，充电计时会被反复清零，三连永远触发不了。
+    LaunchedEffect(state.isPressing) {
         if (!state.isPressing) {
             state.rippleHolding = false
             return@LaunchedEffect
         }
         state.longPressFired = false
-        if (onLongPress == null) return@LaunchedEffect
+        if (currentOnLongPress == null) return@LaunchedEffect
         delay(280)
         if (!state.isPressing) {
             state.rippleHolding = false
@@ -72,7 +75,7 @@ internal fun VideoActionLongPress(state: VideoActionPressStateHolder, onLongPres
                 state.rippleHolding = false
                 state.rippleBurst += 1
                 haptics.strongVibrate()
-                onLongPress()
+                currentOnLongPress?.invoke()
             } else if (elapsed < 1200f && now >= nextPulseNs) {
                 val stage = HapticWaveformPolicy.tripleChargeStage(elapsed)
                 val intervalMs = HapticWaveformPolicy.tripleChargeIntervalMs(elapsed)

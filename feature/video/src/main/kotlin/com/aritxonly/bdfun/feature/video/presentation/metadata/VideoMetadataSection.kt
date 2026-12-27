@@ -81,28 +81,31 @@ fun VideoMetadataSection(
         return
     }
     Column(
-        modifier = Modifier
-            // 元信息文字密集，滚动到标签栏玻璃下面时复用整块合成结果。
-            .reuseMediaCardLayer(maxPixels = 1_500_000f)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        VideoMetadataTitle(content)
-        Spacer(Modifier.height(6.dp))
-        VideoMetadataStatistics(content, slots)
-        if (content.specBadges.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
+        Column(
+            // 元信息文字密集，滚动到标签栏玻璃下面时复用整块合成结果；
+            // 互动栏必须在离屏层之外，否则会裁掉点赞长按向上扩散的水波纹。
+            modifier = Modifier.reuseMediaCardLayer(maxPixels = 1_500_000f),
+        ) {
+            VideoMetadataTitle(content)
+            Spacer(Modifier.height(6.dp))
+            VideoMetadataStatistics(content, slots)
+            if (content.specBadges.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
+            }
+            val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
+            val descProgress = rememberManualProgress(
+                if (description.expanded) 1f else 0f,
+                durationMs = 420f,
+            )
+            Spacer(Modifier.height(4.dp))
+            VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
+            VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
+            Spacer(Modifier.height(12.dp))
+            VideoMetadataAuthor(content, interaction, actions, appearance, slots)
         }
-        val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
-        val descProgress = rememberManualProgress(
-            if (description.expanded) 1f else 0f,
-            durationMs = 420f,
-        )
-        Spacer(Modifier.height(4.dp))
-        VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
-        VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
-        Spacer(Modifier.height(12.dp))
-        VideoMetadataAuthor(content, interaction, actions, appearance, slots)
         Spacer(Modifier.height(12.dp))
         VideoMetadataInteractions(interaction, actions, appearance, slots)
     }

@@ -32,9 +32,7 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
         LocalSettingsBindings provides settings,
         com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
     ) {
-        SideEffect {
-            com.aritxonly.bdfun.design.HyperVibratorEngine.setIntensityLevel(settings.hapticIntensity)
-        }
+        com.aritxonly.bdfun.ui.BindHapticIntensity(settings)
         BdFunTheme(
             dark = true,
             lightColors = hyperLightColors(),

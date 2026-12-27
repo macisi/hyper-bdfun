@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -28,8 +27,8 @@ internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(stripShape)
-            .background(colors.surfaceContainer)
+            // 只裁背景，不裁子节点：点赞长按的水波纹需要画出操作栏边界。
+            .background(colors.surfaceContainer, stripShape)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
