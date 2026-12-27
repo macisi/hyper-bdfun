@@ -1,6 +1,6 @@
 # 依赖作用域与内存补丁审计
 
-2026-11-13，P3-08/P4-06。范围为app生产源码（21个Activity，含main新增直播）与core/feature/infra；TeakUI的设计系统状态不充当业务容器。
+> **历史快照（2026-11-13，P3-08/P4-06）**：范围为当时 app 生产源码（21 个 Activity，含 main 新增直播）与 core/feature/infra；Activity 初始化归属和入口数量在后续已变化，当前以源码为准。
 
 ## Activity依赖取得
 
