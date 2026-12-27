@@ -87,8 +87,13 @@ class JsonSettingsIndexCodecTest {
         // 同日随后移除「信息流帧率」一项，总数 81。
         // 2026-11-30：默认清晰度一项拆成无线/移动两项（+1），总数 82。
         // 主分支已有 94 项；Stage 1 移除 design_style 与 interface_style 后为 92 项；
-        // Stage 2 新增硬解隧道播放（tunneled_playback）后为 93 项；新增 default_audio_only_mode 后为 94 项。
-        assertEquals(94, index.settings.size)
+        // Stage 2 新增硬解隧道播放（tunneled_playback）后为 93 项；新增 default_audio_only_mode 后为 94 项；
+        // v2.3.0/v2.4.0 精简后实际 91 项，移除「关于」页开发者与贡献者共 4 项后为 87 项。
+        assertEquals(87, index.settings.size)
+        assertFalse(index.settings.containsKey("developer_aritx"))
+        assertFalse(index.settings.containsKey("developer_teak"))
+        assertFalse(index.settings.containsKey("contributor_xubu"))
+        assertFalse(index.settings.containsKey("contributor_maochenyu"))
         assertFalse(index.settings.containsKey("show_comment_count"))
         assertFalse(index.settings.containsKey("design_style"))
         assertFalse(index.settings.containsKey("interface_style"))
