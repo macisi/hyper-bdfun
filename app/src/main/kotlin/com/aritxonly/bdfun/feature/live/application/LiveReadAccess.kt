@@ -7,6 +7,12 @@ import com.aritxonly.bdfun.core.domain.*
 internal class LiveReadAccess(
     private val repository: LiveRepository, private val login: LoginStatus, private val decoder: LiveMessageDecoder,
 ) {
+    suspend fun viewers(id: Long, uid: Long, daily: Boolean) = repository.viewers(id, uid, daily)
+    suspend fun gifts(id: Long) = repository.gifts(id)
+    suspend fun history(id: Long) = repository.history(id)
+    suspend fun recommendations() = repository.recommendations()
+    suspend fun relation(uid: Long) = repository.relation(uid)
+    suspend fun follow(uid: Long, enabled: Boolean) = repository.follow(uid, enabled)
     val isLoggedIn get() = login.isLoggedIn()
     suspend fun liveRoomInfo(id: Long) = repository.roomInfo(id)
     suspend fun liveHotRoomId() = repository.hotRoomId()

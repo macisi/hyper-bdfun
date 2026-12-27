@@ -90,36 +90,6 @@ internal fun filterVisibleLiveMessages(
 }
 
 @Composable
-internal fun LiveIdentityBadges(message: LiveChatMessage, anchorUid: Long) {
-    if (anchorUid > 0L && message.senderUid == anchorUid) {
-        LiveRoleBadge(label = "主播", color = BrandPink)
-    }
-    if (message.isAdmin) {
-        LiveRoleBadge(label = "房管", color = Color(0xFFFFB74D))
-    }
-}
-
-@Composable
-private fun LiveRoleBadge(label: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .padding(end = 4.dp)
-            .clip(Capsule())
-            .background(color.copy(alpha = 0.2f))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) {
-        Text(
-            text = label,
-            color = color,
-            fontSize = 9.sp,
-            lineHeight = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
 internal fun LiveChatUnreadPill(
     unreadCount: Int,
     onClick: () -> Unit,

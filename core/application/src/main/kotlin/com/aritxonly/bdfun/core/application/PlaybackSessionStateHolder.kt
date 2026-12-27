@@ -11,9 +11,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+data class LiveSessionInfo(val roomId: Long? = null, val audioOnly: Boolean = false)
+
 data class PlaybackSessionState(
     val fullscreen: Boolean = false, val active: Boolean = false, val detached: Boolean = false, val handOffRequested: Boolean = false,
-    val video: VideoItem? = null, val liveRoomId: Long? = null, val title: String = "", val author: String = "", val cover: String = "",
+    val video: VideoItem? = null, val live: LiveSessionInfo = LiveSessionInfo(),
+    val title: String = "", val author: String = "", val cover: String = "",
     val playback: PlaybackSnapshot = PlaybackSnapshot(),
     val sleepTimer: SleepTimerState = SleepTimerState(),
     val listenListSelection: ListenListSelection = ListenListSelection.Auto,
@@ -136,13 +139,19 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
         mutableState.update { it.copy(active = true, detached = true, handOffRequested = false) }
     }
     fun updateMetadata(video: VideoItem?, title: String, author: String, cover: String) {
-        mutableState.update { it.copy(video = video, liveRoomId = null, title = title, author = author, cover = cover) }
+        mutableState.update {
+            it.copy(video = video, live = LiveSessionInfo(), title = title, author = author, cover = cover)
+        }
     }
 
     fun updateLiveMetadata(roomId: Long, title: String, author: String, cover: String) {
         mutableState.update {
-            it.copy(video = null, liveRoomId = roomId, title = title, author = author, cover = cover)
+            // 房间标题/封面刷新不能清掉仅声音标记；换房间由 adoptLive/新的路由入口显式决定。
+            it.copy(video = null, live = it.live.copy(roomId = roomId), title = title, author = author, cover = cover)
         }
+    }
+    fun setLiveAudioOnly(enabled: Boolean) {
+        mutableState.update { it.copy(live = it.live.copy(audioOnly = enabled)) }
     }
     fun clear() {
         owner = null

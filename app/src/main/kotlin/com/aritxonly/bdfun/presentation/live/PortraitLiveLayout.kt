@@ -1,133 +1,101 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import com.aritxonly.teakui.chrome.teakPageCapture
-import com.aritxonly.teakui.TeakOverlayTopBarMaterial
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aritxonly.teakui.chrome.teakPageCapture
 
 @Composable
 internal fun LiveRoomRender.PortraitLiveLayout() {
     val density = LocalDensity.current
-    val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
-    val navBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-    val bottomInset = if (imeBottom > navBottom) imeBottom else navBottom
-    // 互动区要给悬浮输入条让出高度：44dp 输入框 + 上下 8dp 内边距 + 底部系统留白
-    val inputAreaHeight = 44.dp + 16.dp + bottomInset + liveInputBottomRaise()
-
-    Box(Modifier.fillMaxSize()) {
-        // 背景：直播间封面放大模糊，避免播放器下方纯黑一块
-        // 只录封面，系统视频输出与弹幕始终独立合成。
-        BackdropGlow(room, Modifier.fillMaxSize().teakPageCapture().background(Color.Black))
-
-        Column(Modifier.fillMaxSize()) {
-            // ---- 顶栏单独占一条（避开状态栏/前摄），播放器从它下面开始 ----
-            // BiliPai 的 LiveRoomLayout 就是 header 放在 0,0，播放器 y = header 高度。
-            PortraitLiveHeader()
-
-            // ---- 播放器区（16:9）----
-            PortraitLivePlayer()
-
-            // ---- 互动区：只放弹幕，底部给悬浮输入条让位 ----
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = inputAreaHeight),
-            ) {
-                LiveChatList(
-                    messages = messages,
-                    enabled = danmakuEnabled,
-                    anchorUid = room.uid,
-                    muteState = ui.sessionMute,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                // 播放器下沿到互动区的过渡：参考视频页的渐变遮罩，直播只用深色
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.86f),
-                                0.55f to Color.Black.copy(alpha = 0.38f),
-                                1f to Color.Transparent,
-                            ),
-                        ),
-                )
-            }
+    val status = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val nav = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    val ime = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val input = 58.dp + maxOf(ime, nav) + liveInputBottomRaise()
+    val ratio = player?.aspectRatio?.collectAsState()?.value?.takeIf { it > 0f }
+        ?: if (room.portrait) 9f / 16f else 16f / 9f
+    val vertical = ratio < 1f
+    val headerPx = remember { mutableIntStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val header = maxOf(status + 82.dp, with(density) { headerPx.intValue.toDp() })
+        val videoHeight = minOf(maxWidth / ratio, (maxHeight - header - nav - 126.dp).coerceAtLeast(0.dp))
+        val start = (maxHeight * 0.22f).coerceIn(header, maxOf(header, maxHeight - videoHeight - nav - 158.dp))
+        val chatTop = if (vertical) maxHeight * 0.62f else start + videoHeight
+        if (!vertical) {
+            Box(Modifier.fillMaxSize().teakPageCapture().roomGlow())
         }
-
-        LiveInputBar(
-            onSend = onSend,
-            onLike = onLike,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-        )
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/* 横屏：播放器铺满，弹幕浮在左下                                       */
-/* ------------------------------------------------------------------ */
-
-
-@Composable
-internal fun LiveRoomRender.PortraitLivePlayer() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .background(Color.Black),
-    ) {
-        LiveVideoStageContent(
-            fullscreen = false,
-            onChromeToggleFullscreen = onToggleFullscreen,
-            onChromeBack = onBack,
-        )
+        // 同一个视频输出跟随解码尺寸调整位置，切换清晰度不重建播放实例。
+        val frame = if (vertical) Modifier.padding(top = status, bottom = nav).fillMaxSize()
+            else Modifier.padding(top = start).fillMaxWidth().height(videoHeight)
+        if (player != null || statusText != null) PortraitLivePlayer(frame, if (vertical) header - status + 4.dp else 0.dp,
+            if (vertical) maxHeight - chatTop - nav else 0.dp)
+        if (vertical) {
+            Box(Modifier.fillMaxWidth().height(header + 40.dp).background(
+                Brush.verticalGradient(listOf(Color(0xBF000000), Color.Transparent))))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.44f).background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xA3000000)))))
+        }
+        RoomHeader(Modifier.onSizeChanged { headerPx.intValue = it.height })
+        if (maxHeight > chatTop + input) {
+            LiveChatList(messages = messages, enabled = danmakuEnabled, bubbles = true,
+                muteState = ui.sessionMute,
+                modifier = Modifier.padding(top = chatTop, bottom = input).fillMaxSize())
+        }
+        LiveInputBar(onSend, onLike, Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            liked = liked, onGifts = { ui.panel = LivePanel.Gifts })
     }
 }
 
 @Composable
-private fun LiveRoomRender.PortraitLiveHeader() {
+private fun LiveRoomRender.PortraitLivePlayer(frame: Modifier, top: Dp, bottom: Dp) {
     Box(
-        // 顶栏也铺页面背景（BackdropGlow），只叠一层自上而下的深色渐变保证文字可读。
-        // 原来这里是纯黑色块，和下半部分有背景的画面之间会切出一条硬接缝。
-        Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.55f),
-                    1f to Color.Transparent,
-                ),
-            ),
-    ) {
-        TeakOverlayTopBarMaterial(baseColor = Color.Black, dark = true) {
-            LiveTopBar(
-                room = room,
-                following = following,
-                menuState = menuState,
-                onBack = onBack,
-                onFollow = onFollow,
+        frame.background(Color.Black).onGloballyPositioned { coords ->
+            val bounds = coords.boundsInWindow()
+            val rect = android.graphics.Rect(
+                bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt(),
             )
+            if (!rect.isEmpty) onPlayerBoundsChanged(rect)
+        },
+    ) {
+        if (player != null) LivePlayerSurface(player, Modifier.fillMaxSize())
+        else LiveVideoPlaceholder(room, statusText, Modifier.fillMaxSize())
+        if (audioOnly) LiveAudioOnlyBackdrop(room, Modifier.fillMaxSize())
+        val controls = Modifier.padding(top = top, bottom = bottom.coerceAtLeast(0.dp))
+        LiveDanmakuOverlay(
+            messages = messages, playing = isPlaying, enabled = danmakuEnabled && !roomOffline,
+            fullscreen = false, roomEmotes = roomEmotes, sessionMuteFilter = ui.sessionMute::isMuted,
+            modifier = controls.fillMaxSize(),
+        )
+        if (top == 0.dp) LivePlayerChrome(
+            LiveChromeContent(
+                landscape = false, playing = isPlaying, danmakuEnabled = danmakuEnabled,
+                qualityLabel = qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度",
+                title = room.title, paused = settingsOpen,
+            ),
+            LiveChromeActions(
+                onPlayPause = onTogglePlay, onReload = onReload, onToggleDanmaku = onToggleDanmaku,
+                onOpenSettings = onOpenSettings, onOpenDanmakuSettings = onOpenDanmakuSettings,
+                onToggleFullscreen = onToggleFullscreen, onBack = onBack, onOpenQuality = onOpenSettings,
+            ),
+            modifier = controls,
+        )
+        if (roomOffline) {
+            LiveRoomOfflineCard(onReload = onReload, modifier = Modifier.align(Alignment.Center))
+        } else if (audioOnly) {
+            LiveAudioOnlyCapsule(onRestoreVideo = { onToggleAudioOnly(false) }, modifier = Modifier.align(Alignment.Center))
         }
     }
-
 }

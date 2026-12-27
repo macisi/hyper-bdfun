@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.playback
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import com.aritxonly.bdfun.core.application.LiveSessionInfo
 import com.aritxonly.bdfun.core.application.PlaybackSessionState
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.model.video.VideoItem
@@ -30,7 +31,7 @@ class HyperLiveUpdateNotifierTest {
             PlaybackSessionState(
                 active = true,
                 detached = true,
-                liveRoomId = 12345L,
+                live = LiveSessionInfo(roomId = 12345L),
                 title = "测试直播间",
                 author = "测试主播",
                 playback = PlaybackSnapshot(playing = true, playWhenReady = true),

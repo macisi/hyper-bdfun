@@ -7,6 +7,7 @@ import com.aritxonly.bdfun.feature.live.presentation.LivePlaybackRuntime
 import com.aritxonly.bdfun.infra.playback.Media3LivePlayback
 
 internal class AndroidLivePlaybackRuntime(private val platform: Media3LivePlayback) : LivePlaybackRuntime {
+    override val aspectRatio get() = platform.aspectRatio
     override fun prepare(url: String) = platform.prepare(url)
     override fun play() = platform.play()
     override fun pause() = platform.pause()

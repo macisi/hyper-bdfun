@@ -17,7 +17,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
     override fun onCreate() { AppGraph.ensure(applicationContext); super.onCreate() }
     override fun createContentIntent(): PendingIntent? {
         val snapshot = playback.state.value
-        val roomId = snapshot.liveRoomId?.takeIf { it > 0L }
+        val roomId = snapshot.live.roomId?.takeIf { it > 0L }
         if (roomId != null) {
             val intent = Intent(this, LiveRoomActivity::class.java)
                 .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId)
@@ -76,7 +76,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
                 return LiveCapsuleTarget.Video(fallbackRoute)
             }
             val state = AppGraph.backgroundPlayback.state.value
-            val liveRoomId = state.liveRoomId?.takeIf { it > 0L }
+            val liveRoomId = state.live.roomId?.takeIf { it > 0L }
             if (liveRoomId != null) return LiveCapsuleTarget.Live(liveRoomId)
             val liveVideo = state.video?.takeIf { state.active || state.detached }
             if (liveVideo != null && (liveVideo.bvid.isNotBlank() || liveVideo.aid > 0L)) {

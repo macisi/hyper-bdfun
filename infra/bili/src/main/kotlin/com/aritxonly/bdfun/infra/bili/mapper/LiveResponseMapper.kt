@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.infra.bili.mapper
 
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
+import com.aritxonly.bdfun.core.model.live.LiveStream
 import org.json.JSONObject
 
 internal fun mapLiveRoomInfo(json: JSONObject, roomId: Long): LiveRoomInfo? {
@@ -9,12 +10,15 @@ internal fun mapLiveRoomInfo(json: JSONObject, roomId: Long): LiveRoomInfo? {
     val info = data.optJSONObject("room_info") ?: return null
     val anchor = data.optJSONObject("anchor_info")?.optJSONObject("base_info")
     return LiveRoomInfo(
-        roomId = info.optLong("room_id", roomId),
+        roomId = info.optLong("room_id").takeIf { it > 0 } ?: roomId,
         title = info.optString("title"),
         uname = anchor?.optString("uname").orEmpty(),
         uid = info.optLong("uid"),
         face = normalizeLiveUrl(anchor?.optString("face").orEmpty()),
-        cover = normalizeLiveUrl(
+        portrait = info.optBoolean("is_portrait") || info.optInt("is_portrait") == 1 ||
+            info.optInt("live_screen_type") == 1,
+        likes = data.optJSONObject("like_info_v3")?.optLong("total_likes", -1)?.takeIf { it >= 0 },
+        cover = mapLivePortraitBackground(json) ?: normalizeLiveUrl(
             info.optString("background").ifBlank {
                 info.optString("cover").ifBlank { info.optString("keyframe") }
             },
@@ -183,7 +187,7 @@ internal fun parseLivePlayUrl(json: JSONObject): String? {
 }
 
 /** 直播接口有时返回 //i0.hdslb.com/... 或 http:// 这种地址，统一升级到 https。 */
-private fun normalizeLiveUrl(url: String): String = when {
+internal fun normalizeLiveUrl(url: String): String = when {
     url.isBlank() -> ""
     url.startsWith("//") -> "https:$url"
     url.startsWith("http://") -> "https://" + url.removePrefix("http://")
@@ -199,3 +203,13 @@ private fun liveCountText(count: Long): String = when {
 }
 
 internal fun readLiveRoomId(json: JSONObject): Long = json.optJSONObject("data")?.optLong("room_id", 0L) ?: 0L
+
+internal fun parseLiveStream(json: JSONObject): LiveStream? {
+    val url = parseLivePlayUrl(json) ?: return null
+    val portrait = when (json.optJSONObject("data")?.opt("is_portrait")?.toString()) {
+        "true", "1" -> true
+        "false", "0" -> false
+        else -> null
+    }
+    return LiveStream(url, portrait)
+}

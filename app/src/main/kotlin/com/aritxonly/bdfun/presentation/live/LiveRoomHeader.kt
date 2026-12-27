@@ -82,7 +82,7 @@ internal fun LiveTopBar(
         }
 
         Spacer(Modifier.width(8.dp))
-        FollowButton(following = following, onClick = onFollow, compact = true)
+        FollowButton(following = following, onClick = onFollow)
         Spacer(Modifier.width(4.dp))
 
         // 省略号：同样不加玻璃底，只保留 bdFun 的形变菜单动效

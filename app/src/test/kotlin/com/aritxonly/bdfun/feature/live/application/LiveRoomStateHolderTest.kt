@@ -19,26 +19,49 @@ class LiveRoomStateHolderTest {
 
     private class Source : LiveRepository {
         val calls = mutableListOf<String>()
+        var info: LiveRoomInfo? = null
+        var history: List<LiveChatMessage> = emptyList()
+        var acceptFollow = true
+        var likeFailure: AppError? = null
+        var attribute = 0
         var url: Outcome<String?> = Outcome.Success("same-stream")
         var qualitiesResult: Outcome<List<Pair<Int, String>>> = Outcome.Success(listOf(80 to "高清"))
         var playUrlByRequest: (suspend (qn: Int, audioOnly: Boolean) -> Outcome<String?>)? = null
         var gate: CompletableDeferred<Unit>? = null
+        override suspend fun viewers(roomId: Long, uid: Long, daily: Boolean) =
+            Outcome.Success(LiveAudience(emptyList()))
+        override suspend fun gifts(roomId: Long) = Outcome.Success(emptyList<LiveGift>())
+        override suspend fun history(roomId: Long) = Outcome.Success(history)
+        override suspend fun recommendations() = Outcome.Success(emptyList<LiveCard>())
+        override suspend fun relation(uid: Long) = Outcome.Success(attribute)
+        override suspend fun follow(uid: Long, enabled: Boolean): Outcome<Boolean> {
+            if (!acceptFollow) return Outcome.Success(false)
+            attribute = if (enabled) 2 else 0
+            return Outcome.Success(true)
+        }
         override suspend fun hotRoomId(): Outcome<Long?> { calls += "hot"; return Outcome.Success(null) }
         override suspend fun roomInfo(roomId: Long): Outcome<LiveRoomInfo?> {
             calls += "info:$roomId"
             gate?.let { withContext(NonCancellable) { it.await() } }
-            return Outcome.Success(null)
+            return Outcome.Success(info)
         }
         override suspend fun portraitBackground(roomId: Long): Outcome<String?> { calls += "portrait"; return Outcome.Success("portrait") }
         override suspend fun qualities(roomId: Long): Outcome<List<Pair<Int, String>>> { calls += "qualities"; return qualitiesResult }
         override suspend fun emoticons(roomId: Long) = Outcome.Success(emptyMap<String, String>())
         override suspend fun danmuInfo(roomId: Long) = Outcome.Success("token" to listOf("wss://fixture"))
-        override suspend fun playUrl(roomId: Long, qn: Int, audioOnly: Boolean): Outcome<String?> {
+        override suspend fun playUrl(roomId: Long, qn: Int, audioOnly: Boolean): Outcome<LiveStream?> {
             calls += if (audioOnly) "play:$qn:audio" else "play:$qn"
-            return playUrlByRequest?.invoke(qn, audioOnly) ?: url
+            val stream = playUrlByRequest?.invoke(qn, audioOnly) ?: url
+            return when (stream) {
+                is Outcome.Success -> Outcome.Success(stream.value?.let { LiveStream(it, portrait = true) })
+                is Outcome.Failure -> stream
+            }
         }
         override suspend fun superChats(roomId: Long) = Outcome.Success(emptyList<LiveChatMessage>())
-        override suspend fun like(roomId: Long, anchorId: Long, count: Int): Outcome<Unit> { calls += "like:$roomId:$anchorId"; return Outcome.Success(Unit) }
+        override suspend fun like(roomId: Long, anchorId: Long, count: Int): Outcome<Unit> {
+            calls += "like:$roomId:$anchorId"
+            return likeFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(Unit)
+        }
         override suspend fun sendDanmaku(roomId: Long, text: String): Outcome<Unit> {
             calls += "send:$roomId:$text"
             return Outcome.Success(Unit)
@@ -66,6 +89,7 @@ class LiveRoomStateHolderTest {
     private class Fixture(
         id: Long = 0,
         messageFilter: (LiveChatMessage) -> Boolean = { true },
+        fallback: LiveRoomInfo = LiveRoomInfo(42, "标题", "主播", 7),
         decoder: LiveMessageDecoder = LiveMessageDecoder { raw, n ->
             if (raw == "unsupported") null else LiveChatMessage(n, LiveChatKind.DANMAKU, "观众", raw)
         },
@@ -77,7 +101,7 @@ class LiveRoomStateHolderTest {
         private var sequence = 0L
         val holder = LiveRoomStateHolder(
             id,
-            LiveRoomInfo(42, "标题", "主播", 7),
+            fallback,
             LiveReadAccess(source, LoginStatus { true }, decoder),
             connection,
             playback,
@@ -160,9 +184,70 @@ class LiveRoomStateHolderTest {
     }
     @Test fun likeReportsSelectedRoomAndAnchor() = runBlocking {
         Fixture(9).use { f ->
+            f.source.info = LiveRoomInfo(9, "标题", "主播", 7, likes = 15)
             f.holder.loadRoom()
-            assertEquals("点赞成功", f.holder.likeRoom(3))
+            var confirmed = false
+            assertNull(f.holder.likeRoom(3) { confirmed = true })
             assertTrue(f.source.calls.contains("like:9:7"))
+            assertTrue(confirmed)
+            assertEquals(18L, f.holder.displayRoom.likes)
+        }
+    }
+
+    @Test fun failedLikeReportsErrorWithoutConfirmingOrCounting() = runBlocking {
+        Fixture(9).use { f ->
+            f.source.info = LiveRoomInfo(9, "标题", "主播", 7, likes = 15)
+            f.holder.loadRoom()
+            f.source.likeFailure = AppError.Network("offline")
+            var confirmed = false
+            assertEquals("offline", f.holder.likeRoom(2) { confirmed = true })
+            assertFalse(confirmed)
+            assertEquals(15L, f.holder.displayRoom.likes)
+        }
+    }
+
+    @Test fun loadRoomRequestsOnlyAudioStreamWhenAudioOnlyWasEnabledBeforeLoad() = runBlocking {
+        Fixture(9).use { f ->
+            f.holder.loadRoom(initialAudioOnly = true)
+            assertTrue(f.source.calls.contains("play:10000:audio"))
+            assertFalse(f.source.calls.contains("play:10000"))
+            assertTrue(f.holder.state.value.playback.audioOnly)
+            assertEquals(false, f.playback.videoEnabledCalls.last())
+        }
+    }
+
+    @Test fun loadInteractionLoadsHistoryAndKeepsItAfterFirstLivePacket() = runBlocking {
+        Fixture(9).use { f ->
+            f.source.info = LiveRoomInfo(9, "标题", "主播", 7)
+            f.source.history = listOf(LiveChatMessage(-1, LiveChatKind.DANMAKU, "观众", "历史消息"))
+            f.holder.loadRoom()
+            f.holder.loadInteraction()
+            assertEquals(listOf("历史消息"), f.holder.state.value.messages.map { it.text })
+            f.connection.packets = listOf(LiveDanmakuPacket(1, 5, 2, "live".toByteArray()))
+            f.holder.receiveDanmaku()
+            assertEquals(listOf("历史消息", "live"), f.holder.state.value.messages.map { it.text })
+        }
+    }
+
+    @Test fun likeWithoutAnchorUidIsRejectedBeforeRequest() = runBlocking {
+        Fixture(9, fallback = LiveRoomInfo(9, "直播间", "", 0L)).use { f ->
+            f.holder.loadRoom()
+            assertEquals("直播间还没加载好", f.holder.likeRoom(1))
+            assertFalse(f.source.calls.any { it.startsWith("like:") })
+        }
+    }
+
+    @Test fun toggleFollowUsesConfirmedRelation() = runBlocking {
+        Fixture(9).use { f ->
+            f.source.info = LiveRoomInfo(9, "标题", "主播", 7)
+            f.holder.loadRoom()
+            f.holder.loadInteraction()
+            assertFalse(f.holder.displayRoom.following)
+            assertNull(f.holder.toggleFollow())
+            assertEquals(2, f.source.attribute)
+            assertTrue(f.holder.displayRoom.following)
+            assertNull(f.holder.toggleFollow())
+            assertFalse(f.holder.displayRoom.following)
         }
     }
 

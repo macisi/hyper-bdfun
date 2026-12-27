@@ -61,7 +61,7 @@ internal fun LiveVideoPlaceholder(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.background(Color.Black)) {
-        BackdropGlow(room, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().roomGlow())
         // 画面上不再显示「直播中」角标，只在左下角保留分区文字
         if (room.areaText.isNotBlank()) {
             Text(
@@ -142,6 +142,7 @@ internal fun LiveRoomRender.LiveVideoStageContent(
     fullscreen: Boolean,
     onChromeToggleFullscreen: () -> Unit,
     onChromeBack: () -> Unit,
+    splitScreen: Boolean = false,
 ) {
     Box(
         Modifier
@@ -178,11 +179,12 @@ internal fun LiveRoomRender.LiveVideoStageContent(
             content = LiveChromeContent(
                 fullscreen, isPlaying, danmakuEnabled,
                 qualities.firstOrNull { it.first == currentQuality }?.second ?: "清晰度",
-                room.title, settingsOpen,
+                room.title, settingsOpen, splitScreen = splitScreen,
             ),
             actions = LiveChromeActions(
                 onTogglePlay, onReload, onToggleDanmaku, onOpenSettings,
                 onOpenDanmakuSettings, onChromeToggleFullscreen, onChromeBack,
+                onOpenQuality = onOpenSettings,
             ),
         )
         if (roomOffline) {

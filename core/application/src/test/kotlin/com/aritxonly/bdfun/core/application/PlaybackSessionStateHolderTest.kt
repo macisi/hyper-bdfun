@@ -39,6 +39,19 @@ class PlaybackSessionStateHolderTest {
         assertEquals(2f, session.state.value.playback.speed)
         assertEquals(999L, session.state.value.playback.positionMs)
     }
+    @Test fun liveAudioOnlyIsRememberedUntilMetadataOrSessionClears() = test { session ->
+        session.updateLiveMetadata(7, "标题", "主播", "封面")
+        session.setLiveAudioOnly(true)
+        assertTrue(session.state.value.live.audioOnly)
+        session.updateLiveMetadata(7, "新标题", "主播", "新封面")
+        assertTrue(session.state.value.live.audioOnly)
+        session.updateMetadata(null, "", "", "")
+        assertFalse(session.state.value.live.audioOnly)
+        session.updateLiveMetadata(8, "标题", "主播", "封面")
+        session.setLiveAudioOnly(true)
+        session.clear()
+        assertFalse(session.state.value.live.audioOnly)
+    }
     @Test fun clearedSessionRejectsFurtherOldPlayerUpdates() = test { session ->
         val player = FakePlaybackController()
         session.attach(Any(), player); session.clear(); player.play()
@@ -89,12 +102,12 @@ class PlaybackSessionStateHolderTest {
         val player = FakePlaybackController()
         session.attach(Any(), player)
         session.updateLiveMetadata(roomId = 12345L, title = "直播间标题", author = "主播A", cover = "https://cover")
-        assertEquals(12345L, session.state.value.liveRoomId)
+        assertEquals(12345L, session.state.value.live.roomId)
         assertNull(session.state.value.video)
         assertEquals("直播间标题", session.state.value.title)
 
         session.updateMetadata(video = null, title = "普通视频", author = "UP主", cover = "https://video")
-        assertNull(session.state.value.liveRoomId)
+        assertNull(session.state.value.live.roomId)
         assertEquals("普通视频", session.state.value.title)
     }
 }

@@ -22,9 +22,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.BrandPink
+import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.PI
 import kotlin.math.sin
+
+/** 个人空间和直播聊天共用的粉丝牌：颜色来自服务端粉丝牌色值，未取到才回退主题色。 */
+@Composable
+internal fun FansMedal(name: String, level: Int, rgb: Int) {
+    val tint = if (rgb != 0) Color(0xFF000000L or (rgb.toLong() and 0xFFFFFFL))
+    else MiuixTheme.colorScheme.primary
+    Box(
+        Modifier
+            .clip(Capsule())
+            .background(tint.copy(alpha = 0.16f))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = if (level > 0) "$name Lv.$level" else name,
+            color = tint,
+            fontSize = 9.sp,
+            lineHeight = 10.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
 
 /** 个人空间与「我的」页共用的大会员胶囊：粉底白字，非会员为灰色。 */
 @Composable

@@ -59,6 +59,7 @@ internal fun LiveRoomRender.WideLiveLayout(
                     fullscreen = true,
                     onChromeToggleFullscreen = onToggleFullscreen,
                     onChromeBack = onBack,
+                    splitScreen = true,
                 )
             }
             Column(
@@ -66,7 +67,7 @@ internal fun LiveRoomRender.WideLiveLayout(
                     .width(detailsWidth)
                     .fillMaxHeight()
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                    .background(MiuixTheme.colorScheme.background),
+                    .roomGlow(),
             ) {
                 TeakPageRecording {
                     androidx.compose.foundation.layout.Box(
@@ -89,7 +90,6 @@ internal fun LiveRoomRender.WideLiveLayout(
                         LiveChatList(
                             messages = messages,
                             enabled = danmakuEnabled,
-                            anchorUid = room.uid,
                             muteState = ui.sessionMute,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -98,6 +98,10 @@ internal fun LiveRoomRender.WideLiveLayout(
                 }
             }
         }
-        LiveInputBar(onSend = onSend, onLike = onLike, modifier = Modifier.align(Alignment.BottomEnd).width(detailsWidth))
+        LiveInputBar(
+            onSend = onSend, onLike = onLike,
+            modifier = Modifier.align(Alignment.BottomEnd).width(detailsWidth),
+            liked = liked, onGifts = { ui.panel = LivePanel.Gifts },
+        )
     }
 }

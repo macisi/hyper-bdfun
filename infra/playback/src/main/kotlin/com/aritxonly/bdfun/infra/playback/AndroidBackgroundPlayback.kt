@@ -43,7 +43,7 @@ open class AndroidBackgroundPlayback(
     override fun updateFullscreen(owner: Any, value: Boolean) { session.setFullscreen(owner, value); sync() }
     val active get() = snapshot.active
     val detached get() = snapshot.detached
-    val liveActive get() = snapshot.liveRoomId != null
+    val liveActive get() = snapshot.live.roomId != null
     override val playing get() = snapshot.playback.playing
     override val positionMs get() = snapshot.playback.positionMs
     override val durationMs get() = snapshot.playback.durationMs
@@ -60,7 +60,7 @@ open class AndroidBackgroundPlayback(
         get() = snapshot.cover
         set(value) { session.updateMetadata(video, title, author, value); sync() }
     override val shareUrl: String
-        get() = snapshot.liveRoomId?.takeIf { it > 0L }?.let { "https://live.bilibili.com/$it" }
+        get() = snapshot.live.roomId?.takeIf { it > 0L }?.let { "https://live.bilibili.com/$it" }
             ?: video?.bvid?.takeIf { it.isNotBlank() }?.let { "https://www.bilibili.com/video/$it" }.orEmpty()
     override val queueEntries: List<MediaQueueEntry>
         get() = projectDetachedQueue().entries
@@ -139,10 +139,11 @@ open class AndroidBackgroundPlayback(
         session.updateLiveMetadata(roomId, title, author, cover); sync()
     }
 
-    fun adoptLive(exo: PlaybackController, roomId: Long, title: String, author: String, cover: String, context: Context) {
+    fun adoptLive(exo: PlaybackController, roomId: Long, title: String, author: String, cover: String, context: Context, audioOnly: Boolean = false) {
         if (detached) stopDetached()
         session.updateLiveMetadata(roomId, title, author, cover); sync()
         adopt(exo, context)
+        session.setLiveAudioOnly(audioOnly); sync()
     }
 
     fun updateSession(

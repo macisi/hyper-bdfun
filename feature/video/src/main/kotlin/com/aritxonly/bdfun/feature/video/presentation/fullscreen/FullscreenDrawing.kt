@@ -15,7 +15,7 @@ fun BackChevron(tint: Color = Color.White) {
 }
 
 @Composable
-internal fun MoreGlyph(tint: Color = Color.White) {
+fun MoreGlyph(tint: Color = Color.White) {
     AppGlyph(teakIcons.More, tint, size = 20.dp)
 }
 

@@ -86,6 +86,8 @@ class BiliLiveMessageDecoder : LiveMessageDecoder {
             emoteUrl = directEmote.ifBlank { null },
             emotes = emotes,
             emoteHeights = emoteHeights,
+            wealthLevel = meta?.optJSONObject(15)?.optJSONObject("user")
+                ?.optJSONObject("wealth")?.optInt("level") ?: 0,
             meta = LiveChatMeta(
                 medalName = medal?.name,
                 medalLevel = medal?.level ?: 0,

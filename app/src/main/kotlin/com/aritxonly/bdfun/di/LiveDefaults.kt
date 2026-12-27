@@ -13,12 +13,10 @@ import kotlinx.coroutines.CoroutineScope
 /** main的离线/未开播回退，按页面创建，不保存全局可变状态。 */
 internal fun liveFallbackRoom() = LiveRoomInfo(
     roomId = 7734200L,
-    title = "随便聊聊，顺便看看新版本做得怎么样了",
-    uname = "阿茶Teak",
-    uid = 946974L,
-    onlineText = "1.2 万",
-    areaText = "虚拟日常",
-    following = false,
+    title = "直播间",
+    uname = "",
+    // 房间资料没加载出来时不带假的主播 UID，避免把点赞/关注提交到错误的人。
+    uid = 0L,
 )
 
 internal fun createLiveRoomStateHolder(

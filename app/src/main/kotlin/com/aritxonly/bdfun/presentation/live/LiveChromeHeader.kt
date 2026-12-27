@@ -140,6 +140,9 @@ internal fun BoxScope.LiveChromeLandscapeHeader(render: LiveChromeRender) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        LiveControlButton(40.dp, { touch(); onOpenSettings() }) {
+                            MoreGlyph()
+                        }
                     }
                 }
 

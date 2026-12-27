@@ -39,28 +39,28 @@ internal fun LiveRoomScreen(
     content: LiveRoomContent,
     actions: LiveRoomActions,
     player: com.aritxonly.bdfun.feature.live.presentation.LiveVideoOutput?,
+    portraitStream: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val room = content.room
     val context = LocalContext.current
     val view = LocalView.current
     val configuration = LocalConfiguration.current
-    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val landscape = !portraitStream && configuration.screenWidthDp > configuration.screenHeightDp
     // 平板/展开折叠屏才进左右分屏；手机横屏仍保持原来的全屏直播，竖屏布局不动。
     val wideSplit = configuration.smallestScreenWidthDp >= 600 && landscape
     val ui = remember { LiveRoomUiStateHolder() }
     val wideFullscreen = ui.wideFullscreen
     val menuState = remember { TeakMorphMenuState() }
-    val follow = remember(room.roomId) { LiveFollowStateHolder(room.following) }
-    val render = LiveRoomRender(content, actions, player, menuState, ui, follow)
+    val render = LiveRoomRender(content, actions, player, menuState, ui)
     // 直播间不在 TeakPageScaffold 下：自带一个页面滚动状态，聊天列表绑定它，
     // 状态栏点击就能回到聊天顶部。点击区只铺状态栏一条，不盖播放器控件。
     val pageChrome = rememberTeakPageScrollState()
 
     // 分屏时保留系统栏（和视频详情左右分栏一致）；只有真正全屏才隐藏。画中画模式下由系统管理窗口，不改系统栏。
-    val hideSystemBars = !content.inPipMode && ((landscape && !wideSplit) || (wideSplit && wideFullscreen))
-    LaunchedEffect(hideSystemBars, content.inPipMode) {
-        if (content.inPipMode) return@LaunchedEffect
+    val hideSystemBars = !content.local.inPipMode && ((landscape && !wideSplit) || (wideSplit && wideFullscreen))
+    LaunchedEffect(hideSystemBars, content.local.inPipMode) {
+        if (content.local.inPipMode) return@LaunchedEffect
         val window = context.findLiveActivity()?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         if (hideSystemBars) {
@@ -72,16 +72,19 @@ internal fun LiveRoomScreen(
         }
     }
     // 分屏里的全屏不换方向，返回键先退回分屏。
-    androidx.activity.compose.BackHandler(enabled = !content.inPipMode && wideSplit && wideFullscreen) {
+    androidx.activity.compose.BackHandler(enabled = !content.local.inPipMode && wideSplit && wideFullscreen) {
         ui.wideFullscreen = false
     }
 
     TeakRootLayerPage(modifier = modifier.fillMaxSize().background(Color.Black), backdrop = null) {
-        if (content.inPipMode) {
+        if (content.local.inPipMode) {
             render.LivePipStageContent()
             return@TeakRootLayerPage
         }
-        CompositionLocalProvider(LocalTeakPageScrollState provides pageChrome) {
+        CompositionLocalProvider(
+            LocalTeakPageScrollState provides pageChrome,
+            LocalRoomSeed provides rememberRoomSeed(room.cover),
+        ) {
             when {
                 wideSplit && wideFullscreen -> render.LandscapeLiveLayout { ui.wideFullscreen = false }
                 wideSplit -> render.WideLiveLayout { ui.wideFullscreen = true }
@@ -95,6 +98,7 @@ internal fun LiveRoomScreen(
         // 四种形态里只有竖屏用 inline 档，其余（手机横屏、平板分屏、分屏全屏）都是 fullscreen 档。
         render.LiveRoomPanels(landscape = !wideSplit && landscape, danmakuFullscreen = landscape)
         render.LiveRoomMenu()
+        render.RoomSheet(landscape)
     }
 }
 
@@ -169,7 +173,10 @@ private fun LiveRoomRender.LiveRoomPanels(landscape: Boolean, danmakuFullscreen:
 @Composable
 internal fun LiveRoomRender.LiveRoomMenu() {
     val context = LocalContext.current
+    val share = rememberSharePanel()
     TeakMorphMenuHost(menuState) { dismiss ->
+        TeakMenuItem(text = "播放设置", onClick = { dismiss { onOpenSettings() } })
+        TeakMenuItem(text = "弹幕设置", onClick = { dismiss { onOpenDanmakuSettings() } })
         TeakMenuItem(
             text = "画中画小窗",
             onClick = { dismiss { onEnterPip() } },
@@ -199,8 +206,8 @@ internal fun LiveRoomRender.LiveRoomMenu() {
             },
         )
         TeakMenuItem(
-            text = "举报直播间",
-            onClick = { dismiss { context.showToast("举报功能稍后接入") } },
+            text = "分享直播间",
+            onClick = { dismiss { share.open("https://live.bilibili.com/${room.roomId}") } },
         )
     }
 }

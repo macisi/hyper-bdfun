@@ -13,6 +13,8 @@ internal data class LiveChromeContent(
     val qualityLabel: String,
     val title: String,
     val paused: Boolean,
+    val keepFullscreenButton: Boolean = false,
+    val splitScreen: Boolean = false,
 )
 internal data class LiveChromeActions(
     val onPlayPause: () -> Unit,
@@ -22,6 +24,7 @@ internal data class LiveChromeActions(
     val onOpenDanmakuSettings: () -> Unit,
     val onToggleFullscreen: () -> Unit,
     val onBack: () -> Unit,
+    val onOpenQuality: () -> Unit = onOpenSettings,
 )
 internal class LiveChromeStateHolder {
     var visible by mutableStateOf(true)
@@ -36,6 +39,8 @@ internal class LiveChromeRender(val content: LiveChromeContent, val actions: Liv
     val qualityLabel get() = content.qualityLabel
     val title get() = content.title
     val paused get() = content.paused
+    val keepFullscreenButton get() = content.keepFullscreenButton
+    val splitScreen get() = content.splitScreen
     val onPlayPause get() = actions.onPlayPause
     val onReload get() = actions.onReload
     val onToggleDanmaku get() = actions.onToggleDanmaku
@@ -43,6 +48,7 @@ internal class LiveChromeRender(val content: LiveChromeContent, val actions: Liv
     val onOpenDanmakuSettings get() = actions.onOpenDanmakuSettings
     val onToggleFullscreen get() = actions.onToggleFullscreen
     val onBack get() = actions.onBack
+    val onOpenQuality get() = actions.onOpenQuality
     var visible: Boolean
         get() = ui.visible
         set(value) { ui.visible = value }

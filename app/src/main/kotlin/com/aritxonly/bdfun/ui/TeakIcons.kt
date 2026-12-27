@@ -18,6 +18,7 @@ internal object TeakIcon {
 
     // 用户为本轮全屏播放器提供的图标（黑底白图已转透明 PNG）
     val PlayerPlay = R.drawable.fs_play
+    val PlayerDanmakuCheck = R.drawable.fs_danmaku_check
     val PlayerDanmakuOn = R.drawable.fs_danmaku_on
     val PlayerDanmakuOff = R.drawable.fs_danmaku_off
     val PlayerDanmakuSettings = R.drawable.fs_danmaku_settings

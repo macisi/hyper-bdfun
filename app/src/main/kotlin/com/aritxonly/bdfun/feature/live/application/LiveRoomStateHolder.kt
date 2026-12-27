@@ -11,86 +11,129 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-internal data class LiveRoomContentState(
-    val room: LiveRoomInfo? = null, val roomId: Long = 0,
-    val qualities: List<Pair<Int, String>> = emptyList(), val emotes: Map<String, String> = emptyMap(),
-)
-internal data class LiveTransportState(
-    val url: String? = null, val error: String? = null, val quality: Int = 10000,
-    val playing: Boolean = true, val danmakuEnabled: Boolean = true, val reloadTick: Int = 0,
-    val audioOnly: Boolean = false, val audioOnlyFallbackActive: Boolean = false,
-    val roomOffline: Boolean = false,
-)
-internal data class LiveRoomState(
-    val content: LiveRoomContentState = LiveRoomContentState(), val playback: LiveTransportState = LiveTransportState(),
-    val messages: List<LiveChatMessage> = emptyList(), val danmakuConnected: Boolean = false,
-)
-
-/** 一次分配生成新窗口，不修改已发布的列表。重复 ID 以最新一条为准。 */
-internal fun appendLiveMessage(history: List<LiveChatMessage>, message: LiveChatMessage): List<LiveChatMessage> {
-    val next = ArrayList<LiveChatMessage>(minOf(300, history.size + 1))
-    for (old in history) if (old.id != message.id) next.add(old)
-    if (next.size >= 300) next.subList(0, next.size - 299).clear()
-    next.add(message)
-    return next
-}
-
 /** 保留main的请求顺序、同地址重载和300条窗口；离开页面后拒绝迟到结果。 */
 internal class LiveRoomStateHolder(
-    private val requestedRoomId: Long, private val fallback: LiveRoomInfo, private val access: LiveReadAccess,
-    private val connection: LiveDanmakuConnection, private val playback: LivePlayback, scope: CoroutineScope,
+    private val requestedRoomId: Long, private val fallback: LiveRoomInfo, internal val access: LiveReadAccess,
+    private val connection: LiveDanmakuConnection, internal val playback: LivePlayback, scope: CoroutineScope,
     private val currentUid: () -> Long, private val clockMillis: () -> Long = System::currentTimeMillis,
     private val clockNanos: () -> Long = System::nanoTime, private val log: (String) -> Unit = {},
     private val messageFilter: (LiveChatMessage) -> Boolean = { true },
 ) {
-    private val mutable = MutableStateFlow(LiveRoomState())
+    internal val mutable = MutableStateFlow(LiveRoomState())
     val state = mutable.asStateFlow()
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val ownScope = CoroutineScope(scope.coroutineContext + job)
     private var closed = false
     private var lastLocalEcho: Pair<String, Long>? = null
     private var transportJob: Job? = null
-    private var lastStartedByHolderUrl: String? = null
-    private var lastVideoStreamUrl: String? = null
+    internal var lastStartedByHolderUrl: String? = null
+    internal var lastVideoStreamUrl: String? = null
+    private var followBusy = false
+    private var relationKnown = false
     val displayRoom get() = mutable.value.content.room ?: fallback.copy(roomId = requestedRoomId)
 
-    suspend fun loadRoom() {
+    suspend fun loadRoom(initialAudioOnly: Boolean = false) {
+        if (initialAudioOnly && !mutable.value.playback.audioOnly) toggleAudioOnly(true)
         val roomId = if (requestedRoomId > 0) requestedRoomId else read { access.liveHotRoomId() } ?: fallback.roomId
         val quality = mutable.value.playback.quality
-        // 房间信息/背景/清晰度/播放地址互不依赖，四条并行；标题和封面先上屏，流地址随后接。
+        val audioOnly = mutable.value.playback.audioOnly
+        // 房间信息/清晰度/播放地址并行发起，标题和封面先上屏，流地址随后接。
         kotlinx.coroutines.coroutineScope {
             val infoRequest = async { read { access.liveRoomInfo(roomId) } }
-            val portraitRequest = async { read { access.livePortraitBackground(roomId) } }
             val qualitiesRequest = async { read { access.liveQualities(roomId) } }
-            val urlRequest = async { read { access.livePlayUrl(roomId, quality) } }
+            val urlRequest = async { read { access.livePlayUrl(roomId, quality, audioOnly = audioOnly) } }
 
             val info = infoRequest.await()
-            val portrait = portraitRequest.await()
+            val portrait = if (info == null) read { access.livePortraitBackground(roomId) } else null
             val room = (info ?: fallback.copy(roomId = roomId)).let {
                 if (portrait.isNullOrBlank()) it else it.copy(cover = portrait)
             }
-            mutable.update { it.copy(content = it.content.copy(room = room, roomId = roomId)) }
+            mutable.update { it.copy(content = it.content.copy(room = room, roomId = room.roomId)) }
 
             val qualities = qualitiesRequest.await().orEmpty()
             mutable.update { it.copy(content = it.content.copy(qualities = qualities)) }
 
-            val url = urlRequest.await()
-            if (url != null) lastVideoStreamUrl = url
+            val stream = urlRequest.await()
+            val url = stream?.url
+            if (url != null && !audioOnly) lastVideoStreamUrl = url
+            if (audioOnly) playback.setVideoEnabled(false)
             val offline = info != null && !info.live
-            mutable.update {
-                it.copy(
-                    playback = it.playback.copy(
+            mutable.update { current ->
+                val oriented = stream?.portrait?.let { vertical ->
+                    (current.content.room ?: room).copy(portrait = vertical)
+                } ?: (current.content.room ?: room)
+                current.copy(
+                    content = current.content.copy(room = oriented),
+                    playback = current.playback.copy(
                         url = url,
                         roomOffline = offline,
                         error = when {
                             offline && url == null -> "主播当前未开播"
                             url == null -> "直播流拿不到，可能未开播或接口变动"
-                            else -> it.playback.error
+                            else -> current.playback.error
                         },
                     ),
                 )
             }
         }
+    }
+
+    suspend fun loadInteraction() = coroutineScope {
+        val room = mutable.value.content.room ?: return@coroutineScope
+        launch {
+            val rows = read { access.history(room.roomId) } ?: return@launch
+            mutable.update { state ->
+                val known = state.messages.mapTo(HashSet()) { it.id }
+                state.copy(messages = (rows.filterNot { it.id in known } + state.messages).takeLast(300))
+            }
+        }
+        if (room.uid <= 0) return@coroutineScope
+        launch { audience(false) }
+        if (access.isLoggedIn && !followBusy && !relationKnown) launch { refreshRelation(room) }
+    }
+
+    suspend fun audience(daily: Boolean): LiveAudience? {
+        val room = displayRoom
+        if (room.uid <= 0) return null
+        val result = read { access.viewers(room.roomId, room.uid, daily) } ?: return null
+        if (!daily) mutable.update { it.copy(audience = result) }
+        return result
+    }
+
+    suspend fun gifts() = read { access.gifts(displayRoom.roomId) }
+    suspend fun recommendations() = read { access.recommendations() }?.filter { it.roomId != displayRoom.roomId }
+
+    private suspend fun refreshRelation(room: LiveRoomInfo) {
+        if (followBusy) return
+        followBusy = true
+        try {
+            val attribute = read { access.relation(room.uid) } ?: return
+            updateFollowing(attribute == 2 || attribute == 6)
+        } finally { followBusy = false }
+    }
+
+    private fun updateFollowing(enabled: Boolean) {
+        relationKnown = true
+        mutable.update { it.copy(content = it.content.copy(room = it.content.room?.copy(following = enabled))) }
+    }
+
+    suspend fun toggleFollow(): String? {
+        if (closed || followBusy) return null
+        if (!access.isLoggedIn) return "请先登录"
+        val room = displayRoom
+        if (room.uid <= 0) return "主播信息暂不可用"
+        if (!relationKnown) {
+            refreshRelation(room)
+            if (!relationKnown) return "获取关注状态失败"
+            if (displayRoom.following != room.following) return null
+        }
+        followBusy = true
+        try {
+            val enabled = !room.following
+            if (read { access.follow(room.uid, enabled) } != true) return "操作失败，请稍后再试"
+            updateFollowing(enabled)
+            return null
+        } finally { followBusy = false }
     }
 
     suspend fun loadEmotes() {
@@ -115,7 +158,11 @@ internal class LiveRoomStateHolder(
             if (closed) return@collectMessages
             if (logged < 6) { log("packet op=${packet.operation} len=${packet.body.size}"); logged++ }
             if (packet.operation != LIVE_DANMAKU_MESSAGE_OPERATION) return@collectMessages
-            if (!mutable.value.danmakuConnected) mutable.update { it.copy(messages = it.messages.filter { message -> message.kind == LiveChatKind.SUPER_CHAT }, danmakuConnected = true) }
+            if (!mutable.value.danmakuConnected) mutable.update {
+                // 负数 ID 是进入房间时拉到的历史弹幕，不能被第一条实时消息清掉。
+                it.copy(messages = it.messages.filter { message -> message.id < 0 || message.kind == LiveChatKind.SUPER_CHAT },
+                    danmakuConnected = true)
+            }
             access.decode(String(packet.body, Charsets.UTF_8), clockNanos())?.let { message ->
                 handleIncomingLiveMessage(message)
             }
@@ -155,19 +202,26 @@ internal class LiveRoomStateHolder(
             val roomId = mutable.value.content.roomId
             val prevUrl = mutable.value.playback.url
             val audioOnly = mutable.value.playback.audioOnly
-            val (url, fallbackActive) = if (audioOnly) {
+            val (stream, fallbackActive) = if (audioOnly) {
                 resolveAudioOnlyStream(roomId, quality, prevUrl)
             } else {
                 read { access.livePlayUrl(roomId, quality, audioOnly = false) } to false
             }
+            val url = stream?.url
             if (url == null) {
                 mutable.update { it.copy(playback = it.playback.copy(error = "直播重载失败，请稍后再试")) }
                 return@launch
             }
             if (audioOnly) playback.setVideoEnabled(false) else lastVideoStreamUrl = url
             if (url != prevUrl) lastStartedByHolderUrl = url
-            mutable.update {
-                it.copy(playback = it.playback.copy(quality = quality, url = url, audioOnlyFallbackActive = fallbackActive))
+            mutable.update { current ->
+                val oriented = stream?.portrait?.let { vertical ->
+                    current.content.room?.copy(portrait = vertical)
+                }
+                current.copy(
+                    content = if (oriented != null) current.content.copy(room = oriented) else current.content,
+                    playback = current.playback.copy(quality = quality, url = url, audioOnlyFallbackActive = fallbackActive),
+                )
             }
             startPlayback(url)
             mutable.update { it.copy(messages = emptyList(), danmakuConnected = false,
@@ -190,67 +244,6 @@ internal class LiveRoomStateHolder(
         } else {
             transportJob = ownScope.launch { disableAudioOnly(roomId) }
         }
-    }
-
-    private suspend fun resolveAudioOnlyStream(
-        roomId: Long,
-        quality: Int,
-        prevUrl: String?,
-    ): Pair<String?, Boolean> {
-        val audioUrl = read { access.livePlayUrl(roomId, quality, audioOnly = true) }?.takeIf { it.isNotBlank() }
-        val videoBaseline = lastVideoStreamUrl ?: prevUrl
-        if (audioUrl != null && audioUrl != videoBaseline) return audioUrl to false
-        val fallbackQn = resolveLiveFallbackQuality(mutable.value.content.qualities)
-        val fallbackUrl = if (fallbackQn != null && fallbackQn != quality) {
-            read { access.livePlayUrl(roomId, fallbackQn, audioOnly = false) }?.takeIf { it.isNotBlank() }
-        } else null
-        return (fallbackUrl ?: audioUrl) to true
-    }
-
-    private suspend fun enableAudioOnly(roomId: Long) {
-        val currentQuality = mutable.value.playback.quality
-        val prevUrl = mutable.value.playback.url
-        val (nextUrl, fallbackActive) = resolveAudioOnlyStream(roomId, currentQuality, prevUrl)
-        if (!mutable.value.playback.audioOnly) return
-        playback.setVideoEnabled(false)
-        mutable.update {
-            it.copy(
-                playback = it.playback.copy(
-                    url = nextUrl ?: it.playback.url,
-                    audioOnlyFallbackActive = fallbackActive,
-                    error = if (nextUrl == null && prevUrl == null) "直播仅播声音切换失败，请稍后再试" else null,
-                ),
-            )
-        }
-        if (nextUrl != null && nextUrl != prevUrl) {
-            lastStartedByHolderUrl = nextUrl
-            startPlayback(nextUrl)
-        }
-    }
-
-    private suspend fun disableAudioOnly(roomId: Long) {
-        val currentQuality = mutable.value.playback.quality
-        val prevUrl = mutable.value.playback.url
-        val wasFallback = mutable.value.playback.audioOnlyFallbackActive
-        val restoredUrl = read { access.livePlayUrl(roomId, currentQuality, audioOnly = false) }?.takeIf { it.isNotBlank() }
-        if (restoredUrl == null) {
-            if (!wasFallback) {
-                mutable.update { it.copy(playback = it.playback.copy(error = "恢复视频流失败，请稍后再试")) }
-            } else {
-                playback.setVideoEnabled(true)
-                mutable.update {
-                    it.copy(playback = it.playback.copy(audioOnly = false, audioOnlyFallbackActive = false, error = "恢复原画质失败，已保持当前画面"))
-                }
-            }
-            return
-        }
-        lastVideoStreamUrl = restoredUrl
-        playback.setVideoEnabled(true)
-        if (restoredUrl != prevUrl) lastStartedByHolderUrl = restoredUrl
-        mutable.update {
-            it.copy(playback = it.playback.copy(url = restoredUrl, audioOnly = false, audioOnlyFallbackActive = false, error = null))
-        }
-        if (restoredUrl != prevUrl) startPlayback(restoredUrl)
     }
 
     fun appendLocal(text: String) {
@@ -282,15 +275,29 @@ internal class LiveRoomStateHolder(
             is Outcome.Failure -> result.error.messageOr("发送失败")
         }
     }
-    suspend fun likeRoom(count: Int): String {
+
+    /** 点赞成功保持静默（返回 null），由调用方只在失败时提示。 */
+    suspend fun likeRoom(count: Int, onConfirmed: () -> Unit = {}): String? {
+        if (closed || count <= 0) return null
         if (!access.isLoggedIn) return "请先登录"
         val room = displayRoom
-        if (room.roomId <= 0) return "直播间还没加载好"
-        return when (val result = access.like(room.roomId, room.uid, count)) {
-            is Outcome.Success -> "点赞成功"
+        if (room.roomId <= 0 || room.uid <= 0) return "直播间还没加载好"
+        val result = access.like(room.roomId, room.uid, count)
+        currentCoroutineContext().ensureActive()
+        if (closed) return null
+        return when (result) {
+            is Outcome.Success -> {
+                mutable.update {
+                    val current = it.content.room ?: return@update it
+                    it.copy(content = it.content.copy(room = current.copy(likes = current.likes?.plus(count))))
+                }
+                onConfirmed()
+                null
+            }
             is Outcome.Failure -> result.error.messageOr("点赞失败")
         }
     }
+
     fun togglePlaying() {
         if (closed) return
         val next = !mutable.value.playback.playing
@@ -349,7 +356,7 @@ internal class LiveRoomStateHolder(
     private fun playbackFailure(failure: Exception) {
         mutable.update { it.copy(playback = it.playback.copy(error = failure.message ?: "播放失败")) }
     }
-    private suspend fun <T> read(action: suspend () -> Outcome<T>): T? {
+    internal suspend fun <T> read(action: suspend () -> Outcome<T>): T? {
         if (closed) throw CancellationException("直播页已关闭")
         val result = action()
         currentCoroutineContext().ensureActive()

@@ -16,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -86,6 +87,9 @@ class Media3LivePlayback(
 
     private var controlsEnabled = false
     private var commandListener: ((Boolean) -> Unit)? = null
+    private var released = false
+    private val videoRatio = MutableStateFlow(0f)
+    val aspectRatio: StateFlow<Float> = videoRatio
     private val snapshotState = MutableStateFlow(PlaybackSnapshot())
     private val listeners = CopyOnWriteArraySet<PlaybackController.Listener>()
     private val controllerAdapter by lazy { LivePlaybackControllerAdapter() }
@@ -119,6 +123,12 @@ class Media3LivePlayback(
         override fun onTracksChanged(tracks: Tracks) {
             syncAudioPolicy()
         }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (videoSize.width <= 0 || videoSize.height <= 0) return
+            val ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+            if (ratio.isFinite() && ratio > 0f) videoRatio.value = ratio
+        }
     }
 
     init {
@@ -148,29 +158,44 @@ class Media3LivePlayback(
     }
 
     override fun prepare(url: String) {
-        player.setMediaItem(MediaItem.fromUri(url))
-        player.prepare()
+        onPlayerThread {
+            player.setMediaItem(MediaItem.fromUri(url))
+            player.prepare()
+            player.play()
+            publishState()
+        }
+    }
+
+    override fun play() = onPlayerThread {
         player.play()
         publishState()
     }
 
-    override fun play() {
-        player.play()
-        publishState()
-    }
-
-    override fun pause() {
+    override fun pause() = onPlayerThread {
         player.pause()
         publishState()
     }
 
     override fun release() {
+        // 后台交接回收会从 bdFun-player-teardown 线程调用；Media3 的 Player 只能在应用主线程访问，
+        // 否则 removeListener/release 会抛异常并被吞掉，旧播放器和解码线程永远不释放。
+        if (Looper.myLooper() != player.applicationLooper) {
+            mainHandler.post { release() }
+            return
+        }
+        if (released) return
+        released = true
         player.removeListener(playerListener)
         listeners.clear()
         mediaSession.isActive = false
         mediaSession.release()
         commandListener = null
         player.release()
+        snapshotState.value = PlaybackSnapshot()
+    }
+
+    private fun onPlayerThread(block: () -> Unit) {
+        if (Looper.myLooper() == player.applicationLooper) block() else mainHandler.post(block)
     }
 
     override fun setVideoEnabled(enabled: Boolean) {

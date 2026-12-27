@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.infra.bili
 
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
+import com.aritxonly.bdfun.core.model.live.LiveStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -12,13 +13,13 @@ private val liveBase = "https://api.live.bilibili.com"
 
 /**
  * 直播间信息（标题 / 主播 / 封面 / 人气 / 分区）。
- * 接口不通时返回 null，界面会退回 mock 数据，不会白屏。
+ * 接口不通时返回 null，界面会显示空房间信息，不会白屏。
  */
 internal suspend fun BiliApiContext.liveRoomInfo(roomId: Long): LiveRoomInfo? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
     val json = runCatching {
         rawRequest(
-            "/xlive/web-room/v1/index/getInfoByRoom",
+            "/xlive/web-room/v1/index/getH5InfoByRoom",
             mapOf("room_id" to roomId.toString()),
             base = liveBase,
             referer = referer,
@@ -55,13 +56,13 @@ internal suspend fun BiliApiContext.liveHotRoomId(): Long? = withContext(Dispatc
 }
 
 /**
- * 竖屏用的房间背景（H5 接口的 app_background），和 BiliPai 取值一致。
+ * 仅在 H5 房间资料不可用时尝试 Web 背景，避免重复请求同一接口。
  */
 internal suspend fun BiliApiContext.livePortraitBackground(roomId: Long): String? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
     val json = runCatching {
         rawRequest(
-            "/xlive/web-room/v1/index/getH5InfoByRoom",
+            "/xlive/web-room/v1/index/getInfoByRoom",
             mapOf("room_id" to roomId.toString()),
             base = liveBase,
             referer = referer,
@@ -172,10 +173,10 @@ internal suspend fun BiliApiContext.livePlayUrl(
     roomId: Long,
     qn: Int = 10000,
     audioOnly: Boolean = false,
-): String? = withContext(Dispatchers.IO) {
+): LiveStream? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
     val params = buildLivePlayUrlParams(roomId, qn, audioOnly)
-    fun pick(json: JSONObject?): String? = json?.let(::parseLivePlayUrl)
+    fun pick(json: JSONObject?): LiveStream? = json?.let(::parseLiveStream)
     val plain = runCatching {
         rawRequest(
             "/xlive/web-room/v2/index/getRoomPlayInfo",

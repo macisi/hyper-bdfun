@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.ResourceGlyph
 
+import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.design.PlayGlyph
 import com.aritxonly.bdfun.design.PauseGlyph
 
@@ -90,11 +91,11 @@ internal fun LiveChromeRender.LiveChromePrimaryControls() {
                             onToggleDanmaku()
                         },
                     ) {
-                        // 视频播放器这里用的是原图，不染色；粉色和白色都保留
                         LivePixelIcon(
                             res = if (danmakuEnabled) TeakIcon.PlayerDanmakuOn else TeakIcon.PlayerDanmakuOff,
                             size = 23.dp,
                         )
+                        if (danmakuEnabled) LivePixelIcon(TeakIcon.PlayerDanmakuCheck, 23.dp, BrandPink)
                     }
                     Spacer(Modifier.width(if (landscape) 8.dp else 4.dp))
 
@@ -128,17 +129,17 @@ internal fun RowScope.LiveChromeSecondaryControls(render: LiveChromeRender) {
                                     indication = null,
                                 ) {
                                     touch()
-                                    onOpenSettings()
+                                    onOpenQuality()
                                 }
                                 .padding(
                                     horizontal = if (landscape) 6.dp else 5.dp,
                                     vertical = if (landscape) 8.dp else 6.dp,
                                 ),
                         )
-                        Spacer(Modifier.width(if (landscape) 12.dp else 6.dp))
+                        if (!landscape || splitScreen) Spacer(Modifier.width(if (landscape) 12.dp else 6.dp))
                     }
 
-                    LiveControlButton(
+                    if (!landscape || splitScreen || keepFullscreenButton) LiveControlButton(
                         size = if (landscape) 32.dp else 29.dp,
                         onClick = {
                             touch()
@@ -174,10 +175,12 @@ internal fun LiveControlButton(
 internal fun LivePixelIcon(
     res: Int,
     size: androidx.compose.ui.unit.Dp,
+    tint: Color? = null,
 ) {
     Image(
         painter = com.aritxonly.teakui.icons.rememberAntialiasedIconPainter(painterResource(res)),
         contentDescription = null,
+        colorFilter = tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) },
         modifier = Modifier.size(size),
     )
 }

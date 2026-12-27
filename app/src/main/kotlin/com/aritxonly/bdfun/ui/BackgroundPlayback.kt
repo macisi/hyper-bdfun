@@ -33,6 +33,7 @@ internal class BackgroundPlaybackStateHolder(
     }
 
     fun updateAudioOnlyMode(enabled: Boolean) {
+        session.setLiveAudioOnly(enabled)
         onAudioOnlyToggled(enabled)
     }
 

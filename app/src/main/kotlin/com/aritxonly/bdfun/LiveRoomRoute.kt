@@ -22,6 +22,9 @@ import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.LiveRoomScreen
 import com.aritxonly.bdfun.ui.LiveRoomContent
 import com.aritxonly.bdfun.ui.LiveRoomActions
+import com.aritxonly.bdfun.ui.LiveRoomLocalState
+import com.aritxonly.bdfun.ui.LiveRoomPanelActions
+import com.aritxonly.bdfun.ui.LiveRoomLocalActions
 import com.aritxonly.bdfun.ui.showToast
 import com.aritxonly.bdfun.ui.BdFunTheme
 import kotlinx.coroutines.launch
@@ -46,7 +49,7 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
 }
 
 @Composable
-internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
+internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, initialAudioOnly: Boolean = false) {
     val context = LocalContext.current
     val settings = LocalSettingsBindings.current
     val scope = rememberCoroutineScope()
@@ -55,11 +58,13 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
     val connection = remember { AppGraph.liveDanmakuConnection(scope) }
     val controller = remember { AppGraph.liveRoomState(requestedRoomId, scope, connection, playback) }
     val state by controller.state.collectAsStateWithLifecycle()
+    val liveActivity = activity as? LiveRoomActivity
+    val portrait = LivePortraitOrientationEffect(playback, controller, liveActivity)
+    var liked by remember(controller) { mutableStateOf(false) }
+    var confirmed by remember(controller) { mutableStateOf(false) }
     var pendingLikes by remember(controller) { mutableIntStateOf(0) }
     var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var playerBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val liveActivity = activity as? LiveRoomActivity
-
     LiveRoomBackgroundBridge(
         activity = activity, context = context, requestedRoomId = requestedRoomId,
         settings = settings, controller = controller, playback = playback,
@@ -71,8 +76,12 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
         playing = state.playback.playing, audioOnly = state.playback.audioOnly,
         roomOffline = state.playback.roomOffline, playerBounds = playerBounds,
     )
-    LaunchedEffect(requestedRoomId) { controller.loadRoom() }
-    LaunchedEffect(state.content.roomId) { controller.loadEmotes(); controller.loadSuperChats(state.content.roomId) }
+    LaunchedEffect(requestedRoomId) { controller.loadRoom(initialAudioOnly) }
+    LaunchedEffect(state.content.roomId) {
+        launch { controller.loadEmotes() }
+        launch { controller.loadSuperChats(state.content.roomId) }
+        controller.loadInteraction()
+    }
     LaunchedEffect(state.content.roomId, state.playback.reloadTick) { controller.receiveDanmaku() }
     LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlaybackIfNotPrepared) }
     LiveRoomWindowEffects(activity, state.playback.playing)
@@ -86,23 +95,35 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long) {
         controller = controller, playerBoundsProvider = { playerBounds },
         onPlayerBoundsChanged = { playerBounds = it },
         onLikeTriggered = {
+            liked = true
             pendingLikes++
-            likeJob?.cancel()
-            likeJob = scope.launch {
-                kotlinx.coroutines.delay(800)
-                val count = pendingLikes; pendingLikes = 0
-                context.showToast(controller.likeRoom(count))
+            // 连续点击累加，但定时任务只保留一个；不能每点一次就 cancel 重来，否则连击时永远不上报。
+            if (likeJob?.isActive != true) likeJob = scope.launch {
+                while (pendingLikes > 0) {
+                    kotlinx.coroutines.delay(800)
+                    val count = pendingLikes
+                    pendingLikes = 0
+                    val result = controller.likeRoom(count) { confirmed = true }
+                    liked = confirmed || pendingLikes > 0
+                    result?.let(context::showToast) // 成功静默，只有登录失效、房间未就绪或网络失败时才提示。
+                }
             }
         },
     )
     LiveRoomScreen(
+        portraitStream = portrait,
         content = LiveRoomContent(
             controller.displayRoom, state.messages, state.playback.error,
             state.content.qualities, state.playback.quality, state.content.emotes,
             state.playback.playing, state.playback.danmakuEnabled,
-            state.playback.audioOnly, state.playback.audioOnlyFallbackActive,
-            roomOffline = state.playback.roomOffline,
-            inPipMode = liveActivity?.pipMode == true,
+            audience = state.audience,
+            liked = liked,
+            local = LiveRoomLocalState(
+                audioOnly = state.playback.audioOnly,
+                audioOnlyFallbackActive = state.playback.audioOnlyFallbackActive,
+                roomOffline = state.playback.roomOffline,
+                inPipMode = liveActivity?.pipMode == true,
+            ),
         ),
         actions = actions,
         player = if (state.playback.url != null) playback else null,
@@ -127,23 +148,31 @@ private fun buildLiveRoomActions(
     onToggleDanmaku = controller::toggleDanmaku,
     onToggleFullscreen = { toggleLiveFullscreen(activity) },
     onReload = { controller.reload(controller.state.value.playback.quality) },
-    onToggleAudioOnly = controller::toggleAudioOnly,
-    onEnterPip = {
-        if (controller.state.value.playback.roomOffline) {
-            context.showToast("主播当前未开播")
-        } else {
-            val params = buildLivePipParams(
-                context = context,
-                playing = controller.state.value.playback.playing,
-                autoEnter = false,
-                sourceRect = playerBoundsProvider(),
-            )
-            if (liveActivity?.tryEnterLivePip(params) != true) {
-                context.showToast("当前设备暂不支持画中画")
+    onFollow = { scope.launch { controller.toggleFollow()?.let(context::showToast) } },
+    panels = LiveRoomPanelActions(
+        viewers = controller::audience,
+        gifts = controller::gifts,
+        more = controller::recommendations,
+    ),
+    local = LiveRoomLocalActions(
+        onToggleAudioOnly = controller::toggleAudioOnly,
+        onEnterPip = {
+            if (controller.state.value.playback.roomOffline) {
+                context.showToast("主播当前未开播")
+            } else {
+                val params = buildLivePipParams(
+                    context = context,
+                    playing = controller.state.value.playback.playing,
+                    autoEnter = false,
+                    sourceRect = playerBoundsProvider(),
+                )
+                if (liveActivity?.tryEnterLivePip(params) != true) {
+                    context.showToast("当前设备暂不支持画中画")
+                }
             }
-        }
-    },
-    onPlayerBoundsChanged = onPlayerBoundsChanged,
+        },
+        onPlayerBoundsChanged = onPlayerBoundsChanged,
+    ),
 )
 
 @Composable
@@ -256,6 +285,7 @@ private fun LiveRoomBackgroundBridge(
                     author = currentRoom.uname.ifBlank { "HyperBili 直播" },
                     cover = currentRoom.cover.ifBlank { currentRoom.face },
                     context = context,
+                    audioOnly = snapshot.audioOnly,
                 )
             } else {
                 AppGraph.backgroundPlayback.detach(ownerToken)
@@ -321,4 +351,22 @@ private fun toggleLiveFullscreen(activity: ComponentActivity) {
     } else if (AppGraph.settings.autoRotate) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     } else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+}
+
+internal fun isPortraitStream(decodedRatio: Float, portraitHint: Boolean): Boolean {
+    return if (decodedRatio.isFinite() && decodedRatio > 0f) decodedRatio < 1f else portraitHint
+}
+
+@Composable
+private fun LivePortraitOrientationEffect(
+    playback: LivePlaybackRuntime,
+    controller: LiveRoomStateHolder,
+    activity: LiveRoomActivity?,
+): Boolean {
+    val ratio by playback.aspectRatio.collectAsState()
+    val portrait = isPortraitStream(ratio, controller.displayRoom.portrait)
+    LaunchedEffect(portrait, activity?.pipMode) {
+        if (activity?.pipMode != true) activity?.syncStreamOrientation(portrait)
+    }
+    return portrait
 }

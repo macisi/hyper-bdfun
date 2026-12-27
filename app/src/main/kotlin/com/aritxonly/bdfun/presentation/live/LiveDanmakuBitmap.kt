@@ -134,14 +134,10 @@ private fun liveEmoteMatcher(
             it.extraToken == extraEmote
         ) return it
     }
-    val urls = if (extraEmotes.isEmpty() && extraEmote == null) {
-        emotes
-    } else {
-        buildMap {
-            putAll(emotes)
-            putAll(extraEmotes)
-            extraEmote?.let { put(it.first, it.second) }
-        }
+    val urls = buildMap {
+        putAll(roomTokens(emotes))
+        putAll(extraEmotes)
+        extraEmote?.let { put(it.first, it.second) }
     }
     val keys = urls.filter { it.key.isNotEmpty() && it.value.isNotBlank() }.keys
     val pattern = Regex(
@@ -159,7 +155,7 @@ private fun splitLiveEmotes(
     extraEmote: Pair<String, String>?,
 ): List<LiveDmSegment> {
     // 整条弹幕就是一个表情时，直接按覆盖优先级取 URL，不创建合并表和正则。
-    val exactUrl = extraEmote?.takeIf { it.first == text }?.second ?: extraEmotes[text] ?: emotes[text]
+    val exactUrl = extraEmote?.takeIf { it.first == text }?.second ?: extraEmotes[text]
     if (!exactUrl.isNullOrBlank()) return listOf(LiveDmSegment.Emote(text, exactUrl))
     val compiled = liveEmoteMatcher(emotes, extraEmotes, extraEmote)
     val keys = compiled.keys
@@ -203,7 +199,7 @@ private data class Rendered(
 private fun rasterizeLiveEmote(rendered: List<Rendered>, paint: TextPaint, textHeight: Float,
     defaultEmoteHeight: Float, totalWidth: Float, strokeWidthPx: Float): DanmakuItem {
     val width = totalWidth.toInt().coerceIn(1, 2048)
-    val height = (maxOf(textHeight, defaultEmoteHeight) * 1.25f)
+    val height = (maxOf(textHeight, defaultEmoteHeight, rendered.maxOf { it.height }) * 1.25f)
         .toInt()
         .coerceIn(1, 256)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -241,5 +237,15 @@ private fun rasterizeLiveEmote(rendered: List<Rendered>, paint: TextPaint, textH
         bitmapWidth = width.toFloat()
         bitmapHeight = height.toFloat()
         isSelf = false
+    }
+}
+
+// 房间词库只补全显式表情标记，消息自身携带的表情仍按原始 token 匹配。
+internal fun roomTokens(input: Map<String, String>): Map<String, String> = buildMap {
+    for ((key, url) in input) {
+        if (key.isBlank() || url.isBlank()) continue
+        val bare = key.removeSurrounding("[", "]")
+        if (bare.isBlank() || '[' in bare || ']' in bare) continue
+        if (bare == key) putIfAbsent("[$bare]", url) else put(key, url)
     }
 }

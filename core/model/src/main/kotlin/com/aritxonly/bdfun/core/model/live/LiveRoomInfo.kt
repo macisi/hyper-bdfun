@@ -15,4 +15,10 @@ data class LiveRoomInfo(
     val following: Boolean = false,
     /** 是否正在直播。 */
     val live: Boolean = true,
+    /** 房间总点赞数，接口未返回时为 null。 */
+    val likes: Long? = null,
+    /** 竖屏直播流标记，布局按此选择竖屏/横屏排版。 */
+    val portrait: Boolean = false,
 )
+
+data class LiveStream(val url: String, val portrait: Boolean? = null)

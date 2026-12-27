@@ -256,7 +256,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private fun notificationContent(snapshot: PlaybackSnapshot): NotificationContent {
         ensureArtwork(playback.cover)
         val session = playback.state.value
-        val targetKey = session.liveRoomId?.takeIf { it > 0L }?.let { "live:$it" }
+        val targetKey = session.live.roomId?.takeIf { it > 0L }?.let { "live:$it" }
             ?: session.video?.let { "video:${it.bvid}:${it.aid}" }.orEmpty()
         return NotificationContent(
             playback.title.ifBlank { "正在播放" },

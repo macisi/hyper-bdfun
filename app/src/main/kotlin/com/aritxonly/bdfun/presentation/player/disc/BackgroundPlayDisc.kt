@@ -63,7 +63,7 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
     val geometry = remember(density) { density.discGestureGeometry() }
     return remember(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session, onOpenFallback) {
         DiscRuntime(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session) {
-            val liveRoomId = dependencies.playback.state.value.liveRoomId?.takeIf { it > 0L }
+            val liveRoomId = dependencies.playback.state.value.live.roomId?.takeIf { it > 0L }
             if (liveRoomId != null) {
                 val intent = Intent(context, LiveRoomActivity::class.java)
                     .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, liveRoomId)

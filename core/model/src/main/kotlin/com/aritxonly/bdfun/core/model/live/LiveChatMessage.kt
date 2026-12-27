@@ -31,6 +31,8 @@ data class LiveChatMessage(
     val emotes: Map<String, String> = emptyMap(),
     /** 文内表情尺寸：token → 高（dp）。 */
     val emoteHeights: Map<String, Int> = emptyMap(),
+    /** 荣耀/财富等级（旧版协议为空时为 0）。 */
+    val wealthLevel: Int = 0,
     /** 粉丝牌、发送者身份与房间状态扩展字段。 */
     val meta: LiveChatMeta = LiveChatMeta(),
 ) {

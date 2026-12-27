@@ -28,6 +28,7 @@ class LiveRoomActivity : BdFunActivity() {
     internal var onPipAudioOnly: (() -> Unit)? = null
     internal var onPipStopAndClose: (() -> Unit)? = null
     private var pipReceiverRegistered = false
+    private var portraitLocked = false
 
     private val pipActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -45,10 +46,20 @@ class LiveRoomActivity : BdFunActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
+        val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        val background = BackgroundPlayback.state.value
+        val fromCapsule = intent.getBooleanExtra(
+            com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE,
+            false,
+        )
+        val restoreAudioOnly = intent.getBooleanExtra(EXTRA_RESTORE_LIVE_AUDIO_ONLY, false) ||
+            (requestedRoomId > 0L && background.live.audioOnly &&
+                background.live.roomId == requestedRoomId && (fromCapsule || background.detached))
         BackgroundPlayback.stopDetached()
         AppGraph.pictureInPicturePages.closeOthers(this)
-        val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
-        setContent { LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId) } }
+        setContent {
+            LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId, initialAudioOnly = restoreAudioOnly) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -57,7 +68,15 @@ class LiveRoomActivity : BdFunActivity() {
         setIntent(intent)
         val liveTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, null)
         if (liveTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
-            if (liveTarget.roomId != prevRoomId) recreate()
+            if (liveTarget.roomId != prevRoomId) {
+                val background = BackgroundPlayback.state.value
+                intent.putExtra(EXTRA_ROOM_ID, liveTarget.roomId)
+                intent.putExtra(
+                    EXTRA_RESTORE_LIVE_AUDIO_ONLY,
+                    background.live.audioOnly && background.live.roomId == liveTarget.roomId,
+                )
+                recreate()
+            }
             return
         }
         if (intent.getBooleanExtra(com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE, false) &&
@@ -142,5 +161,20 @@ class LiveRoomActivity : BdFunActivity() {
         super.onDestroy()
     }
 
-    companion object { const val EXTRA_ROOM_ID = "room_id" }
+    /** 竖屏直播流锁竖屏；普通横屏流回到系统默认方向策略。 */
+    internal fun syncStreamOrientation(portrait: Boolean) {
+        if (isInPictureInPictureMode || isFinishing) return
+        if (portrait) {
+            val upright = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (requestedOrientation != upright) requestedOrientation = upright
+        } else if (portraitLocked) {
+            applyIdleOrientation()
+        }
+        portraitLocked = portrait
+    }
+
+    companion object {
+        const val EXTRA_ROOM_ID = "room_id"
+        internal const val EXTRA_RESTORE_LIVE_AUDIO_ONLY = "restore_live_audio_only"
+    }
 }
