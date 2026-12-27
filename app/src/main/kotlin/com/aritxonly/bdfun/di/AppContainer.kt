@@ -95,6 +95,8 @@ internal class AppContainer(
     }
     val videoRepository: VideoRepository = portraitPreloader.repository()
     val videoMetadataRepository: VideoMetadataRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliVideoMetadataRepository(api) }
+    private val liveDanmakuCache by lazy { LiveDanmakuRulesCache(videoMetadataRepository) }
+    fun liveDanmakuRules() = liveDanmakuCache.current(sessionController.identity)
     val videoActionsRepository: VideoActionsRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliVideoActionsRepository(api) }
     val videoPlaybackRepository: VideoPlaybackRepository = com.aritxonly.bdfun.infra.bili.BiliVideoPlaybackRepository(
         portraitPreloader::play,
@@ -391,10 +393,7 @@ internal class AppContainer(
             }
         }
         TeakDebugLog.enabled = BuildConfig.DEBUG
-        TeakDebugLog.sink = if (BuildConfig.DEBUG) { tag, message ->
-            LogCollector.record(tag, message)
-            if (tag == "MENU") LogCollector.flushSync()
-        } else null
+        TeakDebugLog.sink = if (BuildConfig.DEBUG) { tag, message -> LogCollector.record(tag, message); if (tag == "MENU") LogCollector.flushSync() } else null
         context?.applicationContext?.let { app -> if (BuildConfig.DEBUG) FreezeWatchdog.start(app) }
     }
 }

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,23 +39,27 @@ internal fun LiveDanmakuMessages(engine: com.android.purebilibili.danmaku.engine
     val tokenStarts by rememberUpdatedState(remember(roomEmotes) { liveEmoteStarts(roomEmotes) })
     val scope = rememberCoroutineScope()
     val emoteLoadBudget = remember { Semaphore(4) }
+    val cloudRulesHolder = remember { runCatching { AppGraph.liveDanmakuRules() }.getOrNull() }
+    LaunchedEffect(cloudRulesHolder) {
+        cloudRulesHolder?.let { runCatching { it.loadRules() } }
+    }
 
     LaunchedEffect(engine) {
         // 新消息才唤醒，连续消息按原来的 100ms 窗口合批。
+        var cachedRuleList: List<com.aritxonly.bdfun.core.domain.DanmakuCloudRule> = emptyList()
+        var cachedMatcher = com.aritxonly.bdfun.core.domain.DanmakuRuleMatcher(emptyList())
         snapshotFlow { latestMessages }.collect { batch ->
             val cursor = lastSeenId
+            val cloudRules = cloudRulesHolder?.state?.value?.rules.orEmpty()
+            if (cloudRules !== cachedRuleList) {
+                cachedRuleList = cloudRules
+                cachedMatcher = com.aritxonly.bdfun.core.domain.DanmakuRuleMatcher(cloudRules)
+            }
             val pending = batch.asSequence()
                 .filter { it.id > cursor && it.kind == LiveChatKind.DANMAKU }
                 .filter { item ->
-                    if (item.text.isBlank()) return@filter false
-                    if (settings.danmakuBlockScroll) return@filter false
-                    if (settings.danmakuKeywordFilter &&
-                        settings.danmakuKeywords.any { it.isNotBlank() && item.text.contains(it) }
-                    ) {
-                        return@filter false
-                    }
-                    if (latestMuteFilter(item)) return@filter false
-                    true
+                    shouldDisplayLiveDanmaku(item, settings.danmakuBlockScroll, settings.danmakuKeywordFilter,
+                        settings.danmakuKeywords, cachedMatcher.takeIf { cachedRuleList.isNotEmpty() }, latestMuteFilter)
                 }
                 .toList()
             if (pending.isNotEmpty()) {
@@ -114,4 +119,23 @@ private fun plainLiveDanmaku(text: String, textColor: Int): DanmakuItem = Danmak
     this.text = text
     layerType = DANMAKU_LAYER_SCROLL
     this.textColor = textColor
+}
+
+private fun shouldDisplayLiveDanmaku(
+    item: LiveChatMessage,
+    blockScroll: Boolean,
+    keywordFilter: Boolean,
+    keywords: Collection<String>,
+    cloudMatcher: com.aritxonly.bdfun.core.domain.DanmakuRuleMatcher?,
+    sessionMuteFilter: (LiveChatMessage) -> Boolean,
+): Boolean {
+    if (item.text.isBlank() || blockScroll) return false
+    if (keywordFilter && keywords.any { it.isNotBlank() && item.text.contains(it) }) return false
+    if (cloudMatcher != null && cloudMatcher.blocks(
+            com.aritxonly.bdfun.core.model.video.DanmakuItem(
+                timeMs = 0L, mode = 1, color = 0xFFFFFF, size = 25f, text = item.text,
+            ),
+        )
+    ) return false
+    return !sessionMuteFilter(item)
 }

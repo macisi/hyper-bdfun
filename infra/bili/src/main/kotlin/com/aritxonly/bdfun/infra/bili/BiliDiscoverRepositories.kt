@@ -42,6 +42,9 @@ class BiliPgcDiscoverRepository(private val api: BiliBackend) : PgcDiscoverRepos
 
     override suspend fun seasonIntro(seasonId: Long): com.aritxonly.bdfun.core.common.Outcome<String> =
         biliOutcome { api.pgcSeasonIntroText(seasonId) }
+
+    override suspend fun banners() =
+        biliOutcome { api.pgcHomeBanners(com.aritxonly.bdfun.core.model.home.HomeChannel.Bangumi) }
 }
 
 /** 影视追剧列表的 type（番剧是 1）。 */
@@ -78,6 +81,9 @@ class BiliCinemaDiscoverRepository(private val api: BiliBackend) : CinemaDiscove
 
     override suspend fun seasonIntro(seasonId: Long): com.aritxonly.bdfun.core.common.Outcome<String> =
         biliOutcome { api.pgcSeasonIntroText(seasonId) }
+
+    override suspend fun banners() =
+        biliOutcome { api.pgcHomeBanners(com.aritxonly.bdfun.core.model.home.HomeChannel.Cinema) }
 }
 
 /** 每页按类型轮流取一张，再按 seasonId 去重；顺序稳定，分页追加不会跳位。 */

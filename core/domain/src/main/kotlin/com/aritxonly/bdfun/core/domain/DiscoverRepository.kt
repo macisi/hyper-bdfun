@@ -31,6 +31,9 @@ interface PgcDiscoverRepository {
 
     /** 单部番剧的一句话简介；头图先出标题/封面，再由它补齐副标题。 */
     suspend fun seasonIntro(seasonId: Long): Outcome<String>
+
+    /** 首页番剧/影视运营头图；默认返回空列表以兼容旧实现与测试桩。 */
+    suspend fun banners(): Outcome<List<com.aritxonly.bdfun.core.model.home.HomeBanner>> = Outcome.Success(emptyList())
 }
 
 /**

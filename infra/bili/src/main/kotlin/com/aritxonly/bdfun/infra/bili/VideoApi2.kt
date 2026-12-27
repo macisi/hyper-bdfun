@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.infra.bili
 
 import com.aritxonly.bdfun.infra.bili.mapper.readVideoDetail
+import com.aritxonly.bdfun.infra.bili.message.grpcRequest
 import com.aritxonly.bdfun.infra.bili.mapper.mapVideoDetail
 import com.aritxonly.bdfun.core.domain.playbackCodecPriority
 import com.aritxonly.bdfun.core.domain.playbackCodecMatches
@@ -116,14 +117,33 @@ internal suspend fun BiliApiContext.videoTags(bvid: String): List<VideoTag> = wi
     }.getOrDefault(emptyList())
 }
 
+internal val subtitleCodec by lazy {
+    val schema = checkNotNull(
+        com.aritxonly.bdfun.infra.bili.message.ImProtoCodec::class.java.getResourceAsStream("/subtitle-schema.json"),
+    ).bufferedReader().use { it.readText() }
+    com.aritxonly.bdfun.infra.bili.message.ImProtoCodec(JSONObject(schema))
+}
+
 internal suspend fun BiliApiContext.subtitles(aid: Long, cid: Long): List<SubtitleTrack> = withContext(Dispatchers.IO) {
-    cancellableCatching {
+    val web = cancellableCatching {
         val data = dataRequest(
             "/x/player/v2",
             mapOf("aid" to aid.toString(), "cid" to cid.toString()),
         )
         mapSubtitleTracks(data)
-    }.getOrDefault(emptyList())
+    }
+    web.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+    val prefix = "bilibili.community.service.dm.v1."
+    val fallback = cancellableCatching {
+        val reply = grpcRequest(
+            prefix + "DM", "DmView", prefix + "DmViewReq", prefix + "DmViewReply",
+            JSONObject().put("pid", aid).put("oid", cid).put("type", 1),
+            allowAnonymous = true,
+            codec = subtitleCodec,
+        )
+        mapSubtitleTracks(reply)
+    }
+    fallback.getOrNull()?.takeIf { it.isNotEmpty() } ?: web.getOrDefault(emptyList())
 }
 
 /** 下载并解析字幕 JSON（B 站字幕是 `body[]` 的 from/to/content）。 */
