@@ -30,26 +30,27 @@ internal fun SearchResultList(
     onOpenVideo: (VideoItem) -> Unit, onOpenUser: (SearchUser) -> Unit,
     onLoadMore: () -> Unit = {},
     onLoadMoreUsers: () -> Unit = {},
+    onLoadMoreLive: () -> Unit = {},
 ) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val pageColors = MiuixTheme.colorScheme
     val listState = presentation.listStates[page.coerceIn(0, presentation.listStates.lastIndex)]
-    // 只有视频 Tab 有分页：滑到接近底部就拉下一页；drop(1) 忽略进入页面时的首次布局。
     // 结果数量用 rememberUpdatedState 读最新值，否则 effect 会一直拿第一次的 20 条判断阈值。
     val resultsSize by androidx.compose.runtime.rememberUpdatedState(content.results.size)
+    val liveSize by androidx.compose.runtime.rememberUpdatedState(content.live.rooms.size)
     val usersSize by androidx.compose.runtime.rememberUpdatedState(content.users.size)
     val loadMore by androidx.compose.runtime.rememberUpdatedState(onLoadMore)
     val loadMoreUsers by androidx.compose.runtime.rememberUpdatedState(onLoadMoreUsers)
-    if (page == 0 || page == 3) {
+    val loadMoreLive by androidx.compose.runtime.rememberUpdatedState(onLoadMoreLive)
+    if (page == 0 || page == 1 || page == 4) {
         LaunchedEffect(listState, page) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
                 .drop(1)
                 .collect { last ->
-                    // 用户 Tab 也必须能续页：之前只在视频 Tab 上挂了分页，用户拉几屏就停住了。
-                    if (page == 0) {
-                        if (resultsSize > 0 && last >= resultsSize + 1 - 4) loadMore()
-                    } else if (usersSize > 0 && last >= usersSize - 4) {
-                        loadMoreUsers()
+                    when (page) {
+                        0 -> if (resultsSize > 0 && last >= resultsSize + 1 - 4) loadMore()
+                        1 -> if (liveSize > 0 && last >= liveSize - 4) loadMoreLive()
+                        4 -> if (usersSize > 0 && last >= usersSize - 4) loadMoreUsers()
                     }
                 }
         }
@@ -78,8 +79,9 @@ internal fun SearchResultList(
                 searchVideoResultItems(content, pageColors, onOpenVideo, precomputedKeys = videoKeys)
                 searchVideoPageFooter(content, pageColors)
             }
-            1 -> searchPgcResultItems(content.pgc.bangumi, content, pageColors, "番剧")
-            2 -> searchPgcResultItems(content.pgc.films, content, pageColors, "影视")
+            1 -> searchLiveResultItems(content, pageColors, onLoadMoreLive)
+            2 -> searchPgcResultItems(content.pgc.bangumi, content, pageColors, "番剧")
+            3 -> searchPgcResultItems(content.pgc.films, content, pageColors, "影视")
             else -> searchUserResultItems(content, pageColors, onOpenUser)
         }
 

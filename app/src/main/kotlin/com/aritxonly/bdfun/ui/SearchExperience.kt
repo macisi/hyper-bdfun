@@ -42,13 +42,21 @@ internal fun SearchOverlay(
         if (effectiveSubmitted == null) {
             ui.tab = 0
             ui.filterOpen = false
+        } else if (ui.tab == 1) {
+            controller.ensureLiveRooms()
         }
+    }
+    LaunchedEffect(ui.tab, effectiveSubmitted) {
+        if (effectiveSubmitted != null && ui.tab == 1) controller.ensureLiveRooms()
     }
 
     SearchRevealFrame(submitted, reveal, modifier) {
         SearchOverlayContent(settings, submitted, query, ui, content, onPickKeyword, onOpenVideo, onOpenUser,
-            onLoadMore = { scope.launch { controller.loadMore() } },
-            onLoadMoreUsers = { scope.launch { controller.loadMoreUsers() } },
+            paging = SearchPagingActions(
+                onLoadMore = { scope.launch { controller.loadMore() } },
+                onLoadMoreUsers = { scope.launch { controller.loadMoreUsers() } },
+                onLoadMoreLive = { scope.launch { controller.loadMoreLiveRooms() } },
+            ),
             landingEntry = landingEntry,
             wideResultsBar = wideResultsBar)
     }

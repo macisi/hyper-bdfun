@@ -19,13 +19,18 @@ import com.aritxonly.teakui.chrome.rememberTeakPageScrollState
 
 internal data class SearchLandingEntry(val resetKey: Int = 0, val retainedSubmitted: String? = null)
 
+internal data class SearchPagingActions(
+    val onLoadMore: () -> Unit = {},
+    val onLoadMoreUsers: () -> Unit = {},
+    val onLoadMoreLive: () -> Unit = {},
+)
+
 @Composable
 internal fun SearchOverlayContent(
     settings: SettingsBindings, submitted: String?, query: String, ui: SearchPresentationStateHolder,
     content: com.aritxonly.bdfun.feature.search.application.SearchUiState,
     onPickKeyword: (String) -> Unit, onOpenVideo: (VideoItem) -> Unit, onOpenUser: (SearchUser) -> Unit,
-    onLoadMore: () -> Unit = {},
-    onLoadMoreUsers: () -> Unit = {},
+    paging: SearchPagingActions = SearchPagingActions(),
     landingEntry: SearchLandingEntry = SearchLandingEntry(),
     wideResultsBar: (@Composable (@Composable () -> Unit) -> Unit)? = null,
 ) {
@@ -44,7 +49,7 @@ internal fun SearchOverlayContent(
     val showSuggestions = submitted == null || (transition?.running == true && !transition.editing)
     if (retainedResult != null) {
         resultStateHolder.SaveableStateProvider(retainedResult) {
-            SearchResults(content, ui, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers, wideResultsBar)
+            SearchResults(content, ui, onOpenVideo, onOpenUser, paging.onLoadMore, paging.onLoadMoreUsers, paging.onLoadMoreLive, wideResultsBar)
         }
     }
     if (showSuggestions) {

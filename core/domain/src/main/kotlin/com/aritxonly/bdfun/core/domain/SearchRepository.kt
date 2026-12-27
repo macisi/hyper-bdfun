@@ -34,4 +34,7 @@ interface SearchRepository {
     suspend fun videos(request: SearchRequest): Outcome<List<VideoItem>>
     /** 番剧/影视搜索；[bangumi] 为 true 用 media_bangumi，否则 media_ft。 */
     suspend fun pgc(keyword: String, bangumi: Boolean, page: Int = 1): Outcome<List<SearchPgcItem>>
+    /** 直播间搜索；默认返回空列表以兼容测试桩。 */
+    suspend fun liveRooms(keyword: String, page: Int = 1): Outcome<List<com.aritxonly.bdfun.core.model.live.LiveCard>> =
+        Outcome.Success(emptyList())
 }

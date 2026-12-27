@@ -34,6 +34,7 @@ internal fun SearchResults(
     onOpenVideo: (VideoItem) -> Unit, onOpenUser: (SearchUser) -> Unit,
     onLoadMore: () -> Unit = {},
     onLoadMoreUsers: () -> Unit = {},
+    onLoadMoreLive: () -> Unit = {},
     wideResultsBar: (@Composable (@Composable () -> Unit) -> Unit)? = null,
 ) {
     val editTransition = LocalSearchEditTransition.current
@@ -68,7 +69,7 @@ internal fun SearchResults(
                 ) else Modifier)
                 .teakPageCapture().layerBackdrop(presentation.backdrop),
         ) {
-            SearchResultPager(presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers)
+            SearchResultPager(presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers, onLoadMoreLive)
         }
 
         val liveBackdrop = rememberSearchHeaderBackdrop(presentation, wideResultsBar != null, tabsAway)

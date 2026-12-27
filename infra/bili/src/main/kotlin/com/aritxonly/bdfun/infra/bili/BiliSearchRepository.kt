@@ -33,6 +33,27 @@ class BiliSearchRepository(private val backend: BiliBackend) : SearchRepository 
         val users = backend.searchPopularUsers(keyword).distinctBy { it.mid }.take(3)
         if (!backend.isLoggedIn || users.isEmpty()) users else withRelations(users)
     }
+    override suspend fun liveRooms(keyword: String, page: Int) = searchOutcome {
+        val data = backend.api.dataRequest("/x/web-interface/wbi/search/type", mapOf(
+            "search_type" to "live_room", "keyword" to keyword, "page" to page.toString(),
+            "page_size" to "20", "platform" to "pc", "web_location" to "1430654",
+        ), signed = true)
+        val rows = data.optJSONArray("result")
+        buildList {
+            for (index in 0 until (rows?.length() ?: 0)) {
+                val row = rows?.optJSONObject(index) ?: continue
+                val room = row.optLong("roomid")
+                if (room <= 0) continue
+                add(com.aritxonly.bdfun.core.model.live.LiveCard(
+                    roomId = room, title = cleanBiliHtml(row.optString("title")),
+                    uname = cleanBiliHtml(row.optString("uname")), cover = biliImage(row.optString("cover")),
+                    areaName = cleanBiliHtml(row.optString("cate_name")),
+                    watchedText = row.optJSONObject("watched_show")?.optString("text_large").orEmpty()
+                        .ifBlank { row.optLong("online").takeIf { it > 0 }?.let { "人气 $it" }.orEmpty() },
+                ))
+            }
+        }.distinctBy { it.roomId }
+    }
     override suspend fun videos(request: SearchRequest) = searchOutcome {
         backend.search(request.keyword, page = request.page, order = request.order, duration = request.duration,
             pubtimeBegin = request.pubtimeBegin, pubtimeEnd = request.pubtimeEnd)

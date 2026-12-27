@@ -27,7 +27,7 @@ private val ResultsHeaderHeight: Dp
     @Composable get() = TeakChromeDefaults.currentTopBarButtonSize
 private val ResultsHeaderGap: Dp = 8.dp
 private val ResultsHeaderInset: Dp = 12.dp
-private val ResultsTabLabels = listOf("视频", "番剧", "影视", "用户")
+private val ResultsTabLabels = listOf("视频", "直播", "番剧", "影视", "用户")
 
 @Composable
 internal fun ResultsTabHeader(

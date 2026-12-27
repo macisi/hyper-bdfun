@@ -16,6 +16,7 @@ internal fun SearchResultPager(
     onOpenVideo: (VideoItem) -> Unit, onOpenUser: (SearchUser) -> Unit,
     onLoadMore: () -> Unit = {},
     onLoadMoreUsers: () -> Unit = {},
+    onLoadMoreLive: () -> Unit = {},
 ) {
     CompositionLocalProvider(
         LocalViewConfiguration provides rememberStricterSwipeConfiguration(),
@@ -26,7 +27,7 @@ internal fun SearchResultPager(
             beyondViewportPageCount = 1,
             overscrollEffect = null,
         ) { page ->
-            SearchResultList(page, presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers)
+            SearchResultList(page, presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers, onLoadMoreLive)
         }
     }
 }

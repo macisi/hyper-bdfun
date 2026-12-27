@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.design.clipRevealHeight
+import com.aritxonly.bdfun.design.textFoldProgress
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.withSaveLayer
@@ -45,14 +46,8 @@ internal fun ExpandableCommentText(
     var foldedLayout by remember(content.text) { mutableStateOf<TextLayoutResult?>(null) }
     val expandable = foldedLayout != null
     var collapsedHeight by remember(content.text) { mutableIntStateOf(0) }
-    val phase = if (expandable) {
-        animateFloatAsState(
-            targetValue = if (expanded) 1f else 0f,
-            animationSpec = tween(if (TeakMotion.enabled) 420 else 0, easing = LinearEasing),
-            label = "comment_expand",
-        ).value
-    } else 0f
-    val progress = FastOutSlowInEasing.transform(phase)
+    val progress = if (expandable) textFoldProgress(expanded) else 0f
+    val phase = progress
     // 静止时只排版一份正文。展开期间按全文高度插值，箭头跟随容器底边。
     val folded = !expanded && progress == 0f
     val moving = !folded && (!expanded || progress < 1f)
