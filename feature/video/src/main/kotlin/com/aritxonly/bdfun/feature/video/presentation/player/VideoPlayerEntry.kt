@@ -4,10 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.application.PlaybackController
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun VideoPlayerEntry(
@@ -63,13 +67,14 @@ fun VideoPlayerEntry(
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
     BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, portraitFullscreen, presentation.autoRotate)
-    val outputTarget by playback.videoOutputTarget.collectAsState()
     BindPlayerWindowBrightness(media.bvid)
-    val visibleQualityId = outputTarget?.qualityId
     val autoPlayEnabled = ports.engine.settings.autoPlay()
-    val visiblePresentation = (if (media.autoQuality || visibleQualityId == media.quality?.id) presentation else {
-        presentation.withQualityLabel(media.info?.qualities?.firstOrNull { it.id == visibleQualityId }?.label)
-    }).copy(autoPlay = autoPlayEnabled)
+    val confirmedQualityId = rememberConfirmedVideoQuality(playback, media.bvid, presentation.fullscreenInfo.currentCid)
+        .takeUnless { audioOnly }
+    val visiblePresentation = presentation
+        .withConfirmedQuality(confirmedQualityId)
+        .copy(autoPlay = autoPlayEnabled)
+
     val listenUi = rememberAudioListenUi(
         ui = ui,
         fullscreen = presentation.fullscreen,
@@ -90,6 +95,16 @@ fun VideoPlayerEntry(
 }
 
 @Composable
+private fun rememberConfirmedVideoQuality(playback: PlaybackController, bvid: String, cid: Long): Int? {
+    val mediaKey = "$bvid:$cid"
+    val quality = remember(playback, mediaKey) {
+        playback.telemetry.map { it.videoQuality?.takeIf { current -> current.mediaKey == mediaKey }?.qualityId }
+            .distinctUntilChanged()
+    }
+    return key(playback, mediaKey) { quality.collectAsState(initial = null).value }
+}
+
+@Composable
 private fun BindPlayerPageSeekPort(
     playback: com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform,
     presentation: VideoPlayerPresentation,
@@ -107,9 +122,10 @@ private fun BindPlayerPageSeekPort(
     }
 }
 
-private fun VideoPlayerPresentation.withQualityLabel(label: String?): VideoPlayerPresentation {
-    if (label == null || label == fullscreenInfo.qualityLabel) return this
-    return copy(fullscreenInfo = fullscreenInfo.copy(media = fullscreenInfo.media.copy(qualityLabel = label)))
+private fun VideoPlayerPresentation.withConfirmedQuality(confirmedId: Int?): VideoPlayerPresentation {
+    val media = fullscreenInfo.media
+    if (media.confirmedQualityId == confirmedId) return this
+    return copy(fullscreenInfo = fullscreenInfo.copy(media = media.copy(confirmedQualityId = confirmedId)))
 }
 
 @Composable

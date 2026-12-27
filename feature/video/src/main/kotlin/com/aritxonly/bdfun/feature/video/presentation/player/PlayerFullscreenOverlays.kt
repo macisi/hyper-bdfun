@@ -23,8 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
-import com.aritxonly.bdfun.core.domain.PlaybackQualityOption
-import com.aritxonly.bdfun.core.domain.playbackQualityMenu
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,8 +76,9 @@ internal fun PlayerFullscreenOverlay(
     val controlsAlpha = if (chromeVisible && !pictureInPicture) 1f else 0f
     if (fullscreen && !pictureInPicture) {
         val chrome = ports.fullscreenVisuals()
-        val qualities = remember(media.info, chrome.viewerVip) {
-            playbackQualityMenu(media.info, chrome.viewerVip)
+        val confirmedQualityId = fullscreenInfo.media.confirmedQualityId
+        val quality = remember(media, confirmedQualityId, chrome.viewerVip) {
+            videoQualitySelection(media, confirmedQualityId, chrome.viewerVip)
         }
         val portrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -88,7 +87,7 @@ internal fun PlayerFullscreenOverlay(
         }
         val listenUi = LocalAudioListenUi.current
         val playbackSnapshot = fullscreenPlaybackProjection(
-            media, presentation.fullscreenInfo, ui, playing, positionMs, durationMs, bufferedMs, chrome, qualities, story,
+            media, presentation.fullscreenInfo, ui, playing, positionMs, durationMs, bufferedMs, chrome, quality, story,
             FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi),
         )
         FullscreenChromeOverlayHost(
@@ -144,7 +143,7 @@ private fun fullscreenPlaybackProjection(
     media: VideoMediaInput, fullscreenInfo: FullscreenPlayerInfo, ui: VideoPlayerUiStateHolder,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long,
     settings: PlayerFullscreenVisuals,
-    qualityMenu: List<PlaybackQualityOption>, story: Boolean,
+    qualitySelection: VideoQualitySelection, story: Boolean,
     extras: FullscreenProjectionExtras = FullscreenProjectionExtras(),
 ): FullscreenPlaybackState {
     val info = media.info
@@ -163,7 +162,7 @@ private fun fullscreenPlaybackProjection(
     val fsSeekLook by ui.fsSeekLook
     val fsScrubbing by ui.fsScrubbing
     return FullscreenPlaybackState(
-        qualityMenu = qualityMenu,
+        qualitySelection = qualitySelection,
         audioTrackInfo = ui.audioTrackInfo.value,
         audioPreference = ui.audioPreference.value,
         availableAudioPreferences = extras.availableAudioPreferences,

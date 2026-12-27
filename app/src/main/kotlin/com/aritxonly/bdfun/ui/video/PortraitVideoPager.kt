@@ -64,7 +64,7 @@ internal fun PortraitVideoPager(
             }
         }
     }
-    // 拖动时只移动已预热的纹理。松手落定后再交接详情、手势和媒体会话。
+    // 拖动中显示邻页预览，松手落定后再交接播放器、详情、手势和媒体会话。
     val page = pager.settledPage
     val scrollFeedback = rememberHyperScrollFeedback()
     LaunchedEffect(mode.active, video.bvid) {
@@ -103,7 +103,7 @@ internal fun PortraitVideoPager(
                     Text(if (appendFailed) "加载失败，点击重试" else "正在加载…", color = Color.White)
                 }
             } else {
-                PortraitPage(items.getOrNull(index), mode, active, index == shown, video.bvid, settings, content)
+                PortraitPage(items.getOrNull(index), mode, active, index == shown, index == shown + 1, video.bvid, settings, content)
             }
         }
     }
@@ -133,7 +133,9 @@ private fun PortraitPagination(
         }
     }
     val window = items.slice((page - 1).coerceAtLeast(0)..minOf(page + 1, items.lastIndex))
-    LaunchedEffect(window, page, foreground, loggedIn, settings.codecPreference, settings.cdnService) {
+    LaunchedEffect(window, page, foreground, loggedIn, settings.codecPreference, settings.cdnService,
+        settings.wifiQualityPreference, settings.cellularQualityPreference,
+    ) {
         val ids = window.map { it.bvid }
         for (id in mode.prepared.keys.toList()) {
             if (id !in ids) mode.prepared.remove(id)?.loading?.cancel()
@@ -144,7 +146,10 @@ private fun PortraitPagination(
         for (item in window) {
             if (item.bvid == items.getOrNull(page)?.bvid || mode.residents[item.bvid]?.frame != null) continue
             val existing = mode.prepared[item.bvid]
-            if (existing?.playable == true || existing?.loading?.isActive == true) continue
+            if (existing != null && existing.preferredQuality == quality &&
+                (existing.playable || existing.loading?.isActive == true)
+            ) continue
+            existing?.loading?.cancel()
             if (dependencies.downloads.findPlayable(item.bvid, item.cid) != null) continue
             val pending = PortraitPreparedVideo(item, dependencies.controllers)
             mode.prepared[item.bvid] = pending
@@ -153,18 +158,16 @@ private fun PortraitPagination(
             }
         }
         val second = items.getOrNull(page + 2) ?: return@LaunchedEffect
-        if (!limited) {
-            delay(450)
-            if (mode.bufferReady) preloader.warm(second.bvid, quality, settings.codecPreference, settings.cdnService, 128 * 1024) {
-                snapshotFlow { mode.bufferReady }.first { it }
-            }
+        delay(450)
+        if (mode.bufferReady) {
+            preloader.warm(second.bvid, second.cid, quality, settings.codecPreference, settings.cdnService, mode::awaitBuffer)
         }
     }
 }
 
 @Composable
 private fun PortraitPage(
-    item: VideoItem?, mode: PortraitMode, active: Boolean, current: Boolean, bvid: String,
+    item: VideoItem?, mode: PortraitMode, active: Boolean, current: Boolean, next: Boolean, bvid: String,
     settings: SettingsBindings, content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -197,17 +200,22 @@ private fun PortraitPage(
     }
     CompositionLocalProvider(LocalPortraitSlot provides slot) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (active && item != null && !(ownsPage && slot.directAllowed)) slot.PinnedOutput()
+            if (active && item != null && (ownsPage || slot.frame != null) && !(ownsPage && slot.directAllowed)) {
+                slot.PinnedOutput()
+            }
             if (ownsPage) content()
             if (!active || item == null) return@Box
             if (!ownsPage) {
                 val pending = mode.prepared[item.bvid]
                 val info = pending?.detail?.state?.collectAsStateWithLifecycle()?.value?.playInfo
-                if (pending != null && info != null) {
-                    LaunchedEffect(slot, info) {
-                        val quality = if (pending.preferredQuality == 0) page.automaticQuality.select(info.qualities)
-                            else info.qualities.firstOrNull { it.id == pending.preferredQuality } ?: info.qualities.firstOrNull()
-                        slot.warm(item.bvid, pending.cid, info, quality, settings.defaultPlaybackSpeed)
+                if (next && pending != null && info != null) {
+                    val foreground by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+                    LaunchedEffect(pending, info, foreground) {
+                        if (foreground == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                            dependencies.portrait.preloader.warmMedia(
+                                info, pending.preferredQuality, item.bvid, pending.cid, mode::awaitBuffer,
+                            )
+                        }
                     }
                 }
 
@@ -215,9 +223,13 @@ private fun PortraitPage(
                 TeakBareTheme(settings) { _, _ ->
                     val chrome = rememberFullscreenChromeAssembly()
                     PortraitPreview(item, previews[item.bvid], chrome.appearance, chrome.slots,
-                        settings.danmakuOn)
+                        settings.danmakuOn, hasVideoFrame = slot.frame != null)
                 }
             }
         }
     }
+}
+
+private suspend fun PortraitMode.awaitBuffer() {
+    snapshotFlow { bufferReady }.first { it }
 }

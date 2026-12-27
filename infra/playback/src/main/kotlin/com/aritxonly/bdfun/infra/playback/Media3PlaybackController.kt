@@ -33,7 +33,8 @@ class Media3PlaybackController(
     private val transferCounter = Media3TransferByteCounter(receivedBytes)
     private val appContext = context.applicationContext
     private val network = PlaybackNetworkMonitor(appContext, diagnosticLog)
-    private val built = buildPlayerWithTrackSelector(appContext, decoderMode, buffering, loudnessEq, diagnosticLog, network)
+    private val automaticVideo = Media3AutomaticVideoQuality(appContext, diagnosticLog)
+    private val built = buildPlayerWithTrackSelector(appContext, decoderMode, buffering, loudnessEq, diagnosticLog, network, automaticVideo)
     val player: ExoPlayer = built.player
     internal val trackSelector = built.trackSelector
     private val diagnostics = diagnosticLog?.let { PlaybackDiagnostics(appContext, it) }
@@ -48,7 +49,7 @@ class Media3PlaybackController(
     override val audioFallbackActive: StateFlow<Boolean> = mutableAudioFallbackActive.asStateFlow()
     private val telemetryCollector = Media3TelemetryCollector { if (!released) sampleTelemetry() }
     override val telemetry: StateFlow<PlaybackTelemetry> = telemetryCollector.telemetry
-    override fun sampleTelemetry(): PlaybackTelemetry = telemetryCollector.sample(player, mutableAudioTrackInfo.value, lastSource?.videoUrl, transferredBytes)
+    override fun sampleTelemetry(): PlaybackTelemetry = telemetryCollector.sample(player, mutableAudioTrackInfo.value, lastSource, transferredBytes)
     override val currentMediaUrl: String?
         get() = lastSource?.let { it.castUrl?.takeIf(String::isNotBlank) ?: it.videoUrl }
             ?.takeIf { it.isNotBlank() }
@@ -102,7 +103,7 @@ class Media3PlaybackController(
             refreshVideoFrameRate(); refresh(); listeners.forEach { it.onPhaseChanged(mutableState.value.phase) }
         }
         override fun onTracksChanged(tracks: Tracks) {
-            pendingDashQuality?.let { applyDashVideoQuality(it) }
+            pendingDashQuality?.let { applyDashVideoQuality(it, allowSupportedFallback = true) }
             if (audioPreference != PlaybackAudioPreference.Auto && dashMediaKey != null) applyDashAudioPreferenceOverride(player, audioPreference)
             refreshVideoFrameRate(); syncAudioPolicy(); sampleTelemetry()
         }
@@ -122,6 +123,7 @@ class Media3PlaybackController(
         this.userAudioOnly = userAudioOnly; this.appInBackground = appInBackground; inPipMode = inPip
         val policy = resolvePlaybackModePolicy(userAudioOnly, appInBackground, inPip, player.playbackParameters.speed, loudnessEq)
         if (videoHandoff.primaryVideoEnabled != policy.videoTrackEnabled) videoHandoff.setEnabled(policy.videoTrackEnabled)
+        built.loadControl.videoTrackEnabled = policy.videoTrackEnabled
         syncTunnelingMode(); syncAudioPolicy()
     }
     private fun syncAudioPolicy(speed: Float = player.playbackParameters.speed) {
@@ -175,23 +177,15 @@ class Media3PlaybackController(
     override fun refresh(): PlaybackSnapshot {
         if (released) return mutableState.value
         network.update(player)
-        diagnostics?.sample(player)
+        diagnostics?.sample(player, transferredBytes)
         refreshVideoFrameRate()
-        val phase = when (player.playbackState) {
-            Player.STATE_BUFFERING -> PlaybackPhase.Buffering
-            Player.STATE_READY -> PlaybackPhase.Ready
-            Player.STATE_ENDED -> PlaybackPhase.Ended
-            else -> PlaybackPhase.Idle
-        }
+        automaticVideo.observe(player, !appInBackground && videoHandoff.primaryVideoEnabled, recoveryScope, transferCounter)
+        val phase = player.playbackPhase()
         val (owner, enabled) = bufferOptions()
         buffering.configure(owner, enabled)
         buffering.sample(SystemClock.elapsedRealtime(), player.isPlaying,
             phase == PlaybackPhase.Buffering, phase == PlaybackPhase.Ended)
-        val videoSize = videoHandoff.videoSize
-        val next = reducePlaybackSnapshot(mutableState.value,
-            phase, player.isPlaying, player.playWhenReady, player.currentPosition,
-            player.bufferedPosition, player.duration, player.playbackParameters.speed,
-        ).copy(videoWidth = videoSize.width.coerceAtLeast(0), videoHeight = videoSize.height.coerceAtLeast(0))
+        val next = player.capturePlaybackSnapshot(mutableState.value, phase, videoHandoff.videoSize)
         if (next != mutableState.value) mutableState.value = next
         return mutableState.value
     }
@@ -202,7 +196,7 @@ class Media3PlaybackController(
         if (released) return
         videoHandoff.showPrimary(source.videoTarget)
         val dash = source.dash
-        if (dash != null && canSwitchDashInPlace(source) && selectDashQuality(dash.videoQualityId)) {
+        if (dash != null && canSwitchDashInPlace(source) && automaticVideo.selectOrKeep(source, ::selectDashQuality)) {
             lastSource = source; sourceRefresh.updateRefresher(sourceRevision, refresher); refresh(); return
         }
         prepareSource(source, recovering = false, refresher = refresher)
@@ -236,7 +230,9 @@ class Media3PlaybackController(
         syncTunnelingMode(speed = targetSpeed)
         syncAudioPolicy(speed = targetSpeed)
         buffering.begin(source.mediaKey ?: source.videoUrl)
-        val data = buildMedia3DataSourceFactory(appContext, network, transferCounter, source)
+        val adaptive = automaticVideo.begin(source)
+        val transfer = adaptive?.let { Media3TransferByteCounter(receivedBytes, it.throughput) } ?: transferCounter
+        val data = buildMedia3DataSourceFactory(appContext, network, transfer, source)
         val dash = source.dash
         val media = HyperMediaPreloadManager.consumeOrBuildMediaSource(continued.mediaKey, source, data, player.playbackLooper, recovering)
         mutableState.value = mutableState.value.copy(error = null)
@@ -245,8 +241,9 @@ class Media3PlaybackController(
         renderedFirstFrame = false
         if (dash != null && media is DashMediaSource) {
             dashMediaKey = continued.mediaKey; dashManifestSignature = dash.manifest.playbackSignature()
-            dashTracks = dash.videoTracks; dashQuality = dash.videoQualityId; pendingDashQuality = dash.videoQualityId
-            if (!dash.audioOnly) { constrainInitialDashVideo(player, dash); armDashWatchdog() }
+            dashTracks = dash.videoTracks; dashQuality = dash.videoQualityId
+            pendingDashQuality = dash.videoQualityId.takeIf { adaptive == null }
+            if (!dash.audioOnly) { applyInitialDashVideoParameters(player, dash, adaptive != null); armDashWatchdog() }
             else { dashWatchdogJob?.cancel(); dashWatchdogJob = null }
         } else { clearDash() }
         player.setMediaSource(media, continued.resumePositionMs.coerceAtLeast(0))
@@ -260,8 +257,16 @@ class Media3PlaybackController(
         if (released) return
         userAudioOnly = !enabled && !appInBackground
         videoHandoff.setEnabled(enabled)
+        built.loadControl.videoTrackEnabled = enabled
         syncTunnelingMode(); syncAudioPolicy()
     }
+
+    override fun setAutomaticVideoQuality(enabled: Boolean) {
+        built.loadControl.automaticVideoQuality = enabled
+        automaticVideo.setEnabled(enabled)
+    }
+
+    override fun setVideoViewport(widthPx: Int, heightPx: Int) = automaticVideo.setViewport(widthPx, heightPx)
 
     private fun armDashWatchdog() {
         dashWatchdogJob?.cancel()
@@ -278,9 +283,14 @@ class Media3PlaybackController(
         }
     }
 
-    private fun applyDashVideoQuality(qualityId: Int): Boolean {
-        if (!applyDashVideoQualityOverride(player, dashTracks, qualityId, videoHandoff.primaryVideoEnabled)) return false
-        pendingDashQuality = null; dashQuality = qualityId; refreshVideoFrameRate(); return true
+    private fun applyDashVideoQuality(qualityId: Int, allowSupportedFallback: Boolean = false): Boolean {
+        val actualId = applyDashVideoQualityOverride(
+            player, dashTracks, qualityId, videoHandoff.primaryVideoEnabled, allowSupportedFallback,
+        ) ?: return false
+        pendingDashQuality = null
+        dashQuality = actualId
+        refreshVideoFrameRate()
+        return true
     }
 
     private fun selectDashQuality(qualityId: Int): Boolean {
@@ -291,7 +301,7 @@ class Media3PlaybackController(
 
     private fun clearDash() {
         dashWatchdogJob?.cancel(); dashWatchdogJob = null; dashMediaKey = null; dashManifestSignature = null
-        dashTracks = emptyList(); dashQuality = 0; pendingDashQuality = null
+        dashTracks = emptyList(); dashQuality = 0; pendingDashQuality = null; automaticVideo.clear()
     }
 
     private fun retryNetworkFailure(failure: PlaybackFailure): Boolean {
@@ -332,6 +342,7 @@ class Media3PlaybackController(
     override fun seekTo(positionMs: Long) {
         if (released) return
         val target = positionMs.coerceAtLeast(0L)
+        automaticVideo.markSeek()
         if (sourceRefresh.tryRefresh(sourceRevision, lastSource, force = false,
                 requestedPositionMs = target, onFallback = { if (!released) { player.seekTo(target); refresh() } })) return
         player.seekTo(target); refresh()
@@ -353,6 +364,7 @@ class Media3PlaybackController(
     override fun seekToAndPlay(positionMs: Long) {
         if (released) return
         val target = positionMs.coerceAtLeast(0L)
+        automaticVideo.markSeek()
         if (sourceRefresh.tryRefresh(sourceRevision, lastSource, force = false,
                 requestedPositionMs = target, requestedAutoPlay = true, onFallback = { performSeekAndPlay(target) })) return
         performSeekAndPlay(target)

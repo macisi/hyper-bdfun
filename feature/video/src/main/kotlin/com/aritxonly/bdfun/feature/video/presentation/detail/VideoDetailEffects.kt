@@ -53,6 +53,6 @@ fun BindVideoDetailEffects(
         ),
         sensorFullscreenRequest = presentation.sensorFullscreenRequest,
     )
-    BindBackgroundVideoMetadata(request.video, detail, currentCid, content.quality, ports)
+    BindBackgroundVideoMetadata(request.video, detail, currentCid, content.selection.quality, ports)
     ReconcileVideoPager(pager)
 }

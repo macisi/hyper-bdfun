@@ -323,9 +323,11 @@ fun HyperActionSheet(
     allowDismiss: Boolean = true,
     maxBodyHeight: Dp? = null,
     enableWindowDim: Boolean = (maxBodyHeight == null),
+    onDismissFinished: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalTeakThemeMode.current != ThemeMode.Hyper) {
+    val hyper = LocalTeakThemeMode.current == ThemeMode.Hyper
+    if (!hyper && onDismissFinished == null) {
         CompositionLocalProvider(LocalHyperSheetTitle provides (title ?: "操作")) {
             TeakActionSheet(visible = visible, onDismiss = onDismiss, title = title,
                 allowDismiss = allowDismiss, maxBodyHeight = maxBodyHeight, content = content)
@@ -336,6 +338,7 @@ fun HyperActionSheet(
         show = visible,
         title = title ?: "操作",
         onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
         allowDismiss = allowDismiss,
         maxBodyHeight = maxBodyHeight,
         enableWindowDim = enableWindowDim,
@@ -351,7 +354,7 @@ fun HyperActionSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 12.dp),
+                .padding(bottom = if (hyper) 12.dp else 24.dp),
             content = content,
         )
     }

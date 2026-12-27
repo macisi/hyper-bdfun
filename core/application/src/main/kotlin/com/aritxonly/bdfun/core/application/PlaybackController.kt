@@ -136,6 +136,10 @@ interface PlaybackController {
         seekTo(positionMs)
         play()
     }
+    /** 通知播放层当前是自动画质还是显式档位，无需重建媒体源。 */
+    fun setAutomaticVideoQuality(enabled: Boolean) {}
+    /** 已稳定的实际画面像素尺寸；0 表示当前没有可见的视频输出。 */
+    fun setVideoViewport(widthPx: Int, heightPx: Int) {}
     fun setSpeed(speed: Float)
     /** 动态调节播放器输出音量（0f..1f），供进程级定时关闭渐弱动画使用。 */
     fun setVolume(volume: Float) {}

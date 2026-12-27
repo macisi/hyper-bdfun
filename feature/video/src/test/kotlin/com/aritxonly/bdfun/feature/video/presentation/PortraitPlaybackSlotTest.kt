@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.application.PlaybackSource
-import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import java.lang.reflect.Proxy
 import org.junit.Assert.*
@@ -32,16 +31,16 @@ class PortraitPlaybackSlotTest {
         } as VideoPlaybackPlatform
     }
 
-    private fun info(url: String) = PlayInfo(
-        qualities = emptyList(), audioUrl = null, fallbackUrl = url,
-        durationMs = 0, acceptQuality = emptyList(),
+    private fun source(bvid: String, cid: Long, speed: Float = 1f) = PlaybackSource(
+        videoUrl = "https://example.test/$bvid", userAgent = "test-agent",
+        autoPlay = false, mediaKey = "$bvid:$cid", speed = speed,
     )
 
-    @Test fun warmPreparesPausedAndMatchingActivationPlays() {
+    @Test fun preparesPausedAndMatchingActivationPlays() {
         val events = mutableListOf<String>()
         val engine = Engine("next", events)
         val slot = PortraitPlaybackSlot { engine.player }
-        slot.warm("BVnext", 42, info("https://example.test/next"), null, 1.25f)
+        slot.prepare(source("BVnext", 42, 1.25f))
         val source = engine.sources.single()
         assertFalse(source.autoPlay)
         assertEquals("BVnext:42", source.mediaKey)
@@ -60,8 +59,8 @@ class PortraitPlaybackSlotTest {
         val second = Engine("second", events)
         val a = PortraitPlaybackSlot { first.player }
         val b = PortraitPlaybackSlot { second.player }
-        a.warm("BVa", 1, info("https://example.test/a"), null, 1f)
-        b.warm("BVb", 2, info("https://example.test/b"), null, 1f)
+        a.prepare(source("BVa", 1))
+        b.prepare(source("BVb", 2))
         a.activate("BVa")
         a.pause()
         b.activate("BVb")

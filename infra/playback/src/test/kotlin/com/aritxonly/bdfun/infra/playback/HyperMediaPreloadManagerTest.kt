@@ -3,7 +3,12 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.ComponentCallbacks2
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Looper
+import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.dash.DashMediaSource
 import com.aritxonly.bdfun.core.application.PlaybackDashSource
 import com.aritxonly.bdfun.core.application.PlaybackDashTrack
 import com.aritxonly.bdfun.core.application.PlaybackSource
@@ -22,7 +27,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetworkCapabilities
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
@@ -35,11 +42,20 @@ class HyperMediaPreloadManagerTest {
     @Before
     fun setUp() {
         HyperMediaPreloadManager.release()
+        setUnmetered(true)
     }
 
     @After
     fun tearDown() {
         HyperMediaPreloadManager.release()
+    }
+
+    private fun setUnmetered(unmetered: Boolean) {
+        val connectivity = requireNotNull(RuntimeEnvironment.getApplication().getSystemService(ConnectivityManager::class.java))
+        val capability = ShadowNetworkCapabilities.newInstance()
+        if (unmetered) shadowOf(capability).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, capability)
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private fun sampleSource(
@@ -102,6 +118,43 @@ class HyperMediaPreloadManagerTest {
         assertEquals("BV10:200", taken?.mediaItem?.mediaId)
         assertEquals(0, HyperMediaPreloadManager.activePreloadCount)
         assertNull(HyperMediaPreloadManager.takeMediaSource("BV10:200", s1))
+    }
+
+    @Test
+    fun meteredNetworkSkipsNewMediaAndStopsQueuedPreloads() {
+        val context = RuntimeEnvironment.getApplication()
+        val source = sampleSource("BVmetered:1")
+        HyperMediaPreloadManager.preload(context, "BVmetered:1", source)
+        assertEquals(1, HyperMediaPreloadManager.activePreloadCount)
+
+        setUnmetered(false)
+        assertEquals(0, HyperMediaPreloadManager.activePreloadCount)
+        assertEquals(0, HyperMediaPreloadManager.underlyingSourceCount)
+        HyperMediaPreloadManager.preload(context, "BVmetered:1", source)
+        assertEquals(0, HyperMediaPreloadManager.activePreloadCount)
+    }
+
+    @Test
+    fun foregroundFullDashStopsItsSingleTrackPreloadAndKeepsOtherEntries() {
+        val context = RuntimeEnvironment.getApplication()
+        val track = PlaybackDashTrack(64, 1280, 720, 1_000_000)
+        val single = sampleSource("BVsingle:1", dash = PlaybackDashSource("<single/>", 64, listOf(track)))
+        val other = sampleSource("BVother:1")
+        HyperMediaPreloadManager.preload(context, "BVsingle:1", single)
+        HyperMediaPreloadManager.preload(context, "BVother:1", other)
+        val foreground = single.copy(dash = PlaybackDashSource("<full/>", 64, listOf(track, track.copy(id = 80))))
+        val media = HyperMediaPreloadManager.consumeOrBuildMediaSource(
+            "BVsingle:1",
+            foreground,
+            { ByteArrayDataSource(byteArrayOf(1)) },
+            requireNotNull(HyperMediaPreloadManager.currentPreloadLooper),
+        )
+
+        assertTrue(media is DashMediaSource)
+        assertEquals(1, HyperMediaPreloadManager.activePreloadCount)
+        assertEquals(1, HyperMediaPreloadManager.underlyingSourceCount)
+        assertNull(HyperMediaPreloadManager.takeMediaSource("BVsingle:1", single))
+        assertNotNull(HyperMediaPreloadManager.takeMediaSource("BVother:1", other))
     }
 
     @Test

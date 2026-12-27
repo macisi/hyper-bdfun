@@ -156,4 +156,26 @@ class BackgroundQueueLoaderTest {
         ))
         assertEquals(0, queue.state.value.index)
     }
+
+    @Test fun samePartInheritsManualQualityAndNextBvidReadsNetworkDefault() = runBlocking {
+        val second = VideoItem("two", 2, "二", "", "", "", 0, 0, 0, 0, 0)
+        val queue = PlaybackQueueStateHolder()
+        queue.set(listOf(VideoItem("one", 1, "一", "", "", "", 0, 0, 0, 0, 0), second), "one")
+        val streams = Streams()
+        var defaultReads = 0
+        val loader = BackgroundQueueLoader(Videos(), streams, queue) {
+            defaultReads++
+            0
+        }
+
+        val same = loader.skip(detail, 12, 1, 120, "auto", "base")!!
+        assertEquals(120, same.requestedQuality)
+        assertEquals(0, defaultReads)
+
+        val next = loader.skip(detail, 13, 1, 120, "auto", "base")!!
+        assertEquals("two", next.detail.bvid)
+        assertEquals(0, next.requestedQuality)
+        assertEquals(1, defaultReads)
+        assertEquals(listOf(120, 0), streams.requests.map { it.quality })
+    }
 }

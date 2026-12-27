@@ -22,7 +22,9 @@ fun rememberVideoScreenStateHolders(
     val video = request.video
     val portrait = LocalPortraitMode.current
     val prepared = remember(video.bvid) {
-        portrait?.selected?.takeIf { it.item.bvid == video.bvid && it.item.cid == video.cid }
+        portrait?.selected?.takeIf {
+            it.item.bvid == video.bvid && it.item.cid == video.cid && it.preferredQuality == request.defaultQuality
+        }
     }
     val detail = remember(video.bvid) { prepared?.detail ?: ports.controllers.detail(readCache.related(video.bvid).orEmpty()) }
     val selection = remember(video.bvid) {

@@ -2,18 +2,17 @@ package com.aritxonly.bdfun.di
 
 import android.content.Context
 import com.aritxonly.bdfun.core.application.PlaybackSource
-import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
+import com.aritxonly.bdfun.core.application.buildPlaybackPreloadDashSource
 import com.aritxonly.bdfun.core.domain.VideoStreamRequest
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
+import com.aritxonly.bdfun.core.domain.selectManualVideoQuality
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.infra.bili.BiliBackend
 import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
-import com.aritxonly.bdfun.infra.playback.PortraitPrefixCache
+import com.aritxonly.bdfun.infra.playback.supportsDolbyAudioDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -74,17 +73,26 @@ internal class PortraitPreloader(
     }
 
     suspend fun warm(
-        id: String, quality: Int, codec: String, cdn: String, bytes: Int, waitForBuffer: suspend () -> Unit,
+        id: String, cid: Long, quality: Int, codec: String, cdn: String, waitForBuffer: suspend () -> Unit,
     ) = gate.withLock {
         if (context == null) return@withLock
         try {
-            val entry = recent(id) ?: run {
+            val entry = recent(id)?.takeIf {
+                val saved = it.request
+                (cid <= 0L || saved.cid == cid) && saved.quality == quality &&
+                    saved.codecPreference == codec && saved.cdnService == cdn
+            } ?: run {
                 val detail = api.view(id)
                 currentCoroutineContext().ensureActive()
                 mutablePreviews.value = (mutablePreviews.value - id).toList().takeLast(2).toMap() + (id to detail)
-                val info = api.playInfo(detail, quality, codecPreference = codec, cdnService = cdn)
+                val page = detail.pages.firstOrNull { it.cid == cid } ?: detail.pages.firstOrNull { it.cid == detail.cid }
+                val request = VideoStreamRequest(
+                    detail, quality, page?.cid ?: detail.cid,
+                    page?.duration?.takeIf { it > 0 } ?: detail.duration, codec, cdn,
+                )
+                val info = api.playInfo(detail, quality, request.cid, request.durationSec, codec, cdn)
                 currentCoroutineContext().ensureActive()
-                val result = Entry(VideoStreamRequest(detail, quality, codecPreference = codec, cdnService = cdn), info)
+                val result = Entry(request, info)
                 synchronized(this) {
                     entries[id] = result
                     while (entries.size > 2) entries.remove(entries.keys.first())
@@ -94,10 +102,9 @@ internal class PortraitPreloader(
             warmMedia(
                 info = entry.info,
                 quality = quality,
-                bytes = bytes,
-                waitForBuffer = waitForBuffer,
                 bvid = entry.request.detail.bvid,
                 cid = entry.request.cid,
+                waitForBuffer = waitForBuffer,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -109,50 +116,35 @@ internal class PortraitPreloader(
     suspend fun warmMedia(
         info: PlayInfo,
         quality: Int,
-        bytes: Int,
+        bvid: String,
+        cid: Long,
         waitForBuffer: suspend () -> Unit,
-        bvid: String? = null,
-        cid: Long = 0L,
     ) {
         val app = context ?: return
+        if (bvid.isBlank() || cid <= 0L) return
         try {
             val selected = if (quality == 0) {
                 automatic.select(info.qualities)
             } else {
-                info.qualities.firstOrNull { it.id == quality } ?: info.qualities.firstOrNull()
+                selectManualVideoQuality(info.qualities, quality)
             }
-            val url = selected?.videoUrl
-                ?: info.qualities.firstOrNull()?.videoUrl ?: info.fallbackUrl ?: return
+            val urls = resolvePlaybackSourceUrls(selected, info, false, false, supportsDolbyAudioDecoder()) ?: return
             waitForBuffer()
             val audioOnly = audioOnlyDefault()
-            val preloadedByManager = if (!bvid.isNullOrBlank() && cid > 0L) {
-                resolvePlaybackSourceUrls(selected, info, false, false)?.let { urls ->
-                    val mediaKey = "$bvid:$cid"
-                    val preloadSource = PlaybackSource(
-                        videoUrl = urls.videoUrl,
-                        audioUrl = urls.audioUrl,
-                        mediaKey = mediaKey,
-                        headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
-                        userAgent = BiliBackend.UA,
-                        autoPlay = false,
-                        castUrl = info.fallbackUrl,
-                        dash = if (audioOnly && !urls.audioUrl.isNullOrBlank()) null else buildPlaybackDashSource(info, selected?.id ?: 0),
-                        audioOnly = audioOnly,
-                    )
-                    withContext(Dispatchers.Main.immediate) {
-                        HyperMediaPreloadManager.preload(app, mediaKey, preloadSource)
-                    }
-                    true
-                } ?: false
-            } else {
-                false
-            }
-            if (!preloadedByManager) {
-                coroutineScope {
-                    val audio = info.audioUrl
-                    if (audio != null) launch { PortraitPrefixCache.warm(app, audio, minOf(bytes / 4, 96 * 1024), BiliBackend.APP_UA) }
-                    if (!audioOnly || audio == null) PortraitPrefixCache.warm(app, url, bytes, BiliBackend.APP_UA)
-                }
+            if (audioOnly && urls.audioUrl.isNullOrBlank()) return
+            val mediaKey = "$bvid:$cid"
+            val source = PlaybackSource(
+                videoUrl = urls.videoUrl,
+                audioUrl = urls.audioUrl,
+                mediaKey = mediaKey,
+                headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
+                userAgent = BiliBackend.UA,
+                autoPlay = false,
+                dash = buildPlaybackPreloadDashSource(info, selected, audioOnly),
+                audioOnly = audioOnly,
+            )
+            withContext(Dispatchers.Main.immediate) {
+                HyperMediaPreloadManager.preload(app, mediaKey, source)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -19,10 +19,10 @@ class VideoPlaybackSelectionStateHolderTest {
         assertFalse(holder.selectQuality(0, 900L))
         assertEquals(800L, holder.state.value.resumePositionMs)
     }
-    @Test fun newEpisodeResetsPositionButKeepsQuality() {
+    @Test fun sameBvidPartChangeKeepsManualQuality() {
         val holder = VideoPlaybackSelectionStateHolder("one", 1, 64, 500)
-        holder.selectPage(2, "two")
-        assertEquals("two", holder.state.value.bvid)
+        holder.selectPage(2)
+        assertEquals("one", holder.state.value.bvid)
         assertEquals(2L, holder.state.value.cid)
         assertEquals(0L, holder.state.value.resumePositionMs)
         assertEquals(64, holder.state.value.quality)
@@ -31,5 +31,11 @@ class VideoPlaybackSelectionStateHolderTest {
         val holder = VideoPlaybackSelectionStateHolder("one", 1, 80, 100)
         holder.restoreCid(2)
         assertEquals(100L, holder.state.value.resumePositionMs)
+    }
+
+    @Test fun newBvidCommitsTheDefaultTogetherWithThePart() {
+        val holder = VideoPlaybackSelectionStateHolder("one", 1, 120, 500L)
+        holder.selectPage(2, "two", quality = 0)
+        assertEquals(VideoPlaybackSelection("two", 2, 0), holder.state.value)
     }
 }

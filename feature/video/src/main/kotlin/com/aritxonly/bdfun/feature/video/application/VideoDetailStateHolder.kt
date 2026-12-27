@@ -26,6 +26,7 @@ data class VideoDetailReadState(
     val playError: AppError? = null,
     val localItems: List<VideoItem> = emptyList(),
     val localTitle: String = "",
+    val playInfoCid: Long = 0L,
 )
 
 /** 缓存与离线数据由入口提供；首屏播放就绪后，推荐和弹幕继续并行补齐。 */
@@ -59,11 +60,15 @@ class VideoDetailStateHolder(
     fun restore(
         detail: VideoDetail, playInfo: PlayInfo?, danmaku: List<DanmakuItem>, related: List<VideoItem>,
         danmakuCid: Long = detail.cid,
+        playInfoCid: Long = danmakuCid,
     ) {
         revision++
         streamRevision++
         danmakuRevision++
-        publish { it.copy(detail = detail, related = related.toList(), playInfo = playInfo, danmaku = danmaku.toList(), danmakuCid = danmakuCid, loading = false) }
+        publish {
+            it.copy(detail = detail, related = related.toList(), playInfo = playInfo, playInfoCid = playInfoCid,
+                danmaku = danmaku.toList(), danmakuCid = danmakuCid, loading = false)
+        }
     }
 
     fun appendDanmaku(item: DanmakuItem) {
@@ -147,7 +152,7 @@ class VideoDetailStateHolder(
             if (request != revision) return@coroutineScope false
             publish { current ->
                 if (stream == streamRevision) current.copy(
-                    playInfo = source.valueOr(null), loading = false,
+                    playInfo = source.valueOr(null), playInfoCid = part.cid, loading = false,
                     playError = (source as? Outcome.Failure)?.error,
                 ) else current.copy(loading = false)
             }
@@ -172,7 +177,10 @@ class VideoDetailStateHolder(
         val commentsVersion = if (reloadDanmaku) ++danmakuRevision else danmakuRevision
         val source = playback.playInfo(request)
         if (version != streamRevision) return false
-        publish { it.copy(playInfo = source.valueOr(null), playError = (source as? Outcome.Failure)?.error) }
+        publish {
+            it.copy(playInfo = source.valueOr(null), playInfoCid = request.cid,
+                playError = (source as? Outcome.Failure)?.error)
+        }
         if (reloadDanmaku) {
             val comments = playback.danmaku(request.cid, request.durationSec).valueOr(emptyList())
             // 归属戳与弹幕一起发布；换清晰度（reloadDanmaku=false）不经过这里，旧归属保持不变。
@@ -189,18 +197,26 @@ class VideoDetailStateHolder(
         val fresh = outcome.value
         return fresh to {
             if (version == streamRevision) {
-                publish { it.copy(playInfo = fresh, playError = null) }
+                publish { it.copy(playInfo = fresh, playInfoCid = request.cid, playError = null) }
             }
         }
     }
 
-    suspend fun switchEpisode(bvid: String, request: VideoStreamRequest, onDetail: (VideoDetail) -> Unit): Boolean {
+    suspend fun switchEpisode(
+        bvid: String,
+        request: VideoStreamRequest,
+        defaultQualityForNewVideo: () -> Int,
+        onDetail: (VideoDetail, Int) -> Unit,
+    ): Boolean {
         val selection = ++revision
         val streamStart = streamRevision
         val result = repository.videoDetail(bvid)
         if (selection != revision || streamStart != streamRevision || result !is Outcome.Success) return false
         val targetPart = result.value.forPlaybackPart(request.cid)
-        val streamReq = request.copy(detail = targetPart, cid = targetPart.cid, durationSec = targetPart.duration)
+        val quality = resolveVideoQualityForTarget(
+            request.detail.bvid, targetPart.bvid, request.quality, defaultQualityForNewVideo,
+        )
+        val streamReq = request.copy(detail = targetPart, cid = targetPart.cid, durationSec = targetPart.duration, quality = quality)
         return commitSwitchedEpisode(selection, streamStart, targetPart, streamReq, targetPart.bvid, onDetail)
     }
 
@@ -208,14 +224,19 @@ class VideoDetailStateHolder(
     suspend fun switchPgcEpisode(
         epId: Long,
         request: VideoStreamRequest,
-        onDetail: (VideoDetail) -> Unit,
+        defaultQualityForNewVideo: () -> Int,
+        onDetail: (VideoDetail, Int) -> Unit,
     ): Boolean {
         val selection = ++revision
         val streamStart = streamRevision
         val result = repository.pgcEpisode(epId)
         if (selection != revision || streamStart != streamRevision || result !is Outcome.Success) return false
         val detail = result.value
-        val streamReq = request.copy(detail = detail)
+        val quality = resolveVideoQualityForTarget(
+            request.detail.bvid, detail.bvid, request.quality, defaultQualityForNewVideo,
+        )
+        val cid = detail.cid.takeIf { it > 0L } ?: request.cid
+        val streamReq = request.copy(detail = detail, cid = cid, quality = quality)
         return commitSwitchedEpisode(selection, streamStart, detail, streamReq, detail.bvid, onDetail)
     }
 
@@ -225,14 +246,14 @@ class VideoDetailStateHolder(
         detail: VideoDetail,
         streamReq: VideoStreamRequest,
         relatedBvid: String,
-        onDetail: (VideoDetail) -> Unit,
+        onDetail: (VideoDetail, Int) -> Unit,
     ): Boolean {
         val streamOutcome = playback.playInfo(streamReq)
         if (selection != revision || streamStart != streamRevision || streamOutcome !is Outcome.Success) return false
         val stream = ++streamRevision
         val commentsVersion = ++danmakuRevision
-        publish { it.copy(detail = detail, playInfo = streamOutcome.value, playError = null) }
-        onDetail(detail)
+        publish { it.copy(detail = detail, playInfo = streamOutcome.value, playInfoCid = streamReq.cid, playError = null) }
+        onDetail(detail, streamReq.quality)
         val comments = playback.danmaku(streamReq.cid, streamReq.durationSec).valueOr(emptyList())
         if (commentsVersion == danmakuRevision) publish { it.copy(danmaku = comments, danmakuCid = streamReq.cid) }
         val related = if (relatedBvid.isBlank()) emptyList() else fetchRelated(relatedBvid)

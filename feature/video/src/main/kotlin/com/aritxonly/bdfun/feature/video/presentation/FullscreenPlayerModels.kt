@@ -134,6 +134,7 @@ data class FullscreenMediaInfo(
     val danmakuItems: List<DanmakuItem> = emptyList(),
     val comments: FullscreenCommentIdentity,
     val collectionMeta: FullscreenCollectionMeta = FullscreenCollectionMeta(),
+    val confirmedQualityId: Int? = null,
 )
 
 
@@ -141,7 +142,7 @@ data class FullscreenPlaybackState(
     val transport: FullscreenTransport,
     val options: FullscreenPlaybackOptions,
     val chapterProgress: FullscreenChapterProgress = FullscreenChapterProgress(),
-    val qualityMenu: List<com.aritxonly.bdfun.core.domain.PlaybackQualityOption> = emptyList(),
+    val qualitySelection: VideoQualitySelection = VideoQualitySelection(0, "自动", emptyList()),
     val audioTrackInfo: com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo =
         com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo(),
     val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =

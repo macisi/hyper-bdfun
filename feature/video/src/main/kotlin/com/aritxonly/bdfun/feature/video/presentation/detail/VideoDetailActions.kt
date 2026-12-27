@@ -100,6 +100,9 @@ class VideoDetailViewActions(
         val d = detail ?: return
         if (!selectionController.selectQuality(id, host.progressMs)) return
         if (id == 0) return
+        val read = detailController.state.value
+        // 播放信息已经包含目标档时沿用现有 MPD，避免刷新签名地址引发第二次换源。
+        if (read.playInfoCid == currentCid && read.playInfo?.qualities?.any { it.id == id } == true) return
         scope.launch {
             detailController.switchStream(
                 VideoStreamRequest(d, id, currentCid, d.duration,
@@ -132,8 +135,9 @@ class VideoDetailViewActions(
                     episode.epId,
                     VideoStreamRequest(d, qualityId, page.cid, page.duration,
                         settings.codecPreference, settings.cdnService),
-                ) { loaded ->
-                    selectionController.selectPage(page.cid, loaded.bvid)
+                    defaultQualityForNewVideo = host::defaultVideoQuality,
+                ) { loaded, quality ->
+                    selectionController.selectPage(loaded.cid.takeIf { it > 0L } ?: page.cid, loaded.bvid, quality)
                     host.progressMs = 0L
                 }
                 if (switched) {
@@ -151,8 +155,9 @@ class VideoDetailViewActions(
                     episode.bvid,
                     VideoStreamRequest(d, qualityId, page.cid, page.duration,
                         settings.codecPreference, settings.cdnService),
-                ) { loaded ->
-                    selectionController.selectPage(loaded.cid, loaded.bvid)
+                    defaultQualityForNewVideo = host::defaultVideoQuality,
+                ) { loaded, quality ->
+                    selectionController.selectPage(loaded.cid, loaded.bvid, quality)
                     host.progressMs = 0L
                 }
                 if (switched) {

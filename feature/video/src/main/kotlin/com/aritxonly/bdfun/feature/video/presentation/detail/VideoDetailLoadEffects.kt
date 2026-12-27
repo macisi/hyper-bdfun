@@ -23,6 +23,7 @@ fun LoadInitialVideo(
         val prepared = portrait?.selected
         if (prepared?.detail === detailController) {
             prepared.loading?.join()
+            if (prepared.cid > 0L) selectionController.restoreCid(prepared.cid, video.cid)
             cacheLoadedVideo(controllers, video)
             ports.log("VIDEO", "source=portrait-prepared bvid=${video.bvid}")
             return@LaunchedEffect

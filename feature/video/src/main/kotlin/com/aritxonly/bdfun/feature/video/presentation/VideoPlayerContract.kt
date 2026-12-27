@@ -10,6 +10,7 @@ data class VideoMediaInput(
     /** 可缓存的总集数（多 P / 合集单集）；≤1 时不显示“缓存全部”。 */
     val cacheEpisodeCount: Int = 0,
     val detail: VideoDetail? = null,
+    val requestedQualityId: Int = if (autoQuality) 0 else quality?.id ?: 0,
 )
 data class VideoPlayerPresentation(
     val fullscreenInfo: FullscreenPlayerInfo, val fullscreen: Boolean,

@@ -19,3 +19,19 @@ fun playbackQualityMenu(info: PlayInfo?, viewerVip: Boolean): List<PlaybackQuali
     }
     return (visible + locked).sortedByDescending { it.id }
 }
+
+fun standardVideoQualityLabel(id: Int): String = when (id) {
+    127 -> "8K"
+    126 -> "杜比视界"
+    125 -> "HDR"
+    120 -> "4K"
+    116 -> "1080P60"
+    112 -> "1080P+"
+    100 -> "智能修复"
+    80 -> "1080P"
+    74 -> "720P60"
+    64 -> "720P"
+    32 -> "480P"
+    16 -> "360P"
+    else -> "${id}P"
+}

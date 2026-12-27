@@ -24,18 +24,13 @@ internal fun PlayerInlineMore(
     actions: VideoPlayerActions, fsActions: FullscreenActions, ui: VideoPlayerUiStateHolder,
     /** CDN 选择器由 app 装配层持有，展示层不直接查全局容器。 */
     cdnSettings: com.aritxonly.bdfun.feature.settings.application.CdnSettingsStateHolder,
+    viewerVip: Boolean,
 ) {
     val settings = LocalVideoPageState.current.settings
     val page = LocalVideoPageState.current
     val context = LocalContext.current
     val fullscreen = presentation.fullscreen
     var halfMoreOpen by ui.halfMoreOpen
-    var speed by ui.speed
-    var fsAutoPlayNext by ui.fsAutoPlayNext
-    var fsLoopMode by ui.fsLoopMode
-    var fsMirror by ui.fsMirror
-    var fsSubtitlesOn by ui.fsSubtitlesOn
-    var fsSleepAt by ui.fsSleepAt
     // 弹幕设置的二级 sheet：从「更多」里打开，跟「更多」是两个独立面板。
     var danmakuSheetOpen by remember { mutableStateOf(false) }
     var cdnSheetOpen by remember { mutableStateOf(false) }
@@ -54,22 +49,17 @@ internal fun PlayerInlineMore(
     val listenUi = LocalAudioListenUi.current
     // 半屏「更多」：与全屏 MorePanel 同一套设置项，复用评论区同款底部弹簧面板。
     if (!fullscreen) {
+        val confirmedQualityId = presentation.fullscreenInfo.media.confirmedQualityId
         HalfScreenMoreSheet(
             visible = halfMoreOpen,
             accentColor = com.aritxonly.bdfun.BrandPink,
             onDismiss = { halfMoreOpen = false },
             maxBodyHeight = sheetMaxHeight,
-            state = HalfMoreState(
-                speed = speed,
-                autoPlayNext = fsAutoPlayNext,
-                loopMode = fsLoopMode,
-                mirror = fsMirror,
-                backgroundPlay = settings.backgroundPlay,
-                subtitlesOn = fsSubtitlesOn,
-                sleepAtMs = fsSleepAt,
-                statsVisible = ui.statsBridge.statsVisible.value,
-                sleepTimerSummary = listenUi.sleepTimer.summaryLabel(),
-            ),
+            quality = remember(media, confirmedQualityId, viewerVip) {
+                videoQualitySelection(media, confirmedQualityId, viewerVip)
+            },
+            onQualitySelected = fsActions.onQualitySelected,
+            state = inlineMoreState(ui, settings.backgroundPlay, listenUi.sleepTimer.summaryLabel()),
             quick = inlineMoreQuickActions(context, cacheQualities.isNotEmpty(), actions, fsActions, ui) {
                 cachePickerOpen = true
             },
@@ -103,6 +93,19 @@ internal fun PlayerInlineMore(
         )
     }
 }
+
+private fun inlineMoreState(ui: VideoPlayerUiStateHolder, backgroundPlay: Boolean, sleepTimerSummary: String) =
+    HalfMoreState(
+        speed = ui.speed.value,
+        autoPlayNext = ui.fsAutoPlayNext.value,
+        loopMode = ui.fsLoopMode.value,
+        mirror = ui.fsMirror.value,
+        backgroundPlay = backgroundPlay,
+        subtitlesOn = ui.fsSubtitlesOn.value,
+        sleepAtMs = ui.fsSleepAt.value,
+        statsVisible = ui.statsBridge.statsVisible.value,
+        sleepTimerSummary = sleepTimerSummary,
+    )
 
 /** 三个二级面板的开关；打包后主函数不用再铺一长串布尔。 */
 private class PlayerMoreSubSheets(

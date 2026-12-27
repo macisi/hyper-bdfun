@@ -16,7 +16,7 @@ internal class PlaybackDiagnostics(context: android.content.Context, private val
     private var lastSampleMs = 0L
     private var lastBandwidthMs = 0L
 
-    fun sample(player: ExoPlayer) {
+    fun sample(player: ExoPlayer, transferredBytes: Long) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastSampleMs < 5_000) return
         lastSampleMs = now
@@ -25,7 +25,7 @@ internal class PlaybackDiagnostics(context: android.content.Context, private val
             "bufferMs=${player.totalBufferedDuration} speed=${player.playbackParameters.speed} " +
             "videoSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} " +
             "suppression=${player.playbackSuppressionReason} screen=${power.isInteractive} " +
-            "idle=${power.isDeviceIdleMode} powerSave=${power.isPowerSaveMode}")
+            "idle=${power.isDeviceIdleMode} powerSave=${power.isPowerSaveMode} networkBytes=$transferredBytes")
     }
 
     override fun onBandwidthEstimate(eventTime: AnalyticsListener.EventTime, totalLoadTimeMs: Int,
@@ -38,6 +38,15 @@ internal class PlaybackDiagnostics(context: android.content.Context, private val
 
     override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
         write("droppedFrames=$droppedFrames elapsedMs=$elapsedMs")
+    }
+
+    override fun onVideoInputFormatChanged(
+        eventTime: AnalyticsListener.EventTime,
+        format: Format,
+        decoderReuseEvaluation: DecoderReuseEvaluation?,
+    ) {
+        val id = format.id?.toIntOrNull()?.toString() ?: "-"
+        write("videoFormat id=$id width=${format.width} height=${format.height}")
     }
 
     override fun onAudioInputFormatChanged(

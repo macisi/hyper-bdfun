@@ -380,6 +380,7 @@ open class AndroidBackgroundPlayback(
 
     private fun commitDetachedTrack(exo: PlaybackController, track: BackgroundTrack) {
         if (detachedPlayer !== exo || !detached) return
+        qualityId = track.requestedQuality ?: qualityId
         exo.prepare(detachedTrackSource(track, qualityId, ports.userAgent, audioOnly = true))
         detail = track.detail; currentCid = track.cid
         preloadedNextForKey = null; handledEndMediaKey = null

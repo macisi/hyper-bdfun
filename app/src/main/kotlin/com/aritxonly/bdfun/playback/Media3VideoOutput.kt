@@ -27,12 +27,15 @@ import com.aritxonly.bdfun.core.domain.SurfaceJankTracker
 import com.aritxonly.bdfun.core.domain.WindowOverlayBlurRequest
 import com.aritxonly.bdfun.core.domain.projectAllToSurfaceBlurRegions
 import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
+import com.aritxonly.bdfun.feature.video.presentation.VideoOutputViewport
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.Media3VideoHandoffOutput
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 internal class Media3VideoOutput(
     context: Context,
@@ -43,6 +46,8 @@ internal class Media3VideoOutput(
     private val surfaceFrameRateApplier: (Surface, Float, Boolean) -> Unit = ::applyVideoSurfaceFrameRate,
 ) : VideoOutput, Media3VideoHandoffOutput {
     override val view = FrameLayout(context)
+    private val viewportState = MutableStateFlow<VideoOutputViewport?>(null)
+    override val viewport = viewportState.asStateFlow()
     private var visible: PlayerView? = null
     private var visibleMode = PlaybackVideoOutputMode.Standard
     private var trackedHolder: SurfaceHolder? = null
@@ -59,6 +64,11 @@ internal class Media3VideoOutput(
 
     private val surfaceLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         syncSurfaceBlurRegions()
+        syncViewport()
+    }
+
+    private val hostLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        syncViewport()
     }
 
     private val holderCallback = object : SurfaceHolder.Callback {
@@ -66,12 +76,15 @@ internal class Media3VideoOutput(
             appliedSurface = null
             syncSurfaceFrameRate()
             syncSurfaceBlurRegions()
+            syncViewport()
         }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             syncSurfaceFrameRate()
             syncSurfaceBlurRegions()
+            syncViewport()
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
+            viewportState.value = null
             appliedSurface = null
             appliedHz = Float.NaN
             appliedBlurSpecs = emptyList()
@@ -85,6 +98,7 @@ internal class Media3VideoOutput(
         }
 
     init {
+        view.addOnLayoutChangeListener(hostLayoutListener)
         controller.attachVideoOutput(this)
     }
 
@@ -126,6 +140,7 @@ internal class Media3VideoOutput(
     }
 
     override fun release() {
+        view.removeOnLayoutChangeListener(hostLayoutListener)
         requestedSurfaceHz = 0f
         requestedFixedSource = false
         requestedBlurRequests = emptyList()
@@ -160,6 +175,21 @@ internal class Media3VideoOutput(
         syncSurfaceBlurRegions()
     }
 
+    private fun syncViewport() {
+        val surface = trackedSurfaceView ?: return
+        if (!surface.holder.surface.isValid || !surface.isAttachedToWindow) return
+        val hostWidth = view.width
+        val hostHeight = view.height
+        // 等比内容已经由 PlayerView 测量。裁剪模式下只计算宿主内可见的部分。
+        val width = minOf(surface.width, hostWidth)
+        val height = minOf(surface.height, hostHeight)
+        viewportState.value = if (width > 0 && height > 0) {
+            VideoOutputViewport(width, height, hostWidth, hostHeight)
+        } else {
+            null
+        }
+    }
+
     private fun syncSurfaceFrameRate() {
         val surface = trackedHolder?.surface ?: return
         if (!surface.isValid) return
@@ -188,6 +218,7 @@ internal class Media3VideoOutput(
 
     private fun remove(playerView: PlayerView?) {
         if (playerView == null) return
+        viewportState.value = null
         detachSurfaceJankListener?.invoke()
         detachSurfaceJankListener = null
         surfaceJankTracker.reset()

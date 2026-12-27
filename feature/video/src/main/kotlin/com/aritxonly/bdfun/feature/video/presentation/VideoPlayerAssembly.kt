@@ -33,11 +33,11 @@ fun assembleVideoPlayer(content: VideoPlayerContent, flags: VideoPlayerFlags): V
     val video = content.video
     val media = VideoMediaInput(content.selection.bvid, content.playInfo, content.quality, content.selection.autoQuality,
         detail?.cover ?: video.cover, detail?.title ?: video.title, detail?.ownerName ?: video.ownerName, content.danmaku,
-        danmakuCid = content.danmakuCid, detail = detail,
+        danmakuCid = content.danmakuCid, detail = detail, requestedQualityId = content.selection.quality,
         // 多 P 按分 P 数；番剧 / UGC 合集按单集数。
         cacheEpisodeCount = detail?.let { if (it.pages.size > 1) it.pages.size else it.episodes.size } ?: 0)
     return VideoPlayerAssembly(media, VideoPlayerPresentation(
-        fullscreenInfo = fullscreenPlayerInfo(content), fullscreen = flags.fullscreen,
+        fullscreenInfo = fullscreenPlayerInfo(content, media.requestedQualityLabel()), fullscreen = flags.fullscreen,
         resumePositionMs = content.selection.resumePositionMs, immersiveStatusBar = flags.immersiveStatusBar,
         pictureInPicture = flags.pictureInPicture,
         autoFullscreen = flags.autoFullscreen, autoExitFullscreen = flags.autoExitFullscreen,
@@ -47,7 +47,7 @@ fun assembleVideoPlayer(content: VideoPlayerContent, flags: VideoPlayerFlags): V
     ))
 }
 
-private fun fullscreenPlayerInfo(content: VideoPlayerContent): FullscreenPlayerInfo {
+private fun fullscreenPlayerInfo(content: VideoPlayerContent, qualityLabel: String): FullscreenPlayerInfo {
     val detail = content.detail
     val video = content.video
     val state = content.interaction
@@ -86,7 +86,7 @@ private fun fullscreenPlayerInfo(content: VideoPlayerContent): FullscreenPlayerI
             loggedIn = content.loggedIn,
         ),
         media = FullscreenMediaInfo(
-            qualityLabel = if (content.selection.autoQuality) "自动" else content.quality?.label ?: "",
+            qualityLabel = qualityLabel,
             pages = detail?.let(::videoPlaybackPages).orEmpty(),
             partCount = detail?.pages?.size ?: 0,
             collectionStartIndex = detail?.let(::collectionStartIndex) ?: -1,

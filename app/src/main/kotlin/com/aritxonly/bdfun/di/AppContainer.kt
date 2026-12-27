@@ -83,7 +83,7 @@ internal class AppContainer(
     }
     // 同一实例供自动选档与「默认清晰度按网络类型二选一」复用，避免两处各造一份网络读取逻辑。
     val networkBandwidthSource = com.aritxonly.bdfun.infra.playback.AndroidNetworkBandwidthSource(context)
-    val automaticVideoQuality = AutomaticVideoQualitySelector(networkBandwidthSource, networkBandwidthSource)
+    val automaticVideoQuality = AutomaticVideoQualitySelector(networkBandwidthSource)
     val playbackProgress: PlaybackProgressRepository by lazy { com.aritxonly.bdfun.infra.storage.AndroidPlaybackProgressRepository(context) }
     val playbackTrackingRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliPlaybackTrackingRepository(api) }
     val videoEntryRepository: VideoEntryRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliVideoEntryRepository(api::view, api::viewByAid) }
@@ -111,7 +111,9 @@ internal class AppContainer(
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
     val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
     private val backgroundQueueLoader by lazy {
-        com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository, playbackQueue)
+        com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository, playbackQueue) {
+            defaultVideoQuality(networkBandwidthSource.isCellular(), settings.wifiQualityPreference, settings.cellularQualityPreference)
+        }
     }
     val backgroundPlayback by lazy {
         com.aritxonly.bdfun.ui.BackgroundPlaybackStateHolder(playbackSession, presentationScope,

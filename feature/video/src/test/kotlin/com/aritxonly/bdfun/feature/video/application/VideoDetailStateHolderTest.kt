@@ -163,8 +163,11 @@ class VideoDetailStateHolderTest {
         )
         val repo = Fake().apply { detailResult = Outcome.Success(nextDetail) }
         val partialPlayback = object : VideoPlaybackRepository {
-            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> =
-                Outcome.Failure(AppError.Network("stream failed"))
+            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> {
+                assertEquals(0, request.quality)
+                assertEquals(22L, request.cid)
+                return Outcome.Failure(AppError.Network("stream failed"))
+            }
             override suspend fun danmaku(cid: Long, durationSec: Int): Outcome<List<DanmakuItem>> = Outcome.Success(emptyList())
             override suspend fun resumePosition(detail: VideoDetail): Outcome<Long> = Outcome.Success(0L)
         }
@@ -175,7 +178,8 @@ class VideoDetailStateHolderTest {
         val ok = holder.switchEpisode(
             bvid = "two",
             request = VideoStreamRequest(originalDetail, 80, 22L, 120, "auto", "base"),
-            onDetail = { onDetailCalled = true },
+            defaultQualityForNewVideo = { 0 },
+            onDetail = { _, _ -> onDetailCalled = true },
         )
 
         assertFalse(ok)

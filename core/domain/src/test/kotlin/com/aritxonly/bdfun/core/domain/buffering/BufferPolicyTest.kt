@@ -94,4 +94,16 @@ class BufferPolicyTest {
         assertEquals(11.8, exit.exposureSeconds.sum(), 0.00001)
         assertEquals(1.98, exit.samples, 0.00001)
     }
+
+    @Test fun automaticVideoCapsNormalReadAheadWhileKeepingRebufferRecovery() {
+        val provider = VideoBufferProvider(FixedCacheStrategy())
+        val watched = BufferContext(60_000)
+        val automatic = BufferInput(31_000, 1f, 0, automaticVideo = true)
+
+        assertEquals(30_000L, provider.decide(watched, automatic).targetMediaMs)
+        assertFalse(provider.decide(watched, automatic).shouldLoad)
+        assertEquals(45_000L, provider.decide(watched, automatic.copy(speed = 1.5f)).targetMediaMs)
+        assertEquals(60_000L, provider.decide(watched, automatic.copy(automaticVideo = false)).targetMediaMs)
+        assertEquals(60_000L, provider.decide(watched.copy(rebuffered = true), automatic).targetMediaMs)
+    }
 }

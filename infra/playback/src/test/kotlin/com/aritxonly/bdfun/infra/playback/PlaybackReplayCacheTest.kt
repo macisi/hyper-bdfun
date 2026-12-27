@@ -7,6 +7,14 @@ import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.dash.DashUtil
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.dash.manifest.RangedUri
+import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
+import com.aritxonly.bdfun.core.application.buildPlaybackPreloadDashSource
+import com.aritxonly.bdfun.core.model.video.PlayInfo
+import com.aritxonly.bdfun.core.model.video.PlayInfoAudioSpec
+import com.aritxonly.bdfun.core.model.video.Quality
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -150,6 +158,49 @@ class PlaybackReplayCacheTest {
         assertArrayEquals(payload, factory.read(first))
         assertArrayEquals(payload.copyOfRange(8, 24), factory.read(replay))
         assertEquals(1, upstreamOpens)
+    }
+
+    @Test fun foregroundManifestReusesStartupRepresentationRangesFromPreload() {
+        val payload = ByteArray(64) { it.toByte() }
+        val opens = mutableListOf<Pair<Long, Long>>()
+        val upstream = DataSource.Factory {
+            val source = ByteArrayDataSource(payload)
+            object : DataSource by source {
+                override fun open(dataSpec: DataSpec): Long {
+                    opens += dataSpec.position to dataSpec.length
+                    return source.open(dataSpec)
+                }
+            }
+        }
+        val startup = Quality(
+            id = 64, label = "720P", width = 1280, height = 720, frameRate = "30",
+            codec = "avc1.640028", videoUrl = "https://example.invalid/video-64.m4s",
+            bandwidth = 1_000_000, initRange = "0-7", indexRange = "8-15",
+        )
+        val info = PlayInfo(
+            qualities = listOf(startup.copy(id = 80, videoUrl = "https://example.invalid/video-80.m4s"), startup),
+            audioUrl = "https://example.invalid/audio.m4s", fallbackUrl = null, durationMs = 20_000,
+            acceptQuality = listOf(80, 64),
+            audioSpec = PlayInfoAudioSpec(initRange = "0-7", indexRange = "8-15"),
+        )
+        val preload = buildPlaybackPreloadDashSource(info, startup, audioOnly = false)!!
+        val foreground = buildPlaybackDashSource(info, startup.id)!!
+        val preloadRange = dashRange(preload.manifest, startup.id, 16, 16)
+        val foregroundRange = dashRange(foreground.manifest, startup.id, 16, 32)
+        val context = RuntimeEnvironment.getApplication()
+        assertArrayEquals(payload.copyOfRange(16, 32), PlaybackReplayCache.wrap(context, upstream).read(preloadRange))
+        assertArrayEquals(payload.copyOfRange(16, 48), PlaybackReplayCache.wrap(context, upstream).read(foregroundRange))
+        assertEquals(listOf(16L to 16L, 32L to 16L), opens)
+    }
+
+    private fun dashRange(manifest: String, quality: Int, start: Long, length: Long): DataSpec {
+        val parser = DashManifestParser()
+        val representation = parser.parse(Uri.parse("memory:///video.mpd"), manifest.byteInputStream())
+            .getPeriod(0).adaptationSets.first().representations.first { it.format.id == quality.toString() }
+        return DashUtil.buildDataSpec(
+            representation, representation.baseUrls.first().url,
+            RangedUri(null, start, length), 0, emptyMap(),
+        )
     }
 
     private fun DataSource.Factory.read(spec: DataSpec): ByteArray =

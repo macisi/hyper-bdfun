@@ -7,7 +7,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import com.aritxonly.bdfun.core.model.video.Quality
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoItem
 
@@ -73,7 +72,7 @@ fun RegisterVideoDanmakuSender(
 }
 
 @Composable
-fun BindBackgroundVideoMetadata(video: VideoItem, detail: VideoDetail?, currentCid: Long, activeQuality: Quality?, ports: VideoDetailEffectPorts) {
+fun BindBackgroundVideoMetadata(video: VideoItem, detail: VideoDetail?, currentCid: Long, requestedQuality: Int, ports: VideoDetailEffectPorts) {
     // 底栏唱片用：当前播放的视频、标题、封面、集数。切 P / 切合集时一起更新。
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(
@@ -83,7 +82,7 @@ fun BindBackgroundVideoMetadata(video: VideoItem, detail: VideoDetail?, currentC
         detail?.title,
         detail?.cover,
         currentCid,
-        activeQuality?.id,
+        requestedQuality,
     ) {
         val d = detail
         val item = video.copy(
@@ -104,10 +103,10 @@ fun BindBackgroundVideoMetadata(video: VideoItem, detail: VideoDetail?, currentC
         )
         // 后台播放中自动切 P / 切合集时 Activity 处于 STOPPED，仍持有前台会话时也必须即时同步元数据。
         if (ports.ownsBackgroundPlayback()) {
-            ports.updateBackground(item, d, currentCid, activeQuality?.id ?: 0)
+            ports.updateBackground(item, d, currentCid, requestedQuality)
         } else {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                ports.updateBackground(item, d, currentCid, activeQuality?.id ?: 0)
+                ports.updateBackground(item, d, currentCid, requestedQuality)
             }
         }
     }

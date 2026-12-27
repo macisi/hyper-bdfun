@@ -16,11 +16,11 @@ import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakI
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.teakBackIcon
 
-/** 邻页已有独立的暂停播放器，此处只绘制控件。 */
+/** 邻页未渲染首帧时用封面预览，已经播放过的邻页继续显示暂停画面。 */
 @Composable
 fun PortraitPreview(
     item: VideoItem, fallback: VideoDetail?, appearance: FullscreenAppearance,
-    slots: FullscreenChromeSlots, danmakuEnabled: Boolean,
+    slots: FullscreenChromeSlots, danmakuEnabled: Boolean, hasVideoFrame: Boolean,
 ) {
     val mode = LocalPortraitMode.current
     val pending = mode?.prepared?.get(item.bvid)
@@ -34,6 +34,7 @@ fun PortraitPreview(
         shareCount = detail?.share ?: -1L, coins = detail?.coin ?: -1L, coined = detail?.coined == true,
         folders = emptyList(), folderIds = emptySet(), loggedIn = false,
     )
+    if (!hasVideoFrame) slots.cover(detail?.cover ?: item.cover, Modifier.fillMaxSize())
     Box(Modifier.fillMaxSize().fullscreenPlayerShade(true, FullscreenPanel.None, { 1f }, { 0f })) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             PlayerIconButton({}, 44.dp) { AppGlyph(teakBackIcon(), Color.White, size = 22.dp) }

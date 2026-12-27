@@ -17,6 +17,7 @@ import com.aritxonly.bdfun.core.domain.buffering.BufferSession
 internal data class BuiltMedia3Player(
     val player: ExoPlayer,
     val trackSelector: DefaultTrackSelector,
+    val loadControl: StrategyLoadControl,
 )
 
 /**
@@ -33,11 +34,12 @@ internal fun buildPlayerWithTrackSelector(
     loudnessEq: Boolean,
     diagnosticLog: ((String) -> Unit)?,
     network: PlaybackNetworkMonitor,
+    automaticVideo: Media3AutomaticVideoQuality? = null,
 ): BuiltMedia3Player {
     val renderers = TeakAudioRenderersFactory(context, loudnessEq)
         .setEnableAudioTrackPlaybackParams(false)
         .configureVideoDecoder(decoderMode)
-    val trackSelector = DefaultTrackSelector(context)
+    val trackSelector = automaticVideo?.let { Media3AutomaticVideoTrackSelector(context, it) } ?: DefaultTrackSelector(context)
     val loadControl = StrategyLoadControl(buffering, diagnosticLog, network)
     val player = ExoPlayer.Builder(context, renderers)
         .setTrackSelector(trackSelector)
@@ -55,7 +57,7 @@ internal fun buildPlayerWithTrackSelector(
             true,
         )
         .build()
-    return BuiltMedia3Player(player = player, trackSelector = trackSelector)
+    return BuiltMedia3Player(player, trackSelector, loadControl)
 }
 
 internal fun buildPlayer(

@@ -43,7 +43,8 @@ fun BindPlayerSource(
     val audioRevision by ui.audioSourceRevision
     val mediaKey = "$bvid:${presentation.fullscreenInfo.currentCid}"
     // audioOnly 进 key：退出听视频时要按当时的档位重新起播（听视频期间被跳过的档位切换会在这里补上）。
-    LaunchedEffect(mediaKey, info, quality, usingFallback, usingOriginal, audioOnly, audioRevision) {
+    LaunchedEffect(mediaKey, info, quality, media.autoQuality, usingFallback, usingOriginal, audioOnly, audioRevision) {
+        playback.setAutomaticVideoQuality(media.autoQuality)
         preparePlayerSource(
             playback = playback,
             media = media,
@@ -107,7 +108,12 @@ private suspend fun preparePlayerSource(
             "usingFallback=$usingFallback video=${describeMediaUrl(url)} audio=${describeMediaUrl(audioUrl)}",
     )
     val allowCanonicalMatch = playback.state.value.error == null && !usingOriginal && !usingFallback
-    if (isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl, allowCanonicalMatch)) {
+    val enablingAuto = media.autoQuality && !ui.preparedAutoQuality.value && !audioOnly
+    if (!enablingAuto && isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl, allowCanonicalMatch)) {
+        if (!media.autoQuality && !audioOnly && ui.preparedAutoQuality.value && quality != null) {
+            playback.selectVideoQuality(quality.id)
+        }
+        ui.preparedAutoQuality.value = media.autoQuality
         diagnostics.log("PLAYER", "source-keep bvid=$bvid q=${quality?.id} audioOnly=$audioOnly")
         return
     }
@@ -128,6 +134,7 @@ private suspend fun preparePlayerSource(
     } else 0L
     val effectiveAutoPlay = awaitEffectiveAutoPlay(activity, lifecycle, playback, autoPlay()) ?: return
     ui.preparedMediaKey.value = mediaKey
+    ui.preparedAutoQuality.value = media.autoQuality
     ui.preparedVideoUrl.value = if (audioOnly && (dash == null || dash.audioOnly) && !audioUrl.isNullOrBlank()) null else url
     ui.preparedAudioUrl.value = audioUrl
     val next = buildNextPlaybackSource(

@@ -21,8 +21,10 @@ class VideoPlaybackSelectionStateHolder(bvid: String, cid: Long, quality: Int, i
         return true
     }
 
-    fun selectPage(cid: Long, bvid: String = mutableState.value.bvid) {
-        mutableState.update { it.copy(bvid = bvid, cid = cid, resumePositionMs = 0L) }
+    fun selectPage(cid: Long, bvid: String = mutableState.value.bvid, quality: Int = mutableState.value.quality) {
+        mutableState.update {
+            it.copy(bvid = bvid, cid = cid, quality = quality, autoQuality = quality == 0, resumePositionMs = 0L)
+        }
     }
 
     fun restoreCid(cid: Long, requestedCid: Long = 0L, bvid: String = mutableState.value.bvid) {

@@ -8,6 +8,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import com.aritxonly.bdfun.core.application.PlaybackDashTrack
 import com.aritxonly.bdfun.core.domain.buffering.BufferHistoryStore
 import com.aritxonly.bdfun.core.domain.buffering.BufferSession
 import com.aritxonly.bdfun.core.domain.buffering.WatchHistory
@@ -120,5 +121,22 @@ class Media3VrrAndTunnelingTest {
         val tracks = Tracks(listOf(group))
         assertEquals(59.94f, resolveMedia3VideoFrameRate(unknownDirect, tracks), 0.001f)
         assertEquals(0f, resolveMedia3VideoFrameRate(unknownDirect, Tracks.EMPTY), 0f)
+    }
+
+    @Test fun dashStartupChoosesTheLowestSupportedGradeWhenLowerGradesCannotDecode() {
+        val videos = Tracks.Group(
+            TrackGroup("video", *listOf(64, 80, 120).map { id ->
+                Format.Builder().setId(id.toString()).setSampleMimeType(MimeTypes.VIDEO_H264).build()
+            }.toTypedArray()),
+            false,
+            intArrayOf(C.FORMAT_UNSUPPORTED_SUBTYPE, C.FORMAT_HANDLED, C.FORMAT_HANDLED),
+            booleanArrayOf(false, true, false),
+        )
+        val tracks = Tracks(listOf(videos))
+        val startup = PlaybackDashTrack(64, 1280, 720, 0L)
+        val manual4k = PlaybackDashTrack(120, 3840, 2160, 0L)
+        assertEquals(80, findSupportedDashTrack(tracks, startup, allowSupportedFallback = true)?.id)
+        assertNull(findSupportedDashTrack(tracks, startup, allowSupportedFallback = false))
+        assertEquals(120, findSupportedDashTrack(tracks, manual4k, allowSupportedFallback = false)?.id)
     }
 }

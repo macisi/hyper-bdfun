@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.viewinterop.AndroidView
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
@@ -44,7 +43,6 @@ fun PlayerSurface(
 ) {
     val state = playback.state.collectAsState()
     val playing by remember(playback) { derivedStateOf { state.value.playing } }
-    var playerViewRef by ui.playerViewRef
     val fullscreen = presentation.fullscreen
     val danmaku = media.danmaku
     val boosting by ui.boosting
@@ -59,24 +57,9 @@ fun PlayerSurface(
             .drawColorAssist(ui, enabled = !directSurface),
     ) {
         // 只缩放视频画面本身：弹幕、进度条、赞助提示都不跟着变大变小。
-        Box(modifier = Modifier.fillMaxSize()
-            .then(if (directSurface) Modifier else Modifier.playerPictureTransform(ui))) {
-            val slot = LocalPortraitSlot.current
-            if (slot != null && LocalPortraitMode.current?.active == true && !slot.directAllowed &&
-                !presentation.pictureInPicture) {
-                slot.DrawOutput(ui)
-            } else AndroidView(
-                factory = { ctx -> PlayerOutputHost(ctx) },
-                modifier = Modifier.fillMaxSize(),
-                update = { host ->
-                    host.bind {
-                        playback.createOutput(host.context).also { playerViewRef = it }
-                    }
-                },
-                onRelease = { host -> host.dispose() },
-            )
-        }
-
+        val pictureTransform = if (directSurface) Modifier else Modifier.playerPictureTransform(ui)
+        PlayerVideoLayer(playback, "${media.bvid}:${presentation.fullscreenInfo.currentCid}",
+            presentation.pictureInPicture, ui, pictureTransform)
 
         if (fullscreen && !presentation.pictureInPicture && LocalPortraitMode.current?.active == true) {
             PortraitVideoShade(ui)

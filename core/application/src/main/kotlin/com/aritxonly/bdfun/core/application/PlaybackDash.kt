@@ -5,15 +5,31 @@ import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 
 /** 一档视频在 MPD 里的身份；切档时用它把 TrackGroup 里的 Format 对上。 */
-data class PlaybackDashTrack(val id: Int, val width: Int, val height: Int, val bandwidth: Long)
+data class PlaybackDashTrack(
+    val id: Int,
+    val width: Int,
+    val height: Int,
+    val bandwidth: Long,
+    val resource: PlaybackDashTrackResource? = null,
+)
+
+/** 同一表示内索引的位置与媒体分片可能开始的最小字节位置，范围端点包含在内。 */
+data class PlaybackDashTrackResource(
+    val url: String,
+    val indexStart: Long,
+    val indexEndInclusive: Long,
+    val firstPossibleMediaByte: Long,
+) {
+    override fun toString(): String = "PlaybackDashTrackResource(index=$indexStart-$indexEndInclusive)"
+}
 
 /**
  * 本地 MPD 播放源。
  *
  * 为什么要拼 MPD：B 站 DASH 的每一档画质是一个独立的 m4s 地址。用
  * `MergingMediaSource(视频, 音频)` 时换档必须重建 MediaSource，ExoPlayer 会释放并重建
- * 音频解码器，听感上就是一次 100~300ms 的断音。把同一视频的所有档位写进一个 MPD 后，
- * 换档只是 `TrackSelectionOverride`，音频轨完全不动，可以做到真正无缝。
+ * 音频解码器，听感上就是一次 100~300ms 的断音。同一 MPD 里的视频轨可独立选择，
+ * 自动切档还须在播放层验证各表示的分片边界及解码器兼容性。
  */
 data class PlaybackDashSource(
     val manifest: String,
@@ -77,16 +93,52 @@ fun buildPlaybackDashSource(
     val videos = playInfo.qualities.filter { it.width > 0 && it.height > 0 }
     if (videos.size < 2) return null
     if (videos.none { it.id == qualityId }) return null
+    return buildVideoDashSource(playInfo, videos, qualityId)
+}
+
+/** 预加载清单只声明确定的起播画质，音轨与正式播放使用同一资源及字节范围。 */
+fun buildPlaybackPreloadDashSource(
+    playInfo: PlayInfo,
+    quality: Quality?,
+    audioOnly: Boolean,
+): PlaybackDashSource? {
+    if (audioOnly) return buildPlaybackDashSource(playInfo, qualityId = 0, audioOnly = true)
+    if (!dashAudioOnlyAvailable(playInfo) || quality == null) return null
+    if (quality.videoUrl.isBlank() || quality.width <= 0 || quality.height <= 0 ||
+        quality.initRange.isNullOrBlank() || quality.indexRange.isNullOrBlank()
+    ) return null
+    return buildVideoDashSource(playInfo, listOf(quality), quality.id)
+}
+
+private fun buildVideoDashSource(
+    playInfo: PlayInfo,
+    videos: List<Quality>,
+    qualityId: Int,
+): PlaybackDashSource? {
     val audioUrl = playInfo.audioUrl ?: return null
-    val manifest = buildDashManifest(playInfo, videos, audioUrl)
     return PlaybackDashSource(
-        manifest = manifest,
+        manifest = buildDashManifest(playInfo, videos, audioUrl),
         videoQualityId = qualityId,
         videoTracks = videos.map {
-            PlaybackDashTrack(it.id, it.width, it.height, it.bandwidth)
+            PlaybackDashTrack(it.id, it.width, it.height, it.bandwidth, it.segmentBaseResource())
         },
-        audioOnly = false,
     )
+}
+
+private fun Quality.segmentBaseResource(): PlaybackDashTrackResource? {
+    val initialization = initRange?.toDashByteRange() ?: return null
+    val index = indexRange?.toDashByteRange() ?: return null
+    if (initialization.first <= index.last && index.first <= initialization.last) return null
+    return PlaybackDashTrackResource(videoUrl, index.first, index.last, maxOf(initialization.last, index.last) + 1)
+}
+
+private fun String.toDashByteRange(): LongRange? {
+    val separator = indexOf('-')
+    if (separator <= 0) return null
+    val start = substring(0, separator).toLongOrNull() ?: return null
+    val end = substring(separator + 1).toLongOrNull() ?: return null
+    if (start < 0 || end < start || end == Long.MAX_VALUE) return null
+    return start..end
 }
 
 private fun buildDashManifest(
@@ -101,8 +153,7 @@ private fun buildDashManifest(
     append(" minBufferTime=\"PT1.500S\">\n")
     append("  <Period>\n")
     if (videos.isNotEmpty()) {
-        append("    <AdaptationSet contentType=\"video\" mimeType=\"video/mp4\"")
-        append(" segmentAlignment=\"true\" startWithSAP=\"1\">\n")
+        append("    <AdaptationSet contentType=\"video\" mimeType=\"video/mp4\">\n")
         videos.forEach { quality -> appendVideoRepresentation(quality) }
         append("    </AdaptationSet>\n")
     }

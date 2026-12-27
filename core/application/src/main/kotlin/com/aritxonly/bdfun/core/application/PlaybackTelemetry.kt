@@ -34,10 +34,13 @@ data class PlaybackTransportTelemetry(
     val activeUrlHost: String = "",
 )
 
+data class PlaybackVideoQuality(val mediaKey: String, val qualityId: Int)
+
 data class PlaybackTelemetry(
     val video: PlaybackVideoTrackInfo = PlaybackVideoTrackInfo(),
     val audio: PlaybackAudioTrackInfo = PlaybackAudioTrackInfo(),
     val transport: PlaybackTransportTelemetry = PlaybackTransportTelemetry(),
+    val videoQuality: PlaybackVideoQuality? = null,
 ) {
     val videoCodec: String get() = video.codec
     val videoCodecRaw: String get() = video.codecRaw

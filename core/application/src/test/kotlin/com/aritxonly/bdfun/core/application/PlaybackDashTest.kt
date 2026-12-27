@@ -57,6 +57,47 @@ class PlaybackDashTest {
         assertTrue(manifest.contains("https://cdn/audio.m4s?x=1&amp;y=2"))
         assertEquals(64, dash.videoQualityId)
         assertEquals(listOf(80, 64), dash.videoTracks.map { it.id })
+        assertFalse(manifest.contains("segmentAlignment="))
+        assertFalse(manifest.contains("startWithSAP="))
+        assertEquals(
+            PlaybackDashTrackResource("https://cdn/64.m4s", 1_000, 1_999, 2_000),
+            dash.videoTracks.last().resource,
+        )
+    }
+
+    @Test fun rejectsOverlappingAndOverflowingRangesForVerification() {
+        val overlapping = quality(80).copy(indexRange = "800-1999")
+        val overflow = quality(64).copy(indexRange = "1000-${Long.MAX_VALUE}")
+        val dash = buildPlaybackDashSource(playInfo(qualities = listOf(overlapping, overflow)), qualityId = 64)!!
+        assertTrue(dash.videoTracks.all { it.resource == null })
+        assertTrue(dash.manifest.contains("<Representation id=\"64\""))
+    }
+
+    @Test fun preloadManifestUsesOnlyStartupVideoAndPreservesAudioRanges() {
+        val info = playInfo()
+        val preload = buildPlaybackPreloadDashSource(info, info.qualities.last(), audioOnly = false)!!
+
+        assertEquals(64, preload.videoQualityId)
+        assertEquals(listOf(64), preload.videoTracks.map { it.id })
+        assertFalse(preload.manifest.contains("<Representation id=\"80\""))
+        assertTrue(preload.manifest.contains("<BaseURL>https://cdn/64.m4s</BaseURL>"))
+        assertTrue(preload.manifest.contains("indexRange=\"1000-1999\""))
+        val foreground = buildPlaybackDashSource(info, qualityId = 64)!!
+        assertEquals(
+            foreground.manifest.substringAfter("<AdaptationSet contentType=\"audio\""),
+            preload.manifest.substringAfter("<AdaptationSet contentType=\"audio\""),
+        )
+    }
+
+    @Test fun preloadDashAcceptsValidStartupTrackAndExcludesVideoForListenMode() {
+        val startup = quality(64)
+        val incomplete = playInfo(qualities = listOf(quality(80).copy(indexRange = null), startup))
+        assertNull(buildPlaybackDashSource(incomplete, qualityId = 64))
+        assertNotNull(buildPlaybackPreloadDashSource(incomplete, startup, audioOnly = false))
+        assertNull(buildPlaybackPreloadDashSource(incomplete, incomplete.qualities.first(), audioOnly = false))
+        val audio = buildPlaybackPreloadDashSource(incomplete, startup, audioOnly = true)!!
+        assertTrue(audio.audioOnly)
+        assertFalse(audio.manifest.contains("contentType=\"video\""))
     }
 
     @Test fun unknownQualityOrDecimalFrameRateIsHandledWithoutBreakingTheManifest() {

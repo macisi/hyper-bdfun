@@ -9,6 +9,7 @@ data class BackgroundTrack(
     val cid: Long,
     val audioUrl: String,
     val playInfo: PlayInfo? = null,
+    val requestedQuality: Int? = null,
 )
 
 data class BackgroundLoadContext(
@@ -20,6 +21,7 @@ data class BackgroundLoadContext(
     val autoPlayNext: Boolean = true,
     val singleTrackPlay: Boolean = false,
     val explicitSelection: ListenListSelection = ListenListSelection.Auto,
+    internal val currentBvid: String = "",
 ) {
     fun toModeInput(): ListenModeInput = ListenModeInput(
         audioOnly = audioOnly,
@@ -34,6 +36,7 @@ class BackgroundQueueLoader(
     private val videos: VideoRepository,
     private val playback: VideoPlaybackRepository,
     private val playbackQueue: PlaybackQueueStateHolder = PlaybackQueueStateHolder(),
+    private val defaultQualityForNewVideo: (() -> Int)? = null,
 ) {
     private var revision = 0L
     fun invalidate() { revision++ }
@@ -76,12 +79,13 @@ class BackgroundQueueLoader(
         decision: ListenTrackDecision,
         ctx: BackgroundLoadContext,
     ): BackgroundTrack? {
+        val sourceContext = ctx.copy(currentBvid = detail.bvid)
         val version = ++revision
         return when (decision) {
-            is ListenTrackDecision.PlayPart -> loadPageTrack(version, detail, decision.page, ctx)
-            is ListenTrackDecision.PlayEpisode -> loadEpisodeTrack(version, detail, decision.episode, ctx)
+            is ListenTrackDecision.PlayPart -> loadPageTrack(version, detail, decision.page, sourceContext)
+            is ListenTrackDecision.PlayEpisode -> loadEpisodeTrack(version, detail, decision.episode, sourceContext)
             is ListenTrackDecision.PlayQueueItem -> {
-                val track = loadQueuedVideoTrack(version, decision.item.bvid, decision.trackKey.cid, ctx) ?: return null
+                val track = loadQueuedVideoTrack(version, decision.item.bvid, decision.trackKey.cid, sourceContext) ?: return null
                 if (version != revision) return null
                 playbackQueue.commitTarget(decision.trackKey, decision.targetIndex)
                 track
@@ -116,6 +120,7 @@ class BackgroundQueueLoader(
         expectedTrackKey: ListenTrackKey?,
         ctx: BackgroundLoadContext,
     ): BackgroundTrack? {
+        val sourceContext = ctx.copy(currentBvid = detail.bvid)
         val version = ++revision
         val pages = videoPlaybackPages(detail)
         val queueSnapshot = playbackQueue.state.value
@@ -124,17 +129,17 @@ class BackgroundQueueLoader(
         val key = expectedTrackKey ?: effective.targetKeys.getOrNull(queueIndex)
         if (effective.scope == ListenEffectiveScope.NativeCollection) {
             val episode = resolveEpisodeTarget(detail.episodes, queueIndex, key) ?: return null
-            return loadEpisodeTrack(version, detail, episode, ctx)
+            return loadEpisodeTrack(version, detail, episode, sourceContext)
         }
         if (effective.isCrossVideoQueue) {
             val targetItem = resolveLiveQueueItem(queueSnapshot, queueIndex, key) ?: return null
-            val track = loadQueuedVideoTrack(version, targetItem.bvid, key?.cid ?: targetItem.cid, ctx) ?: return null
+            val track = loadQueuedVideoTrack(version, targetItem.bvid, key?.cid ?: targetItem.cid, sourceContext) ?: return null
             if (version != revision) return null
             if (key != null) playbackQueue.selectByTrackKey(key) else playbackQueue.commitTargetIndex(targetItem.bvid, queueIndex)
             return track
         }
         val targetPage = resolvePageTarget(pages, queueIndex, key) ?: return null
-        return loadPageTrack(version, detail, targetPage, ctx)
+        return loadPageTrack(version, detail, targetPage, sourceContext)
     }
 
     /** 只读预解析下一曲音频流，不修改队列游标也不使进行中的用户切歌失效。 */
@@ -156,6 +161,7 @@ class BackgroundQueueLoader(
         cid: Long,
         ctx: BackgroundLoadContext,
     ): BackgroundTrack? {
+        val sourceContext = ctx.copy(currentBvid = detail.bvid)
         if (ctx.singleTrackPlay || ctx.loopMode == 1) return null
         val media = listenCurrentMediaFromDetail(detail, detail.bvid, cid)
         val decision = resolveListenNaturalEnd(
@@ -165,9 +171,9 @@ class BackgroundQueueLoader(
             explicit = ctx.explicitSelection,
         )
         return when (decision) {
-            is ListenTrackDecision.PlayPart -> loadPageTrackReadOnly(detail, decision.page, ctx)
-            is ListenTrackDecision.PlayEpisode -> loadEpisodeTrackReadOnly(detail, decision.episode, ctx)
-            is ListenTrackDecision.PlayQueueItem -> loadQueuedVideoTrackReadOnly(decision.item.bvid, decision.trackKey.cid, ctx)
+            is ListenTrackDecision.PlayPart -> loadPageTrackReadOnly(detail, decision.page, sourceContext)
+            is ListenTrackDecision.PlayEpisode -> loadEpisodeTrackReadOnly(detail, decision.episode, sourceContext)
+            is ListenTrackDecision.PlayQueueItem -> loadQueuedVideoTrackReadOnly(decision.item.bvid, decision.trackKey.cid, sourceContext)
             else -> null
         }
     }
@@ -231,10 +237,13 @@ class BackgroundQueueLoader(
     }
 
     private suspend fun fetchTrackStream(detail: VideoDetail, cid: Long, duration: Int, ctx: BackgroundLoadContext): BackgroundTrack? {
-        val result = playback.playInfo(VideoStreamRequest(detail, ctx.quality, cid, duration, ctx.codec, ctx.cdn))
+        val quality = defaultQualityForNewVideo?.let {
+            resolveVideoQualityForTarget(ctx.currentBvid, detail.bvid, ctx.quality, it)
+        } ?: ctx.quality
+        val result = playback.playInfo(VideoStreamRequest(detail, quality, cid, duration, ctx.codec, ctx.cdn))
         val info = (result as? Outcome.Success)?.value ?: return null
         val audio = info.audioUrl ?: info.fallbackUrl ?: info.qualities.firstOrNull()?.videoUrl ?: return null
-        return BackgroundTrack(detail, cid, audio, info)
+        return BackgroundTrack(detail, cid, audio, info, requestedQuality = quality)
     }
 
     private fun resolveTargetCid(loaded: VideoDetail, preferredCid: Long): Long =

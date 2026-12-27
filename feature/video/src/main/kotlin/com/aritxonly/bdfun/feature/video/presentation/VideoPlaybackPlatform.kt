@@ -35,9 +35,19 @@ interface VideoPlaybackPlatform : PlaybackController {
     ): ForegroundMediaSession
 }
 
+data class VideoOutputViewport(
+    val width: Int,
+    val height: Int,
+    val hostWidth: Int,
+    val hostHeight: Int,
+)
+
 interface VideoOutput {
     val view: View
     var resizeMode: Int
+
+    /** 原生内容表面的可见尺寸，以及它所在的原生输出宿主尺寸。 */
+    val viewport: StateFlow<VideoOutputViewport?>? get() = null
 
     /** 零拷贝 SurfaceView 下通过 PixelCopy 按需抓 1/3 缩略帧；受保护或未就绪表面安全返回 null。 */
     fun captureThirdSize(): Bitmap?

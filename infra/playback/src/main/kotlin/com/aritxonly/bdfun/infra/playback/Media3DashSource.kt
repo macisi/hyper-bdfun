@@ -11,13 +11,24 @@ import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 
 /** 仅清单从内存读取，音视频分片仍用原有缓存、请求头和备用线路。 */
-internal fun createDashMediaSource(dash: PlaybackDashSource, data: DataSource.Factory): MediaSource? {
+internal fun createDashMediaSource(
+    dash: PlaybackDashSource,
+    data: DataSource.Factory,
+    mediaKey: String?,
+): MediaSource? {
     if (dash.manifest.isBlank()) return null
     val manifest = DataSource.Factory { ByteArrayDataSource(dash.manifest.toByteArray()) }
     return DashMediaSource.Factory(DefaultDashChunkSource.Factory(data), manifest).createMediaSource(
         MediaItem.Builder()
+            .setMediaId(mediaKey.orEmpty())
+            .setTag(DashMediaSourceIdentity(dash))
             .setUri(Uri.parse("memory:///video.mpd"))
             .setMimeType(MimeTypes.APPLICATION_MPD)
             .build(),
     )
 }
+
+private class DashMediaSourceIdentity(val dash: PlaybackDashSource)
+
+internal fun MediaItem.hasDashIdentity(dash: PlaybackDashSource): Boolean =
+    (localConfiguration?.tag as? DashMediaSourceIdentity)?.dash === dash

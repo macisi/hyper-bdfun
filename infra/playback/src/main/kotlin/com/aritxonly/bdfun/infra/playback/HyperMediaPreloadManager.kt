@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 基于 Media3 1.11.1 [DefaultPreloadManager] 的全局有界媒体源预加载管理器：
+ * 基于 [DefaultPreloadManager] 的全局有界媒体源预加载管理器：
  * - 严格保持最多 [MAX_PRELOAD_SOURCES]（2 条）活跃预加载项，超限按 FIFO 驱逐最旧项并 `remove` 释放缓冲；
  * - 复用单一轻量 [RenderersFactory] 与独立后台 `preloadLooper`，确保 `DefaultPreloadManager` 自身在主线程
  *   `applicationLooper` 上串行访问；
@@ -43,6 +43,7 @@ object HyperMediaPreloadManager {
     private data class SourceSignature(
         val videoUrl: String,
         val audioUrl: String,
+        val audioOnly: Boolean,
         val dashSignature: String?,
     ) {
         fun matches(other: PlaybackSource): Boolean {
@@ -50,13 +51,14 @@ object HyperMediaPreloadManager {
             if (dashSignature != null || otherDash != null) {
                 return dashSignature != null && dashSignature == otherDash
             }
-            return videoUrl == other.videoUrl && audioUrl == other.audioUrl.orEmpty()
+            return videoUrl == other.videoUrl && audioUrl == other.audioUrl.orEmpty() && audioOnly == other.audioOnly
         }
 
         companion object {
             fun from(source: PlaybackSource): SourceSignature = SourceSignature(
                 videoUrl = source.videoUrl,
                 audioUrl = source.audioUrl.orEmpty(),
+                audioOnly = source.audioOnly,
                 dashSignature = source.dash?.manifest?.takeIf { it.isNotBlank() }?.playbackSignature(),
             )
         }
@@ -74,6 +76,7 @@ object HyperMediaPreloadManager {
     private val rankingSequence = AtomicInteger(0)
     private val entries = LinkedHashMap<String, PreloadEntry>()
     private val handedOffItems = ArrayDeque<MediaItem>()
+    private var networkWatch: AutoCloseable? = null
 
     @Volatile
     private var appContext: Context? = null
@@ -155,17 +158,27 @@ object HyperMediaPreloadManager {
         playerPlaybackLooper: Looper,
         recovering: Boolean = false,
     ): MediaSource {
-        if (!recovering && !mediaKey.isNullOrBlank()) {
-            val preloaded = takeMediaSource(mediaKey, source)
+        if (!mediaKey.isNullOrBlank()) {
+            val preloaded = if (recovering) null else takeMediaSource(mediaKey, source)
             if (preloaded != null) {
                 if (playerPlaybackLooper == currentPreloadLooper && source.dash == null) {
                     return preloaded
                 }
                 releaseHandedOffMediaSource(preloaded)
-                return buildMedia3Source(source, playerDataFactory)
+            } else {
+                // 单档预加载与全清单播放的签名不同，磁盘上的媒体字节仍可复用。
+                discardPreload(mediaKey)
             }
         }
         return buildMedia3Source(source, playerDataFactory)
+    }
+
+    private fun discardPreload(mediaKey: String) {
+        runOnMainLooper {
+            synchronized(lock) {
+                entries.remove(mediaKey.trim())?.let { preloadManager?.remove(it.mediaItem) }
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -205,6 +218,8 @@ object HyperMediaPreloadManager {
             val managerToRelease: DefaultPreloadManager?
             val threadToQuit: HandlerThread?
             synchronized(lock) {
+                runCatching { networkWatch?.close() }
+                networkWatch = null
                 entries.clear()
                 handedOffItems.clear()
                 managerToRelease = preloadManager
@@ -219,8 +234,12 @@ object HyperMediaPreloadManager {
     }
 
     private fun preloadOnMain(context: Context, mediaKey: String, source: PlaybackSource) {
+        if (!context.allowsMediaPreload()) return
         memoryTrimmed.set(false)
         synchronized(lock) {
+            if (networkWatch == null) {
+                networkWatch = context.watchMediaPreloadNetwork { stopMeteredPreloads(context) }
+            }
             val manager = obtainOrCreateManagerLocked(context)
             val signature = SourceSignature.from(source)
             val existing = entries[mediaKey]
@@ -252,6 +271,16 @@ object HyperMediaPreloadManager {
                 rankingIndex = rankingIndex,
             )
             manager.invalidate()
+        }
+    }
+
+    private fun stopMeteredPreloads(context: Context) {
+        runOnMainLooper {
+            if (context.allowsMediaPreload()) return@runOnMainLooper
+            synchronized(lock) {
+                preloadManager?.removeMediaItems(entries.values.map { it.mediaItem })
+                entries.clear()
+            }
         }
     }
 

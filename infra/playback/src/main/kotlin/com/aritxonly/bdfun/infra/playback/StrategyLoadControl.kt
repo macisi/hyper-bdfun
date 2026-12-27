@@ -42,6 +42,8 @@ internal class StrategyLoadControl(
     @Volatile private var prepared = false
     @Volatile private var activePlayback = false
     @Volatile private var trimmedBudgetBytes: Int? = null
+    @Volatile var automaticVideoQuality: Boolean = false
+    @Volatile var videoTrackEnabled: Boolean = true
 
     @Volatile
     var currentTargetBufferBytes: Int = byteLimit
@@ -91,6 +93,7 @@ internal class StrategyLoadControl(
                 parameters.playWhenReady,
                 limit,
                 constrained,
+                automaticVideo = automaticVideoQuality && videoTrackEnabled,
             ),
         )
         if (diagnosticLog != null) {

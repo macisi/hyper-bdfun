@@ -15,6 +15,9 @@ private class AndroidVideoDetailActionHost(
     override var progressMs: Long
         get() = page.danmakuProgressMs
         set(value) { page.danmakuProgressMs = value }
+    override fun defaultVideoQuality(): Int = com.aritxonly.bdfun.core.domain.defaultVideoQuality(
+        AppGraph.networkSource.isCellular(), settings.wifiQualityPreference, settings.cellularQualityPreference,
+    )
     override fun showToast(text: String) = context.showToast(text)
     override fun share(text: String, aid: Long, epId: Long) = sharePanel.open(text, aid, epId)
     override fun requestHandOff() = page.dependencies.background.requestHandOff()

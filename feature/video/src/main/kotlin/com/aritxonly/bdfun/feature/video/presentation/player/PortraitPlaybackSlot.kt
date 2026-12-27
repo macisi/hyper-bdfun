@@ -17,10 +17,6 @@ import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.PlaybackSourceRefresher
 import com.aritxonly.bdfun.core.application.ReclaimedPlayback
-import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
-import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
-import com.aritxonly.bdfun.core.model.video.PlayInfo
-import com.aritxonly.bdfun.core.model.video.Quality
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 val LocalPortraitSlot = staticCompositionLocalOf<PortraitPlaybackSlot?> { null }
@@ -92,18 +88,6 @@ class PortraitPlaybackSlot(
                 scale(factor, Offset.Zero) { drawLayer(video) }
             }
         })
-    }
-
-    fun warm(bvid: String, cid: Long, info: PlayInfo, quality: Quality?, speed: Float) {
-        if (attached || disposed || source != null || cid <= 0) return
-        val urls = resolvePlaybackSourceUrls(quality, info, false, false) ?: return
-        prepare(PlaybackSource(
-            videoUrl = urls.videoUrl, audioUrl = urls.audioUrl, mediaKey = "$bvid:$cid",
-            headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
-            userAgent = player.userAgent, autoPlay = false, speed = speed,
-            castUrl = info.fallbackUrl, dash = buildPlaybackDashSource(info, quality?.id ?: 0),
-            videoTarget = quality?.videoTarget(),
-        ))
     }
 
     internal fun prepare(next: PlaybackSource, refresher: PlaybackSourceRefresher? = null) {

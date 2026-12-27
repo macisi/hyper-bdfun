@@ -8,6 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import com.aritxonly.bdfun.core.domain.SessionAutoQualityLock
+import com.aritxonly.bdfun.core.domain.resolveSessionAutoQuality
+import com.aritxonly.bdfun.core.domain.selectManualVideoQuality
 
 @Composable
 fun VideoDetailEntry(
@@ -24,7 +29,9 @@ fun VideoDetailEntry(
         observeVideoFeatureState(holders.controllers.detail, holders.controllers.selection,
             holders.controllers.interaction, holders.metadata)
     }
-    val (detail, selection, interaction, metadata) = collected
+    val (read, selection, interaction, metadata) = collected
+    // 切 P 时旧播放信息可能仍在，不能拿它锁定新 P 的画质或创建播放源。
+    val detail = if (read.playInfoCid == selection.cid) read else read.copy(playInfo = null)
     val portraitMode = LocalPortraitMode.current
     LaunchedEffect(request.video.bvid, detail.error, detail.playError) {
         if (portraitMode?.active == true && (detail.error != null || detail.playError != null)) {
@@ -38,37 +45,20 @@ fun VideoDetailEntry(
     val commentCount = detail.detail?.reply ?: 0L
     LaunchedEffect(commentCount) { events.onCommentCount(commentCount) }
     val playing by holders.ui.playing
-    val audioOnly by holders.ui.statsBridge.audioOnly
-    val usingFallback by holders.ui.statsBridge.fallbackActive
     val qualities = detail.playInfo?.qualities.orEmpty()
-    val qualityMediaKey = "${selection.bvid}:${detail.detail?.cid ?: request.video.cid}"
-    val autoQualityLock = remember { androidx.compose.runtime.mutableStateOf(com.aritxonly.bdfun.core.domain.SessionAutoQualityLock()) }
-    val resolvedAutoQuality = if (selection.autoQuality) {
-        com.aritxonly.bdfun.core.domain.resolveSessionAutoQuality(
-            selector = ports.automaticQuality,
-            mediaKey = qualityMediaKey,
-            qualities = qualities,
-            audioOnly = audioOnly,
-            fallbackActive = usingFallback,
-            current = autoQualityLock.value,
-            nowMs = android.os.SystemClock.elapsedRealtime(),
+    val qualityMediaKey = "${selection.bvid}:${selection.cid}"
+    val autoQualityLock = remember(qualityMediaKey, selection.autoQuality) {
+        mutableStateOf(SessionAutoQualityLock())
+    }
+    val quality = if (selection.autoQuality) {
+        val (resolved, lock) = resolveSessionAutoQuality(
+            ports.automaticQuality, qualityMediaKey, qualities, autoQualityLock.value,
         )
-    } else null
-    if (resolvedAutoQuality != null) {
-        androidx.compose.runtime.SideEffect {
-            if (resolvedAutoQuality.second != autoQualityLock.value) {
-                autoQualityLock.value = resolvedAutoQuality.second
-            }
-        }
-    }
-    val selectedQuality = if (selection.autoQuality) {
-        resolvedAutoQuality?.first
+        SideEffect { if (autoQualityLock.value != lock) autoQualityLock.value = lock }
+        resolved
     } else {
-        qualities.firstOrNull { it.id == selection.quality } ?: qualities.firstOrNull()
+        selectManualVideoQuality(qualities, selection.quality)
     }
-    // 半屏不再压清晰度：设置里选多少就是多少，「自动」档则由自动选档器按网络决定。
-    // 之前「半屏先 720P、全屏再升级」的策略会让手动选的最高档在小窗里被悄悄降掉。
-    val quality = selectedQuality
     // 用当前清晰度/详情/入口快照的真实宽高比判断竖屏视频；都读不到才按原来的 16:9 处理。
     val videoAspectRatio = resolveVideoAspectRatio(quality, detail.detail, request.video)
     val inlineLayout = rememberVideoInlineLayout(selection.bvid, playing, pager.currentPage,

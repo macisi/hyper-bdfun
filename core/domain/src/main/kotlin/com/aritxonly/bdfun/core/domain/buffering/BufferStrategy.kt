@@ -42,6 +42,7 @@ data class BufferInput(
     val playWhenReady: Boolean = true,
     val byteLimit: Int = VideoBufferProvider.MAX_BUFFER_BYTES,
     val constrained: Boolean = false,
+    val automaticVideo: Boolean = false,
 )
 
 data class BufferDecision(
@@ -66,7 +67,9 @@ class VideoBufferProvider(private val strategy: CacheStrategy) {
             input.constrained -> maxOf(35_000L, budget.targetMs)
             else -> budget.targetMs
         }
-        val target = (targetWall * speed).toLong().coerceIn(1_000, 180_000)
+        // 自动画质码率较低，按原目标读前时可能在同一观看时长下载更多未播放内容。
+        val aheadWallMs = if (input.automaticVideo && !context.rebuffered) minOf(targetWall, 30_000L) else targetWall
+        val target = (aheadWallMs * speed).toLong().coerceIn(1_000, 180_000)
         val low = when {
             !input.playWhenReady -> target
             input.constrained -> target * 9 / 10

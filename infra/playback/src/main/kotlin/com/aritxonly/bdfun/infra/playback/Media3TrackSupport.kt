@@ -23,13 +23,21 @@ import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import java.util.concurrent.atomic.AtomicLong
 
-internal class Media3TransferByteCounter(private val counter: AtomicLong) : TransferListener {
-    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
-    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+internal class Media3TransferByteCounter(
+    private val counter: AtomicLong,
+    private val throughput: TransferListener? = null,
+) : TransferListener {
+    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+        throughput?.onTransferStart(source, dataSpec, isNetwork)
+    }
     override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
         if (isNetwork) counter.addAndGet(bytesTransferred.toLong())
+        throughput?.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
     }
-    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+        throughput?.onTransferEnd(source, dataSpec, isNetwork)
+    }
 }
 
 internal fun buildMedia3DataSourceFactory(
@@ -56,7 +64,7 @@ internal fun buildMedia3DataSourceFactory(
 }
 
 internal fun buildMedia3Source(source: PlaybackSource, data: DataSource.Factory): MediaSource {
-    source.dash?.let { createDashMediaSource(it, data) }?.let { return it }
+    source.dash?.let { createDashMediaSource(it, data, source.mediaKey) }?.let { return it }
     val audioUrl = source.audioUrl
     if (source.audioOnly && !audioUrl.isNullOrBlank() && source.dash == null) {
         return ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(audioUrl))
@@ -120,6 +128,18 @@ internal fun applyMedia3TunnelingParameters(
     )
 }
 
+internal fun applyInitialDashVideoParameters(player: ExoPlayer, dash: PlaybackDashSource, adaptive: Boolean) {
+    if (!adaptive) {
+        constrainInitialDashVideo(player, dash)
+        return
+    }
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+        .setMaxVideoBitrate(Int.MAX_VALUE)
+        .build()
+}
+
 /** 首帧前把可选分辨率压到目标档位：否则 ExoPlayer 可能先按最高码率起播再被 override 切下来。 */
 internal fun constrainInitialDashVideo(player: ExoPlayer, dash: PlaybackDashSource) {
     val track = dash.videoTracks.firstOrNull { it.id == dash.videoQualityId } ?: return
@@ -134,28 +154,47 @@ internal fun constrainInitialDashVideo(player: ExoPlayer, dash: PlaybackDashSour
         .build()
 }
 
-/** 在当前 TrackGroup 里找到目标档位并锁定；音频组不碰。 */
+/** 在视频轨中锁定目标档位。目标档位不可解码时，起播可选择 Media3 确认可用的档位。 */
 internal fun applyDashVideoQualityOverride(
     player: ExoPlayer,
     dashTracks: List<PlaybackDashTrack>,
     qualityId: Int,
     videoEnabled: Boolean,
-): Boolean {
-    val track = dashTracks.firstOrNull { it.id == qualityId } ?: return false
-    val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO } ?: return false
-    val index = (0 until group.length).indexOfFirst { i ->
-        val format = group.getTrackFormat(i)
-        format.id == qualityId.toString() ||
-            (format.width == track.width && format.height == track.height &&
-                (track.bandwidth <= 0 || format.bitrate.toLong() == track.bandwidth))
-    }
-    if (index < 0) return false
+    allowSupportedFallback: Boolean,
+): Int? {
+    val track = dashTracks.firstOrNull { it.id == qualityId } ?: return null
+    val selected = findSupportedDashTrack(player.currentTracks, track, allowSupportedFallback) ?: return null
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !videoEnabled)
-        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+        .setOverrideForType(TrackSelectionOverride(selected.group.mediaTrackGroup, selected.index))
         .build()
-    return true
+    return selected.id
 }
+
+internal data class SupportedDashTrack(val id: Int, val group: Tracks.Group, val index: Int)
+
+internal fun findSupportedDashTrack(
+    tracks: Tracks,
+    requested: PlaybackDashTrack,
+    allowSupportedFallback: Boolean,
+): SupportedDashTrack? {
+    val available = tracks.groups.asSequence().filter { it.type == C.TRACK_TYPE_VIDEO }
+        .flatMap { group ->
+            (0 until group.length).asSequence().filter { group.isTrackSupported(it) }.mapNotNull { index ->
+                val format = group.getTrackFormat(index)
+                val id = format.id?.toIntOrNull() ?: requested.id.takeIf {
+                    format.width == requested.width && format.height == requested.height &&
+                        (requested.bandwidth <= 0 || format.bitrate.toLong() == requested.bandwidth)
+                }
+                id?.let { SupportedDashTrack(it, group, index) }
+            }
+        }.toList()
+    return available.firstOrNull { it.id == requested.id }
+        ?: if (allowSupportedFallback) chooseSupportedDashStartupTrack(available, requested.id) else null
+}
+
+private fun chooseSupportedDashStartupTrack(tracks: List<SupportedDashTrack>, requestedId: Int): SupportedDashTrack? =
+    tracks.filter { it.id < requestedId }.maxByOrNull { it.id } ?: tracks.minByOrNull { it.id }
 
 /** 拖动/快进阶段切换为关键帧快切以降低大 GOP 解码能耗，松手恢复精确寻址。 */
 internal fun applyMedia3ScrubbingSeekParameters(player: ExoPlayer, scrubbing: Boolean) {

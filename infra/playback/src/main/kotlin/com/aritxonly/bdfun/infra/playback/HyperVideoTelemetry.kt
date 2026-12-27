@@ -12,6 +12,8 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo
 import com.aritxonly.bdfun.core.application.PlaybackDynamicRange
 import com.aritxonly.bdfun.core.application.PlaybackTelemetry
+import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.application.PlaybackVideoQuality
 import com.aritxonly.bdfun.core.application.PlaybackTransportTelemetry
 import com.aritxonly.bdfun.core.application.PlaybackVideoTrackInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +27,7 @@ internal class Media3TelemetryCollector(
     @Volatile private var videoDecoderName: String = ""
     @Volatile private var hardwareAccelerated: Boolean? = null
     @Volatile private var audioDecoderName: String = ""
-    @Volatile private var videoInputFormat: Format? = null
+    private var videoInput: VideoInput? = null
     @Volatile private var droppedFramesCount: Long = 0L
     @Volatile private var bandwidthEstimateBps: Long = 0L
 
@@ -58,7 +60,7 @@ internal class Media3TelemetryCollector(
         format: Format,
         decoderReuseEvaluation: DecoderReuseEvaluation?,
     ) {
-        videoInputFormat = format
+        videoInput = VideoInput(format, eventTime.mediaPeriodId?.periodUid)
         onImportantChange()
     }
 
@@ -91,7 +93,7 @@ internal class Media3TelemetryCollector(
         videoDecoderName = ""
         hardwareAccelerated = null
         audioDecoderName = ""
-        videoInputFormat = null
+        videoInput = null
         droppedFramesCount = 0L
         bandwidthEstimateBps = 0L
         mutableTelemetry.value = PlaybackTelemetry()
@@ -100,10 +102,10 @@ internal class Media3TelemetryCollector(
     fun sample(
         player: ExoPlayer,
         audioInfo: PlaybackAudioTrackInfo,
-        mediaUrl: String?,
+        source: PlaybackSource?,
         transferredBytes: Long,
     ): PlaybackTelemetry {
-        val format = resolveSelectedVideoFormat(player.videoFormat ?: videoInputFormat, player.currentTracks)
+        val format = resolveSelectedVideoFormat(player.videoFormat ?: videoInput?.format, player.currentTracks)
         val snapshot = buildMedia3TelemetrySnapshot(
             format = format,
             audio = audioInfo,
@@ -120,12 +122,28 @@ internal class Media3TelemetryCollector(
                 positionMs = player.currentPosition.coerceAtLeast(0L),
                 durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L,
                 playbackSpeed = player.playbackParameters.speed,
-                activeUrlHost = extractUrlHost(mediaUrl),
+                activeUrlHost = extractUrlHost(source?.videoUrl),
             ),
-        )
+        ).copy(videoQuality = confirmedVideoQuality(player, source))
         mutableTelemetry.value = snapshot
         return snapshot
     }
+
+    /** videoOutputTarget 和已选 TrackGroup 都可能领先于解码器输入。 */
+    private fun confirmedVideoQuality(player: ExoPlayer, source: PlaybackSource?): PlaybackVideoQuality? {
+        val key = source?.mediaKey ?: return null
+        val tracks = source.dash?.videoTracks ?: return null
+        val input = videoInput ?: return null
+        if (player.currentMediaItem?.mediaId != key || !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) return null
+        val timeline = player.currentTimeline
+        val periodIndex = player.currentPeriodIndex
+        if (periodIndex !in 0 until timeline.periodCount || input.periodUid != timeline.getUidOfPeriod(periodIndex)) return null
+        val id = input.format.id?.toIntOrNull() ?: return null
+        return PlaybackVideoQuality(key, id).takeIf { tracks.any { it.id == id } }
+    }
+
+    private data class VideoInput(val format: Format, val periodUid: Any?)
+
 }
 
 internal fun resolveSelectedVideoFormat(videoFormat: Format?, tracks: Tracks): Format? {

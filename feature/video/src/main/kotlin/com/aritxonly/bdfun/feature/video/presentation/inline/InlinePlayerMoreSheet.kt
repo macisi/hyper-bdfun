@@ -11,8 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.icons.lucide.MonitorPlay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -20,10 +27,14 @@ fun HalfScreenMoreSheet(
     visible: Boolean, onDismiss: () -> Unit,
     state: HalfMoreState, quick: HalfMoreQuickActions, settings: HalfMoreSettingsActions,
     accentColor: androidx.compose.ui.graphics.Color,
+    quality: VideoQualitySelection,
+    onQualitySelected: (Int) -> Unit,
     /** 播放器下边界给出的高度上限：面板不能盖住半屏画面。 */
     maxBodyHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
 
+    var pendingQuality by remember { mutableStateOf(false) }
+    var qualityOpen by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val timerMinutes = if (state.sleepAtMs > now) {
         ((state.sleepAtMs - now + 59_999L) / 60_000L).toInt()
@@ -35,6 +46,12 @@ fun HalfScreenMoreSheet(
         onDismiss = onDismiss,
         title = "更多",
         maxBodyHeight = maxBodyHeight,
+        onDismissFinished = {
+            if (pendingQuality) {
+                pendingQuality = false
+                qualityOpen = true
+            }
+        },
     ) {
         Column(
             // TeakActionSheet 的内容本身已是可滚动的，这里不能再套一层 verticalScroll：
@@ -46,12 +63,32 @@ fun HalfScreenMoreSheet(
         ) {
             HalfMoreQuickRow(onDismiss, quick)
             Spacer(Modifier.height(6.dp))
+            val colors = MiuixTheme.colorScheme
+            HalfMoreChoiceRow(
+                label = "画质",
+                value = quality.selectedLabel,
+                glyph = { AppGlyph(teakIcons.MonitorPlay, colors.onBackground, size = 22.dp) },
+            ) {
+                pendingQuality = true
+                onDismiss()
+            }
             HalfMorePlaybackSettings(state, settings, timerMinutes, accentColor)
             HalfMoreExtraSettings(state, settings, accentColor)
         }
     }
+    HyperActionSheet(
+        visible = qualityOpen,
+        onDismiss = { qualityOpen = false },
+        title = "画质",
+        maxBodyHeight = maxBodyHeight,
+    ) {
+        val colors = MiuixTheme.colorScheme
+        VideoQualityRows(quality, colors.onSurface, colors.primary) {
+            onQualitySelected(it)
+            qualityOpen = false
+        }
+    }
 }
-
 
 @Composable
 private fun HalfMoreQuickRow(onDismiss: () -> Unit, quick: HalfMoreQuickActions) {

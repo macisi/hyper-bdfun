@@ -8,6 +8,7 @@ interface VideoDetailActionHost {
     val settings: PlaybackSettings
     val downloads: DownloadQueueStateHolder
     var progressMs: Long
+    fun defaultVideoQuality(): Int
     fun showToast(text: String)
     fun share(text: String, aid: Long, epId: Long)
     fun requestHandOff()
