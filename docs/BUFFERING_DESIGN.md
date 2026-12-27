@@ -2,7 +2,7 @@
 
 对应 issue #70。自适应缓冲默认开启，按本地观看历史调整预加载量。关闭后使用固定预算。两种模式共用倍速补载和双水位保护。
 
-设置索引与云控沿用 `adaptive_buffering`，本地读写 `adaptive_buffering_v2`。升级时忽略旧开关值，首次使用新版默认开启。
+设置索引入口已在 v2.3.0 设置精简中移除（相关偏好字段继续保留以兼容旧配置）；本地读写沿用 `adaptive_buffering_v2`，升级时忽略旧开关值，首次使用新版默认开启。
 两者共享 VideoBufferProvider(CacheStrategy)，输出 shouldLoad、targetMediaMs、lowWaterMediaMs、additionalMediaMs。
 这些是媒体时间预算，不是 HTTP 字节承诺；ProgressiveMediaSource 的请求边界和音视频合并仍由 Media3 决定。
 

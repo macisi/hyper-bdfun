@@ -36,28 +36,23 @@ jobs:
           python3 tools/setup-miuix.py
       - name: Prepare pinned Robolectric SDK
         # 先走 Gradle 解析与缓存，测试 JVM 不再临时访问 repo1.maven.org。
-        run: bash ./gradlew :infra:playback:prepareRobolectricTestSdk :danmaku-engine:prepareRobolectricTestSdk --no-parallel --max-workers=2
+        run: bash ./gradlew :app:prepareRobolectricTestSdk :infra:playback:prepareRobolectricTestSdk :danmaku-engine:prepareRobolectricTestSdk --no-parallel --max-workers=2
       - name: Check architecture, lint and build test APKs
         run: bash ./gradlew checkLayering :app:lintDebug :app:assembleDebug :app:assembleRelease --no-parallel --max-workers=2
       - name: Verify 16KB page-size alignment of built APKs
         run: python3 tools/check-16kb-alignment.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
       - name: Verify forbidden production dependency is rejected
         run: bash tools/check-module-graph-negative.sh --no-parallel --max-workers=2
-      - name: Run core policies and Segment compiler tests
-        run: bash ./gradlew :core:domain:test :core:application:test :adaptive-teakui:segment-compiler:test --no-parallel --max-workers=2
-      - name: Run Media3 construction regression tests
-        run: bash ./gradlew :infra:playback:testDebugUnitTest --no-parallel --max-workers=2
-      - name: Run video state regression tests
+      - name: Run all JVM unit tests
+        # 没有专职 QA，普通提交的 CI 即回归测试入口：不要只跑部分模块或筛选子集。
         run: >-
-          bash ./gradlew :feature:video:testDebugUnitTest
-          --tests '*VideoDetailStateHolderTest'
-          --tests '*VideoReadCacheTest'
-          --tests '*VideoInteractionStateHolderTest'
-          --tests '*VideoPlayerAssemblyTest'
-          --tests '*FullscreenDanmakuComposerStateTest'
-          --tests '*VideoPaneLayoutTest'
-          --tests '*VideoPlayerViewportTest'
-          --tests '*PlayerGestureSessionTest'
+          bash ./gradlew
+          :core:common:test :core:domain:test :core:application:test
+          :infra:bili:testDebugUnitTest :infra:storage:testDebugUnitTest :infra:playback:testDebugUnitTest
+          :feature:home:testDebugUnitTest :feature:video:testDebugUnitTest
+          :app:testDebugUnitTest
+          :danmaku-engine:testDebugUnitTest :TeakUI:testDebugUnitTest
+          :adaptive-teakui:segment-compiler:test
           --no-parallel --max-workers=2
       - name: Upload lint and test reports
         if: always()

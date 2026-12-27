@@ -78,17 +78,7 @@ class JsonSettingsIndexCodecTest {
         val result = codec.decode(file.readText())
         assertTrue(result.toString(), result is SettingsIndexImport.Success)
         val index = SettingsIndex((result as SettingsIndexImport.Success).categories)
-        // 索引项总数：在早期67项上增加自适应缓冲、独立后台播放入口、预测性返回等；空降助手仍占一项（改为三档下拉）。
-        // 2026-11-22：同日新增的设置项 + 贡献者 maochenyu-me，总数更新为 74。
-        // 2026-11-22：贡献者 Moretti815 与 maochenyu-me 是同一人，删掉重复条目后为 73。
-        // 2026-11-26：此后索引又加了 6 项但断言没有跟着更新（实际为 79），本次新增
-        // 「评论标签显示评论数」后为 80；顺手把断言修正到与实际一致，让这个校验不再空转。
-        // 2026-11-29：首页大卡自动播放 + 自动播放清晰度两项，总数 82。
-        // 同日随后移除「信息流帧率」一项，总数 81。
-        // 2026-11-30：默认清晰度一项拆成无线/移动两项（+1），总数 82。
-        // 主分支已有 94 项；Stage 1 移除 design_style 与 interface_style 后为 92 项；
-        // Stage 2 新增硬解隧道播放（tunneled_playback）后为 93 项；新增 default_audio_only_mode 后为 94 项；
-        // v2.3.0/v2.4.0 精简后实际 91 项，移除「关于」页开发者与贡献者共 4 项后为 87 项。
+        // 索引项总数：v2.4.0 设置精简后为 87 项；增删设置时同步更新这里。
         assertEquals(87, index.settings.size)
         assertFalse(index.settings.containsKey("developer_aritx"))
         assertFalse(index.settings.containsKey("developer_teak"))
@@ -100,13 +90,15 @@ class JsonSettingsIndexCodecTest {
         val reasonDisplay = index.settings.getValue("show_recommendation_tags")
         assertEquals("switch", reasonDisplay.type)
         assertEquals("视频推荐理由显示", reasonDisplay.title)
-        assertEquals("switch", index.settings.getValue("adaptive_buffering").type)
-        assertEquals(SettingValue.Flag(true), index.settings.getValue("adaptive_buffering").default)
-        assertEquals(SettingValue.Flag(true), index.settings.getValue("tunneled_playback").default)
+        // v2.3.0 设置精简后，这三项不再出现在设置索引中；偏好字段仍保留用于旧配置兼容。
+        assertFalse(index.settings.containsKey("adaptive_buffering"))
+        assertFalse(index.settings.containsKey("decoder_mode"))
+        assertFalse(index.settings.containsKey("tunneled_playback"))
+        assertEquals(SettingValue.Flag(true), index.settings.getValue("auto_play_next").default)
+        assertEquals(SettingValue.Number(0), index.settings.getValue("loop_mode").default)
         assertEquals(SettingValue.Number(0), index.settings.getValue("default_audio_only_mode").default)
         val dmHighRefresh = index.settings.getValue("dm_low_refresh")
         assertEquals(SettingValue.Flag(false), dmHighRefresh.default)
         assertTrue(dmHighRefresh.inverted)
-        assertFalse(index.settings.getValue("decoder_mode").options.any { it.value == SettingValue.Number(2) })
     }
 }
