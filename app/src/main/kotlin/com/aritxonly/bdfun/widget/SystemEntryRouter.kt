@@ -11,6 +11,7 @@ import com.aritxonly.bdfun.MainTabShortcut
 import com.aritxonly.bdfun.WatchLaterActivity
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.videoRoute
 
 /** HyperOS 4 桌面快捷方式与小组件统一入口路由（全部经导出宿主 MainActivity 转发）。 */
 internal object SystemEntryRouter {
@@ -80,7 +81,7 @@ internal object SystemEntryRouter {
                 val bvid = intent.getStringExtra(EXTRA_BVID).orEmpty()
                 val aid = intent.getLongExtra(EXTRA_AID, 0L)
                 if (bvid.isNotBlank() || aid > 0L) {
-                    activity.startActivity(createRouteIntent(activity, Route.Video(bvid = bvid, aid = aid)))
+                    activity.startActivity(createRouteIntent(activity, videoRoute(bvid = bvid, aid = aid)))
                     true
                 } else {
                     false

@@ -9,7 +9,6 @@ import com.aritxonly.bdfun.data.MessageSession
 class PrivateChatActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val route = readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.PrivateChat
         val talkerId = route?.talkerId ?: intent?.getLongExtra("talker_id", 0L) ?: 0L
         if (route == null && !intent.hasExtra("talker_id")) {

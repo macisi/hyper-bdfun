@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.pgc.BangumiCard
+import com.aritxonly.bdfun.navigation.videoRoute
 import com.aritxonly.bdfun.presentation.pgc.BangumiPageStateHolder
 import com.aritxonly.bdfun.presentation.common.FullBleedRow
 import com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState
@@ -233,10 +234,8 @@ internal fun openBangumi(context: android.content.Context, seasonId: Long, epId:
         context.startActivity(
             com.aritxonly.bdfun.navigation.createRouteIntent(
                 context,
-                com.aritxonly.bdfun.core.navigation.Route.Video(
-                    bvid = "",
-                    aid = 0L,
-                    snapshot = snapshot,
+                videoRoute(
+                    snapshot,
                     seasonId = seasonId,
                     epId = epId,
                 ),

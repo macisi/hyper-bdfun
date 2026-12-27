@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import com.aritxonly.teakui.material.LocalTeakBackdrop
+import com.aritxonly.bdfun.data.LogCollector
 import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.data.registerProcessMemoryBudgetGuard
 import com.aritxonly.bdfun.di.trimAppImageMemory
@@ -29,6 +30,7 @@ import com.aritxonly.bdfun.ui.BdFunTheme
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        LogCollector.init(applicationContext)
         warmupBiliNetworkAsync()
         com.aritxonly.bdfun.widget.publishWidgetPreviewsAsync(this)
         registerProcessMemoryBudgetGuard(this) {

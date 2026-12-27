@@ -108,7 +108,7 @@ fun navigateToVideo(context: Context, video: VideoItem, fromVideoPage: Boolean =
 /** 只有 BV 号时直接开播放页，由 VideoActivity 自己拉详情。 */
 fun navigateToVideoByBvid(context: Context, bvid: String) {
     context.teakTapHaptic()
-    context.startActivity(createRouteIntent(context, Route.Video(bvid = bvid)))
+    context.startActivity(createRouteIntent(context, videoRoute(bvid)))
 }
 
 /**
@@ -158,8 +158,8 @@ fun navigateToVideoAtComment(
         ),
     ) else null
     context.teakTapHaptic()
-    context.startActivity(createRouteIntent(context, Route.Video(
-        resolvedBvid, aid, snapshot,
+    context.startActivity(createRouteIntent(context, videoRoute(
+        resolvedBvid, aid, snapshot = snapshot,
         commentRoot = rootRpid.takeIf { it > 0L } ?: targetRpid,
         commentTarget = targetRpid, seekMs = seekMs,
     )))

@@ -90,4 +90,18 @@ class HyperVideoHandoffTest {
         assertEquals("BV1handoff", resolved?.bvid)
         assertEquals(9000L, resolved?.seekMs)
     }
+
+    @Test
+    fun `resolveVideoHandoffRoute recovers episode id from synthetic bvid`() {
+        val intent = Intent().putExtra(VideoHandoffKeys.EXTRA_BVID, "ep9056657")
+            .putExtra(VideoHandoffKeys.EXTRA_POSITION_MS, 9000L)
+
+        val resolved = resolveVideoHandoffRoute(intent, null)
+
+        assertNotNull(resolved)
+        assertEquals("ep9056657", resolved?.bvid)
+        assertEquals(9056657L, resolved?.epId)
+        assertEquals(9000L, resolved?.seekMs)
+        assertNull(resolved?.snapshot)
+    }
 }

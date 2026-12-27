@@ -18,7 +18,6 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class CacheActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         setContent {
             com.aritxonly.teakui.navigation.TeakMorphMenuProvider {

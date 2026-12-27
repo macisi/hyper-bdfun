@@ -9,7 +9,6 @@ import com.aritxonly.bdfun.ui.syncSystemBarIcons
 class SettingsActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         setContent {
             val dark = when (AppGraph.settings.darkMode) {
                 1 -> false

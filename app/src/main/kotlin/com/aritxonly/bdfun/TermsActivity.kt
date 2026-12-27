@@ -10,8 +10,6 @@ import com.aritxonly.bdfun.ui.TeakBareTheme
 class TermsActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        com.aritxonly.bdfun.data.LogCollector.init(applicationContext)
-        AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         val replay = intent.getBooleanExtra(EXTRA_REPLAY, false)
         // 新版开始页只在这个版本第一次进入时显示；看过一次后不再显示。

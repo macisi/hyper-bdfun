@@ -31,6 +31,8 @@ abstract class BdFunActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 所有应用内 Activity 的依赖初始化只在这里发生；系统服务/组件仍各自 ensure。
+        AppGraph.ensure(applicationContext)
         if (!managesEdgeToEdge) applyHyperEdgeToEdge()
         applyIdleOrientation()
         lifecycleScope.launch {
@@ -55,7 +57,6 @@ abstract class BdFunActivity : ComponentActivity() {
 
     internal fun usesAppDarkTheme(config: Configuration = resources.configuration): Boolean {
         val setting = runCatching {
-            AppGraph.ensure(applicationContext)
             AppGraph.settings.darkMode
         }.getOrNull()
         return when (setting) {

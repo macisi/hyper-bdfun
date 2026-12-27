@@ -38,7 +38,7 @@ jobs:
         # 先走 Gradle 解析与缓存，测试 JVM 不再临时访问 repo1.maven.org。
         run: bash ./gradlew :app:prepareRobolectricTestSdk :infra:playback:prepareRobolectricTestSdk :danmaku-engine:prepareRobolectricTestSdk --no-parallel --max-workers=2
       - name: Check architecture, lint and build test APKs
-        run: bash ./gradlew checkLayering :app:lintDebug :app:assembleDebug :app:assembleRelease --no-parallel --max-workers=2
+        run: bash ./gradlew checkLayering :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest --no-parallel --max-workers=2
       - name: Verify 16KB page-size alignment of built APKs
         run: python3 tools/check-16kb-alignment.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
       - name: Verify forbidden production dependency is rejected

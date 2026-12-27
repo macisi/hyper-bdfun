@@ -15,6 +15,7 @@ import com.aritxonly.bdfun.core.domain.VideoHandoffKeys
 import com.aritxonly.bdfun.core.domain.VideoHandoffPayload
 import com.aritxonly.bdfun.core.domain.extractVideoHandoffPayload
 import com.aritxonly.bdfun.core.navigation.Route
+import com.aritxonly.bdfun.navigation.videoRoute
 
 private const val ANDROID_HANDOFF_SDK_INT = 37
 private const val SYSTEM_HANDOFF_EXTRAS_KEY = "android.app.extra.HANDOFF_EXTRAS"
@@ -59,11 +60,7 @@ internal fun resolveVideoHandoffRoute(
 ): Route.Video? {
     if (existingRoute != null) return existingRoute
     val payload = readVideoHandoffRoute(intent) ?: return null
-    return Route.Video(
-        bvid = payload.bvid,
-        aid = payload.aid,
-        seekMs = payload.positionMs,
-    )
+    return videoRoute(payload.bvid, payload.aid, seekMs = payload.positionMs)
 }
 
 @Suppress("DEPRECATION")

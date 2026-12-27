@@ -13,7 +13,6 @@ import com.aritxonly.bdfun.ui.WebLoginScreen
 class WebLoginActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         setContent {
             TeakActivityScaffold(
                 settings = AppGraph.settings,

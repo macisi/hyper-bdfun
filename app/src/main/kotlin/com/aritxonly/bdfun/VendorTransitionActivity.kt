@@ -10,7 +10,6 @@ abstract class VendorTransitionActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         syncOneTakeWindowBackground()
     }
 

@@ -53,4 +53,68 @@ class VideoRoutesTest {
         assertEquals(0L, route.epId)
         assertTrue(route.fromVideoPage)
     }
+
+    @Test
+    fun `video route honors explicit episode and season overrides`() {
+        val route = videoRoute(
+            video("ep9056657", epId = 111L),
+            epId = 9056657L,
+            seasonId = 43161L,
+        )
+
+        assertEquals(9056657L, route.epId)
+        assertEquals(43161L, route.seasonId)
+    }
+
+    @Test
+    fun `video route explicit episode wins over placeholder bvid`() {
+        assertEquals(7777L, videoRoute(video("ep9056657"), epId = 7777L).epId)
+        assertEquals(9056657L, videoRoute(video("ep9056657")).epId)
+    }
+
+    @Test
+    fun `video route carries comment target and overrides snapshot seek`() {
+        val route = videoRoute(
+            video("BV1xx", startPositionMs = 12000L, startPositionIsExplicit = true),
+            commentRoot = 101L,
+            commentTarget = 102L,
+            seekMs = 3000L,
+        )
+
+        assertEquals(101L, route.commentRoot)
+        assertEquals(102L, route.commentTarget)
+        assertEquals(3000L, route.seekMs)
+    }
+
+    @Test
+    fun `video route from bvid only restores episode id and optional fields`() {
+        val placeholder = videoRoute("ep9056657", aid = 99L, seekMs = 2000L)
+
+        assertEquals("ep9056657", placeholder.bvid)
+        assertEquals(99L, placeholder.aid)
+        assertEquals(9056657L, placeholder.epId)
+        assertEquals(2000L, placeholder.seekMs)
+        assertEquals(null, placeholder.snapshot)
+
+        val ordinary = videoRoute("BV1xx")
+        assertEquals(0L, ordinary.epId)
+        assertEquals(0L, ordinary.seekMs)
+    }
+
+    @Test
+    fun `video route supports comment navigation without snapshot`() {
+        val route = videoRoute(
+            "",
+            aid = Long.MAX_VALUE,
+            snapshot = null,
+            commentRoot = 101L,
+            commentTarget = 102L,
+            seekMs = 3000L,
+        )
+
+        assertEquals(Long.MAX_VALUE, route.aid)
+        assertEquals(101L, route.commentRoot)
+        assertEquals(102L, route.commentTarget)
+        assertEquals(3000L, route.seekMs)
+    }
 }

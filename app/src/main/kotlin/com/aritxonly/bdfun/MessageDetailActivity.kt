@@ -9,7 +9,6 @@ import com.aritxonly.bdfun.ui.MessageFeedKind
 class MessageDetailActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val kind = when (intent?.getStringExtra("kind")) {
             "like" -> MessageFeedKind.Like
             "fans" -> MessageFeedKind.Fans

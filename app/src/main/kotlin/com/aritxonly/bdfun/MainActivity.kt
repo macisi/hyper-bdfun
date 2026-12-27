@@ -25,8 +25,6 @@ class MainActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        com.aritxonly.bdfun.data.LogCollector.init(applicationContext)
-        AppGraph.ensure(applicationContext)
         incomingLinks = AppGraph.incomingVideoLinks()
         settings = AppGraph.settings
         val hasExternalPayload = intent?.data != null || intent?.getStringExtra(Intent.EXTRA_TEXT) != null

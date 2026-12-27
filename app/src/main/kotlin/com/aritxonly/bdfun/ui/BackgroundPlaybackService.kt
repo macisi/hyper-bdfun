@@ -9,6 +9,7 @@ import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.playback.PlaybackForegroundService
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.videoRoute
 
 /** 系统组件只装配进程依赖，通知与媒体会话实现在 infra:playback。 */
 class BackgroundPlaybackService : PlaybackForegroundService() {
@@ -37,7 +38,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         }
         val video = snapshot.video ?: return null
         if (video.bvid.isBlank() && video.aid <= 0L) return null
-        val intent = createRouteIntent(this, Route.Video(video.bvid, video.aid, video)).apply {
+        val intent = createRouteIntent(this, videoRoute(video)).apply {
             putExtra(EXTRA_FROM_PLAYBACK_CAPSULE, true)
             if (!snapshot.detached &&
                 AppGraph.backgroundPlayback.foregroundHostClassName == PortraitFeedActivity::class.java.name
@@ -79,7 +80,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
             if (liveRoomId != null) return LiveCapsuleTarget.Live(liveRoomId)
             val liveVideo = state.video?.takeIf { state.active || state.detached }
             if (liveVideo != null && (liveVideo.bvid.isNotBlank() || liveVideo.aid > 0L)) {
-                return LiveCapsuleTarget.Video(Route.Video(liveVideo.bvid, liveVideo.aid, liveVideo))
+                return LiveCapsuleTarget.Video(videoRoute(liveVideo))
             }
             return LiveCapsuleTarget.Video(fallbackRoute)
         }

@@ -44,7 +44,6 @@ class SpaceActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val route = readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Space
         val mid = route?.mid
         if (mid == null || mid <= 0) {

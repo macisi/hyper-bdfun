@@ -9,7 +9,6 @@ import com.aritxonly.bdfun.navigation.finishForMissingRoute
 class MessageToolsActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val route = readRouteIntent(intent) as? Route.MessageTools
         if (route == null) { finishForMissingRoute("消息页面参数"); return }
         setContent { com.aritxonly.bdfun.ui.MessageToolsScreen(route) { finish() } }

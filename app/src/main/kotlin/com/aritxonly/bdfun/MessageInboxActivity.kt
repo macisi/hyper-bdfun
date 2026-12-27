@@ -10,7 +10,6 @@ import com.aritxonly.bdfun.ui.*
 class MessageInboxActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val route = readRouteIntent(intent) as? Route.MessageInbox
         if (route == null) { finishForMissingRoute("收件箱参数"); return }
         setContent {

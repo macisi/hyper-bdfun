@@ -17,7 +17,6 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class BangumiRankBoardActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val rankId = intent.getLongExtra(EXTRA_RANK_ID, 0L)
         val oid = intent.getStringExtra(EXTRA_OID).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "排行榜" }

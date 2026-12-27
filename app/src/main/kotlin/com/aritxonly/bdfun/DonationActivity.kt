@@ -10,7 +10,6 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class DonationActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         setContent {
             TeakActivityScaffold(

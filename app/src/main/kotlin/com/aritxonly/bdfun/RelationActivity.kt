@@ -12,7 +12,6 @@ import com.aritxonly.teakui.chrome.*
 class RelationActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val mid = intent.getLongExtra("mid", 0)
         if (mid <= 0) { finish(); return }
         val fans = intent.getBooleanExtra("fans", false)

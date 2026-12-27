@@ -45,7 +45,6 @@ class LiveRoomActivity : BdFunActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        AppGraph.ensure(applicationContext)
         BackgroundPlayback.stopDetached()
         AppGraph.pictureInPicturePages.closeOthers(this)
         val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)

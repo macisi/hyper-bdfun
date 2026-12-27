@@ -18,7 +18,6 @@ class LoginActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppGraph.ensure(applicationContext)
         val settings = AppGraph.settings
         setContent {
             TeakActivityScaffold(
