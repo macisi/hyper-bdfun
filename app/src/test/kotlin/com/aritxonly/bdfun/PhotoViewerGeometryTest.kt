@@ -280,4 +280,18 @@ class PhotoViewerGeometryTest {
         assertEquals(null, requestFallback.originClipFor(0))
         assertEquals(openingClip, requestFallback.originClipFor(1))
     }
+
+    @Test fun predictiveBackDimsPartiallyWithoutReplacingVerticalDrag() {
+        val state = PhotoViewerTransitionState().apply {
+            size = androidx.compose.ui.unit.IntSize(1080, 2400)
+        }
+        state.backProgress = 1f
+        assertEquals(0.45f, state.dismissProgress, 0.0001f)
+
+        state.backProgress = 0.5f
+        assertEquals(0.225f, state.dismissProgress, 0.0001f)
+
+        state.dragY = 600f // 0.5 of half-screen (1200)
+        assertEquals(0.5f, state.dismissProgress, 0.0001f)
+    }
 }

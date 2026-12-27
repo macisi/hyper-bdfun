@@ -53,14 +53,20 @@ internal fun PortraitSheetHost(
     val sheetBack = remember { Animatable(0f) }
     val backScope = rememberCoroutineScope()
     LaunchedEffect(tab) { if (tab != null) sheetBack.snapTo(0f) }
-    PredictiveBackHandler(enabled = mode != null && tab != null) { events ->
-        try {
-            events.collect { sheetBack.snapTo(it.progress.coerceIn(0f, 1f)) }
-            mode?.detailTab = null
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            backScope.launch { sheetBack.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            throw cancelled
+    val sheetBackEnabled = mode != null && tab != null
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = sheetBackEnabled) { events ->
+            try {
+                events.collect { sheetBack.snapTo(it.progress.coerceIn(0f, 1f)) }
+                mode?.detailTab = null
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                backScope.launch { sheetBack.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                throw cancelled
+            }
         }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = sheetBackEnabled) { mode?.detailTab = null }
     }
     Box(Modifier.fillMaxSize().then(if (height > 0f) Modifier.background(Color.Black) else Modifier)) {
         CompositionLocalProvider(LocalPortraitSheetHeight provides height, content = body)

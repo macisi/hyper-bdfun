@@ -86,23 +86,32 @@ fun BindVideoActivityWindow(
     }
     val scope = rememberCoroutineScope()
     val backAnim = remember { Animatable(0f) }
-    PredictiveBackHandler(enabled = comments != null) { events ->
-        try {
-            events.collect { event ->
-                val p = event.progress.coerceIn(0f, 1f)
-                backAnim.snapTo(p)
-                ui.commentBackProgress.floatValue = p
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = comments != null) { events ->
+            try {
+                events.collect { event ->
+                    val p = event.progress.coerceIn(0f, 1f)
+                    backAnim.snapTo(p)
+                    ui.commentBackProgress.floatValue = p
+                }
+                comments = null
+                ui.commentBackProgress.floatValue = 0f
+                backAnim.snapTo(0f)
+            } catch (cancelled: CancellationException) {
+                scope.launch {
+                    backAnim.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) {
+                        ui.commentBackProgress.floatValue = value
+                    }
+                }
+                throw cancelled
             }
+        }
+    } else {
+        BackHandler(enabled = comments != null) {
             comments = null
             ui.commentBackProgress.floatValue = 0f
-            backAnim.snapTo(0f)
-        } catch (cancelled: CancellationException) {
-            scope.launch {
-                backAnim.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) {
-                    ui.commentBackProgress.floatValue = value
-                }
-            }
-            throw cancelled
+            scope.launch { backAnim.snapTo(0f) }
         }
     }
     BackHandler(enabled = danmakuInputOpen) { danmakuInputOpen = false }

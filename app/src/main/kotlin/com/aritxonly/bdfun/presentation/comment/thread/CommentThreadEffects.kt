@@ -93,24 +93,31 @@ private fun BindCommentThreadPredictiveBack(
     LaunchedEffect(visible) {
         if (visible) runtime.transient.backProgress = 0f
     }
-    PredictiveBackHandler(
-        enabled = visible && !page.replyEditing && page.replyTarget.name == null,
-    ) { events ->
-        try {
-            events.collect { runtime.transient.backProgress = it.progress.coerceIn(0f, 1f) }
+    val backEnabled = visible && !page.replyEditing && page.replyTarget.name == null
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = backEnabled) { events ->
+            try {
+                events.collect { runtime.transient.backProgress = it.progress.coerceIn(0f, 1f) }
+                runtime.transient.consumedFocusRpid = 0L
+                navigation.onDismiss()
+            } catch (cancelled: CancellationException) {
+                backScope.launch {
+                    val start = runtime.transient.backProgress
+                    if (start > 0f) {
+                        animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
+                            runtime.transient.backProgress = v
+                        }
+                        runtime.transient.backProgress = 0f
+                    }
+                }
+                throw cancelled
+            }
+        }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = backEnabled) {
             runtime.transient.consumedFocusRpid = 0L
             navigation.onDismiss()
-        } catch (cancelled: CancellationException) {
-            backScope.launch {
-                val start = runtime.transient.backProgress
-                if (start > 0f) {
-                    animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
-                        runtime.transient.backProgress = v
-                    }
-                    runtime.transient.backProgress = 0f
-                }
-            }
-            throw cancelled
         }
     }
 }

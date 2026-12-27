@@ -286,27 +286,31 @@ private fun BindPlayerOverlayBackHandling(ui: VideoPlayerUiStateHolder, fullscre
         fsLocked = false
     }
 
-    PredictiveBackHandler(enabled = fullscreen && (fsPanel != FullscreenPanel.None || fsInputOpen)) { events ->
-        try {
-            events.collect { event ->
-                if (!fsInputOpen) ui.fsPanelBackProgress.floatValue = event.progress.coerceIn(0f, 1f)
-            }
-            if (fsInputOpen) {
-                fsInputOpen = false
-            } else {
-                fsPanel = FullscreenPanel.None
-            }
-        } catch (cancelled: CancellationException) {
-            backScope.launch {
-                val start = ui.fsPanelBackProgress.floatValue
-                if (start > 0f) {
-                    animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
-                        ui.fsPanelBackProgress.floatValue = v
-                    }
-                    ui.fsPanelBackProgress.floatValue = 0f
+    val panelBackEnabled = fullscreen && (fsPanel != FullscreenPanel.None || fsInputOpen)
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = panelBackEnabled) { events ->
+            try {
+                events.collect { event ->
+                    if (!fsInputOpen) ui.fsPanelBackProgress.floatValue = event.progress.coerceIn(0f, 1f)
                 }
+                if (fsInputOpen) fsInputOpen = false else fsPanel = FullscreenPanel.None
+            } catch (cancelled: CancellationException) {
+                backScope.launch {
+                    val start = ui.fsPanelBackProgress.floatValue
+                    if (start > 0f) {
+                        animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
+                            ui.fsPanelBackProgress.floatValue = v
+                        }
+                        ui.fsPanelBackProgress.floatValue = 0f
+                    }
+                }
+                throw cancelled
             }
-            throw cancelled
+        }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = panelBackEnabled) {
+            if (fsInputOpen) fsInputOpen = false else fsPanel = FullscreenPanel.None
         }
     }
 

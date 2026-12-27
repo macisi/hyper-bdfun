@@ -85,14 +85,19 @@ internal fun CoinPayOverlay(
         val blurActive = ApplyHyperDialogWindowBlur(blurBehindRadius = 28.dp, dimAmount = 0f)
         val backProgress = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
-        PredictiveBackHandler(enabled = true) { events ->
-            try {
-                events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
-                onDismiss()
-            } catch (cancelled: CancellationException) {
-                scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-                throw cancelled
+        val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+        if (predictiveBack) {
+            PredictiveBackHandler(enabled = true) { events ->
+                try {
+                    events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
+                    onDismiss()
+                } catch (cancelled: CancellationException) {
+                    scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                    throw cancelled
+                }
             }
+        } else {
+            androidx.activity.compose.BackHandler(enabled = true) { onDismiss() }
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {

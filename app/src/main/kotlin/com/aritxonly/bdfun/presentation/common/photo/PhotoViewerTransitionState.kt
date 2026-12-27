@@ -42,7 +42,7 @@ internal class PhotoViewerTransitionState {
     var morphCovering by mutableStateOf(false)
 
     val dismissProgress: Float
-        get() = maxOf(photoDismissProgress(dragY, size.height.toFloat()), backProgress)
+        get() = maxOf(photoDismissProgress(dragY, size.height.toFloat()), backProgress.coerceIn(0f, 1f) * 0.45f)
 
     fun onMorphProgress(value: Float) {
         morphProgress = value.coerceIn(0f, 1f)

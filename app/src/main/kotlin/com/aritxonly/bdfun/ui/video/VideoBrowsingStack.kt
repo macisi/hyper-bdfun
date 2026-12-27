@@ -95,14 +95,19 @@ internal fun VideoBrowsingStack(
     val scope = rememberCoroutineScope()
     val backProgress = remember { Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(visible) { if (visible) backProgress.snapTo(0f) }
-    PredictiveBackHandler(enabled = visible) { events ->
-        try {
-            events.collect { backProgress.snapTo(it.progress.coerceIn(0f, 1f)) }
-            onDismiss()
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            throw cancelled
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = visible) { events ->
+            try {
+                events.collect { backProgress.snapTo(it.progress.coerceIn(0f, 1f)) }
+                onDismiss()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                throw cancelled
+            }
         }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = visible) { onDismiss() }
     }
     val entrance = updateTransition(visible, label = "视频堆叠")
     val spread = entrance.animateFloat(

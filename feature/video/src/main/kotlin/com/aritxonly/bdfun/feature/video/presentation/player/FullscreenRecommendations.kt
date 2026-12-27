@@ -141,14 +141,19 @@ private fun FullscreenRecommendationDrawer(
     }
     val backProgress = remember(motion) { Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(motion.active) { if (!motion.active) backProgress.snapTo(0f) }
-    PredictiveBackHandler(enabled = motion.active) { events ->
-        try {
-            events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
-            close()
-        } catch (cancelled: CancellationException) {
-            scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            throw cancelled
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = motion.active) { events ->
+            try {
+                events.collect { event -> backProgress.snapTo(event.progress.coerceIn(0f, 1f)) }
+                close()
+            } catch (cancelled: CancellationException) {
+                scope.launch { backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                throw cancelled
+            }
         }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = motion.active) { close() }
     }
     BoxWithConstraints(Modifier.fillMaxSize().zIndex(21f).clipToBounds()) {
         if (motion.active) {

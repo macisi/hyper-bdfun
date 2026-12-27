@@ -88,17 +88,25 @@ private fun BindVideoDetailPredictiveBack(
 ) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(videoKey) { progress.snapTo(0f) }
-    PredictiveBackHandler(enabled = enabled) { events ->
-        try {
-            events.collect { event ->
-                onEdgeChanged(event.swipeEdge == BackEventCompat.EDGE_LEFT)
-                progress.snapTo(event.progress.coerceIn(0f, 1f))
+    val predictiveBack = com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled.current
+    if (predictiveBack) {
+        PredictiveBackHandler(enabled = enabled) { events ->
+            try {
+                events.collect { event ->
+                    onEdgeChanged(event.swipeEdge == BackEventCompat.EDGE_LEFT)
+                    progress.snapTo(event.progress.coerceIn(0f, 1f))
+                }
+                onBack()
+                if (inSessionHistory) progress.snapTo(0f)
+            } catch (cancelled: CancellationException) {
+                scope.launch { progress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                throw cancelled
             }
+        }
+    } else {
+        androidx.activity.compose.BackHandler(enabled = enabled) {
             onBack()
-            if (inSessionHistory) progress.snapTo(0f)
-        } catch (cancelled: CancellationException) {
-            scope.launch { progress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            throw cancelled
+            if (inSessionHistory) scope.launch { progress.snapTo(0f) }
         }
     }
 }
