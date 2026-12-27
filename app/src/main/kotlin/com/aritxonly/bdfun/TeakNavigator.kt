@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun
 
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.videoRoute
 import com.aritxonly.bdfun.core.model.video.VideoDimension
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import android.content.Context
@@ -101,10 +102,7 @@ internal fun VideoItem.withKnownVideoDimension(): VideoItem {
 fun navigateToVideo(context: Context, video: VideoItem, fromVideoPage: Boolean = false) {
     context.teakTapHaptic()
     val snapshot = video.withKnownVideoDimension()
-    context.startActivity(createRouteIntent(context,
-        Route.Video(snapshot.bvid, snapshot.aid, snapshot, fromVideoPage,
-            seekMs = if (snapshot.extras.startPositionIsExplicit) snapshot.startPositionMs.coerceAtLeast(1L) else 0L,
-            epId = snapshot.recommendationEpisodeId)))
+    context.startActivity(createRouteIntent(context, videoRoute(snapshot, fromVideoPage)))
 }
 
 /** 只有 BV 号时直接开播放页，由 VideoActivity 自己拉详情。 */

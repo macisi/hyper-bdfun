@@ -27,4 +27,17 @@ class LibraryPresentationPoliciesTest {
         assertEquals(42L,video.play); assertEquals(7L,video.danmaku); assertEquals(100,video.duration); assertEquals(456L,video.pubdate)
         assertEquals(345L, video.cid)
     }
+    @Test fun pgcHistoryProjectionRetainsEpisodeId() {
+        val history = HistoryItem(
+            bvid = "ep9056657", title = "title", cover = "cover", author = "UP", viewedAt = 456,
+            progress = 9, duration = 100,
+            source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(
+                aid = 123, cid = 345, business = "pgc", epId = 9056657L,
+            ),
+        )
+        val video = history.toVideoItem()
+        assertEquals("ep9056657", video.bvid)
+        assertEquals(345L, video.cid)
+        assertEquals(9056657L, video.recommendationEpisodeId)
+    }
 }

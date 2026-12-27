@@ -94,7 +94,7 @@ internal fun VideoActivityContent(
     val commentRequest = if (session.visits.size <= 1 && initialRoute != null) {
         Triple(initialRoute.commentRoot, initialRoute.commentTarget, initialRoute.seekMs)
     } else Triple(0L, 0L, 0L)
-    val scene = VideoActivityScene(video, commentRequest, initialRoute?.epId ?: 0L, initialRoute?.seasonId ?: 0L)
+    val scene = VideoActivityScene(video, commentRequest, resolveVideoEpisodeId(initialRoute?.epId ?: 0L, video), initialRoute?.seasonId ?: 0L)
     PortraitVideoPager(video, browsing, pipMode, host.isCellular, settings, isLoggedIn, directFeed, host.onBack) {
         CompositionLocalProvider(LocalVideoDetailListState provides detailList) {
             VideoBrowsingScene(isLoggedIn, settings, scene, pipMode, host, ui, navigation, session, multiWindowMode) { item, bounds, dismiss ->

@@ -18,6 +18,7 @@ import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
 import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.videoRoute
 import com.itgsa.animation.sharedview.ViewAnimationConfig
 import com.itgsa.animation.sharedview.ViewAnimationManager
 import com.itgsa.animation.sharedview.ViewAnimationType
@@ -46,20 +47,7 @@ object TeakOneTake {
     ) {
         openWith(context, anchor, radiusPx, foregroundColor, fallback) { activity ->
             val snapshot = video.withKnownVideoDimension()
-            createRouteIntent(
-                activity,
-                Route.Video(
-                    snapshot.bvid,
-                    snapshot.aid,
-                    snapshot,
-                    fromVideoPage = activity is VideoActivity,
-                    seekMs = if (snapshot.extras.startPositionIsExplicit) {
-                        snapshot.startPositionMs.coerceAtLeast(1L)
-                    } else {
-                        0L
-                    },
-                ),
-            )
+            createRouteIntent(activity, videoRoute(snapshot, fromVideoPage = activity is VideoActivity))
         }
     }
 

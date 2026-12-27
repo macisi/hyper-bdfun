@@ -87,6 +87,11 @@ class MinePreviewStateHolderTest {
         assertEquals(0L, entry.copy(progress = -1).mineVideo(true).startPositionMs)
         assertEquals(0L, entry.mineVideo(false).startPositionMs)
     }
+    @Test fun historyPgcPreviewKeepsEpisodeId() {
+        val pgc = entry.copy(bvid = "ep9056657", source = entry.source.copy(business = "pgc", epId = 9056657L))
+        assertEquals(9056657L, pgc.mineVideo(true).recommendationEpisodeId)
+        assertEquals(9056657L, pgc.mineVideo(false).recommendationEpisodeId)
+    }
     @Test fun refreshKeepsVisibleEntriesUntilReplacementArrives() = runBlocking {
         val fake = Fake()
         fake.historyResult = Outcome.Success(HistoryPage(listOf(entry), 0, 0, "", false))
