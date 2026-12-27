@@ -8,18 +8,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -77,19 +72,9 @@ internal fun CommentThreadPhotoHost(fullscreen: Boolean, animationsEnabled: Bool
         LocalPhotoViewerOrNull provides viewer,
         content = content,
     )
-    var viewerVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(viewer.request) {
-        if (viewer.request != null) {
-            viewerVisible = true
-        } else {
-            // 退场形变约 200ms，等它播完再移除全屏覆盖层。
-            delay(320)
-            viewerVisible = false
-        }
-    }
     // 大图仍单独放在铺满屏幕的窗口里：楼中楼面板本身不改变几何，
     // 查看器与主评论区一致（缩略图 bounds 本来就是屏幕坐标）。
-    if (viewerVisible) {
+    if (viewer.activeRequest != null) {
         Dialog(
             onDismissRequest = viewer::close,
             properties = DialogProperties(

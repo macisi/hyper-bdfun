@@ -126,13 +126,13 @@ private fun FeedCardMedia(
         val source = rememberPhotoViewerSource()
         val viewerItem = rememberUpdatedState(item)
         Spacer(Modifier.height(8.dp))
-        FeedImageGrid(images = item.images, imageAspectRatios = item.imageAspectRatios, onOpen = { url, origin, radius, origins ->
+        FeedImageGrid(images = item.images, imageAspectRatios = item.imageAspectRatios, onOpen = { index, origin, radius, origins ->
             // 查看器由页面级宿主统一持有：这样关闭动画能作用在整页上（背后页面缩小），
             // 卡片只负责把缩略图矩形和圆角交出去。
             photo.open(
                 source = source,
                 images = item.images,
-                index = item.images.indexOf(url),
+                index = index,
                 origin = origin.bounds,
                 originRadiusPx = radius,
                 origins = origins.map { it?.bounds },

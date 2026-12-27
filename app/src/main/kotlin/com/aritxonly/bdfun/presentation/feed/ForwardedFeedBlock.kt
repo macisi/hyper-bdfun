@@ -53,11 +53,11 @@ internal fun ForwardedFeedBlock(
             FeedImageGrid(
                 images = item.images,
                 imageAspectRatios = item.imageAspectRatios,
-                onOpen = { url, origin, radius, origins ->
+                onOpen = { index, origin, radius, origins ->
                     photo.open(
                         source = source,
                         images = item.images,
-                        index = item.images.indexOf(url),
+                        index = index,
                         origin = origin.bounds,
                         originRadiusPx = radius,
                         origins = origins.map { it?.bounds },

@@ -76,15 +76,10 @@ internal class PhotoViewerTransitionState {
             // 没有缩略图缓存时退回直接显示，至少不要空白或卡在半空。
             morphParams = null
             morphCovering = false
-            settled = true
+            settled = open
             morphProgress = if (open) 1f else 0f
             progress.floatValue = morphProgress
-            if (open) {
-                chromeReady = true
-            } else {
-                displayed = null
-                resetTransient()
-            }
+            if (open) chromeReady = true
             return null
         }
         val params = PhotoMorphParams(

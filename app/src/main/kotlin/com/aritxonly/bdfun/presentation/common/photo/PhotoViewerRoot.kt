@@ -100,17 +100,19 @@ private fun androidx.compose.foundation.layout.BoxScope.PhotoViewerHost(
     val morphView = rememberPhotoMorphView(state, view)
     val localView = LocalView.current
     val overlayHost = remember(localView) { findPhotoOverlayHost(localView) }
-    if (overlayHost != null) {
-        androidx.compose.runtime.DisposableEffect(overlayHost, morphView) {
+    androidx.compose.runtime.DisposableEffect(overlayHost, morphView, state) {
+        if (overlayHost != null) {
             (morphView.parent as? android.view.ViewGroup)?.removeView(morphView)
             val lp = android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             )
             overlayHost.addView(morphView, lp)
-            onDispose {
-                morphView.cancel()
-                state.hiddenThumb = null
+        }
+        onDispose {
+            morphView.cancel()
+            state.clearThumb()
+            if (overlayHost != null) {
                 // Dialog.dismiss() 时 ContentFrameLayout 正在遍历 mChildren 执行
                 // dispatchDetachedFromWindow()，若在子 ComposeView 的 onDispose 里同步
                 // removeView 会把后续兄弟槽位置 null 引发 NPE；延后到当前主线程栈退出后再摘除。
@@ -158,7 +160,7 @@ private fun rememberPhotoMorphView(
     view: PhotoViewerTransitionState,
 ): PhotoMorphView {
     val context = LocalContext.current
-    return remember(context) {
+    return remember(context, state, view) {
         PhotoMorphView(context).apply {
             onProgress = {
                 // 形变层真正画出第一帧后，才允许撤掉下面的 Compose 查看器，避免中间露一帧页面。
@@ -167,16 +169,8 @@ private fun rememberPhotoMorphView(
             }
             onFinished = {
                 if (view.closing) {
-                    clearImage()
-                    state.hiddenThumb = null
-                    view.displayed = null
-                    view.morphProgress = 0f
-                    view.progress.floatValue = 0f
-                    view.morphParams = null
-                    view.morphCovering = false
-                    view.closing = false
-                    view.morphDrawn = false
-                    view.resetTransient()
+                    // 保留形变末帧，直到缩略图画回源窗口且帧已提交。
+                    state.revealThumb { finishPhotoViewerExit(state, view, this) }
                 } else {
                     view.settled = true
                     view.morphProgress = 1f
@@ -198,12 +192,13 @@ private fun PhotoViewerMorphEffect(
     closeDurationMs: Long,
 ) {
     val incoming = state.request
-    LaunchedEffect(incoming) {
+    LaunchedEffect(incoming, state.activeRequest) {
         val request = incoming
         val current = view.displayed
         when {
             request != null && request !== current -> {
                 // 上一次拖动关闭可能留下位移/缩放；不重置会让再次打开时位置和背景都不对。
+                state.clearThumb()
                 view.footerExpandedOnOpen = request.footerExpandedOnOpen
                 view.resetTransient()
                 view.closing = false
@@ -216,24 +211,13 @@ private fun PhotoViewerMorphEffect(
                 view.progress.floatValue = 0f
                 val params = view.startMorph(request, request.index, open = true, openDurationMs)
                 if (params != null) {
-                    state.hiddenThumb = HiddenPhotoThumb(request.images, request.images[request.index])
-                    morphView.start(
-                        params.bitmap,
-                        params.origin,
-                        params.radius,
-                        params.open,
-                        startFrom = params.startFrom,
-                        durationMs = params.duration,
-                        dragOffsetY = params.dragOffsetY,
-                        startDim = params.startDim,
-                        visibleClip = params.visibleClip,
-                    )
+                    state.hideThumb(request, request.index)
+                    morphView.start(params)
                 } else {
-                    state.hiddenThumb = null
                     morphView.cancel()
                 }
             }
-            request == null && current != null -> {
+            request == null && current != null && !view.closing -> {
                 view.settled = false
                 view.chromeReady = false
                 // 退出时先保留 Compose 查看器，等形变层画出第一帧再撤；
@@ -245,27 +229,46 @@ private fun PhotoViewerMorphEffect(
                 view.menuVisible = false
                 val params = view.startMorph(current, view.pageIndex, open = false, closeDurationMs)
                 if (params != null) {
-                    current.images.getOrNull(view.pageIndex)?.let { url ->
-                        state.hiddenThumb = HiddenPhotoThumb(current.images, url)
-                    }
-                    morphView.start(
-                        params.bitmap,
-                        params.origin,
-                        params.radius,
-                        params.open,
-                        startFrom = params.startFrom,
-                        durationMs = params.duration,
-                        dragOffsetY = params.dragOffsetY,
-                        startDim = params.startDim,
-                        visibleClip = params.visibleClip,
-                    )
+                    state.hideThumb(current, view.pageIndex)
+                    morphView.start(params)
                 } else {
-                    state.hiddenThumb = null
                     morphView.cancel()
+                    state.revealThumb { finishPhotoViewerExit(state, view, morphView) }
                 }
             }
+            request == null && current == null -> state.finishExit()
         }
     }
+}
+
+private fun finishPhotoViewerExit(
+    state: PhotoViewerStateHolder,
+    view: PhotoViewerTransitionState,
+    morphView: PhotoMorphView,
+) {
+    morphView.clearImage()
+    view.displayed = null
+    view.settled = false
+    view.morphProgress = 0f
+    view.progress.floatValue = 0f
+    view.morphParams = null
+    view.morphCovering = false
+    view.resetTransient()
+    state.finishExit()
+}
+
+private fun PhotoMorphView.start(params: PhotoMorphParams) {
+    start(
+        params.bitmap,
+        params.origin,
+        params.radius,
+        params.open,
+        startFrom = params.startFrom,
+        durationMs = params.duration,
+        dragOffsetY = params.dragOffsetY,
+        startDim = params.startDim,
+        visibleClip = params.visibleClip,
+    )
 }
 
 /** Compose 用同一张预览图接住形变层后，直接撤掉覆盖层（免去 84ms 离屏双层淡出），再下一帧挂载顶底栏。 */
@@ -306,9 +309,7 @@ private fun PhotoViewerSettledLayer(
                     if (view.pageIndex != it) {
                         view.pageIndex = it
                         view.rotationQuarter = 0
-                        request.images.getOrNull(it)?.let { url ->
-                            state.hiddenThumb = HiddenPhotoThumb(request.images, url)
-                        }
+                        state.hideThumb(request, it)
                     }
                 },
             )

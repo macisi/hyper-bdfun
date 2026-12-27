@@ -9,6 +9,7 @@ import com.aritxonly.bdfun.core.model.comment.CommentExtras
 import com.aritxonly.bdfun.core.model.comment.CommentItem
 import com.aritxonly.bdfun.core.model.message.ChatMessage
 import com.aritxonly.bdfun.ui.CommentRowMessage
+import com.aritxonly.bdfun.ui.CommentThreadPhotoHost
 import com.aritxonly.bdfun.ui.PhotoViewerRoot
 import com.aritxonly.bdfun.ui.TeakBareTheme
 
@@ -16,28 +17,34 @@ import com.aritxonly.bdfun.ui.TeakBareTheme
 internal fun showPhotoTestRows(activity: SettingsActivity, image: String, threadFullscreen: Boolean? = null) {
     activity.setContent {
         val settings = AppGraph.settings
-        PhotoViewerRoot(settings.animationsEnabled) {
-            TeakBareTheme(settings) { _, _ ->
-                Column(Modifier.fillMaxWidth().padding(top = 100.dp)) {
-                    val item = remember(image) { CommentItem(1, "bdFun", "", "评论", 0, 0, 1, 0, false, false,
-                        extras = CommentExtras(pictures = listOf(image))) }
-                    if (threadFullscreen != null) {
-                        com.aritxonly.bdfun.ui.CommentThreadPhotoHost(threadFullscreen, settings.animationsEnabled) {
-                            CommentRowMessage(item)
-                        }
-                    } else CommentRowMessage(item)
-                    var opened by remember { mutableStateOf<String?>(null) }
-                    CompositionLocalProvider(LocalChatImageOpen provides { opened = it }) {
-                        ChatBubble(
-                            message = ChatMessage(2, 1, 0, "", imageUrl = image, isMine = true),
-                            previews = remember { ChatVideoPreviews(AppGraph.videoRepository) },
-                            otherAvatar = "",
-                            myAvatar = "",
-                        )
-                    }
-                    ChatImageDialog(opened) { opened = null }
-                }
+        TeakBareTheme(settings) { _, _ ->
+            // 只偏移评论位置，查看器需要占满宿主窗口以显示自己的底栏。
+            if (threadFullscreen == null) {
+                PhotoViewerRoot(settings.animationsEnabled) { PhotoTestRows(image) }
+            } else {
+                CommentThreadPhotoHost(threadFullscreen, settings.animationsEnabled) { PhotoTestRows(image) }
             }
         }
+    }
+}
+
+@Composable
+private fun PhotoTestRows(image: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 100.dp)) {
+        val item = remember(image) {
+            CommentItem(1, "bdFun", "", "评论", 0, 0, 1, 0, false, false,
+                extras = CommentExtras(pictures = listOf(image)))
+        }
+        CommentRowMessage(item)
+        var opened by remember { mutableStateOf<String?>(null) }
+        CompositionLocalProvider(LocalChatImageOpen provides { opened = it }) {
+            ChatBubble(
+                message = ChatMessage(2, 1, 0, "", imageUrl = image, isMine = true),
+                previews = remember { ChatVideoPreviews(AppGraph.videoRepository) },
+                otherAvatar = "",
+                myAvatar = "",
+            )
+        }
+        ChatImageDialog(opened) { opened = null }
     }
 }

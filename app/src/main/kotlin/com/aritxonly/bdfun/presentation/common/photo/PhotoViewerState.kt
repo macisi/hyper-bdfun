@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import android.view.View
@@ -36,21 +37,13 @@ internal fun LayoutCoordinates.toPhotoOrigin(): PhotoOrigin? {
     val pos = positionInRoot()
     val full = Rect(pos.x, pos.y, pos.x + size.width.toFloat(), pos.y + size.height.toFloat())
     val visible = boundsInRoot()
-    val clipped = !visible.isEmpty && (
-        kotlin.math.abs(visible.left - full.left) > 1f ||
-            kotlin.math.abs(visible.top - full.top) > 1f ||
-            kotlin.math.abs(visible.right - full.right) > 1f ||
-            kotlin.math.abs(visible.bottom - full.bottom) > 1f
-        )
+    if (visible.isEmpty) return null
+    val clipped = kotlin.math.abs(visible.left - full.left) > 1f ||
+        kotlin.math.abs(visible.top - full.top) > 1f ||
+        kotlin.math.abs(visible.right - full.right) > 1f ||
+        kotlin.math.abs(visible.bottom - full.bottom) > 1f
     return PhotoOrigin(bounds = full, visibleBounds = if (clipped) visible else null)
 }
-
-/** 当前正被形变层/查看器接管的原缩略图键，在 graphicsLayer 中读取以零重组隐藏原图。 */
-@Immutable
-internal data class HiddenPhotoThumb(
-    val images: List<String>,
-    val url: String,
-)
 
 @Composable
 internal fun rememberPhotoViewerSource(): PhotoViewerSource {
@@ -100,11 +93,58 @@ internal data class PhotoViewerRequest(
  * 因为它是纯展示状态，页面不需要知道。
  */
 internal class PhotoViewerStateHolder {
-    var request by mutableStateOf<PhotoViewerRequest?>(null)
+    var activeRequest by mutableStateOf<PhotoViewerRequest?>(null, referentialEqualityPolicy())
         private set
 
-    var hiddenThumb by mutableStateOf<HiddenPhotoThumb?>(null)
-        internal set
+    private var closing by mutableStateOf(false)
+    val request: PhotoViewerRequest?
+        get() = activeRequest.takeUnless { closing }
+
+    private var hiddenThumb by mutableStateOf<PhotoThumb?>(null)
+    private var thumbHandoff: PhotoThumbHandoff? = null
+
+    fun hideThumb(request: PhotoViewerRequest, index: Int) {
+        hiddenThumb = if (request.originFor(index)?.isEmpty == false) {
+            PhotoThumb(request.source.owner, request.images, index)
+        } else {
+            null
+        }
+    }
+
+    fun isThumbHidden(owner: View, images: List<String>, index: Int): Boolean =
+        hiddenThumb?.matches(owner, images, index) == true
+
+    fun onThumbDrawn(owner: View, images: List<String>, index: Int) {
+        val handoff = thumbHandoff ?: return
+        if (handoff.thumb.matches(owner, images, index)) handoff.onDrawn()
+    }
+
+    fun revealThumb(onComplete: () -> Unit) {
+        val thumb = hiddenThumb
+        clearThumb()
+        val owner = thumb?.owner
+        val handler = owner?.handler
+        if (thumb == null || handler == null || !owner.isHardwareAccelerated ||
+            owner.windowVisibility != View.VISIBLE
+        ) {
+            onComplete()
+            return
+        }
+        thumbHandoff = PhotoThumbHandoff(thumb, handler) {
+            thumbHandoff = null
+            onComplete()
+        }
+    }
+
+    fun clearThumb() {
+        thumbHandoff?.cancel()
+        thumbHandoff = null
+        hiddenThumb = null
+    }
+
+    fun finishExit() {
+        if (closing) activeRequest = null
+    }
 
     fun open(
         source: PhotoViewerSource,
@@ -120,7 +160,7 @@ internal class PhotoViewerStateHolder {
         originClips: List<Rect?> = emptyList(),
     ) {
         if (images.isEmpty()) return
-        request = PhotoViewerRequest(
+        activeRequest = PhotoViewerRequest(
             source = source,
             images = images,
             index = index.coerceIn(0, images.lastIndex),
@@ -133,10 +173,11 @@ internal class PhotoViewerStateHolder {
             originClip = originClip,
             originClips = originClips,
         )
+        closing = false
     }
 
     fun close() {
-        request = null
+        if (activeRequest != null) closing = true
     }
 }
 

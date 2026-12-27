@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -35,7 +34,6 @@ internal fun CommentPictures(urls: List<String>, onOpen: (Int, PhotoOrigin, Floa
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
     val radiusPx = with(density) { CommentPictureRadius.toPx() }
-    val photo = LocalPhotoViewer.current
     // 缩略图在窗口里的矩形要交给查看器做共享元素入场，所以这里逐张记录。
     val coordinates = remember(urls) { arrayOfNulls<LayoutCoordinates>(urls.size) }
     // 3 张以上不再只显示前 3 张 + “+N”，而是全部铺出来并在窄屏自动换行。
@@ -62,11 +60,7 @@ internal fun CommentPictures(urls: List<String>, onOpen: (Int, PhotoOrigin, Floa
                 },
                 modifier = Modifier
                     .then(pictureSize)
-                    // 仅在绘制阶段隐藏正被形变层接管的原图及其底色，避免超长/超宽图收窄时重影穿帮。
-                    .graphicsLayer {
-                        val h = photo.hiddenThumb
-                        alpha = if (h != null && h.images === urls && h.url == url) 0f else 1f
-                    }
+                    .photoViewerThumb(urls, index)
                     .clip(HyperCornerShape(CommentPictureRadius))
                     .background(colors.surfaceContainerHigh)
                     .onPlaced { coordinates[index] = it }

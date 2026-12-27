@@ -194,15 +194,10 @@ internal class AdaptiveShellRegression(private val test: Instrumentation, privat
         )
         val route = Route.Feed(item.id, item)
         val result = runCatching {
-            withActivity(FeedDetailActivity::class.java, route) {
-                click("查看图片 1/1")
-                click("旋转图片")
-                snapshot("photo-viewer-hyper")
-                click("关闭")
-                awaitNode("查看图片 1/1")
-            }
             withActivity(SettingsActivity::class.java) { activity ->
-                test.runOnMainSync { showPhotoTestRows(activity as SettingsActivity, image.toURI().toString()) }
+                val settingsActivity = activity as SettingsActivity
+                val imageUri = image.toURI().toString()
+                test.runOnMainSync { showPhotoTestRows(settingsActivity, imageUri) }
                 click("查看评论图片 1/1")
                 click("旋转图片")
                 snapshot("photo-comment")
@@ -212,16 +207,21 @@ internal class AdaptiveShellRegression(private val test: Instrumentation, privat
                 snapshot("photo-chat")
                 test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 awaitNode("查看私信图片")
-            }
-            for (fullscreen in listOf(false, true)) {
-                withActivity(SettingsActivity::class.java) { activity ->
-                    test.runOnMainSync { showPhotoTestRows(activity as SettingsActivity, image.toURI().toString(), fullscreen) }
+                for (fullscreen in listOf(false, true)) {
+                    test.runOnMainSync { showPhotoTestRows(settingsActivity, imageUri, fullscreen) }
                     click("查看评论图片 1/1")
                     click("旋转图片")
                     snapshot("photo-thread-$fullscreen")
                     click("关闭")
                     awaitNode("查看评论图片 1/1")
                 }
+            }
+            withActivity(FeedDetailActivity::class.java, route) {
+                click("查看图片 1/1")
+                click("旋转图片")
+                snapshot("photo-viewer-hyper")
+                click("关闭")
+                awaitNode("查看图片 1/1")
             }
         }
         test.finish(
