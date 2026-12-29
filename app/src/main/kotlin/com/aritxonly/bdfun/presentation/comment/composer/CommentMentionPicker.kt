@@ -18,7 +18,7 @@ import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.user.SearchUser
 import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.bdfun.design.HyperCornerShape
-import com.aritxonly.teakui.modal.TextButton
+import com.aritxonly.bdfun.design.HyperDialogButton
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.TextField
 
@@ -80,6 +80,6 @@ internal fun CommentMentionPicker(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss, miuixText = "取消") {} },
+        confirmButton = { HyperDialogButton(text = "取消", onClick = onDismiss) },
     )
 }

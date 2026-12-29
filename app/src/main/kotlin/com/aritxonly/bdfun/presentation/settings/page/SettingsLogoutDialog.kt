@@ -1,11 +1,10 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.*
-import androidx.compose.material3.Text
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.design.HyperAlertDialog
+import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.bdfun.feature.settings.application.SettingsBrowserStateHolder
-import com.aritxonly.teakui.modal.TextButton
 
 @Composable
 internal fun SettingsLogoutDialog(browser: SettingsBrowserStateHolder, onLogout: () -> Unit) {
@@ -13,13 +12,17 @@ internal fun SettingsLogoutDialog(browser: SettingsBrowserStateHolder, onLogout:
     HyperAlertDialog(show = state.confirmLogout, onDismissRequest = browser::cancelLogout,
         miuixTitle = "退出登录？", miuixSummary = "确认退出当前账号？",
         confirmButton = {
-            TextButton(onClick = {
-                if (browser.state.value.confirmLogout) {
-                    browser.cancelLogout()
-                    onLogout()
-                }
-            }, miuixText = "退出登录", destructive = true) { Text("退出登录") }
+            HyperDialogButton(
+                text = "退出登录",
+                onClick = {
+                    if (browser.state.value.confirmLogout) {
+                        browser.cancelLogout()
+                        onLogout()
+                    }
+                },
+                destructive = true,
+            )
         }, dismissButton = {
-            TextButton(onClick = browser::cancelLogout, miuixText = "取消") { Text("取消") }
+            HyperDialogButton(text = "取消", onClick = browser::cancelLogout)
         })
 }

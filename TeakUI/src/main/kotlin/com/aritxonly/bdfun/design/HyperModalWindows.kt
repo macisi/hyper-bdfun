@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
@@ -124,8 +125,8 @@ fun HyperAlertDialog(
                 TeakDialogActions(
                     modifier = Modifier.fillMaxWidth().padding(top = if (hasTextAboveActions) 24.dp else 0.dp),
                     horizontalSpacing = 12.dp,
-                    dismiss = dismissButton?.let { btn -> { slot -> Box(slot) { btn() } } },
-                    confirm = { slot -> Box(slot) { confirmButton() } },
+                    dismiss = dismissButton?.let { btn -> { slot -> Box(slot, contentAlignment = Alignment.Center) { btn() } } },
+                    confirm = { slot -> Box(slot, contentAlignment = Alignment.Center) { confirmButton() } },
                 )
             }
         }

@@ -5,7 +5,7 @@ import com.aritxonly.teakui.TeakMenuItem
 
 import com.aritxonly.bdfun.design.HyperActionSheet
 import com.aritxonly.bdfun.design.HyperAlertDialog
-import com.aritxonly.teakui.modal.TextButton
+import com.aritxonly.bdfun.design.HyperDialogButton
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -41,15 +41,10 @@ internal fun MessageSessionSheets(
         miuixTitle = "一键已读",
         miuixSummary = "是否清除全部新消息提醒？",
         confirmButton = {
-            TextButton(onClick = onReadAll, enabled = !busy && !loading, miuixText = "确认",
-                primary = true) {
-                Text("确认")
-            }
+            HyperDialogButton(text = "确认", onClick = onReadAll, enabled = !busy && !loading, primary = true)
         },
         dismissButton = {
-            TextButton(onClick = { menu.confirmRead = false }, enabled = !busy, miuixText = "取消") {
-                Text("取消")
-            }
+            HyperDialogButton(text = "取消", onClick = { menu.confirmRead = false }, enabled = !busy)
         },
     )
     HyperActionSheet(menu.confirmClear, onDismiss = { if (!busy) menu.confirmClear = false }, title = "清空列表") {
@@ -109,12 +104,19 @@ private fun MessagePrivateSessionMenu(
         miuixTitle = "删除会话？",
         miuixSummary = "删除会话后，可通过对方的个人空间重新发起私信。",
         confirmButton = {
-            TextButton(onClick = { onMutate(SessionAction.Delete) }, enabled = enabled,
-                miuixText = "删除", destructive = true) { Text("删除") }
+            HyperDialogButton(
+                text = "删除",
+                onClick = { onMutate(SessionAction.Delete) },
+                enabled = enabled,
+                destructive = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = { menu.confirmDelete = false; dismiss() }, enabled = enabled,
-                miuixText = "取消") { Text("取消") }
+            HyperDialogButton(
+                text = "取消",
+                onClick = { menu.confirmDelete = false; dismiss() },
+                enabled = enabled,
+            )
         },
     )
 }

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -199,42 +202,55 @@ private fun CastSheet(
             TeakIconButton(onClick = onDismiss) { Icon(teakIcons.Close, "关闭") }
         },
         maxBodyHeight = maxBodyHeight,
+        contentFadeHeight = if (devices.isNotEmpty()) 24.dp else 0.dp,
     ) { padding ->
         val direction = LocalLayoutDirection.current
         Column(
             Modifier.fillMaxSize().padding(
                 start = 20.dp + padding.calculateStartPadding(direction),
                 end = 20.dp + padding.calculateEndPadding(direction),
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding(),
             ),
         ) {
             if (searching) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), progress = null)
-                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    Modifier.fillMaxWidth().padding(
+                        top = if (devices.isNotEmpty()) padding.calculateTopPadding() else 8.dp,
+                    ),
+                    progress = null,
+                )
+                Spacer(Modifier.height(8.dp))
             }
             val failure = error
             when {
                 failure != null -> CastPlaceholder(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     icon = teakIcons.SearchDevice,
                     message = failure,
+                    bottomPadding = padding.calculateBottomPadding(),
                     actionLabel = "重新搜索",
                     onAction = onResearch,
                 )
                 devices.isEmpty() && searching -> CastPlaceholder(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     icon = teakIcons.SearchDevice,
                     message = "正在搜索附近的投屏设备…",
+                    bottomPadding = padding.calculateBottomPadding(),
                 )
                 devices.isEmpty() -> CastPlaceholder(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     icon = teakIcons.SearchDevice,
                     message = "没有找到投屏设备",
+                    bottomPadding = padding.calculateBottomPadding(),
                     actionLabel = "重新搜索",
                     onAction = onResearch,
                 )
                 else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp),
+                    contentPadding = PaddingValues(
+                        top = if (searching) 4.dp else padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + 12.dp,
+                    ),
                 ) {
                     items(devices, key = { it.controlUrl }) { device ->
                         CastDeviceRow(
@@ -292,16 +308,26 @@ private fun CastDeviceRow(
 private fun CastPlaceholder(
     icon: ImageVector,
     message: String,
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = 12.dp, bottom = bottomPadding + 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Icon(icon, null, Modifier.size(44.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Text(message, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
+        Text(
+            text = message,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
         if (actionLabel != null && onAction != null) {
             TeakSlotButton(
                 onClick = onAction,

@@ -1,10 +1,9 @@
 package com.aritxonly.bdfun.presentation.update
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.aritxonly.bdfun.core.domain.update.UpdateRelease
 import com.aritxonly.bdfun.design.HyperAlertDialog
-import com.aritxonly.teakui.modal.TextButton
+import com.aritxonly.bdfun.design.HyperDialogButton
 
 @Composable
 internal fun StartupUpdateDialog(release: UpdateRelease?, onDismiss: () -> Unit, onOpenUpdate: () -> Unit) {
@@ -14,13 +13,17 @@ internal fun StartupUpdateDialog(release: UpdateRelease?, onDismiss: () -> Unit,
         miuixSummary = "已有新版本可下载，是否查看更新日志？",
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                onOpenUpdate()
-            }, miuixText = "查看更新") { Text("查看更新") }
+            HyperDialogButton(
+                text = "查看更新",
+                onClick = {
+                    onDismiss()
+                    onOpenUpdate()
+                },
+                primary = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, miuixText = "稍后") { Text("稍后") }
+            HyperDialogButton(text = "稍后", onClick = onDismiss)
         },
     )
 }

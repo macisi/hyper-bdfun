@@ -36,6 +36,7 @@ import com.aritxonly.bdfun.core.domain.FavoriteFolderIntroPolicy
 import com.aritxonly.bdfun.core.domain.FavoriteFolderTitlePolicy
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.design.HyperAlertDialog
+import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.bdfun.ui.FavoriteEditorTarget
 import com.aritxonly.teakui.TeakIconButton
@@ -332,7 +333,6 @@ internal fun FavoriteFolderDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     HyperAlertDialog(
         show = show,
         onDismissRequest = { if (!busy) onDismiss() },
@@ -340,33 +340,18 @@ internal fun FavoriteFolderDeleteDialog(
         miuixSummary = if (folder == null) "" else
             "「${folder.title}」中的 ${folder.count} 个收藏会一并移除，且不可恢复。",
         confirmButton = {
-            MiuixTextButton(
+            HyperDialogButton(
                 text = "删除",
                 onClick = onConfirm,
-                modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
-                cornerRadius = 20.dp,
-                colors = ButtonDefaults.textButtonColors(
-                    color = colors.secondaryContainer.copy(alpha = 0.85f),
-                    disabledColor = colors.secondaryContainer.copy(alpha = 0.5f),
-                    textColor = MaterialTheme.colorScheme.error,
-                    disabledTextColor = colors.disabledOnSurface,
-                ),
+                destructive = true,
             )
         },
         dismissButton = {
-            MiuixTextButton(
+            HyperDialogButton(
                 text = "取消",
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
-                cornerRadius = 20.dp,
-                colors = ButtonDefaults.textButtonColors(
-                    color = colors.secondaryContainer.copy(alpha = 0.85f),
-                    disabledColor = colors.secondaryContainer.copy(alpha = 0.5f),
-                    textColor = colors.onSecondaryContainer,
-                    disabledTextColor = colors.disabledOnSurface,
-                ),
             )
         },
     )

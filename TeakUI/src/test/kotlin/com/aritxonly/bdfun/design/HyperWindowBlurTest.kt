@@ -119,4 +119,31 @@ class HyperWindowBlurTest {
         assertEquals(0.dp, resolveHyperSheetBlurBehindDp(visible = false, blurEnabled = true, blurBehindRadiusDp = 26.dp))
         assertEquals(0.dp, resolveHyperSheetBlurBehindDp(visible = false, blurEnabled = false, blurBehindRadiusDp = 26.dp))
     }
+
+    @Test
+    fun dialogButtonPaletteCoversPrimaryDestructiveAndSecondaryRoles() {
+        val error = Color(0xFFB3261E)
+        listOf(
+            hyperLightColors(BdFunPalette.MediaAccent),
+            hyperDarkColors(BdFunPalette.MediaAccent, BdFunPalette.MediaAccentDeep),
+        ).forEach { scheme ->
+            val primary = resolveHyperDialogButtonPalette(scheme, error, primary = true, destructive = false)
+            assertEquals(scheme.primary, primary.container)
+            assertEquals(scheme.onPrimary, primary.content)
+            assertEquals(scheme.primary.copy(alpha = 0.38f), primary.disabledContainer)
+            assertEquals(scheme.onPrimary.copy(alpha = 0.7f), primary.disabledContent)
+
+            val destructive = resolveHyperDialogButtonPalette(scheme, error, primary = true, destructive = true)
+            assertEquals(scheme.secondaryVariant, destructive.container)
+            assertEquals(error, destructive.content)
+            assertEquals(scheme.secondaryVariant.copy(alpha = 0.5f), destructive.disabledContainer)
+            assertEquals(scheme.disabledOnSurface, destructive.disabledContent)
+
+            val secondary = resolveHyperDialogButtonPalette(scheme, error, primary = false, destructive = false)
+            assertEquals(scheme.secondaryVariant, secondary.container)
+            assertEquals(scheme.onSecondaryVariant, secondary.content)
+            assertEquals(scheme.secondaryVariant.copy(alpha = 0.5f), secondary.disabledContainer)
+            assertEquals(scheme.disabledOnSurface, secondary.disabledContent)
+        }
+    }
 }

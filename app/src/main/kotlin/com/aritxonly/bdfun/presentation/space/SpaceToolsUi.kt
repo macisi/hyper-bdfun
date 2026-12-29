@@ -10,13 +10,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.Text
 import com.aritxonly.bdfun.design.HyperAlertDialog
-import com.aritxonly.teakui.modal.TextButton
+import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.teakui.navigation.TeakMorphMenuHost
 import kotlinx.coroutines.launch
 import com.aritxonly.teakui.TeakMenuItem
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
 internal class SpaceToolsUiState {
     var search by mutableStateOf(false)
@@ -79,9 +77,9 @@ internal fun SpaceToolsDialogs(
         miuixTitle = if (content.loggedIn) "拉黑此用户？" else "请先登录",
         miuixSummary = state.message ?: "拉黑后可在消息设置的黑名单中管理。",
         confirmButton = {
-            TextButton(
+            HyperDialogButton(
+                text = if (state.blockBusy) "处理中…" else "拉黑",
                 enabled = !state.blockBusy,
-                miuixText = if (state.blockBusy) "处理中…" else "拉黑",
                 destructive = true,
                 onClick = {
                     if (!content.loggedIn) {
@@ -96,12 +94,14 @@ internal fun SpaceToolsDialogs(
                         }
                     }
                 },
-            ) { Text(if (state.blockBusy) "处理中…" else "拉黑") }
+            )
         },
         dismissButton = {
-            TextButton(enabled = !state.blockBusy, miuixText = "取消", onClick = { ui.confirmBlock = false }) {
-                MiuixText("取消")
-            }
+            HyperDialogButton(
+                text = "取消",
+                enabled = !state.blockBusy,
+                onClick = { ui.confirmBlock = false },
+            )
         },
     )
 }

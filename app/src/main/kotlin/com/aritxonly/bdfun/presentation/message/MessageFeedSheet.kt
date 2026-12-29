@@ -2,12 +2,11 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.TeakMenuItem
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.design.HyperAlertDialog
+import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.bdfun.feature.message.application.MessageFeedUiState
-import com.aritxonly.teakui.modal.TextButton
 
 @Composable
 internal fun MessageFeedSheet(
@@ -52,13 +51,14 @@ internal fun MessageFeedSheet(
         miuixSummary = if (kind == MessageFeedKind.Like)
             "删除后，有新的点赞时这条通知会重新出现在列表。" else "确认删除这条通知？",
         confirmButton = {
-            TextButton(onClick = { onMutate(true) }, enabled = enabled, miuixText = "删除", destructive = true) {
-                Text("删除")
-            }
+            HyperDialogButton(text = "删除", onClick = { onMutate(true) }, enabled = enabled, destructive = true)
         },
         dismissButton = {
-            TextButton(onClick = { menu.confirmDelete = false; menu.selected = null },
-                enabled = !snapshot.busy, miuixText = "取消") { Text("取消") }
+            HyperDialogButton(
+                text = "取消",
+                onClick = { menu.confirmDelete = false; menu.selected = null },
+                enabled = !snapshot.busy,
+            )
         },
     )
 }

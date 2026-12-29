@@ -32,8 +32,8 @@ import com.aritxonly.bdfun.core.domain.DanmakuVote
 import com.aritxonly.bdfun.core.domain.fittingHotDanmakuIndices
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.design.HyperAlertDialog
+import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.modal.TextButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
@@ -124,10 +124,10 @@ private fun HotDanmakuSendSameDialog(
         miuixTitle = "发一条同款弹幕",
         miuixSummary = message,
         confirmButton = {
-            TextButton(enabled = !sending, primary = true, miuixText = "发送", onClick = onConfirm) {}
+            HyperDialogButton(text = "发送", onClick = onConfirm, enabled = !sending, primary = true)
         },
         dismissButton = {
-            TextButton(enabled = !sending, miuixText = "取消", onClick = onDismiss) {}
+            HyperDialogButton(text = "取消", onClick = onDismiss, enabled = !sending)
         },
     )
 }
