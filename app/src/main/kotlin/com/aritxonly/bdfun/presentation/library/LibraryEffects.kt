@@ -11,12 +11,15 @@ import com.aritxonly.bdfun.feature.library.application.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun LibraryEffects(runtime: LibraryRuntime) {
+internal fun LibraryEffects(runtime: LibraryRuntime, searchOverlayHost: LibrarySearchOverlayHost? = null) {
     val interaction by androidx.compose.runtime.key(runtime.interaction) { runtime.interaction.state.collectAsStateWithLifecycle() }
     val chrome = runtime.chrome
     val ui = runtime.presentation
     LaunchedEffect(runtime.interaction, runtime.pager.currentPage) { runtime.interaction.pageChanged() }
-    BackHandler { if (runtime.interaction.back()) runtime.navigation.onBack() }
+    BackHandler {
+        if (searchOverlayHost?.dismissTopMenu?.invoke() == true) return@BackHandler
+        if (runtime.interaction.back()) runtime.navigation.onBack()
+    }
     LaunchedEffect(chrome.scrollTopRequest) {
         val tick = chrome.scrollTopRequest
         if (tick != ui.consumedScrollTop) { ui.consumedScrollTop = tick; if (tick > 0) ui.scrollTopTick = tick }

@@ -69,6 +69,11 @@ class VideoInteractionStateHolderTest {
         var likeAction: suspend () -> Outcome<Unit> = { Outcome.Success(Unit) }
         var favoriteAction: suspend () -> Outcome<Boolean> = { Outcome.Success(true) }
         var foldersAction: suspend () -> Outcome<List<FavoriteFolder>> = { Outcome.Success(listOf(FavoriteFolder(1, "默认", 0, ""))) }
+        var createdTitle: String? = null
+        var createdPrivacy: Int? = null
+        var createAction: suspend (String, Int) -> Outcome<FavoriteFolder> = { title, _ ->
+            Outcome.Success(FavoriteFolder(99, title, 0, ""))
+        }
         var coinResult: Outcome<Unit> = Outcome.Success(Unit)
         var calls = 0
         var removals = mutableListOf<Long>()
@@ -78,6 +83,11 @@ class VideoInteractionStateHolderTest {
         override suspend fun follow(mid: Long, enabled: Boolean) = likeAction()
         override suspend fun watchLater(aid: Long): Outcome<Boolean> = Outcome.Success(false)
         override suspend fun folders() = foldersAction()
+        override suspend fun createFolder(title: String, privacy: Int): Outcome<FavoriteFolder> {
+            createdTitle = title
+            createdPrivacy = privacy
+            return createAction(title, privacy)
+        }
         override suspend fun folderIds(aid: Long): Outcome<Set<Long>> = Outcome.Success(setOf(1))
         override suspend fun setFavorite(aid: Long, folderId: Long, enabled: Boolean): Outcome<Boolean> {
             removals += folderId
@@ -208,5 +218,71 @@ class VideoInteractionStateHolderTest {
         // 已经点赞过时再投币不应重复加赞。
         holder.coin(count = 1, alsoLike = true)
         assertEquals(11L, holder.state.value.likeCount)
+    }
+
+    @Test fun createdFolderUsesPrivacyAndIsPrependedForAutoSelection() = runBlocking {
+        val fake = Fake()
+        val holder = holder(fake)
+        holder.loadFavorites()
+        val result = holder.createFolder("  新夹  ", isPublic = false)
+        assertTrue(result is Outcome.Success)
+        assertEquals("新夹", fake.createdTitle)
+        assertEquals(1, fake.createdPrivacy)
+        assertEquals(listOf(99L, 1L), holder.state.value.folders.map { it.id })
+        assertEquals(99L, holder.state.value.lastCreatedFolderId)
+        assertFalse(holder.state.value.creatingFolder)
+        holder.createFolder("公开夹", isPublic = true)
+        assertEquals(0, fake.createdPrivacy)
+    }
+
+    @Test fun invalidOrFailedFolderCreationLeavesListAndSelectionUntouched() = runBlocking {
+        val fake = Fake()
+        fake.createAction = { _, _ -> Outcome.Failure(AppError.Network("offline")) }
+        val holder = holder(fake)
+        holder.loadFavorites()
+        assertTrue(holder.createFolder("   ", isPublic = false) is Outcome.Failure)
+        assertTrue(holder.createFolder("夹".repeat(21), isPublic = false) is Outcome.Failure)
+        assertNull(fake.createdTitle)
+        assertTrue(holder.createFolder("新夹", isPublic = false) is Outcome.Failure)
+        assertEquals(listOf(1L), holder.state.value.folders.map { it.id })
+        assertNull(holder.state.value.lastCreatedFolderId)
+        assertFalse(holder.state.value.creatingFolder)
+    }
+
+    @Test fun prefetchDoesNotDropFolderCreatedWhileLoading() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val fake = Fake().apply {
+            foldersAction = { gate.await(); Outcome.Success(listOf(FavoriteFolder(1, "默认", 0, ""))) }
+        }
+        val holder = holder(fake)
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadFavorites() }
+        assertTrue(holder.state.value.favoritesLoading)
+        assertTrue(holder.createFolder("新夹", isPublic = false) is Outcome.Success)
+        gate.complete(Unit)
+        job.join()
+        assertEquals(listOf(99L, 1L), holder.state.value.folders.map { it.id })
+        assertTrue(holder.state.value.favoritesLoaded)
+    }
+
+    @Test fun applyFoldersFlagsSavingAndDoesNotMoveRejectedFolderIds() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val fake = Fake().apply { favoriteAction = { gate.await(); Outcome.Success(true) } }
+        val holder = holder(fake)
+        holder.loadFavorites()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.applyFolders(setOf(1, 2)) }
+        assertTrue(holder.state.value.savingFolders)
+        assertTrue(holder.createFolder("新夹", isPublic = false) is Outcome.Failure)
+        gate.complete(Unit)
+        job.join()
+        assertFalse(holder.state.value.savingFolders)
+        assertEquals(setOf(1L, 2L), holder.state.value.folderIds)
+        assertTrue(holder.state.value.favorited)
+
+        val rejected = Fake().apply { favoriteAction = { Outcome.Success(false) } }
+        val strict = holder(rejected)
+        strict.loadFavorites()
+        assertEquals("部分收藏夹保存失败", strict.applyFolders(emptySet()))
+        assertEquals(setOf(1L), strict.state.value.folderIds)
+        assertTrue(strict.state.value.favorited)
     }
 }

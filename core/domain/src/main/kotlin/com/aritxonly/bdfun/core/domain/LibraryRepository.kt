@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.core.domain
 
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.model.library.*
 import com.aritxonly.bdfun.core.model.video.VideoItem
 
@@ -8,6 +9,19 @@ data class HistoryDeleteTarget(val kid: Long, val business: String)
 
 interface LibraryRepository {
     suspend fun folders(): Outcome<List<FavoriteFolder>>
+    /** 新建收藏夹；[privacy] 为 B 站协议值：0 公开、1 私密，[intro] 为简介。 */
+    suspend fun createFolder(title: String, privacy: Int, intro: String = ""): Outcome<FavoriteFolder> =
+        Outcome.Failure(AppError.Unknown("不支持新建收藏夹"))
+    /** 编辑收藏夹信息；[privacy] 为 B 站协议值：0 公开、1 私密，封面保持为空时由服务端沿用。 */
+    suspend fun editFolder(
+        folderId: Long,
+        title: String,
+        intro: String,
+        privacy: Int,
+        cover: String,
+    ): Outcome<FavoriteFolder> = Outcome.Failure(AppError.Unknown("不支持编辑收藏夹"))
+    suspend fun deleteFolder(folderId: Long): Outcome<Unit> =
+        Outcome.Failure(AppError.Unknown("不支持删除收藏夹"))
     suspend fun videos(folderId: Long, page: Int): Outcome<Pair<List<VideoItem>, Boolean>>
     suspend fun history(max: Long, viewAt: Long, business: String): Outcome<HistoryPage>
     suspend fun enrich(items: List<HistoryItem>): Outcome<List<HistoryItem>>

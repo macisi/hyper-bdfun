@@ -2,7 +2,7 @@ package com.aritxonly.bdfun.feature.video.application
 
 import kotlin.math.abs
 
-enum class DiscReleaseAction { Next, Previous, Exit, TogglePlayback, Open, None }
+enum class DiscReleaseAction { Next, Previous, Exit, SwitchDock, Open, None }
 data class DiscDragOffset(val x: Float, val y: Float, val armed: Boolean)
 
 /** 同样大小的对角滑动先判横向；短触使用原 Offset 计算的距离和严格边界。 */
@@ -12,7 +12,7 @@ fun discReleaseAction(x: Float, y: Float, distance: Float, longPress: Boolean,
     longPress -> DiscReleaseAction.None
     abs(x) >= threshold && abs(x) >= abs(y) -> if (x < 0f) DiscReleaseAction.Next else DiscReleaseAction.Previous
     y <= -threshold && abs(y) > abs(x) -> DiscReleaseAction.Exit
-    y >= threshold && abs(y) > abs(x) -> DiscReleaseAction.TogglePlayback
+    y >= threshold && abs(y) > abs(x) -> DiscReleaseAction.SwitchDock
     distance < touchSlop -> DiscReleaseAction.Open
     else -> DiscReleaseAction.None
 }

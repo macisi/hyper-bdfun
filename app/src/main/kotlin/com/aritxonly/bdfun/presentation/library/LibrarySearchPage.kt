@@ -7,10 +7,8 @@ import com.aritxonly.teakui.chrome.teakPageCapture
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -57,7 +55,7 @@ internal fun LibrarySearchPage(
     val colors = MiuixTheme.colorScheme
     val pageAlpha = windowAlpha.coerceIn(0f, 1f)
     val mask = maskAlpha.coerceIn(0f, 1f)
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     // 搜索页自己的滚动/采样状态，不能写回页面外壳那一份（否则退出后顶栏进度会被归零）。
     val scrollState = rememberTeakPageScrollState()
     // 搜索栏要采样内容做渐进模糊，和首页搜索页同一套录制层。

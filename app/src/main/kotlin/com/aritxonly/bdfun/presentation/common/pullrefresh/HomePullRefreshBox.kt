@@ -1,9 +1,7 @@
 package com.aritxonly.bdfun.presentation.common.pullrefresh
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -24,7 +22,7 @@ internal fun HomePullRefreshBox(
 ) {
     val scope = rememberCoroutineScope()
     NativeRefreshToTopEffect(refreshRequest, { refreshing }, scrollToTop, onRefresh)
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     AppPullToRefresh(
         isRefreshing = refreshing, onRefresh = { scope.launch { onRefresh() } },
         modifier = modifier, contentPadding = PaddingValues(top = statusTop + topPadding),

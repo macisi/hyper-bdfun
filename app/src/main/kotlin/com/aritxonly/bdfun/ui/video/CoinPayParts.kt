@@ -25,8 +25,10 @@ internal fun CoinSlot(
     onClick: () -> Unit,
 ) {
     // 选中：箱 100dp / 币 50dp；未选中 70dp / 35dp（上游 factor 0..1 的线性插值）。
-    val boxSize = if (selected) 100.dp else 70.dp
-    val coinSize = if (selected) 50.dp else 35.dp
+    val boxSize = androidx.compose.animation.core.animateDpAsState(
+        if (selected) 100.dp else 70.dp, androidx.compose.animation.core.tween(220), label = "coinSize",
+    ).value
+    val coinSize = boxSize / 2f
     Box(
         modifier = Modifier
             .size(boxSize)

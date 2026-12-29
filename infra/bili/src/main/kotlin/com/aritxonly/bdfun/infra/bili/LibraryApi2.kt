@@ -114,6 +114,57 @@ internal suspend fun BiliApiContext.favoriteFolders(): List<FavoriteFolder> = wi
     mapFavoriteFolders(data)
 }
 
+/** 新建收藏夹：POST /x/v3/fav/folder/add；字段与 PiliPlus 的 FavHttp.addOrEditFolder 对齐。 */
+internal suspend fun BiliApiContext.createFavoriteFolder(title: String, privacy: Int, intro: String = ""): FavoriteFolder =
+    withContext(Dispatchers.IO) {
+        val data = postRequest(
+            "/x/v3/fav/folder/add",
+            mapOf(
+                "title" to title,
+                "intro" to intro,
+                "privacy" to privacy.toString(),
+                "cover" to "",
+                "csrf" to csrf,
+            ),
+        )
+        mapCreatedFavoriteFolder(data)
+    }
+
+/** 编辑收藏夹：字段与 PiliPlus 的 FavHttp.addOrEditFolder 对齐；封面沿用旧值，未改简介时原样提交。 */
+internal suspend fun BiliApiContext.editFavoriteFolder(
+    folderId: Long,
+    title: String,
+    intro: String,
+    privacy: Int,
+    cover: String,
+): FavoriteFolder = withContext(Dispatchers.IO) {
+    val data = postRequest(
+        "/x/v3/fav/folder/edit",
+        mapOf(
+            "title" to title,
+            "intro" to intro,
+            "privacy" to privacy.toString(),
+            "cover" to cover,
+            "csrf" to csrf,
+            "media_id" to folderId.toString(),
+        ),
+    )
+    mapCreatedFavoriteFolder(data)
+}
+
+/** 删除收藏夹：POST /x/v3/fav/folder/del；默认收藏夹由页面按钮与服务端共同拦截。 */
+internal suspend fun BiliApiContext.deleteFavoriteFolder(folderId: Long): Unit =
+    withContext(Dispatchers.IO) {
+        postRequest(
+            "/x/v3/fav/folder/del",
+            mapOf(
+                "media_ids" to folderId.toString(),
+                "platform" to "web",
+                "csrf" to csrf,
+            ),
+        )
+    }
+
 internal suspend fun BiliApiContext.favoriteVideos(folderId: Long): List<VideoItem> =
     favoriteVideosPage(folderId, 1).first
 

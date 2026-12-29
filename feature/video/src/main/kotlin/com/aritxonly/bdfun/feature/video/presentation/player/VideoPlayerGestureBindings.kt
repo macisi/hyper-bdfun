@@ -161,7 +161,7 @@ private class VideoPlayerGestureBindings(
             VideoActionHaptics(context, enabled = true, view = activity?.window?.decorView).boundaryLimit()
         }
         if (leftSide) {
-            applyBrightness(activity, next)
+            applyBrightness(activity, next, totalDy)
             brightnessTip = next
         } else {
             setVolumeRatio(audio, next)

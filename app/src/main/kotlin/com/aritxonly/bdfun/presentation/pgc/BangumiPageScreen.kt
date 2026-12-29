@@ -3,10 +3,8 @@ package com.aritxonly.bdfun.presentation.pgc
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -45,7 +43,7 @@ internal fun BangumiPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     val gridState = state.gridState
     // 排行榜内嵌在追番下面；数据在 AppContainer，页面只做投影。
     val rankUi by rankState.state.collectAsStateWithLifecycle()

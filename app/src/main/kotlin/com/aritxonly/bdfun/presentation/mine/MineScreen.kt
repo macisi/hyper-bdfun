@@ -60,7 +60,7 @@ private fun MinePage(
     val shape = TeakUiStyle.design.cardShape(teakContainerShape(22.dp))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val statusBarTop = rememberStatusBarTop()
         // 避让放进可滚动内容，视口本身铺满窗口，才能滚入状态栏下的渐进模糊层。
         LazyColumn(Modifier.fillMaxSize().overScrollVertical().nestedScroll(MineTopBoundary),
             state = listState, overscrollEffect = null,

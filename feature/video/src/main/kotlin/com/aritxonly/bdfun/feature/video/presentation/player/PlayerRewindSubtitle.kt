@@ -38,13 +38,13 @@ fun triggerRewindSubtitleIfNeeded(
     onSelectSubtitle: (SubtitleTrack?) -> Unit,
 ) {
     if (subtitles.isEmpty()) return
-    if (ui.fsSubtitlesOn.value && selectedSubtitle != null) return
+    // 用户手动关闭字幕后不得再被回退自动字幕拉起；只有字幕启用但尚未选轨的默认态才自动选轨。
+    if (!ui.fsSubtitlesOn.value) return
+    if (selectedSubtitle != null) return
     val window = computeRewindSubtitleWindow(fromPositionMs, toPositionMs) ?: return
-    if (selectedSubtitle == null) {
-        val preferred = pickPreferredRewindSubtitleTrack(subtitles) ?: return
-        ui.rewindSubtitleAutoSelected.value = true
-        onSelectSubtitle(preferred)
-    }
+    val preferred = pickPreferredRewindSubtitleTrack(subtitles) ?: return
+    ui.rewindSubtitleAutoSelected.value = true
+    onSelectSubtitle(preferred)
     ui.rewindSubtitleWindow.value = window
 }
 

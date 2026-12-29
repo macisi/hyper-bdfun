@@ -15,13 +15,59 @@ internal class LibraryDependencies(
     val playbackQueue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder,
     val localCollection: com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder,
 )
+
+/** 收藏页二级视图：默认「视频」（默认收藏夹视频流），可切到「收藏夹」总览卡片。 */
+internal enum class FavoriteViewTab(val label: String) {
+    Videos("视频"),
+    Folders("收藏夹"),
+}
+
+internal sealed interface FavoriteEditorTarget {
+    data object Create : FavoriteEditorTarget
+    data class Edit(val folder: FavoriteFolder) : FavoriteEditorTarget
+}
+
+/** 收藏页专用交互回调，打包为单对象避免 LibraryModeActions 突破 12 参数限制。 */
+internal class LibraryFavoriteActions(
+    val onSelectTab: (FavoriteViewTab) -> Unit = {},
+    val onOpenFolderDetail: (FavoriteFolder) -> Unit = {},
+    val onLoadFolderPreview: (Long) -> Unit = {},
+    val onOpenCreateFolder: () -> Unit = {},
+    val onOpenEditFolder: (FavoriteFolder) -> Unit = {},
+    val onRequestDeleteFolder: (FavoriteFolder) -> Unit = {},
+)
+
+/** 收藏页内容：视图/详情/预览打包，避免 LibraryModeContent 突破 12 参数限制。 */
+internal data class FavoriteContentState(
+    val folders: List<FavoriteFolder> = emptyList(),
+    val foldersReady: Boolean = false,
+    val folderIndex: Int = 0,
+    val folderVideos: List<VideoItem> = emptyList(),
+    val favoriteTab: FavoriteViewTab = FavoriteViewTab.Videos,
+    val detailFolderId: Long? = null,
+    val folderPreviews: Map<Long, List<VideoItem>> = emptyMap(),
+    val previewLoadingIds: Set<Long> = emptySet(),
+    val previewFailedIds: Set<Long> = emptySet(),
+)
+
 internal data class LibraryModeContent(
-    val folders: List<FavoriteFolder>, val foldersReady: Boolean, val folderIndex: Int,
-    val folderVideos: List<VideoItem>, val historyEntries: List<HistoryItem>, val watchLaterEntries: List<HistoryItem>,
+    val favorite: FavoriteContentState = FavoriteContentState(),
+    val historyEntries: List<HistoryItem>, val watchLaterEntries: List<HistoryItem>,
     val loading: Boolean, val error: String?, val batchMode: Boolean, val selected: Set<String>, val canLoadMore: Boolean,
     /** 稍后再看的完整列表：进视频时整页加入播放队列，连播不会只覆盖当前已加载的前 20 条。 */
     val allWatchLater: List<VideoItem> = emptyList(),
-)
+) {
+    val folders: List<FavoriteFolder> get() = favorite.folders
+    val foldersReady: Boolean get() = favorite.foldersReady
+    val folderIndex: Int get() = favorite.folderIndex
+    val folderVideos: List<VideoItem> get() = favorite.folderVideos
+    val favoriteTab: FavoriteViewTab get() = favorite.favoriteTab
+    val detailFolderId: Long? get() = favorite.detailFolderId
+    val folderPreviews: Map<Long, List<VideoItem>> get() = favorite.folderPreviews
+    val previewLoadingIds: Set<Long> get() = favorite.previewLoadingIds
+    val previewFailedIds: Set<Long> get() = favorite.previewFailedIds
+}
+
 /** 用户手动删除的 key 与序号：只用来触发删除粒子，换页/刷新时不带。 */
 internal data class LibraryRemoval(val seq: Int, val keys: Set<String>)
 internal data class LibraryModeLayout(
@@ -40,4 +86,6 @@ internal class LibraryModeActions(
     /** 省略号与长按共用同一菜单；坐标用于锚定。 */
     val onVideoMenu: (VideoItem, androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> },
     val onHistoryCategory: (HistoryCategory) -> Unit = {},
+    /** 收藏页专用交互（视图切换、详情、预览、编辑/删除），打包避免参数超限。 */
+    val favorite: LibraryFavoriteActions = LibraryFavoriteActions(),
 )

@@ -277,7 +277,6 @@ internal suspend fun PointerInputScope.dockStackGestures(
                     }
                     when {
                         action == DiscReleaseAction.Open -> onTapDisc()
-                        action == DiscReleaseAction.TogglePlayback -> onToggleDisc()
                         !motion.ownsDisc && !motion.dragging && !state.showDisc -> onTapSearch()
                     }
                     break

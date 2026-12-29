@@ -42,7 +42,7 @@ class DockPointerMotionTest {
         val disc = DockPointerMotion(true, 6f, geometry)
         assertEquals(DiscReleaseAction.None, disc.discAction(Offset(0f, 31f), false))
         val action = disc.discAction(Offset(0f, 32f), false)
-        assertEquals(DiscReleaseAction.TogglePlayback, action)
+        assertEquals(DiscReleaseAction.SwitchDock, action)
         assertEquals(DockGesture.Switch, DockGesture.Horizontal.onDiscRelease(action))
         assertEquals(DiscReleaseAction.None, disc.discAction(Offset(0f, 48f), true))
         val up = disc.discAction(Offset(0f, -32f), false)

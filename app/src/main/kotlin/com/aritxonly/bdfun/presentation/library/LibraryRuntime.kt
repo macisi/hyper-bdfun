@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.common.messageOr
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.library.application.*
@@ -44,10 +46,16 @@ internal class LibraryRuntime(
         }
     }
     fun selectFolder(index: Int) { interaction.selectFolder(); scope.launch { data.loadFolder(index) } }
+    /** 收藏夹总览卡片曝光时按需拉取前 3 条预览，失败只记一次、不自动重试。 */
+    fun loadFolderPreview(folderId: Long) { scope.launch { data.loadFolderPreview(folderId) } }
     fun completeFavoritePlaylist(bvid: String, title: String) {
+        val snapshot = data.state.value.favorites
+        val folder = snapshot.folders.getOrNull(snapshot.index)
+        // 收藏夹总览里点开别的收藏夹的预览时，当前加载的视频仍属于另一个夹，不能拿它补全队列。
+        if (folder == null || folder.title != title || snapshot.videos.none { it.bvid == bvid }) return
         val queue = dependencies.playbackQueue
         val generation = queue.generation()
-        val revision = data.state.value.favorites.revision
+        val revision = snapshot.revision
         queue.setLoadingMore(generation, data.state.value.favorites.hasMore)
         val job = scope.launch {
             data.completeFavoritePlaylist(revision) { items ->
@@ -104,6 +112,46 @@ internal class LibraryRuntime(
             data.transferSelected(selected.moving, target, selected.ids)?.let { context.showToast(it) }
             // 移动/复制后来源和目标收藏夹的数量都会变，刷新顶部收藏夹栏。
             data.refreshFolderCounts()
+        }
+    }
+    /** 在移动/复制面板里新建收藏夹；成功后由调用方决定是否直接以新夹为目标。 */
+    fun createFolder(title: String, isPublic: Boolean, intro: String = "", onCreated: (FavoriteFolder) -> Unit) {
+        scope.launch {
+            when (val result = data.createFolder(title, isPublic, intro)) {
+                is Outcome.Success -> {
+                    context.showToast("已创建「${result.value.title}」")
+                    onCreated(result.value)
+                }
+                is Outcome.Failure -> context.showToast(result.error.messageOr("新建收藏夹失败"))
+            }
+        }
+    }
+
+    /** 收藏夹编辑：成功后回调收起表单，失败保留输入便于重试；intro 为 null 时沿用旧简介。 */
+    fun editFolder(
+        folderId: Long, title: String, isPublic: Boolean, intro: String? = null,
+        onSaved: (FavoriteFolder) -> Unit,
+    ) {
+        scope.launch {
+            when (val result = data.editFolder(folderId, title, isPublic, intro)) {
+                is Outcome.Success -> {
+                    context.showToast("已保存收藏夹")
+                    onSaved(result.value)
+                }
+                is Outcome.Failure -> context.showToast(result.error.messageOr("保存收藏夹失败"))
+            }
+        }
+    }
+
+    fun deleteFolder(folderId: Long, onDeleted: () -> Unit) {
+        scope.launch {
+            when (val result = data.deleteFolder(folderId)) {
+                is Outcome.Success -> {
+                    context.showToast("已删除收藏夹")
+                    onDeleted()
+                }
+                is Outcome.Failure -> context.showToast(result.error.messageOr("删除收藏夹失败"))
+            }
         }
     }
 }

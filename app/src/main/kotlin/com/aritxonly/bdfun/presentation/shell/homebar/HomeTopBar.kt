@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -47,7 +44,7 @@ internal fun HomeTopBar(
     }
     val backdrop = LocalTeakBackdrop.current
     val searchInteraction = remember { MutableInteractionSource() }
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
 
     val material = remember(wide, searchWidth, recipe, backdrop, searchInteraction) {
         HomeTopBarMaterial(wide, searchWidth, recipe, backdrop, searchInteraction)
@@ -58,7 +55,7 @@ internal fun HomeTopBar(
     }
     val visibleTabs = tabs.takeUnless { search.active }
     TeakTopBarSurface(modifier = modifier.fillMaxWidth().height(HomeTopBarHeight + statusBarTop)) {
-        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = com.aritxonly.bdfun.ui.rememberStatusBarTop())) {
             if (search.active) {
                 HomeTopBarSearchRow(content, search, actions, material)
             } else if (wide && visibleTabs != null) {

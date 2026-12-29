@@ -18,21 +18,21 @@ internal fun libraryTabSwipe(
     layout: LibraryModeLayout,
     category: HistoryCategory,
     selectCategory: (HistoryCategory) -> Unit,
-    selectFolder: (Int) -> Unit,
+    selectFavoriteTab: (FavoriteViewTab) -> Unit,
 ): Modifier {
     val tabsAvailable = when (layout.mode) {
-        0 -> content.foldersReady && content.folders.size > 1
+        // 收藏夹总览/视频视图可左右滑切换「视频 / 收藏夹」；进入详情后禁用横滑，避免误触。
+        0 -> content.detailFolderId == null
         1 -> true
         else -> false
     }
     if (!tabsAvailable || layout.showModeTabs || !layout.isActive || content.batchMode) return Modifier
 
     val onStep by rememberUpdatedState<(Int) -> Unit> { step ->
-        if (layout.mode == 1) {
-            HistoryCategory.entries.getOrNull(category.ordinal + step)?.let(selectCategory)
-        } else {
-            val index = content.folderIndex + step
-            if (index in content.folders.indices) selectFolder(index)
+        when (layout.mode) {
+            0 -> FavoriteViewTab.entries.getOrNull(content.favoriteTab.ordinal + step)?.let(selectFavoriteTab)
+            1 -> HistoryCategory.entries.getOrNull(category.ordinal + step)?.let(selectCategory)
+            else -> Unit
         }
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

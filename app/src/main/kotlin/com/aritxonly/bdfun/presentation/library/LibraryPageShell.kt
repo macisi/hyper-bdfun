@@ -46,12 +46,22 @@ internal fun LibraryPageShell(
 ) {
     val menuState = remember { TeakMorphMenuState() }
     val searchHost = remember { LibrarySearchOverlayHost() }
+    androidx.compose.runtime.SideEffect {
+        searchHost.dismissTopMenu = { if (menuState.isOpen) { menuState.close(); true } else false }
+    }
+    androidx.compose.runtime.DisposableEffect(searchHost) {
+        onDispose { searchHost.dismissTopMenu = null }
+    }
     val (search, overlayVisible) = rememberLibrarySearchTransition(searchHost.searching)
     TeakActivityScaffold(
         settings = settings,
-        onBack = onBack,
+        // 收藏夹详情先退回收藏夹总览；其余场景（历史 / 稍后再看）仍直接退出页面。
+        onBack = {
+            val handled = searchHost.onNavigateBack?.invoke() == true
+            if (!handled) onBack()
+        },
         options = ActivityPageOptions(
-            title = title,
+            title = searchHost.titleOverride ?: title,
             // 宽屏交给网格按首页的 280..560dp 卡片自动加列，不再压成单栏 680dp。
             limitContentWidth = false,
             underlay = PageUnderlayOptions(
@@ -64,7 +74,13 @@ internal fun LibraryPageShell(
         // 搜索层是整页覆盖，唱片不该浮在搜索页上；等退场动画彻底结束再放回来。
         disc = ActivityDiscOptions(showBackgroundDisc = !overlayVisible),
         slots = ActivityPageSlots(
-            topBarActions = { LibraryTopActions(menuState) },
+            topBarActions = {
+                LibraryTopActions(
+                    menuState = menuState,
+                    mode = searchHost.topBarMode,
+                    onCreateFolder = { searchHost.onCreateFolder?.invoke() },
+                )
+            },
             overlay = {
                 LibraryBatchOverlay()
             },
@@ -78,6 +94,7 @@ internal fun LibraryPageShell(
                         val interaction by runtime.interaction.state.collectAsStateWithLifecycle()
                         LibrarySearchOverlay(
                             runtime, data, interaction,
+                            title = searchHost.titleOverride ?: title,
                             windowAlpha = search.windowAlpha,
                             maskAlpha = search.maskAlpha,
                             contentAlpha = search.contentAlpha,
@@ -88,7 +105,14 @@ internal fun LibraryPageShell(
             },
             menuOverlay = {
                 TeakMorphMenuHost(menuState) { dismiss ->
-                    LibraryMorphMenuContent(fixedMode, dismiss)
+                    LibraryMorphMenuContent(
+                        mode = fixedMode,
+                        showFolderManage = searchHost.topBarMode == LibraryTopBarMode.FolderDetail,
+                        canDeleteFolder = searchHost.detailCanDelete,
+                        onEditFolder = { searchHost.onEditDetailFolder?.invoke() },
+                        onDeleteFolder = { searchHost.onDeleteDetailFolder?.invoke() },
+                        dismiss = dismiss,
+                    )
                 }
             },
         ),

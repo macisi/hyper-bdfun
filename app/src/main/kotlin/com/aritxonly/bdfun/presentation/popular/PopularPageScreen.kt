@@ -3,11 +3,9 @@ package com.aritxonly.bdfun.presentation.popular
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -55,7 +53,7 @@ internal fun PopularPage(
     // 省略号 / 长按统一走 Activity 根部的形变菜单，和首页同一套动画；菜单内容与首页一致，只是没有发布日期。
     val morphMenu = rememberVideoCardMorphMenuHandler(rememberPopularVideoMorphItems(state))
     val colors = MiuixTheme.colorScheme
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val gridState = state.gridState
     val videos = state.videos

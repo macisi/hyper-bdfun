@@ -28,14 +28,22 @@ internal fun mapFavoriteFolderIds(root: JSONObject): Set<Long> {
 }
 
 internal fun mapFavoriteFolders(data: JSONObject): List<FavoriteFolder> =
-    data.optJSONArray("list").objects().map { folder ->
-        FavoriteFolder(
-            id = folder.l("id"),
-            title = folder.s("title"),
-            count = folder.optInt("media_count", 0),
-            cover = image(folder.s("cover"), 300),
-        )
-    }
+    data.optJSONArray("list").objects().map { folder -> folder.toFavoriteFolder(id = folder.l("id")) }
+
+/** 新建收藏夹接口返回的 data 与列表项字段一致，兼容只给 media_id 的旧响应。 */
+internal fun mapCreatedFavoriteFolder(data: JSONObject): FavoriteFolder =
+    data.toFavoriteFolder(id = data.l("id").takeIf { it > 0 } ?: data.l("media_id"))
+
+private fun JSONObject.toFavoriteFolder(id: Long): FavoriteFolder =
+    FavoriteFolder(
+        id = id,
+        title = s("title"),
+        count = optInt("media_count", 0),
+        cover = image(s("cover"), 300),
+        sourceCover = s("cover"),
+        intro = s("intro"),
+        attr = optInt("attr", -1).takeIf { it >= 0 },
+    )
 
 internal fun mapFavoriteVideos(data: JSONObject): Pair<List<VideoItem>, Boolean> {
     val medias = data.optJSONArray("medias").objects()

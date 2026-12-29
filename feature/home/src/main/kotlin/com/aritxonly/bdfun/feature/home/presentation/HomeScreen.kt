@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -31,7 +31,8 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val ui = remember { HomePresentationStateHolder() }
     val overScrollState = remember { OverScrollState() }
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val statusBarTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val largeCards = cardStyle == 1
     HomeInstanceEffect(host)
     HomeFeedEffects(state, largeCards)

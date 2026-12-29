@@ -45,10 +45,14 @@ object TeakOneTake {
         foregroundColor: Int = 0,
         fallback: () -> Unit,
     ) {
-        openWith(context, anchor, radiusPx, foregroundColor, fallback) { activity ->
-            val snapshot = video.withKnownVideoDimension()
-            createRouteIntent(activity, videoRoute(snapshot, fromVideoPage = activity is VideoActivity))
-        }
+        openWith(
+            context, anchor, radiusPx, foregroundColor, fallback,
+            closePictureInPicturePages = true,
+            intentFor = { activity ->
+                val snapshot = video.withKnownVideoDimension()
+                createRouteIntent(activity, videoRoute(snapshot, fromVideoPage = activity is VideoActivity))
+            },
+        )
     }
 
     internal fun openBrowsingVideo(
@@ -66,6 +70,7 @@ object TeakOneTake {
             radiusPx,
             foregroundColor,
             fallback,
+            closePictureInPicturePages = true,
             onLaunched = activity::finishBrowsingReplacement,
             nativeReturnIntent = if (useNativeReturn && snapshot.current?.returnAnchor != null) {
                 { intent ->
@@ -131,6 +136,8 @@ object TeakOneTake {
         fallback: () -> Unit,
         onLaunched: () -> Unit = {},
         nativeReturnIntent: ((Intent) -> Intent)? = null,
+        /** 新视频要接管前台播放：先关旧小窗，别让它在新页起来后再结束并打断一镜到底。 */
+        closePictureInPicturePages: Boolean = false,
         intentFor: (Activity) -> Intent,
     ) {
         val activity = findActivity(context)
@@ -154,6 +161,7 @@ object TeakOneTake {
                 card.bitmap.recycle()
                 return@captureByPixelCopy
             }
+            if (closePictureInPicturePages) AppGraph.pictureInPicturePages.closeOthers(activity)
             vendorActivity?.syncOneTakeWindowBackground()
             val intent = intentFor(activity)
             val prepared = nativeReturnIntent?.invoke(intent) ?: intent

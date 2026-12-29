@@ -36,9 +36,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** pendingFolderId 只用于显示“正在保存…”；面板内提交时没有具体单夹，用这个占位。 */
-private const val pendingFolderMarker = -1L
-
 private data class CachedAiExportMaterials(
     val cid: Long = 0L,
     val subtitles: List<SubtitleCue> = emptyList(),
@@ -108,6 +105,10 @@ private fun VideoFavoriteSheetHost(
     LaunchedEffect(ui.favSheet.value) {
         if (ui.favSheet.value) stagedFolders = interaction.folderIds
     }
+    LaunchedEffect(interaction.lastCreatedFolderId) {
+        val id = interaction.lastCreatedFolderId ?: return@LaunchedEffect
+        if (interaction.folders.any { it.id == id }) stagedFolders = stagedFolders + id
+    }
     val folderOptions = remember(interaction.folders, stagedFolders) {
         interaction.folders.map { folder ->
             com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderOption(
@@ -115,22 +116,29 @@ private fun VideoFavoriteSheetHost(
             )
         }
     }
+    val selectedCount = stagedFolders.size
     com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheet(
         show = ui.favSheet.value,
         state = com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderSheetUiState(
             title = "收藏到",
-            description = "勾选收藏夹，点「完成」保存",
+            description = if (selectedCount == 0) "勾选要保存到的收藏夹，点「完成」保存"
+            else "已选 $selectedCount 个收藏夹 · 点「完成」保存",
             folders = folderOptions,
             loading = interaction.favoritesLoading,
-            pendingFolderId = if (interaction.busy && ui.favSheet.value) pendingFolderMarker else null,
+            saving = interaction.savingFolders,
+            creatingFolder = interaction.creatingFolder,
+            createdFolderId = interaction.lastCreatedFolderId,
         ),
-        onDismiss = { if (!interaction.busy) ui.favSheet.value = false },
+        onDismiss = { if (!interaction.savingFolders && !interaction.creatingFolder) ui.favSheet.value = false },
         onSelect = { id ->
-            if (!interaction.busy) {
+            if (!interaction.savingFolders && !interaction.creatingFolder) {
                 stagedFolders = if (id in stagedFolders) stagedFolders - id else stagedFolders + id
             }
         },
-        onConfirm = { actions.applyFolders(stagedFolders) },
+        onConfirm = {
+            if (!interaction.savingFolders && !interaction.creatingFolder) actions.applyFolders(stagedFolders)
+        },
+        onCreateFolder = { title, isPublic -> actions.folderActions.create(title, isPublic) },
         maxBodyHeight = maxBodyHeight,
     )
 }

@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.aritxonly.teakui.settings.TeakCheckbox
 import top.yukonga.miuix.kmp.basic.Icon
 import com.aritxonly.teakui.TeakIconButton
+import com.aritxonly.bdfun.core.domain.FavoriteFolderTitlePolicy
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -53,6 +54,11 @@ internal data class FavoriteFolderSheetUiState(
     val folders: List<FavoriteFolderOption>,
     val loading: Boolean = false,
     val pendingFolderId: Long? = null,
+    val saving: Boolean = false,
+    val creatingFolder: Boolean = false,
+    val createdFolderId: Long? = null,
+    /** 单选用于「移动/复制到收藏夹」：点按行即执行；多选用于视频页勾选后再保存。 */
+    val singleChoice: Boolean = false,
     val emptyMessage: String = "没有可用的收藏夹",
 )
 
@@ -72,12 +78,14 @@ internal fun FavoriteFolderSheet(
     onSelect: (Long) -> Unit,
     /** 非 null 时「完成」只提交一次；视频页收藏用它做“选完再保存”。 */
     onConfirm: (() -> Unit)? = null,
+    /** 非 null 时面板顶部出现「新建收藏夹」入口。 */
+    onCreateFolder: ((title: String, isPublic: Boolean) -> Unit)? = null,
     maxBodyHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
     val holder = remember { FavoriteSheetStateHolder(state) }
     SideEffect { holder.update(show, state) }
     val displayed = if (show) state else holder.displayed
-    val busy = displayed.pendingFolderId != null
+    val busy = displayed.saving || displayed.pendingFolderId != null || displayed.creatingFolder
     val listState = rememberLazyListState()
     HyperWindowBottomSheet(
         show = show, title = displayed.title, onDismissRequest = onDismiss, allowDismiss = !busy,
@@ -85,20 +93,7 @@ internal fun FavoriteFolderSheet(
         startAction = {
             TeakIconButton(onClick = onDismiss, enabled = !busy) { Icon(teakIcons.Close, "关闭") }
         },
-        bottomBar = {
-            TeakSlotButton(
-                onClick = onConfirm ?: onDismiss,
-                enabled = !busy,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                cornerRadius = 20.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
-            ) {
-                Text(if (busy) "正在保存…" else "完成", color = MiuixTheme.colorScheme.onPrimary)
-            }
-        },
+        bottomBar = { FavoriteFolderBottomBar(displayed, busy, onDismiss, onConfirm) },
     ) { padding ->
         val direction = LocalLayoutDirection.current
         val fadeBottom = listState.canScrollForward
@@ -120,14 +115,24 @@ internal fun FavoriteFolderSheet(
                 Text(displayed.description, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp,
                     modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp))
             }
+            if (onCreateFolder != null) {
+                item("create") {
+                    FavoriteFolderCreateSection(show, displayed, busy, onCreateFolder)
+                }
+            }
             if (displayed.loading && displayed.folders.isEmpty()) {
                 item("loading") { FolderPlaceholder("正在读取收藏夹…") }
             } else if (displayed.folders.isEmpty()) {
                 item("empty") { FolderPlaceholder(displayed.emptyMessage) }
             } else {
                 items(displayed.folders, key = { it.id }) { folder ->
-                    FolderRow(folder, pending = displayed.pendingFolderId == folder.id,
-                        enabled = show && !busy && !displayed.loading, onClick = { onSelect(folder.id) })
+                    FolderRow(
+                        folder = folder,
+                        pending = displayed.pendingFolderId == folder.id,
+                        enabled = show && !busy,
+                        singleChoice = displayed.singleChoice,
+                        onClick = { onSelect(folder.id) },
+                    )
                 }
             }
         }
@@ -135,23 +140,118 @@ internal fun FavoriteFolderSheet(
 }
 
 @Composable
-private fun FolderRow(folder: FavoriteFolderOption, pending: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun FavoriteFolderBottomBar(
+    displayed: FavoriteFolderSheetUiState,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (() -> Unit)?,
+) {
+    val secondary = displayed.singleChoice
+    val label = when {
+        displayed.saving -> "正在保存…"
+        displayed.pendingFolderId != null -> "正在处理…"
+        secondary -> "取消"
+        else -> "完成"
+    }
+    val buttonColors = if (secondary) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColorsPrimary()
+    TeakSlotButton(
+        onClick = if (secondary) onDismiss else (onConfirm ?: onDismiss),
+        enabled = !busy,
+        colors = buttonColors,
+        cornerRadius = 20.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
+    ) {
+        Text(
+            label,
+            color = if (secondary) buttonColors.contentColor else MiuixTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+@Composable
+private fun FavoriteFolderCreateSection(
+    show: Boolean,
+    displayed: FavoriteFolderSheetUiState,
+    busy: Boolean,
+    onCreateFolder: (String, Boolean) -> Unit,
+) {
+    var expanded by remember(show) { mutableStateOf(false) }
+    var title by remember(show) { mutableStateOf("") }
+    var isPublic by remember(show) { mutableStateOf(false) }
+    LaunchedEffect(displayed.createdFolderId) {
+        if (displayed.createdFolderId != null) {
+            expanded = false
+            title = ""
+            isPublic = false
+        }
+    }
+    if (expanded) {
+        FavoriteFolderCreateEditor(
+            title = title,
+            isPublic = isPublic,
+            creating = displayed.creatingFolder,
+            maxLength = FavoriteFolderTitlePolicy.MAX_LENGTH,
+            onTitleChange = { title = it },
+            onPublicChange = { isPublic = it },
+            onCancel = {
+                if (!displayed.creatingFolder) {
+                    expanded = false
+                    title = ""
+                    isPublic = false
+                }
+            },
+            onSubmit = {
+                val name = title.trim()
+                if (!displayed.creatingFolder && name.isNotEmpty()) onCreateFolder(name, isPublic)
+            },
+        )
+    } else {
+        FavoriteFolderCreateEntry(
+            enabled = show && !busy && !displayed.loading,
+            onClick = { expanded = true },
+        )
+    }
+}
+
+@Composable
+private fun FolderRow(
+    folder: FavoriteFolderOption, pending: Boolean, enabled: Boolean, singleChoice: Boolean, onClick: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     val selected = folder.selected == true
-    val input = if (folder.selected != null) Modifier.toggleable(
+    val input = if (!singleChoice && folder.selected != null) Modifier.toggleable(
         value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() },
     ) else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    val background = if (selected && !singleChoice) colors.primary.copy(alpha = 0.12f)
+    else colors.surface.copy(alpha = 0.65f)
     // 收藏夹行别做太高：上下各收窄，整张 sheet 能多放几项。
-    Row(Modifier.fillMaxWidth().squircleSurface(colors.surface.copy(alpha = 0.65f), 24.dp)
+    Row(Modifier.fillMaxWidth().squircleSurface(background, 24.dp)
         .then(input).heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(teakIcons.Folder, null, Modifier.size(24.dp), tint = if (selected) colors.primary else colors.onSurfaceVariantSummary)
+        Icon(teakIcons.Folder, null, Modifier.size(24.dp),
+            tint = if (selected && !singleChoice) colors.primary else colors.onSurfaceVariantSummary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(folder.title, color = colors.onSurfaceContainer, fontWeight = FontWeight.Medium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (pending) "正在保存…" else "${folder.count} 个内容", fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+            Text(
+                when {
+                    pending && singleChoice -> "正在处理…"
+                    pending -> "正在保存…"
+                    else -> "${folder.count} 个内容"
+                },
+                fontSize = 12.sp,
+                color = if (pending) colors.primary else colors.onSurfaceVariantSummary,
+            )
         }
-        if (folder.selected != null) {
+        if (singleChoice) {
+            Icon(
+                teakIcons.ArrowRight, null, Modifier.size(18.dp),
+                tint = colors.onSurfaceVariantSummary.copy(alpha = if (enabled) 0.72f else 0.3f),
+            )
+        } else if (folder.selected != null) {
             FolderSelectionCircle(selected = selected, enabled = enabled)
         }
     }

@@ -73,7 +73,7 @@ internal fun SpaceSearchOverlay(runtime: SpaceScreenRuntime, chrome: SpaceChrome
         CompositionLocalProvider(LocalTeakBackdrop provides null) {
             TeakRootLayerPage(Modifier.fillMaxSize().background(background).navigationBarsPadding().imePadding(), backdrop = null) {
                 TeakPageSourceBox(Modifier.matchParentSize().teakPageCapture().background(background)) {
-                    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = HomeTopBarHeight)) {
+                    Column(Modifier.fillMaxSize().padding(top = com.aritxonly.bdfun.ui.rememberStatusBarTop() + HomeTopBarHeight)) {
                         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                             TeakPagerTabs(options = listOf("视频", "动态"), selected = if (ui.dynamic) 1 else 0,
                                 onSelect = { ui.dynamic = it == 1 }, itemWidth = 72.dp)

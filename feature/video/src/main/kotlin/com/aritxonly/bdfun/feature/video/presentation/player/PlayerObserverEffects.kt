@@ -119,7 +119,7 @@ private fun disposeObservedPlayback(
     }
     playback.removeListener(listener)
     val continueOnExit = exit.continueAfterVideoExit()
-    val shouldHandOff = exit.shouldHandOff()
+    val shouldHandOff = exit.shouldHandOff(playback)
     val phase = playback.refresh().phase
     val handOff = continueOnExit && shouldHandOff && phase != PlaybackPhase.Idle
     diagnostics.log(
@@ -149,7 +149,7 @@ private fun disposeObservedPlayback(
         )
     } else {
         diagnostics.log("VIDEO_EXIT", "onDispose->release bvid=$bvid release=${slot == null}")
-        exit.cancelHandOff()
+        exit.cancelHandOff(playback)
         if (slot == null) playback.release()
     }
     slot?.detach(handOff)

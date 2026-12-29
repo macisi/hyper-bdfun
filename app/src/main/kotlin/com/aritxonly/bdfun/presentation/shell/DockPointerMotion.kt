@@ -34,6 +34,6 @@ internal class DockPointerMotion(
 internal fun DockGesture.onDiscRelease(action: DiscReleaseAction): DockGesture = when (action) {
     DiscReleaseAction.Next, DiscReleaseAction.Previous -> DockGesture.Horizontal
     DiscReleaseAction.Exit -> DockGesture.Dismiss
-    DiscReleaseAction.TogglePlayback -> DockGesture.Switch
+    DiscReleaseAction.SwitchDock -> DockGesture.Switch
     DiscReleaseAction.Open, DiscReleaseAction.None -> this
 }

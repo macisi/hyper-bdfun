@@ -111,4 +111,12 @@ class HyperWindowBlurTest {
         assertEquals(28.dp, resolveHyperSheetContentBottom(hasBottomBar = false, contentFadeHeight = 24.dp, navBottom = 0.dp))
         assertEquals(16.dp, resolveHyperSheetContentBottom(hasBottomBar = false, contentFadeHeight = 0.dp, navBottom = 16.dp))
     }
+
+    @Test
+    fun sheetBlurBehindRadiusZeroesWhenOptedOutOrHidden() {
+        assertEquals(26.dp, resolveHyperSheetBlurBehindDp(visible = true, blurEnabled = true, blurBehindRadiusDp = 26.dp))
+        assertEquals(0.dp, resolveHyperSheetBlurBehindDp(visible = true, blurEnabled = false, blurBehindRadiusDp = 26.dp))
+        assertEquals(0.dp, resolveHyperSheetBlurBehindDp(visible = false, blurEnabled = true, blurBehindRadiusDp = 26.dp))
+        assertEquals(0.dp, resolveHyperSheetBlurBehindDp(visible = false, blurEnabled = false, blurBehindRadiusDp = 26.dp))
+    }
 }

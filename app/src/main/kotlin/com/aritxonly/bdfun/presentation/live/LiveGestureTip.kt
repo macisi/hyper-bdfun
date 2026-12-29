@@ -54,29 +54,6 @@ internal fun LiveGestureIconTip(
 }
 
 
-internal fun liveCurrentBrightness(activity: Activity?): Float {
-    val window = activity?.window ?: return 0.5f
-    val explicit = window.attributes.screenBrightness
-    if (explicit >= 0f) return explicit
-    // -1 = 跟随系统；从系统当前亮度开始调，而不是固定 50%。
-    val raw = runCatching {
-        android.provider.Settings.System.getInt(
-            activity.contentResolver,
-            android.provider.Settings.System.SCREEN_BRIGHTNESS,
-        )
-    }.getOrDefault(128)
-    return (raw / 255f).coerceIn(0.02f, 1f)
-}
-
-
-internal fun liveApplyBrightness(activity: Activity?, value: Float) {
-    val window = activity?.window ?: return
-    window.attributes = window.attributes.apply {
-        screenBrightness = value.coerceIn(0.02f, 1f)
-    }
-}
-
-
 internal fun liveCurrentVolumeRatio(audio: AudioManager): Float {
     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     return audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max

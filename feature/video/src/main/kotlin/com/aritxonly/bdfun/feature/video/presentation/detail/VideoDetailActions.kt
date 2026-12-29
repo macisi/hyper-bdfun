@@ -25,6 +25,7 @@ class VideoDetailViewActions(
     private val readCache = controllers.readCache
     private val detailController = controllers.detail
     private val interactionController = controllers.interaction
+    val folderActions = VideoDetailFolderActions(scope, interactionController, host) { ensureLogin() }
     private val selectionController = controllers.selection
     private val detail get() = detailController.state.value.detail
     val allowTwoCoins: Boolean get() = detail?.copyright != 2
@@ -87,12 +88,16 @@ class VideoDetailViewActions(
 
     /** 视频页收藏夹面板：勾选只在本地，点「完成」时一次提交。 */
     fun applyFolders(folderIds: Set<Long>) {
-        if (!ensureLogin()) return
+        if (!ensureLogin() || detail == null) return
+        if (interactionController.state.value.folderIds == folderIds) {
+            favSheet = false
+            return
+        }
         scope.launch {
             val message = interactionController.applyFolders(folderIds)
             if (message != null) host.showToast(message)
-            // 全部成功或部分成功都收起面板，失败信息已经在 toast 里；保持面板只会让用户重复点。
-            if (message != null) favSheet = false
+            // 全部成功才收起；部分失败保留面板和暂存勾选，用户可直接重试未保存的收藏夹。
+            if (message == null || message == "已更新收藏") favSheet = false
         }
     }
 

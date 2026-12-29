@@ -71,6 +71,45 @@ class LibraryResponseMapperTest {
         assertEquals(3, folder.count)
     }
 
+    @Test fun createdFolderMapsAddFolderResponseAndFallsBackToMediaId() {
+        // /x/v3/fav/folder/add 的 data 形状与 created/list-all 的列表项一致。
+        val data = JSONObject("""{"id":23456789,"fid":23456789,"mid":123456,"attr":1,
+            "title":"稍后再看","fav_state":0,"media_count":0,"cover":""}""")
+        val folder = mapCreatedFavoriteFolder(data)
+        assertEquals(23456789L, folder.id)
+        assertEquals("稍后再看", folder.title)
+        assertEquals(0, folder.count)
+        val fallback = mapCreatedFavoriteFolder(JSONObject("""{"media_id":42,"title":"目标","media_count":2}"""))
+        assertEquals(42L, fallback.id)
+        assertEquals(2, fallback.count)
+    }
+
+    @Test fun favoriteFoldersMapIntroAndPrivacyAttrBits() {
+        val folders = mapFavoriteFolders(JSONObject("""{"list":[
+            {"id":1,"title":"默认","media_count":3,"attr":0},
+            {"id":2,"title":"自建","media_count":4,"attr":22,"intro":"简介",
+             "cover":"http://i0.hdslb.com/bfs/archive/raw.jpg"}]}"""))
+        assertEquals(2, folders.size)
+        assertTrue(folders[0].isDefault)
+        assertEquals(true, folders[0].isPublic)
+        assertEquals("", folders[0].intro)
+        assertFalse(folders[1].isDefault)
+        assertEquals(true, folders[1].isPublic)
+        assertEquals(22, folders[1].attr)
+        assertEquals("简介", folders[1].intro)
+        assertEquals("http://i0.hdslb.com/bfs/archive/raw.jpg", folders[1].sourceCover)
+        val privateFolder = mapCreatedFavoriteFolder(JSONObject(
+            """{"media_id":5,"title":"私密","attr":23,"intro":"仅自己可见"}""",
+        ))
+        assertEquals(false, privateFolder.isPublic)
+        assertFalse(privateFolder.isDefault)
+        assertEquals("仅自己可见", privateFolder.intro)
+        val legacy = mapFavoriteFolders(JSONObject("""{"list":[{"id":6,"title":"旧响应"}]}""")).single()
+        assertNull(legacy.attr)
+        assertNull(legacy.isPublic)
+        assertFalse(legacy.isDefault)
+    }
+
     @Test fun watchLaterAndFavoriteVideosRetainDistinctFieldsAndRawPageSizeFallback() {
         val later = mapWatchLater(JSONObject("""{"list":[{}, {"bvid":"BV1orW46aEba","aid":4,
             "owner":{"name":"owner"},"add_at":8,"progress":5,"stat":{"view":7}}]}""")).single()

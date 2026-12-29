@@ -38,6 +38,7 @@ class VideoInteractionActions(
     val onShareClick: () -> Unit, val onOpenSpaceClick: () -> Unit,
     val onCommandFollow: () -> Unit = {}, val onCommandCoin: () -> Unit = {}, val onCommandFavorite: () -> Unit = {},
     val onToggleFolder: (Long) -> Unit, val onRequestFavorites: () -> Unit, val onAddWatchLater: () -> Unit,
+    val onCreateFolder: (title: String, isPublic: Boolean) -> Unit = { _, _ -> },
 )
 class VideoNavigationActions(
     val onToggleFullscreen: () -> Unit, val onBackClick: () -> Unit, val onHomeClick: () -> Unit,

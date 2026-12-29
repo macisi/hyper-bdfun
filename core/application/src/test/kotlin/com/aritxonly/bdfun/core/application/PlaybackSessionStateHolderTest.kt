@@ -10,6 +10,18 @@ class PlaybackSessionStateHolderTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try { block(PlaybackSessionStateHolder(scope)) } finally { scope.cancel() }
     }
+    @Test fun oldPlayerCannotTakeOrCancelNewHandOff() = test { session ->
+        val old = FakePlaybackController()
+        val current = FakePlaybackController()
+        session.attach(Any(), old)
+        session.attach(Any(), current)
+        session.requestHandOff()
+        assertFalse(session.shouldHandOff(old))
+        session.cancelHandOff(old)
+        assertTrue(session.shouldHandOff(current))
+        session.cancelHandOff(current)
+        assertFalse(session.shouldHandOff(current))
+    }
     @Test fun oldPageDetachCannotClearNewController() = test { session ->
         val old = Any(); val next = Any()
         val first = FakePlaybackController(); val second = FakePlaybackController()

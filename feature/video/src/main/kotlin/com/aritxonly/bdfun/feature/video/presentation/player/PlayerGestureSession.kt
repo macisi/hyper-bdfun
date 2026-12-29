@@ -100,6 +100,7 @@ internal class PlayerGestureSession(
             dragVertical = !horizontal && verticalAllowed
             centerSwipe = !horizontal && centerZone && callbacks().swipe.centerSwipeEnabled
             longPressJob.cancel()
+            if (dragVertical && leftSide) totalDy = 0f
             if (!centerSwipe) callbacks().onDragStart(leftSide, horizontal, verticalAllowed)
         }
         if (dragged) {

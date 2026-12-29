@@ -20,9 +20,9 @@ class DiscGesturePolicyTest {
     }
     @Test fun verticalActionsRequireStrictlyLargerVerticalMovement() {
         assertEquals(DiscReleaseAction.Exit, action(0f, -32f))
-        assertEquals(DiscReleaseAction.TogglePlayback, action(0f, 32f))
+        assertEquals(DiscReleaseAction.SwitchDock, action(0f, 32f))
         assertEquals(DiscReleaseAction.Exit, action(32f, -32.001f))
-        assertEquals(DiscReleaseAction.TogglePlayback, action(-32f, 32.001f))
+        assertEquals(DiscReleaseAction.SwitchDock, action(-32f, 32.001f))
         assertEquals(DiscReleaseAction.None, action(0f, -31.999f))
     }
     @Test fun tapsRequireStrictDistanceBelowTouchSlop() {

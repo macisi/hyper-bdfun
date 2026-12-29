@@ -104,10 +104,21 @@ fun resolveHyperSheetBodyHeight(
 }
 
 /**
+ * 纯函数：解析独立 BottomSheet 当前生效的背后模糊半径。
+ * 显式关闭时即使处于展示态也归零，避免退出动画或重组期间残留整窗模糊。
+ */
+fun resolveHyperSheetBlurBehindDp(
+    visible: Boolean,
+    blurEnabled: Boolean,
+    blurBehindRadiusDp: Dp,
+): Dp = if (visible && blurEnabled) blurBehindRadiusDp else 0.dp
+
+/**
  * HyperOS 4 系统级模糊独立 BottomSheet。
  *
  * 在 Hyper 主题下直连 Miuix [WindowBottomSheet] + SurfaceFlinger `FLAG_BLUR_BEHIND`，
- * 不触发根页面 AGSL `LayerBackdrop` 离屏采样；半屏视频浮层使用较轻的 `12.dp` 背后模糊避免压暗画面。
+ * 不触发根页面 AGSL `LayerBackdrop` 离屏采样；半屏视频浮层使用较轻的背后模糊避免压暗画面。
+ * 需要保留底层视频原貌的弹层（如合集）可显式关闭整窗模糊，表面色会回退为不透明保证可读性。
  */
 @Composable
 fun HyperWindowBottomSheet(
@@ -127,6 +138,7 @@ fun HyperWindowBottomSheet(
     sampleContentForBottomBar: Boolean = false,
     contentFadeHeight: Dp = 24.dp,
     enableWindowDim: Boolean = (maxBodyHeight == null),
+    enableWindowBlur: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val systemTop = maxOf(
@@ -141,12 +153,15 @@ fun HyperWindowBottomSheet(
     val surfaceStyle = resolveHyperSheetSurfaceStyle(
         baseSurfaceContainer = scheme.surfaceContainer,
         surfaceContainerHigh = scheme.surfaceContainerHigh,
-        blurActive = rememberHyperModalBlurActive(),
+        blurActive = rememberHyperModalBlurActive(enabled = enableWindowBlur),
         isDark = scheme.background.luminance() < 0.5f,
         dimBehind = enableWindowDim,
     )
     val sheetCorner = 32.dp
-    val animatedBehind = animateDpAsState(if (show) surfaceStyle.blurBehindRadiusDp else 0.dp, tween(180)).value
+    val animatedBehind = animateDpAsState(
+        resolveHyperSheetBlurBehindDp(show, enableWindowBlur, surfaceStyle.blurBehindRadiusDp),
+        tween(180),
+    ).value
     val navBottom = rememberHyperSheetNavBottom()
 
     WindowBottomSheet(
@@ -166,7 +181,7 @@ fun HyperWindowBottomSheet(
         insideMargin = DpSize(0.dp, 0.dp),
         allowDismiss = allowDismiss,
     ) {
-        ApplyHyperDialogWindowBlur(blurBehindRadius = animatedBehind)
+        ApplyHyperDialogWindowBlur(blurBehindRadius = animatedBehind, enabled = enableWindowBlur)
         HyperSheetDialogBody(
             title = title, innerHeight = innerHeight, navBottom = navBottom,
             contentColor = scheme.onSurface, contentFadeHeight = contentFadeHeight,

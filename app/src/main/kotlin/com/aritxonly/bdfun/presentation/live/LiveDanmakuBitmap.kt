@@ -56,7 +56,8 @@ internal suspend fun buildLiveEmoteDanmaku(
     val textHeight = metrics.descent - metrics.ascent
     val defaultEmoteHeight = textSizePx * 1.3f
 
-
+    // 同一批表情弹幕常重复使用相同 URL，按批缓存避免重复解码。
+    val bitmaps = mutableMapOf<String, Bitmap?>()
     var totalWidth = 0f
     val rendered = segments.map { segment ->
         when (segment) {
@@ -71,7 +72,10 @@ internal suspend fun buildLiveEmoteDanmaku(
                     ?.takeIf { it > 0 }
                     ?.let { it * context.resources.displayMetrics.density }
                     ?: defaultEmoteHeight
-                val bitmap = loadLiveEmoteBitmap(context, segment.url, requestedHeight.toInt())
+                if (segment.url !in bitmaps) {
+                    bitmaps[segment.url] = loadLiveEmoteBitmap(context, segment.url, requestedHeight.toInt())
+                }
+                val bitmap = bitmaps[segment.url]
                 if (bitmap != null && bitmap.height > 0) {
                     val ratio = (bitmap.width.toFloat() / bitmap.height)
                         .coerceIn(0.25f, 4f)
@@ -101,7 +105,13 @@ private suspend fun loadLiveEmoteBitmap(context: Context, url: String, targetHei
         .allowHardware(false)
         .crossfade(false)
         .build()
-    val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+    val result = try {
+        SingletonImageLoader.get(context).execute(request)
+    } catch (cancel: kotlinx.coroutines.CancellationException) {
+        throw cancel
+    } catch (_: Exception) {
+        return null
+    }
     val image = (result as? SuccessResult)?.image ?: return null
     return runCatching { image.toBitmap() }.getOrNull()
 }

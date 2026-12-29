@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.aritxonly.bdfun.core.domain.SearchFilterState
@@ -159,7 +157,7 @@ private fun SearchResultsChrome(
         com.aritxonly.bdfun.ui.FloatingStatusBarChrome(
             scrollProgress = com.aritxonly.teakui.chrome.LocalTopBarScrollProgress.current ?: 1f,
         ) {
-            Box(Modifier.statusBarsPadding()) { wideResultsBar { if (showHeader) header(headerMotion) } }
+            Box(Modifier.padding(top = com.aritxonly.bdfun.ui.rememberStatusBarTop())) { wideResultsBar { if (showHeader) header(headerMotion) } }
         }
         SearchFilterMorphHost(
             visible = filterMenuVisible,
@@ -177,8 +175,7 @@ private fun SearchResultsChrome(
     // Popup 本身从顶栏下沿开始，而不是盖住整条顶栏：Popup 窗口会吞掉范围内所有触摸，
     // 若从 y=0 开始，结果页上方的返回键和搜索框就点不动了。
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues().calculateTopPadding()
+    val statusTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     val popupTop = statusTop + HomeTopBarHeight + 6.dp
     val popupTopPx = with(density) { popupTop.roundToPx() }
     // Color 主题的玻璃走页面材质源而不是 LocalTeakBackdrop；窄屏 Popup 也接到同一块

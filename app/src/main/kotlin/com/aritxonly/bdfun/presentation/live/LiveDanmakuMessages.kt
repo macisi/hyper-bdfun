@@ -76,7 +76,7 @@ internal fun LiveDanmakuMessages(engine: com.android.purebilibili.danmaku.engine
                         if (message.emotes.isNotEmpty() || extraEmote != null || message.text.any { it in tokenStarts }) {
                             scope.launch {
                                 emoteLoadBudget.withPermit {
-                                    val item = withContext(Dispatchers.IO) {
+                                    val item = withContext(Dispatchers.Default) {
                                         buildLiveEmoteDanmaku(
                                             context = context,
                                             text = message.text,

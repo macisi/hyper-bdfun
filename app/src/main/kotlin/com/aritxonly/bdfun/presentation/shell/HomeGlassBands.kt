@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -45,7 +44,7 @@ internal fun BoxScope.HomeGlassSources(settings: SettingsBindings, shell: MainSh
 
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val topInset = WindowInsets.statusBars.getTop(density)
+    val topInset = with(density) { com.aritxonly.bdfun.ui.rememberStatusBarTop().roundToPx() }
     val bottomInset = WindowInsets.navigationBars.getBottom(density)
     val bands = with(density) {
         homeGlassGeometry(

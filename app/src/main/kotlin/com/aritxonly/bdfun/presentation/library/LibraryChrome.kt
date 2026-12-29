@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.library.application.*
+import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.chrome.TeakTopGlassButton
 import com.aritxonly.teakui.chrome.teakGlassGlyphColor
 import com.aritxonly.teakui.navigation.TeakBatchAction
@@ -23,9 +25,22 @@ import com.aritxonly.teakui.navigation.TeakMorphMenuState
 import com.aritxonly.teakui.TeakMenuItem
 
 @Composable
-fun LibraryTopActions(menuState: TeakMorphMenuState) {
+internal fun LibraryTopActions(
+    menuState: TeakMorphMenuState,
+    mode: LibraryTopBarMode = LibraryTopBarMode.Standard,
+    onCreateFolder: () -> Unit = {},
+) {
     val LibraryPageBus = LocalPageChromeState.current
 
+    if (mode == LibraryTopBarMode.FoldersOverview) {
+        // 收藏夹总览只需要「新建」入口；搜索 / 批量管理只服务于视频视图和详情页。
+        com.aritxonly.teakui.chrome.TeakToolGroup {
+            TeakTopGlassButton(onClick = onCreateFolder) {
+                AppGlyph(teakIcons.Add, teakGlassGlyphColor(), size = TeakChromeDefaults.currentTopBarIconSize, contentDescription = "新建收藏夹")
+            }
+        }
+        return
+    }
     com.aritxonly.teakui.chrome.TeakToolGroup {
         TeakTopGlassButton(onClick = { LibraryPageBus.requestSearch() }) {
             LibrarySearchGlyph()
@@ -40,11 +55,28 @@ fun LibraryTopActions(menuState: TeakMorphMenuState) {
 }
 
 @Composable
-fun LibraryMorphMenuContent(mode: Int, dismiss: (after: () -> Unit) -> Unit) {
+fun LibraryMorphMenuContent(
+    mode: Int,
+    dismiss: (after: () -> Unit) -> Unit,
+    showFolderManage: Boolean = false,
+    canDeleteFolder: Boolean = false,
+    onEditFolder: () -> Unit = {},
+    onDeleteFolder: () -> Unit = {},
+) {
     val LibraryPageBus = LocalPageChromeState.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var enabled by androidx.compose.runtime.remember(mode) { androidx.compose.runtime.mutableStateOf(libraryAutoContinue(context, mode)) }
 
+    if (showFolderManage) {
+        TeakMenuItem(text = "编辑收藏夹", onClick = { dismiss(onEditFolder) })
+        if (canDeleteFolder) {
+            TeakMenuItem(
+                text = "删除收藏夹",
+                onClick = { dismiss(onDeleteFolder) },
+                contentColor = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
     TeakMenuItem(
         text = "自动续播",
         selected = enabled,

@@ -34,6 +34,21 @@ class BiliLiveMessageDecoderMedalTest {
         return "${message.medalName}|${message.medalLevel}|${message.medalColor}"
     }
 
+    @Test fun emotesUseVisibleTokenAndSecureUrl() {
+        val meta = meta(null)
+        val face = JSONObject().put("emoji", "[笑]").put("url", "//img.example/a").put("height", 64)
+        val extra = JSONObject().put("emots", JSONObject().put("face_1", face))
+        meta.getJSONObject(15).put("extra", extra.toString())
+        val info = JSONArray().put(meta).put("好[笑]")
+        val json = JSONObject().put("cmd", "DANMU_MSG").put("info", info)
+        val message = BiliLiveMessageDecoder().decode(json.toString(), 2)!!
+        assertEquals("https://img.example/a", message.emotes["[笑]"])
+        assertEquals(32, message.emoteHeights["[笑]"])
+        meta.put(13, face)
+        info.put(1, "")
+        assertEquals("[笑]", BiliLiveMessageDecoder().decode(json.toString(), 3)!!.text)
+    }
+
     @Test fun modernMedalUsesUserMedalAndHexColor() {
         val medal = JSONObject().put("name", "小闪电").put("level", 21)
             .put("is_light", 1).put("v2_medal_color_start", "#fb7299")

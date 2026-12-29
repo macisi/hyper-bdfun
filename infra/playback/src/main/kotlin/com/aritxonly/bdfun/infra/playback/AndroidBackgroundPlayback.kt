@@ -175,7 +175,13 @@ open class AndroidBackgroundPlayback(
         session.cancelHandOff(); sync()
     }
 
+    fun cancelHandOff(player: PlaybackController) {
+        if (!session.shouldHandOff(player)) return
+        cancelHandOff()
+    }
+
     fun shouldHandOff(): Boolean = session.state.value.handOffRequested
+    fun shouldHandOff(player: PlaybackController): Boolean = session.shouldHandOff(player)
 
     /** 把仍在使用中的 ExoPlayer 交给后台。必须在 exo.release() 之前调用。 */
     fun adopt(

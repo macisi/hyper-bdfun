@@ -44,6 +44,7 @@ class VideoDetailPlayerActionBindings(
         onCommandCoin = { actions.giveCoin() },
         onCommandFavorite = { actions.toggleFavorite() },
         onToggleFolder = { actions.toggleFolder(it) },
+        onCreateFolder = { title, isPublic -> actions.folderActions.createAndFavorite(title, isPublic) },
         onRequestFavorites = { actions.ensureFavoritesLoaded() },
         onAddWatchLater = { actions.addWatchLater() },
     ),

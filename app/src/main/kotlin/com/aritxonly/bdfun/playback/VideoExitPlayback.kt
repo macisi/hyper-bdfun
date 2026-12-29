@@ -4,6 +4,7 @@ import androidx.activity.OnBackPressedCallback
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit
+import com.aritxonly.bdfun.core.domain.shouldDeferPipToSystemAutoEnter
 import com.aritxonly.bdfun.data.LogCollector
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 
@@ -83,7 +84,7 @@ internal fun VideoActivity.applyVideoExitPlayback(pause: () -> Unit) {
         exitVideoControl = settings.exitVideoControl,
         pipEntered = {
             val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
-            val ok = runCatching { enterPictureInPictureMode(params) }.getOrDefault(false)
+            val ok = requestVideoPip(params)
             LogCollector.record("VIDEO_EXIT", "applyVideoExitPlayback pipAttempt ok=$ok")
             ok
         },
@@ -149,5 +150,8 @@ internal fun VideoActivity.tryEnterBackgroundPip() {
     if (!BackgroundPlayback.ownsForeground(this) || !session.active ||
         !session.playback.playWhenReady || session.playback.ended) return
     val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
-    runCatching { enterPictureInPictureMode(params) }
+    val api31 = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    // 系统已声明跟手自动进小窗时不再手动请求，否则会打断系统的缩窗动画。
+    if (shouldDeferPipToSystemAutoEnter(api31, api31 && params.isAutoEnterEnabled)) return
+    requestVideoPip(params)
 }

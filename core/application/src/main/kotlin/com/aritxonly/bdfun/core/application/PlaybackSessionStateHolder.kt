@@ -134,6 +134,12 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
     }
     fun requestHandOff() { mutableState.update { it.copy(handOffRequested = true) } }
     fun cancelHandOff() { mutableState.update { it.copy(handOffRequested = false) } }
+    /** 旧页面的 onDispose 不能取消新页面刚登记的交接。 */
+    fun shouldHandOff(player: PlaybackController): Boolean =
+        controller === player && state.value.handOffRequested
+    fun cancelHandOff(player: PlaybackController) {
+        if (shouldHandOff(player)) cancelHandOff()
+    }
     fun adopt(controller: PlaybackController) {
         bind(controller)
         mutableState.update { it.copy(active = true, detached = true, handOffRequested = false) }

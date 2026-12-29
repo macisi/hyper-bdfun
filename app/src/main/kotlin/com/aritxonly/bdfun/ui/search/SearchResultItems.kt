@@ -97,7 +97,8 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
     // 既没有补位动画，删除粒子也会把后面的项全部误判成「被删」。
     val stableKeys = precomputedKeys ?: stableVideoKeys(videos, keyPrefix)
     itemsIndexed(items = videos, key = { index, _ -> stableKeys[index] }, contentType = { _, _ -> "video_row" }) { _, video ->
-        val animateRemoval = if (particleState != null) Modifier.animateItem() else Modifier
+        // 删除由粒子爆炸承接，只保留剩余项补位动画，关掉淡入淡出避免切换视图时旧行残影或白屏闪烁。
+        val animateRemoval = if (particleState != null) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null) else Modifier
         val oneTake = rememberOneTakeAnchor()
         // 页面没显式接线时读取本地形变菜单：搜索、收藏、空间等共用这一行自动获得同一套效果。
         val localMorph = LocalVideoCardMorphMenu.current

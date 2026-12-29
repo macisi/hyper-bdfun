@@ -126,6 +126,15 @@ open class BiliBackend(context: Context, debug: Boolean, log: (String, String) -
     suspend fun enrichHistoryStats(items: List<HistoryItem>) = api.enrichHistoryStats(items)
     suspend fun watchLater() = api.watchLater()
     suspend fun favoriteFolders() = api.favoriteFolders()
+    suspend fun createFavoriteFolder(title: String, privacy: Int, intro: String = "") = api.createFavoriteFolder(title, privacy, intro)
+    suspend fun editFavoriteFolder(
+        folderId: Long,
+        title: String,
+        intro: String,
+        privacy: Int,
+        cover: String,
+    ) = api.editFavoriteFolder(folderId, title, intro, privacy, cover)
+    suspend fun deleteFavoriteFolder(folderId: Long) = api.deleteFavoriteFolder(folderId)
     suspend fun favoriteVideos(folderId: Long) = api.favoriteVideos(folderId)
     suspend fun favoriteVideosPage(folderId: Long, page: Int) = api.favoriteVideosPage(folderId, page)
     suspend fun userFeeds(mid: Long, offset: String = "") = api.userFeeds(mid, offset)

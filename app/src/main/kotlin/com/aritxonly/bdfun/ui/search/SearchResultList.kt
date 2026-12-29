@@ -12,8 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,7 +63,7 @@ internal fun SearchResultList(
             start = 12.dp,
             end = 12.dp,
             // 顶栏 + Tab 栏 + 一点间距
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+            top = com.aritxonly.bdfun.ui.rememberStatusBarTop() +
                 HomeTopBarHeight + if (useSingleRowSearchResults()) 6.dp else 54.dp,
             bottom = 32.dp,
         ),

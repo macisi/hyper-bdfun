@@ -39,6 +39,39 @@ class LibraryStateHolderTest {
         override val favoriteBatchSize get() = batchSize
         val batchCalls = mutableListOf<List<Long>>()
         var batchResult: ((List<Long>) -> Outcome<Set<Long>>)? = null
+        var createdTitle: String? = null
+        var createdPrivacy: Int? = null
+        var createdIntro: String? = null
+        var nextCreatedId = 9L
+        var createAction: suspend (String, Int) -> Outcome<FavoriteFolder> = { title, _ ->
+            Outcome.Success(FavoriteFolder(nextCreatedId++, title, 0, ""))
+        }
+        override suspend fun createFolder(title: String, privacy: Int, intro: String): Outcome<FavoriteFolder> {
+            createdTitle = title
+            createdPrivacy = privacy
+            createdIntro = intro
+            return createAction(title, privacy)
+        }
+        data class EditFolderCall(
+            val id: Long, val title: String, val intro: String, val privacy: Int, val cover: String,
+        )
+        val editCalls = mutableListOf<EditFolderCall>()
+        var editResult: ((EditFolderCall) -> Outcome<FavoriteFolder>)? = null
+        override suspend fun editFolder(
+            folderId: Long, title: String, intro: String, privacy: Int, cover: String,
+        ): Outcome<FavoriteFolder> {
+            val call = EditFolderCall(folderId, title, intro, privacy, cover)
+            editCalls += call
+            return editResult?.invoke(call) ?: Outcome.Success(
+                FavoriteFolder(folderId, title, 0, "", intro, if (privacy == 0) 22 else 23),
+            )
+        }
+        val deletedFolders = mutableListOf<Long>()
+        var deleteResult: (Long) -> Outcome<Unit> = { Outcome.Success(Unit) }
+        override suspend fun deleteFolder(folderId: Long): Outcome<Unit> {
+            deletedFolders += folderId
+            return deleteResult(folderId)
+        }
         override suspend fun removeFavorites(aids: List<Long>, folderId: Long): Outcome<Set<Long>> {
             batchCalls += aids
             return batchResult?.invoke(aids) ?: super.removeFavorites(aids, folderId)
@@ -53,10 +86,15 @@ class LibraryStateHolderTest {
         var requestedCursor: Triple<Long, Long, String>? = null
         var loadingVideo: (suspend (Long) -> Unit)? = null
         var videoPage: ((Int) -> Outcome<Pair<List<VideoItem>, Boolean>>)? = null
-        override suspend fun folders() = Outcome.Success(listOf(FavoriteFolder(1, "原夹", 2, ""), FavoriteFolder(2, "目标夹", 2, "")))
+        var folderVideos: ((Long, Int) -> Outcome<Pair<List<VideoItem>, Boolean>>)? = null
+        var folderList = listOf(FavoriteFolder(1, "原夹", 2, ""), FavoriteFolder(2, "目标夹", 2, ""))
+        override suspend fun folders() = Outcome.Success(folderList)
+        val requestedFolders = mutableListOf<Long>()
         override suspend fun videos(folderId: Long, page: Int): Outcome<Pair<List<VideoItem>, Boolean>> {
+            requestedFolders += folderId
             loadingVideo?.invoke(folderId)
             videoPage?.let { return it(page) }
+            folderVideos?.let { return it(folderId, page) }
             return Outcome.Success(videos to (page == 1))
         }
         override suspend fun history(max: Long, viewAt: Long, business: String): Outcome<HistoryPage> {
@@ -211,6 +249,209 @@ class LibraryStateHolderTest {
         assertEquals(1, holder.state.value.favorites.videos.size)
     }
 
+    @Test fun createdFolderIsPrependedAndExposedForAutoSelection() = runBlocking {
+        val source = Fake()
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        val result = holder.createFolder("  新夹  ", isPublic = false)
+        assertTrue(result is Outcome.Success)
+        assertEquals("新夹", source.createdTitle)
+        assertEquals(1, source.createdPrivacy)
+        assertEquals(listOf(9L, 1L, 2L), holder.state.value.favorites.folders.map { it.id })
+        assertEquals(1, holder.state.value.favorites.index)
+        assertEquals(9L, holder.state.value.favorites.createdFolderId)
+        assertFalse(holder.state.value.favorites.creatingFolder)
+        holder.createFolder("公开夹", isPublic = true)
+        assertEquals(0, source.createdPrivacy)
+        assertEquals(2, holder.state.value.favorites.index)
+    }
+
+    @Test fun creatingFolderFromTransferKeepsOriginalSourceForMove() = runBlocking {
+        val source = Fake()
+        source.videos = listOf(video(1))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        holder.createFolder("新夹", isPublic = false)
+        val favorites = holder.state.value.favorites
+        assertEquals(1, favorites.index)
+        assertEquals("原夹", favorites.folders[favorites.index].title)
+        val created = favorites.folders.first { it.id == 9L }
+        holder.transferSelected(moving = true, target = created, ids = setOf("BV1"))
+        assertEquals(listOf(1L to 9L), source.added)
+        assertEquals(listOf(1L to 1L), source.removed)
+        assertEquals("原夹", holder.state.value.favorites.folders[holder.state.value.favorites.index].title)
+    }
+
+    @Test fun editingLegacyFolderWithoutAttrKeepsCustomFolderSemantics() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "旧收藏夹", 2, ""))
+        source.editResult = { call -> Outcome.Success(FavoriteFolder(call.id, call.title, 0, "")) }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.editFolder(1, "新名字", isPublic = false) is Outcome.Success)
+        val folder = holder.state.value.favorites.folders.single()
+        assertEquals(3, folder.attr)
+        assertFalse(folder.isDefault)
+        assertTrue(holder.deleteFolder(1) is Outcome.Success)
+    }
+
+    @Test fun invalidOrFailedFolderCreationLeavesFoldersUntouched() = runBlocking {
+        val source = Fake()
+        source.createAction = { _, _ -> Outcome.Failure(AppError.Network("offline")) }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.createFolder("  ", isPublic = false) is Outcome.Failure)
+        assertTrue(holder.createFolder("夹".repeat(21), isPublic = false) is Outcome.Failure)
+        assertNull(source.createdTitle)
+        assertTrue(holder.createFolder("新夹", isPublic = false) is Outcome.Failure)
+        assertEquals(listOf(1L, 2L), holder.state.value.favorites.folders.map { it.id })
+        assertNull(holder.state.value.favorites.createdFolderId)
+        assertFalse(holder.state.value.favorites.creatingFolder)
+    }
+
+    @Test fun editingFolderUpdatesTitlePrivacyAndKeepsListCount() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "原夹", 2, "https://cover", intro = "简介", attr = 22,
+                sourceCover = "https://raw.cover/1.jpg"),
+            FavoriteFolder(2, "目标夹", 2, "", attr = 22),
+        )
+        source.videos = listOf(video(1))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        val result = holder.editFolder(1, "  新名字  ", isPublic = false)
+        assertTrue(result is Outcome.Success)
+        val call = source.editCalls.single()
+        assertEquals(1L, call.id)
+        assertEquals("新名字", call.title)
+        assertEquals("简介", call.intro)
+        assertEquals(1, call.privacy)
+        assertEquals("https://raw.cover/1.jpg", call.cover)
+        val folder = holder.state.value.favorites.folders.first()
+        assertEquals("新名字", folder.title)
+        assertEquals(2, folder.count)
+        assertEquals("https://cover", folder.cover)
+        assertEquals(23, folder.attr)
+        assertEquals("简介", folder.intro)
+        assertEquals(0, holder.state.value.favorites.index)
+        assertEquals(listOf("BV1"), holder.state.value.favorites.videos.map { it.bvid })
+        assertFalse(holder.state.value.favorites.folderMutating)
+    }
+
+    @Test fun editingPublicFolderSendsPrivacyZeroAndPreservesDefaultFlags() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "原夹", 2, "", attr = 3))
+        source.editResult = { call -> Outcome.Success(FavoriteFolder(call.id, call.title, 0, "", attr = null)) }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.editFolder(1, "公开夹", isPublic = true) is Outcome.Success)
+        assertEquals(0, source.editCalls.single().privacy)
+        assertEquals(2, holder.state.value.favorites.folders.single().attr)
+    }
+
+    @Test fun invalidMissingOrFailedFolderEditKeepsFolderUntouched() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "原夹", 2, "", attr = 22))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.editFolder(1, "  ", isPublic = false) is Outcome.Failure)
+        assertTrue(holder.editFolder(99, "新名字", isPublic = false) is Outcome.Failure)
+        source.editResult = { Outcome.Failure(AppError.Network("offline")) }
+        assertTrue(holder.editFolder(1, "新名字", isPublic = false) is Outcome.Failure)
+        assertEquals(1, source.editCalls.size)
+        assertEquals("原夹", holder.state.value.favorites.folders.single().title)
+        assertFalse(holder.state.value.favorites.folderMutating)
+    }
+
+    @Test fun deletingCurrentFolderSelectsNextAndLoadsItsVideos() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "一", 1, "", attr = 22),
+            FavoriteFolder(2, "二", 0, "", attr = 22),
+        )
+        source.videos = listOf(video(1))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertEquals(listOf(1L), source.requestedFolders)
+        assertTrue(holder.deleteFolder(1) is Outcome.Success)
+        assertEquals(listOf(2L), holder.state.value.favorites.folders.map { it.id })
+        assertEquals(0, holder.state.value.favorites.index)
+        assertEquals(listOf(1L, 2L), source.requestedFolders)
+        assertEquals(listOf(1L), source.deletedFolders)
+        assertFalse(holder.state.value.favorites.folderMutating)
+    }
+
+    @Test fun deletingFolderBeforeCurrentKeepsSameSelectedFolder() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "一", 0, "", attr = 22),
+            FavoriteFolder(2, "二", 0, "", attr = 22),
+            FavoriteFolder(3, "三", 0, "", attr = 22),
+        )
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        holder.loadFolder(1)
+        assertEquals(listOf(1L, 2L), source.requestedFolders)
+        assertTrue(holder.deleteFolder(1) is Outcome.Success)
+        assertEquals(listOf(2L, 3L), holder.state.value.favorites.folders.map { it.id })
+        assertEquals(0, holder.state.value.favorites.index)
+        assertEquals("二", holder.state.value.favorites.folders[0].title)
+        assertEquals(listOf(1L, 2L), source.requestedFolders)
+    }
+
+    @Test fun deletingLastFolderClearsContentAndShowsEmptyReadyState() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "唯一", 1, "", attr = 22))
+        source.videos = listOf(video(1))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.deleteFolder(1) is Outcome.Success)
+        val favorites = holder.state.value.favorites
+        assertTrue(favorites.folders.isEmpty())
+        assertTrue(favorites.videos.isEmpty())
+        assertTrue(favorites.ready)
+        assertEquals("还没有收藏夹", holder.state.value.errors[0])
+        assertEquals(listOf(1L), source.requestedFolders)
+    }
+
+    @Test fun emptyFolderListMarksReadyForManagementEntry() = runBlocking {
+        val source = Fake()
+        source.folderList = emptyList()
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.state.value.favorites.ready)
+        assertTrue(holder.state.value.favorites.folders.isEmpty())
+        assertEquals("还没有收藏夹", holder.state.value.errors[0])
+        assertTrue(source.requestedFolders.isEmpty())
+    }
+
+    @Test fun defaultFolderCannotBeDeleted() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "默认收藏夹", 1, "", attr = 0))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.deleteFolder(1) is Outcome.Failure)
+        assertTrue(source.deletedFolders.isEmpty())
+        assertEquals(listOf(1L), holder.state.value.favorites.folders.map { it.id })
+        assertFalse(holder.state.value.favorites.folderMutating)
+    }
+
+    @Test fun failedFolderDeletionKeepsFoldersAndSelection() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "一", 0, "", attr = 22),
+            FavoriteFolder(2, "二", 0, "", attr = 22),
+        )
+        source.deleteResult = { Outcome.Failure(AppError.Network("offline")) }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertTrue(holder.deleteFolder(1) is Outcome.Failure)
+        assertEquals(listOf(1L, 2L), holder.state.value.favorites.folders.map { it.id })
+        assertEquals(0, holder.state.value.favorites.index)
+        assertEquals(listOf(1L), source.requestedFolders)
+        assertFalse(holder.state.value.favorites.folderMutating)
+    }
+
     @Test fun selectionContinuesPastFilteredOrDuplicateHistoryPages() = runBlocking {
         val source = Fake()
         source.history = HistoryPage(listOf(history(1)), 10, 20, "archive", true)
@@ -253,5 +494,153 @@ class LibraryStateHolderTest {
         job.cancelAndJoin()
         assertFalse(holder.state.value.favorites.loadingMore)
         assertTrue(holder.state.value.favorites.hasMore)
+    }
+
+    @Test fun loadFavoritesSelectsExplicitDefaultFolderAndSeedsPreview() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "自建", 2, "", attr = 22),
+            FavoriteFolder(2, "默认", 3, "", attr = 0),
+        )
+        source.videos = listOf(video(1), video(2), video(3), video(4))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        val favorites = holder.state.value.favorites
+        assertEquals(1, favorites.index)
+        assertEquals(2L, favorites.folders[favorites.index].id)
+        assertEquals(listOf(2L), source.requestedFolders)
+        assertEquals(listOf("BV1", "BV2", "BV3"), favorites.folderPreviews[2L]?.map { it.bvid })
+        assertNull(favorites.folderPreviews[1L])
+    }
+
+    @Test fun createFolderPassesNormalizedIntro() = runBlocking {
+        val source = Fake()
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        val result = holder.createFolder("新夹", isPublic = true, intro = "  这是简介  ")
+        assertTrue(result is Outcome.Success)
+        assertEquals("这是简介", source.createdIntro)
+        assertEquals(0, source.createdPrivacy)
+        assertEquals("这是简介", holder.state.value.favorites.folders.first { it.id == 9L }.intro)
+        assertEquals("这是简介", (result as Outcome.Success).value.intro)
+    }
+
+    @Test fun editFolderUpdatesAndClearsIntroExplicitly() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(FavoriteFolder(1, "原夹", 2, "", intro = "旧简介", attr = 22))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        // 不传 intro（默认 null）沿用旧简介。
+        assertTrue(holder.editFolder(1, "改一", isPublic = true) is Outcome.Success)
+        assertEquals("旧简介", source.editCalls.last().intro)
+        assertEquals("旧简介", holder.state.value.favorites.folders.single().intro)
+        // 传入新简介时归一化后保存。
+        assertTrue(holder.editFolder(1, "改二", isPublic = true, intro = "  新简介  ") is Outcome.Success)
+        assertEquals("新简介", source.editCalls.last().intro)
+        assertEquals("新简介", holder.state.value.favorites.folders.single().intro)
+        // 明确传空串时要真正清空，不能回退旧值。
+        assertTrue(holder.editFolder(1, "改三", isPublic = false, intro = "") is Outcome.Success)
+        assertEquals("", source.editCalls.last().intro)
+        assertEquals("", holder.state.value.favorites.folders.single().intro)
+    }
+
+    @Test fun loadFolderPreviewLazyLoadsTop3DeduplicatesAndSkipsEmpty() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "默认", 10, "", attr = 0),
+            FavoriteFolder(2, "多图", 5, "", attr = 22),
+            FavoriteFolder(3, "空夹", 0, "", attr = 22),
+        )
+        source.videos = listOf(video(1), video(2), video(3), video(4), video(5))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        assertEquals(listOf("BV1", "BV2", "BV3"), holder.state.value.favorites.folderPreviews[1L]?.map { it.bvid })
+        source.requestedFolders.clear()
+        holder.loadFolderPreview(2)
+        assertEquals(listOf(2L), source.requestedFolders)
+        assertEquals(listOf("BV1", "BV2", "BV3"), holder.state.value.favorites.folderPreviews[2L]?.map { it.bvid })
+        holder.loadFolderPreview(2)
+        assertEquals(listOf(2L), source.requestedFolders)
+        holder.loadFolderPreview(3)
+        assertEquals(listOf(2L), source.requestedFolders)
+        assertNull(holder.state.value.favorites.folderPreviews[3L])
+        assertTrue(holder.state.value.favorites.previewLoadingIds.isEmpty())
+    }
+
+    @Test fun loadFolderPreviewConcurrentCallsRequestOnce() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "默认", 1, "", attr = 0),
+            FavoriteFolder(2, "目标", 2, "", attr = 22),
+        )
+        source.videos = listOf(video(1), video(2), video(3))
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        source.requestedFolders.clear()
+        val gate = CompletableDeferred<Unit>()
+        var entered = 0
+        source.loadingVideo = { if (it == 2L) { entered++; gate.await() } }
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadFolderPreview(2) }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadFolderPreview(2) }
+        assertTrue(2L in holder.state.value.favorites.previewLoadingIds)
+        assertEquals(1, source.requestedFolders.count { it == 2L })
+        gate.complete(Unit)
+        first.join(); second.join()
+        assertEquals(1, source.requestedFolders.count { it == 2L })
+        assertEquals(1, entered)
+        assertTrue(holder.state.value.favorites.previewLoadingIds.isEmpty())
+        assertEquals(3, holder.state.value.favorites.folderPreviews[2L]?.size)
+    }
+
+    @Test fun loadFolderPreviewFailureMarksFailedAndAvoidsRepeatLoop() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "默认", 2, "", attr = 0),
+            FavoriteFolder(2, "失败夹", 2, "", attr = 22),
+        )
+        source.videos = listOf(video(1), video(2))
+        source.folderVideos = { id, _ ->
+            if (id == 2L) Outcome.Failure(AppError.Network("offline")) else Outcome.Success(source.videos to true)
+        }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        source.requestedFolders.clear()
+        holder.loadFolderPreview(2)
+        assertTrue(2L in holder.state.value.favorites.previewFailedIds)
+        assertEquals(listOf(2L), source.requestedFolders)
+        assertTrue(holder.state.value.favorites.previewLoadingIds.isEmpty())
+        holder.loadFolderPreview(2)
+        assertEquals(listOf(2L), source.requestedFolders)
+        assertNull(holder.state.value.favorites.folderPreviews[2L])
+    }
+
+    @Test fun mutationsInvalidateOrUpdateFolderPreviews() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "默认", 5, "", attr = 0),
+            FavoriteFolder(2, "目标", 3, "", attr = 22),
+            FavoriteFolder(3, "待删", 2, "", attr = 22),
+        )
+        source.videos = (1L..5L).map { video(it) }
+        source.batchSize = 20
+        source.batchResult = { Outcome.Success(it.toSet()) }
+        val holder = LibraryStateHolder(source)
+        holder.loadFavorites()
+        // 删除当前夹的视频后，预览同步为剩余视频的前 3 条。
+        holder.deleteSelected(0, setOf("BV1"))
+        assertEquals(listOf("BV2", "BV3", "BV4"), holder.state.value.favorites.folderPreviews[1L]?.map { it.bvid })
+        // 目标夹已有预览缓存，移动后失效，下次曝光会重新拉取。
+        holder.loadFolderPreview(2)
+        assertEquals(3, holder.state.value.favorites.folderPreviews[2L]?.size)
+        holder.transferSelected(moving = true, target = FavoriteFolder(2, "目标", 3, "", attr = 22), ids = setOf("BV2"))
+        assertNull(holder.state.value.favorites.folderPreviews[2L])
+        assertEquals(listOf("BV3", "BV4", "BV5"), holder.state.value.favorites.folderPreviews[1L]?.map { it.bvid })
+        // 删除收藏夹时清掉缓存、加载标记与失败标记。
+        holder.loadFolderPreview(3)
+        assertNotNull(holder.state.value.favorites.folderPreviews[3L])
+        assertTrue(holder.deleteFolder(3) is Outcome.Success)
+        assertNull(holder.state.value.favorites.folderPreviews[3L])
+        assertFalse(3L in holder.state.value.favorites.previewLoadingIds)
+        assertFalse(3L in holder.state.value.favorites.previewFailedIds)
     }
 }

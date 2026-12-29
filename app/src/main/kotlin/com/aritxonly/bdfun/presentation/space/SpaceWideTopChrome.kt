@@ -6,10 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import com.aritxonly.bdfun.ui.FloatingStatusBarChrome
+import com.aritxonly.bdfun.ui.rememberStatusBarTop
 import com.aritxonly.teakui.chrome.TeakTopOverlay
 import com.aritxonly.teakui.chrome.ProgressiveTopBarMaterial
 import androidx.compose.ui.Alignment
@@ -29,7 +29,7 @@ internal fun SpaceWideTopChrome(
                 onBack = onBack, glyphColor = glyph)
         }
         FloatingStatusBarChrome(scrollProgress = state.contentProgress, modifier = Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp),
+            Row(Modifier.fillMaxWidth().padding(top = rememberStatusBarTop()).height(56.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoxWithConstraints(Modifier.weight(1f)) {
                     if (state.visible) tabs(((maxWidth - 8.dp) / 4).coerceAtMost(74.dp))

@@ -58,8 +58,12 @@ data class FullscreenPlayerInfo(
     val collectionStartIndex get() = media.collectionStartIndex
     val collectionMeta get() = media.collectionMeta
     val currentCid get() = media.currentCid
-    val folders get() = interaction.folders
-    val folderIds get() = interaction.folderIds
+    val folders get() = interaction.favorites.folders
+    val folderIds get() = interaction.favorites.folderIds
+    val foldersLoading get() = interaction.favorites.loading
+    val pendingFolder get() = interaction.favorites.pendingFolder
+    val creatingFolder get() = interaction.favorites.creatingFolder
+    val lastCreatedFolderId get() = interaction.favorites.lastCreatedFolderId
     val loggedIn get() = interaction.loggedIn
     val subtitles get() = media.subtitles
     val selectedSubtitle get() = media.selectedSubtitle
@@ -96,6 +100,15 @@ data class FullscreenVideoInfo(
     val stats: FullscreenVideoStats = FullscreenVideoStats(),
 )
 
+data class FullscreenFavoriteInfo(
+    val folders: List<FavoriteFolder> = emptyList(),
+    val folderIds: Set<Long> = emptySet(),
+    val loading: Boolean = false,
+    val pendingFolder: Long? = null,
+    val creatingFolder: Boolean = false,
+    val lastCreatedFolderId: Long? = null,
+)
+
 data class FullscreenInteractionInfo(
     val followed: Boolean = false,
     val liked: Boolean,
@@ -104,11 +117,10 @@ data class FullscreenInteractionInfo(
     val favorited: Boolean,
     val favoriteCount: Long,
     val shareCount: Long,
-    val folders: List<FavoriteFolder>,
-    val folderIds: Set<Long>,
     val loggedIn: Boolean,
     val coins: Long = 0,
     val coined: Boolean = false,
+    val favorites: FullscreenFavoriteInfo = FullscreenFavoriteInfo(),
 )
 
 data class FullscreenCollectionMeta(
@@ -230,6 +242,7 @@ class FullscreenActions(
     val onShare get() = social.onShare
     val onOpenSpace get() = navigation.onOpenSpace
     val onToggleFolder get() = social.onToggleFolder
+    val onCreateFolder get() = social.onCreateFolder
     val onRequestFavorites get() = social.onRequestFavorites
     val onSeek get() = playback.onSeek
     val onQualitySelected get() = playback.onQualitySelected
@@ -277,6 +290,7 @@ data class FullscreenSocialActions(
     val onRequestFavorites: () -> Unit,
     val onSendDanmaku: () -> Unit,
     val onAddWatchLater: () -> Unit,
+    val onCreateFolder: (title: String, isPublic: Boolean) -> Unit = { _, _ -> },
 )
 
 data class FullscreenTransportActions(

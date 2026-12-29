@@ -91,7 +91,8 @@ private fun releaseDiscGesture(runtime: DiscRuntime, total: Offset) {
             ui.exiting = true
             runtime.dependencies.diagnostics.log("UP_SWIPE -> exiting=true")
         }
-        DiscReleaseAction.TogglePlayback -> playback.togglePlayPause()
+        // 下滑只是收起唱片堆，不切换播放状态；播放/暂停由长按唱片或控件负责。
+        DiscReleaseAction.SwitchDock -> Unit
         DiscReleaseAction.Open -> runtime.openOriginal()
         DiscReleaseAction.None -> Unit
     }

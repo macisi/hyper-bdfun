@@ -67,7 +67,7 @@ fun VideoPlayerEntry(
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
     BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, portraitFullscreen, presentation.autoRotate)
-    BindPlayerWindowBrightness(media.bvid)
+    BindPlayerWindowBrightness(media.bvid, media.danmakuCid, presentation.pictureInPicture, presentation.fullscreen)
     val autoPlayEnabled = ports.engine.settings.autoPlay()
     val confirmedQualityId = rememberConfirmedVideoQuality(playback, media.bvid, presentation.fullscreenInfo.currentCid)
         .takeUnless { audioOnly }

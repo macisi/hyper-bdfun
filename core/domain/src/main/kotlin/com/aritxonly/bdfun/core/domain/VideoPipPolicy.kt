@@ -37,3 +37,12 @@ fun shouldAutoEnterVideoPip(
     playing: Boolean,
     ended: Boolean,
 ): Boolean = backgroundPlay && backgroundPip && !audioOnly && playing && !ended
+
+/**
+ * 已向系统声明 `setAutoEnterEnabled(true)` 时不能再手动 `enterPictureInPictureMode`：
+ * 系统会跟手把小窗缩到角落，手动调用会打断这段一镜到底转场。
+ */
+fun shouldDeferPipToSystemAutoEnter(
+    sdkSupportsAutoEnter: Boolean,
+    autoEnterEnabled: Boolean,
+): Boolean = sdkSupportsAutoEnter && autoEnterEnabled

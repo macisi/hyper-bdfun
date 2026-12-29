@@ -31,6 +31,8 @@ fun HalfScreenMoreSheet(
     onQualitySelected: (Int) -> Unit,
     /** 播放器下边界给出的高度上限：面板不能盖住半屏画面。 */
     maxBodyHeight: androidx.compose.ui.unit.Dp? = null,
+    /** 弹层完全收起后的回调，例如进入小窗需要等浮层消失再触发。 */
+    onDismissFinished: (() -> Unit)? = null,
 ) {
 
     var pendingQuality by remember { mutableStateOf(false) }
@@ -51,6 +53,7 @@ fun HalfScreenMoreSheet(
                 pendingQuality = false
                 qualityOpen = true
             }
+            onDismissFinished?.invoke()
         },
     ) {
         Column(

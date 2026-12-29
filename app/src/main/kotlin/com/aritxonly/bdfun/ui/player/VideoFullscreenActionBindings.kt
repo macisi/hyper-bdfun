@@ -121,6 +121,8 @@ internal class VideoFullscreenActionBindings(
 
     private val onToggleFolder: (Long) -> Unit = actions.interaction.onToggleFolder
 
+    private val onCreateFolder: (String, Boolean) -> Unit = actions.interaction.onCreateFolder
+
     private val onRequestFavorites: () -> Unit = actions.interaction.onRequestFavorites
 
     private val onSeek: (Long) -> Unit = { target ->
@@ -179,6 +181,8 @@ internal class VideoFullscreenActionBindings(
 
     private val onSubtitleSelected: (SubtitleTrack?) -> Unit = { track ->
         clearRewindSubtitleManualOverride(ui)
+        // 面板里的「关闭字幕」与手动选轨同步字幕开关，回退自动字幕才会尊重用户的明确选择。
+        ui.fsSubtitlesOn.value = track != null
         actions.transport.onSubtitleSelected(track)
     }
 
@@ -198,10 +202,15 @@ internal class VideoFullscreenActionBindings(
         actions.interaction.onAddWatchLater()
     }
 
-    private val onPictureInPicture: () -> Unit = {
-        val params = (activity as? com.aritxonly.bdfun.VideoActivity)?.pipHost?.latestParams
-            ?: com.aritxonly.bdfun.playback.buildFallbackVideoPipParams(context)
-        runCatching { activity?.enterPictureInPictureMode(params) }
+    private val onPictureInPicture: () -> Unit = pip@{
+        touch()
+        // 小窗入口可能来自全屏「更多」面板或半屏更多弹层：先收起遮在画面上的浮层，
+        // 等下一帧只剩视频画面后再请求画中画，系统的一镜到底缩窗才会从正确的画面起飞。
+        fsPanel = FullscreenPanel.None
+        ui.fsPanelTransitionVisible.value = false
+        ui.halfMoreOpen.value = false
+        val host = activity as? com.aritxonly.bdfun.VideoActivity ?: return@pip
+        host.window.decorView.postOnAnimation { host.requestVideoPip() }
     }
 
     private val onAudioOnlyChanged: (Boolean) -> Unit = { enabled ->
@@ -282,6 +291,7 @@ internal class VideoFullscreenActionBindings(
             onLike = onLike,
             onShare = onShare,
             onToggleFolder = onToggleFolder,
+            onCreateFolder = onCreateFolder,
             onRequestFavorites = onRequestFavorites,
             onSendDanmaku = onSendDanmaku,
             onAddWatchLater = onAddWatchLater,

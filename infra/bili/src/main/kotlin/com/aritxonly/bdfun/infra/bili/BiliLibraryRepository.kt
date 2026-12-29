@@ -9,6 +9,16 @@ class BiliLibraryRepository(private val backend: BiliBackend) : LibraryRepositor
     override val historyBatchSize = 20
     override val watchLaterBatchSize = 20
     override suspend fun folders() = biliOutcome { backend.favoriteFolders() }
+    override suspend fun createFolder(title: String, privacy: Int, intro: String) =
+        biliOutcome { backend.createFavoriteFolder(title, privacy, intro) }
+    override suspend fun editFolder(
+        folderId: Long,
+        title: String,
+        intro: String,
+        privacy: Int,
+        cover: String,
+    ) = biliOutcome { backend.editFavoriteFolder(folderId, title, intro, privacy, cover) }
+    override suspend fun deleteFolder(folderId: Long) = biliOutcome { backend.deleteFavoriteFolder(folderId) }
     override suspend fun videos(folderId: Long, page: Int) = biliOutcome { backend.favoriteVideosPage(folderId, page) }
     override suspend fun history(max: Long, viewAt: Long, business: String) = biliOutcome { backend.historyPage(max, viewAt, business) }
     override suspend fun enrich(items: List<HistoryItem>) = biliOutcome { backend.enrichHistoryStats(items) }

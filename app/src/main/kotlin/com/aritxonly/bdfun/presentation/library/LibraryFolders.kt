@@ -1,21 +1,12 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -24,41 +15,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.feature.library.application.*
 import com.aritxonly.teakui.navigation.TeakChip
 import com.aritxonly.teakui.navigation.TeakSlidingChipRow
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 网格内容边距：标签行要抵消它，才能铺到屏幕左右边缘。 */
 private val LibraryGridInset = 12.dp
 
-/**
- * 收藏夹标签：和直播分区同一套 [TeakSlidingChipRow]——胶囊彼此分开，
- * 选中底色用弹簧在它们之间滑动，不再是点谁谁瞬间变色。
- */
+/** 收藏页主层顶部的两项切换：默认「视频」（默认收藏夹视频流）与「收藏夹」总览。 */
 @Composable
-internal fun LibraryFolderBar(
-    folders: List<FavoriteFolder>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+internal fun LibraryFavoriteTabBar(
+    selected: FavoriteViewTab,
+    onSelect: (FavoriteViewTab) -> Unit,
 ) {
-    val selectedId = folders.getOrNull(selectedIndex)?.id
-    // 稳定 chips 列表，避免每次重组都让 TeakSlidingChipRow 重新量文字。
-    val chips = remember(folders) { folders.map { TeakChip(it.id, "${it.title} ${it.count}") } }
+    val tabs = FavoriteViewTab.entries
+    val chips = remember { tabs.map { TeakChip(it.name, it.label) } }
     LibraryChipRow(
-        selectedKey = selectedId,
-        onSelect = { chip ->
-            folders.indexOfFirst { it.id == chip.key }.takeIf { it >= 0 }?.let(onSelect)
-        },
+        selectedKey = selected.name,
+        onSelect = { chip -> tabs.firstOrNull { it.name == chip.key }?.let(onSelect) },
         chips = chips,
     )
 }
 
-/** 历史页分类胶囊：与收藏夹胶囊同一套滑动指示器，只负责筛选当前已加载的历史条目。 */
+/** 历史页分类胶囊：与收藏页切换同一套滑动指示器，只负责筛选当前已加载的历史条目。 */
 @Composable
 internal fun LibraryHistoryCategoryBar(
     selected: HistoryCategory,

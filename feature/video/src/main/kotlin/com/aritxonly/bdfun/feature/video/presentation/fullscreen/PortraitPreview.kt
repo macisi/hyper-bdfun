@@ -32,7 +32,7 @@ fun PortraitPreview(
         liked = detail?.liked == true, likeCount = detail?.like ?: -1L, replyCount = detail?.reply ?: -1L,
         favorited = detail?.favorited == true, favoriteCount = detail?.favorite ?: -1L,
         shareCount = detail?.share ?: -1L, coins = detail?.coin ?: -1L, coined = detail?.coined == true,
-        folders = emptyList(), folderIds = emptySet(), loggedIn = false,
+        loggedIn = false,
     )
     if (!hasVideoFrame) slots.cover(detail?.cover ?: item.cover, Modifier.fillMaxSize())
     Box(Modifier.fillMaxSize().fullscreenPlayerShade(true, FullscreenPanel.None, { 1f }, { 0f })) {

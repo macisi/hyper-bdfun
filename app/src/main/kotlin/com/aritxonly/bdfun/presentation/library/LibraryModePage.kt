@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +43,9 @@ internal fun LibraryModePage(content: LibraryModeContent, layout: LibraryModeLay
     val gridState = rememberLazyGridState()
     RegisterScrollTop(gridState, "library")
     if (layout.isActive) TrackTeakPageScroll(gridState)
-    LibraryModeEffects(gridState, layout, actions)
+    val showOverview = layout.mode == 0 && content.detailFolderId == null &&
+        content.favoriteTab == FavoriteViewTab.Folders
+    LibraryModeEffects(gridState, layout, actions, enableLoadMore = !showOverview)
     // 收藏/历史/稍后再看共用一份删除爆炸：删卡片时在卡片原位置炸一簇粒子，
     // 列表本身仍按原来的顺序瞬间重排（懒网格不重排就没有动画可言）。
     val particle = rememberTeakParticleBurstState()
@@ -60,7 +60,7 @@ private fun LibraryGrid(content: LibraryModeContent, layout: LibraryModeLayout, 
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     particle: TeakParticleBurstState,
 ) {
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // 和热门页/搜索结果完全同一套：一列视频行，宽屏用有界网格；
         // 骨架、分页尾巴也直接复用那两份实现，不再单独维护一套卡片。
@@ -79,23 +79,17 @@ private fun LibraryGridBody(
 ) {
     var historyCategory by rememberSaveable { mutableStateOf(HistoryCategory.All) }
     LaunchedEffect(actions.owner, historyCategory) { if (layout.mode == 1) actions.onHistoryCategory(historyCategory) }
-    // 收藏夹/历史分类切换的滑动方向：按标签索引差给出，内容从切换那一侧滑进来。
-    var switchDirection by remember { mutableStateOf(1) }
-    val switch = rememberContentSwitch(
-        Triple(layout.mode, content.folderIndex, historyCategory), switchDirection,
-    )
+    // 收藏视图/收藏夹详情/历史分类切换的滑动方向：内容从切换那一侧滑进来。
+    val viewMemory = remember { ViewSwitchMemory() }
+    val direction = viewMemory.direction(content.favoriteTab, content.detailFolderId, historyCategory, if (layout.mode == 0) 0 else content.folderIndex)
+    val switchKey = librarySwitchKey(layout.mode, content, historyCategory)
+    val switch = rememberContentSwitch(switchKey, direction)
+    // 进入/退出收藏夹详情或切换「视频 / 收藏夹」时回到列表顶部，避免沿用上一视图的滚动位置。
+    LaunchedEffect(content.detailFolderId, content.favoriteTab) { gridState.scrollToItem(0) }
     val selectCategory: (HistoryCategory) -> Unit = { category ->
         if (category != historyCategory) {
-            switchDirection = if (category.ordinal > historyCategory.ordinal) 1 else -1
             actions.onHistoryCategory(category)
             historyCategory = category
-            gridState.requestScrollToItem(0)
-        }
-    }
-    val selectFolder: (Int) -> Unit = { index ->
-        if (index != content.folderIndex) {
-            switchDirection = if (index > content.folderIndex) 1 else -1
-            actions.onFolderSelect(index)
             gridState.requestScrollToItem(0)
         }
     }
@@ -126,29 +120,68 @@ private fun LibraryGridBody(
     }
     TeakParticleRemovalSync(
         state = particle,
-        generation = Triple(layout.mode, content.folderIndex, historyCategory),
+        generation = switchKey,
         keys = rowKeys,
         expectedRemovals = visibleRemovals,
     )
+    val showOverview = layout.mode == 0 && content.detailFolderId == null &&
+        content.favoriteTab == FavoriteViewTab.Folders
     androidx.compose.runtime.CompositionLocalProvider(LocalContentSwitch provides switch) {
         // 组合期取好：LazyGrid 的 scope 不是 @Composable，不能在里面读 CompositionLocal。
-        val switchItem = Modifier.contentSwitchItem()
+        val switchItem = Modifier.contentSwitchItem(minAlpha = if (layout.mode == 0) 1f else 0f)
         LazyVerticalGrid(
             state = gridState,
-            modifier = libraryTabSwipe(content, layout, historyCategory, selectCategory, selectFolder),
+            modifier = libraryTabSwipe(content, layout, historyCategory, selectCategory, actions.favorite.onSelectTab),
             columns = if (wide) BoundedVideoGridCells(280.dp, 420.dp) else GridCells.Fixed(1),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp,
                 top = statusBarTop + TeakChromeDefaults.ContentTopPadding,
                 bottom = if (content.batchMode) 92.dp else TeakChromeDefaults.ContentBottomPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            libraryGridHeader(content, layout, actions, historyCategory, selectCategory, selectFolder)
-            libraryModeGridItems(
-                content, layout, actions, historyCategory, rows, queueRows, switchItem, particle,
-                precomputedKeys = stableRowKeys,
-                precomputedHistoryEntries = historyEntryMap,
-            )
+            libraryGridHeader(content, layout, actions, historyCategory, selectCategory)
+            if (showOverview) {
+                libraryFavoriteOverviewItems(content, actions, switchItem)
+            } else {
+                libraryModeGridItems(
+                    content, layout, actions, historyCategory, rows, queueRows, switchItem, particle,
+                    precomputedKeys = stableRowKeys,
+                    precomputedHistoryEntries = historyEntryMap,
+                )
+            }
         }
+    }
+}
+
+/** 收藏页不把 folderIndex 放进 switchKey：切回「视频」时 tab 先变、folderIndex 晚一帧才变，避免双重闪烁。 */
+private fun librarySwitchKey(mode: Int, content: LibraryModeContent, history: HistoryCategory) =
+    if (mode == 0) listOf(0, content.favoriteTab, content.detailFolderId) else listOf(mode, history)
+
+/** 记录上一次视图组合键，推导页内内容切换的滑入方向（+1 从左、-1 从右）。 */
+private class ViewSwitchMemory {
+    private var lastTab: FavoriteViewTab? = null
+    private var lastDetail: Long? = null
+    private var lastHistory: HistoryCategory? = null
+    private var lastFolder: Int? = null
+    private var initialized = false
+    private var lastDirection = 1
+
+    fun direction(tab: FavoriteViewTab, detail: Long?, history: HistoryCategory, folder: Int): Int {
+        if (initialized) {
+            val next = when {
+                lastDetail != detail -> if (detail != null) 1 else -1
+                lastTab != tab -> if (tab.ordinal > (lastTab?.ordinal ?: 0)) 1 else -1
+                lastHistory != history -> if (history.ordinal > (lastHistory?.ordinal ?: 0)) 1 else -1
+                lastFolder != folder -> if (folder > (lastFolder ?: 0)) 1 else -1
+                else -> lastDirection
+            }
+            lastDirection = next
+        }
+        lastTab = tab
+        lastDetail = detail
+        lastHistory = history
+        lastFolder = folder
+        initialized = true
+        return lastDirection
     }
 }
 
@@ -189,9 +222,10 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.libraryEmptyIte
 @Composable
 internal fun LibraryModeEffects(
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState, layout: LibraryModeLayout, actions: LibraryModeActions,
+    enableLoadMore: Boolean = true,
 ) {
-    if (layout.isActive) {
-        LaunchedEffect(gridState, actions.owner) {
+    if (layout.isActive && enableLoadMore) {
+        LaunchedEffect(gridState, actions.owner, enableLoadMore) {
             snapshotFlow { gridState.layoutInfo.totalItemsCount to gridState.canScrollForward }.collect { (total, canScroll) ->
                 if (total > 0 && !canScroll) actions.onLoadMore()
             }
@@ -210,57 +244,52 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.libraryGridHead
     content: LibraryModeContent, layout: LibraryModeLayout, actions: LibraryModeActions,
     historyCategory: HistoryCategory = HistoryCategory.All,
     onHistoryCategory: (HistoryCategory) -> Unit = {},
-    onFolderSelect: ((Int) -> Unit)? = null,
+    onFavoriteTabSelect: (FavoriteViewTab) -> Unit = actions.favorite.onSelectTab,
 ) {
-    val title = layout.title; val mode = layout.mode; val showModeTabs = layout.showModeTabs
-    val modeProgress = layout.modeProgress; val folders = content.folders; val foldersReady = content.foldersReady
-    val folderIndex = content.folderIndex; val onSelectMode = actions.onSelectMode
-    val selectFolder = onFolderSelect ?: actions.onFolderSelect
-    item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
-        TeakLargeTitle(
-            title = title,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-    }
-    if (showModeTabs) {
-        item(key = "modes", span = { GridItemSpan(maxLineSpan) }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                TeakPagerTabs(
-                    options = MODES,
-                    selected = mode,
-                    onSelect = onSelectMode,
-                    itemWidth = 96.dp,
-                    backdrop = null,
-                    plain = true,
-                    position = modeProgress,
-                )
+    val mode = layout.mode
+    val detailFolder = if (mode == 0) content.detailFolderId?.let { id ->
+        content.folders.firstOrNull { it.id == id }
+    } else null
+    if (detailFolder != null) {
+        item(key = "favorite-detail-header", span = { GridItemSpan(maxLineSpan) }) {
+            LibraryFavoriteDetailHeader(detailFolder)
+        }
+    } else {
+        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+            TeakLargeTitle(
+                title = layout.title,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
+        if (layout.showModeTabs) {
+            item(key = "modes", span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TeakPagerTabs(
+                        options = MODES,
+                        selected = mode,
+                        onSelect = actions.onSelectMode,
+                        itemWidth = 96.dp,
+                        backdrop = null,
+                        plain = true,
+                        position = layout.modeProgress,
+                    )
+                }
+            }
+        }
+        if (mode == 0 && content.detailFolderId == null) {
+            item(key = "favorite-tabs", span = { GridItemSpan(maxLineSpan) }) {
+                LibraryFavoriteTabBar(content.favoriteTab, onFavoriteTabSelect)
             }
         }
     }
-
     if (mode == 1) {
         item(key = "history-categories", span = { GridItemSpan(maxLineSpan) }) {
             LibraryHistoryCategoryBar(historyCategory, onHistoryCategory)
         }
     }
-
-    if (mode == 0 && folders.isNotEmpty() && foldersReady) {
-        item(key = "folders", span = { GridItemSpan(maxLineSpan) }) {
-            // 首次加载完成后再出现；之后切换收藏夹、重载列表时保持原位，不重播动画。
-            LibraryFolderBar(
-                folders = folders,
-                selectedIndex = folderIndex,
-                onSelect = selectFolder,
-            )
-        }
-    }
-
-
 }
 
 internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.libraryGridFooter(

@@ -153,6 +153,8 @@ internal fun VideoPagesSheet(
         sheetHeight = SheetHeight.MEDIUM,
         maxBodyHeight = maxBodyHeight,
         startAction = startAction,
+        // 合集与分 P 弹层都只保留表面分离与压暗，不模糊底层视频画面。
+        enableWindowBlur = false,
         endAction = {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 PageScrollButton(teakIcons.drawables.ArrowUpToLine, colors.onBackground) { scope.launch { listState.animateScrollToItem(0) } }

@@ -35,34 +35,39 @@ internal class ContentSwitchState {
 
 internal val LocalContentSwitch = compositionLocalOf<ContentSwitchState?> { null }
 
+private class SwitchKeyHolder(var last: Any?)
+
 /**
  * [key] 变化时重播一次内容过渡。[direction] 由调用方按标签索引差给出（+1/-1）。
  */
 @Composable
 internal fun rememberContentSwitch(key: Any?, direction: Int): ContentSwitchState {
     val state = remember { ContentSwitchState() }
-    var last by remember { mutableStateOf<Any?>(null) }
+    val holder = remember { SwitchKeyHolder(key) }
+    // 在组合期同步重置为 0f：否则新内容首帧会先以 alpha=1f 闪一下，下一帧 LaunchedEffect 才归零淡入。
+    if (holder.last != key) {
+        holder.last = key
+        state.restart(direction)
+    }
     LaunchedEffect(key) {
-        if (last != null && key != last) {
-            state.restart(direction)
+        if (state.progress < 1f) {
             animate(
-                initialValue = 0f,
+                initialValue = state.progress,
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = ContentSwitchDurationMs, easing = LinearOutSlowInEasing),
             ) { value, _ -> state.progress = value }
         }
-        last = key
     }
     return state
 }
 
 /** 内容项这一层读取共享进度：透明度 + 水平位移，滑动距离固定，不随卡片宽度变化。 */
 @Composable
-internal fun Modifier.contentSwitchItem(offsetPx: Float = 26f): Modifier {
+internal fun Modifier.contentSwitchItem(offsetPx: Float = 26f, minAlpha: Float = 0f): Modifier {
     val switch = LocalContentSwitch.current ?: return this
     return this.graphicsLayer {
         val progress = switch.progress
-        alpha = progress
+        alpha = if (minAlpha >= 1f) 1f else minAlpha + (1f - minAlpha) * progress
         translationX = (1f - progress) * offsetPx * switch.direction
     }
 }

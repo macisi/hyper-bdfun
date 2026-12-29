@@ -1,8 +1,11 @@
 package com.aritxonly.bdfun.feature.library.application
 
 import com.aritxonly.bdfun.core.common.*
+import com.aritxonly.bdfun.core.domain.FavoriteFolderTitleError
+import com.aritxonly.bdfun.core.domain.FavoriteFolderTitlePolicy
 import com.aritxonly.bdfun.core.domain.LibraryRepository
 import com.aritxonly.bdfun.core.domain.HistoryDeleteTarget
+import com.aritxonly.bdfun.core.domain.resolveDefaultFavoriteFolderIndex
 import com.aritxonly.bdfun.core.model.library.*
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import kotlinx.coroutines.CancellationException
@@ -17,6 +20,19 @@ internal data class FavoriteUiState(
     val videos: List<VideoItem> = emptyList(), val page: Int = 1,
     val hasMore: Boolean = false, val loadingMore: Boolean = false, val ready: Boolean = false,
     val revision: Int = 0,
+    val creatingFolder: Boolean = false, val folderMutating: Boolean = false, val createdFolderId: Long? = null,
+    /** 预览缓存与请求状态；打包一层，避免 FavoriteUiState 主构造超过 12 参数。 */
+    val preview: FavoritePreviewState = FavoritePreviewState(),
+) {
+    val folderPreviews: Map<Long, List<VideoItem>> get() = preview.folderPreviews
+    val previewLoadingIds: Set<Long> get() = preview.previewLoadingIds
+    val previewFailedIds: Set<Long> get() = preview.previewFailedIds
+}
+/** 收藏夹前 3 条视频预览缓存、加载中与失败集合（key = folderId）。 */
+internal data class FavoritePreviewState(
+    val folderPreviews: Map<Long, List<VideoItem>> = emptyMap(),
+    val previewLoadingIds: Set<Long> = emptySet(),
+    val previewFailedIds: Set<Long> = emptySet(),
 )
 internal data class HistoryUiState(
     val entries: List<HistoryItem> = emptyList(), val max: Long = 0, val viewAt: Long = 0,
@@ -33,12 +49,14 @@ internal data class LibraryUiState(
 
 /** 收藏夹切换使用版本号隔离，分页保留接口的原始游标与去重行为。 */
 internal class LibraryStateHolder(
-    private val repository: LibraryRepository,
+    internal val repository: LibraryRepository,
     private val currentOwner: () -> Boolean = { true },
     private val deleteWait: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
 ) {
-    private val mutable = MutableStateFlow(LibraryUiState())
+    internal val mutable = MutableStateFlow(LibraryUiState())
     val state = mutable.asStateFlow()
+    /** 全页预览请求并发上限，避免总览页大量卡片同时进屏触发接口限流。 */
+    internal val previewLimiter = kotlinx.coroutines.sync.Semaphore(3)
     private var closed = false
     val isActive get() = !closed && currentOwner()
     fun close() {
@@ -55,7 +73,7 @@ internal class LibraryStateHolder(
             ),
         ) }
     }
-    private suspend fun <T> request(action: suspend () -> Outcome<T>): Outcome<T> {
+    internal suspend fun <T> request(action: suspend () -> Outcome<T>): Outcome<T> {
         if (!isActive) throw CancellationException("媒体库页面已关闭")
         val result = action()
         currentCoroutineContext().ensureActive()
@@ -71,13 +89,19 @@ internal class LibraryStateHolder(
         try {
             when (val result = request { repository.folders() }) {
                 is Outcome.Success -> {
+                    val folders = result.value
+                    val empty = folders.isEmpty()
+                    val defaultIndex = resolveDefaultFavoriteFolderIndex(folders)
                     mutable.update { it.copy(
                         favorites = it.favorites.copy(
-                            folders = result.value,
-                            index = 0,
+                            folders = folders,
+                            // 默认视图展示默认收藏夹；接口缺 attr 时由策略兜底第 0 个。
+                            index = if (empty) 0 else defaultIndex,
+                            ready = empty,
+                            videos = if (empty) emptyList() else it.favorites.videos,
                         ),
                     ) }
-                    if (result.value.isEmpty()) error(0, "还没有收藏夹") else loadFolder(0)
+                    if (empty) error(0, "还没有收藏夹") else loadFolder(defaultIndex)
                 }
                 is Outcome.Failure -> error(0, result.error.messageOr("收藏夹加载失败"))
             }
@@ -94,7 +118,8 @@ internal class LibraryStateHolder(
                 val index = result.value.indexOfFirst { it.id == currentId }
                     .takeIf { it >= 0 }
                     ?: current.index.coerceIn(0, (result.value.size - 1).coerceAtLeast(0))
-                state.copy(favorites = current.copy(folders = result.value, index = index))
+                state.copy(favorites = current.copy(folders = result.value, index = index)
+                    .withPrunedFolderPreviews(result.value))
             }
             is Outcome.Failure -> Unit
         }
@@ -104,18 +129,25 @@ internal class LibraryStateHolder(
         val initial = mutable.value.favorites
         val folder = initial.folders.getOrNull(index) ?: return
         val revision = initial.revision + 1
+        // 切换到别的夹时先清空旧视频，标题先变、内容却还是上一个夹会很突兀；同夹刷新则保留旧画面。
+        val switching = initial.index != index
         mutable.update { it.copy(
             favorites = it.favorites.copy(
                 index = index,
                 revision = revision,
                 loadingMore = false,
+                videos = if (switching) emptyList() else it.favorites.videos,
+                page = if (switching) 1 else it.favorites.page,
+                hasMore = if (switching) false else it.favorites.hasMore,
             ),
         ) }
         loading(0, true); error(0, null)
         try {
             when (val result = request { repository.videos(folder.id, 1) }) {
-                is Outcome.Success -> updateFavorite(revision) { it.copy(videos = result.value.first,
-                    page = 1, hasMore = result.value.second, ready = true) }
+                is Outcome.Success -> updateFavorite(revision) {
+                    it.copy(videos = result.value.first, page = 1, hasMore = result.value.second, ready = true)
+                        .withLoadedFolderPreview(folder.id, result.value.first)
+                }
                 is Outcome.Failure -> if (mutable.value.favorites.revision == revision) {
                     error(0, result.error.messageOr("收藏夹加载失败"))
                     updateFavorite(revision) { it.copy(videos = emptyList(), page = 1, hasMore = false, ready = true) }
@@ -320,17 +352,26 @@ internal class LibraryStateHolder(
                     if (removed is Outcome.Success && removed.value) remove(0, setOf(video.bvid)) else allOk = false                }
             }
             return if (!allOk) "部分操作失败，请重试" else if (moving) "已移动到「${target.title}」" else "已复制到「${target.title}」"
-        } finally { mutable.update { it.copy(busy = false) } }
+        } finally {
+            mutable.update { state ->
+                if (!isActive) state.copy(busy = false) else state.copy(
+                    busy = false,
+                    favorites = state.favorites.withInvalidatedFolderPreview(target.id),
+                )
+            }
+        }
     }
 
     private fun remove(mode: Int, ids: Set<String>) = mutable.update { state ->
         if (!isActive) return@update state
         when (mode) {
-            0 -> state.copy(
-                favorites = state.favorites.copy(
-                    videos = state.favorites.videos.filterNot { video -> video.bvid in ids },
-                ),
-            )
+            0 -> {
+                val favorites = state.favorites
+                val folderId = favorites.folders.getOrNull(favorites.index)?.id
+                val remaining = favorites.videos.filterNot { video -> video.bvid in ids }
+                val next = favorites.copy(videos = remaining)
+                state.copy(favorites = if (folderId != null) next.withLoadedFolderPreview(folderId, remaining) else next)
+            }
             1 -> state.copy(history = state.history.copy(entries = state.history.entries.filterNot { entry -> entry.bvid in ids }))
             else -> state.copy(watchLater = state.watchLater.filterNot { entry -> entry.bvid in ids })
         }

@@ -38,7 +38,7 @@ class ListenPlayModeStateTest {
         video = FullscreenVideoInfo("标题", "UP", "", "", 0L, "", seasonTitle = "经典合集"),
         interaction = FullscreenInteractionInfo(
             liked = false, likeCount = 0, replyCount = 0, favorited = false,
-            favoriteCount = 0, shareCount = 0, folders = emptyList(), folderIds = emptySet(), loggedIn = false,
+            favoriteCount = 0, shareCount = 0, loggedIn = false,
         ),
         media = FullscreenMediaInfo(
             qualityLabel = "自动",

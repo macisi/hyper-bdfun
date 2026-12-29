@@ -35,6 +35,7 @@ internal fun PlayerInlineMore(
     var danmakuSheetOpen by remember { mutableStateOf(false) }
     var cdnSheetOpen by remember { mutableStateOf(false) }
     var cachePickerOpen by remember { mutableStateOf(false) }
+    var pendingPip by remember { mutableStateOf(false) }
     // 「更多」不能高过播放器底部：和收藏/投屏共用同一条高度上限。
     val sheetMaxHeight = rememberVideoSheetMaxHeight(
         playerBottomPx = page.playerBottomPx,
@@ -54,15 +55,23 @@ internal fun PlayerInlineMore(
             visible = halfMoreOpen,
             accentColor = com.aritxonly.bdfun.BrandPink,
             onDismiss = { halfMoreOpen = false },
+            onDismissFinished = {
+                if (pendingPip) {
+                    pendingPip = false
+                    fsActions.onPictureInPicture()
+                }
+            },
             maxBodyHeight = sheetMaxHeight,
             quality = remember(media, confirmedQualityId, viewerVip) {
                 videoQualitySelection(media, confirmedQualityId, viewerVip)
             },
             onQualitySelected = fsActions.onQualitySelected,
             state = inlineMoreState(ui, settings.backgroundPlay, listenUi.sleepTimer.summaryLabel()),
-            quick = inlineMoreQuickActions(context, cacheQualities.isNotEmpty(), actions, fsActions, ui) {
-                cachePickerOpen = true
-            },
+            quick = inlineMoreQuickActions(
+                context, cacheQualities.isNotEmpty(), actions, fsActions, ui,
+                onRequestCache = { cachePickerOpen = true },
+                onPictureInPictureRequested = { pendingPip = true },
+            ),
             settings = inlineMoreSettingsActions(
                 playback = playback,
                 ui = ui,
@@ -197,6 +206,7 @@ private fun CacheQualitySheet(
 
 private fun inlineMoreQuickActions(    context: Context, hasCacheQuality: Boolean, actions: VideoPlayerActions,
     fsActions: FullscreenActions, ui: VideoPlayerUiStateHolder, onRequestCache: () -> Unit,
+    onPictureInPictureRequested: () -> Unit,
 ): HalfMoreQuickActions {
     var halfMoreOpen by ui.halfMoreOpen
     val onDislikeClick = actions.interaction.onDislikeClick
@@ -211,7 +221,8 @@ private fun inlineMoreQuickActions(    context: Context, hasCacheQuality: Boolea
             halfMoreOpen = false
         },
         onPictureInPicture = {
-            fsActions.onPictureInPicture()
+            // 等弹层真正收起后再请求小窗，避免系统抓到的转场画面还盖着弹层。
+            onPictureInPictureRequested()
             halfMoreOpen = false
         },
         onCast = {
@@ -250,6 +261,7 @@ private fun inlineMoreSettingsActions(
             settings.backgroundPlay = !settings.backgroundPlay
         },
         onSubtitlesToggle = {
+            // 关闭字幕是明确的用户选择，回退时不能再自动拉起。
             clearRewindSubtitleManualOverride(ui)
             fsSubtitlesOn = !fsSubtitlesOn
         },

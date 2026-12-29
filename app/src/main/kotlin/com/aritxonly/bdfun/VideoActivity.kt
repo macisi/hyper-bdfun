@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import com.aritxonly.bdfun.input.setContent
 import androidx.lifecycle.lifecycleScope
 import com.aritxonly.bdfun.ui.LocalVideoPageState
+import com.aritxonly.bdfun.ui.releaseVideoBrightness
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,30 @@ open class VideoActivity : VendorTransitionActivity() {
     private val windowState = com.aritxonly.bdfun.ui.VideoActivityWindowStateHolder()
     private var pipMode by windowState.pipMode
     private var multiWindowMode by windowState.multiWindowMode
+    private var closingPip = false
+    private var enteringPip = false
+
+    /**
+     * 统一的小窗入口：系统确认请求与配置回调之间也可能打开另一视频，提前登记并挡住重复进入。
+     * 所有显式/自动/退出路径都必须走这里，避免并发调用打断系统画中画转场。
+     */
+    internal fun requestVideoPip(
+        params: android.app.PictureInPictureParams? = pipHost.latestParams,
+    ): Boolean {
+        if (isFinishing || isDestroyed || closingPip) return false
+        if (enteringPip || isInPictureInPictureMode) return true
+        enteringPip = true
+        val accepted = runCatching {
+            enterPictureInPictureMode(params ?: com.aritxonly.bdfun.playback.buildFallbackVideoPipParams(this))
+        }.getOrDefault(false)
+        if (!accepted) enteringPip = false
+        if (accepted && enteringPip && !closingPip) registerPip()
+        return accepted
+    }
+
+    private fun registerPip() = AppGraph.pictureInPicturePages.enter(this) {
+        closePictureInPicturePage(removeTask = false)
+    }
 
     private fun syncVideoSystemBars(split: Boolean = splitSystemBars) {
         splitSystemBars = split
@@ -84,6 +109,7 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onPause() {
+        window.releaseVideoBrightness()
         // 在窗口仍可见的 onPause 启动，避免等 onStop 后触发后台启动限制。
         val background = com.aritxonly.bdfun.ui.BackgroundPlayback
         val playback = background.state.value
@@ -110,11 +136,14 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        window.releaseVideoBrightness()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        enteringPip = false
+        if (closingPip || isFinishing || isDestroyed) return
         pipMode = isInPictureInPictureMode
         val pages = AppGraph.pictureInPicturePages
         if (isInPictureInPictureMode) {
-            pages.enter(this) { closePictureInPicturePage(removeTask = false) }
+            registerPip()
             return
         }
         pages.exit(this)
@@ -128,7 +157,7 @@ open class VideoActivity : VendorTransitionActivity() {
     /**
      * 关闭画中画页面：先取消离开时登记的唱片交接并暂停，再结束页面。
      * 不取消交接的话，页面销毁时播放器会被交给唱片，声音继续（关闭小窗后仍在播 / 与新视频叠在一起）。
-     * 被新视频页替换时只 finish：新页面可能与它同任务，不能连任务一起移除。
+     * 被新视频页替换时不能连任务一起移除，也不能让旧页面的返回转场覆盖新页面的一镜到底。
      */
     internal fun pauseForExit() {
         logVideoExitState("pauseForExit")
@@ -137,14 +166,25 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     private fun closePictureInPicturePage(removeTask: Boolean) {
-        if (isFinishing || isDestroyed) return
-        pauseForExit()
-        if (removeTask) finishAndRemoveTask() else finish()
+        if (closingPip || isFinishing || isDestroyed) return
+        closingPip = true
+        AppGraph.pictureInPicturePages.exit(this)
+        val background = com.aritxonly.bdfun.ui.BackgroundPlayback
+        // 新视频页可能已经登记了交接；旧小窗只取消自己的，避免把新页面的播放交接一起清掉。
+        if (background.ownsForeground(this)) background.cancelHandOff()
+        try {
+            logVideoExitState("closePictureInPicturePage")
+            VideoPageBus.pauseFor(this)
+        } finally {
+            if (removeTask) finishAndRemoveTask() else finishWithoutVendorTransition()
+        }
     }
 
     override fun onStop() {
+        // 后台播放可保留播放器组合，窗口不可见时仍需归还亮度。
+        window.releaseVideoBrightness()
         // 不可见不等于退出视频页；Home、锁屏与隐藏画中画由后台播放设置控制。
-        val willPause = com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
+        val willPause = !closingPip && com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
             !AppGraph.settings.continueAfterVideoExit, isFinishing, isChangingConfigurations)
         logVideoExitState("onStop willPause=$willPause")
         if (willPause) {

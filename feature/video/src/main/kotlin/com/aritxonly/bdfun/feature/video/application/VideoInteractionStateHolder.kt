@@ -1,6 +1,8 @@
 package com.aritxonly.bdfun.feature.video.application
 
 import com.aritxonly.bdfun.core.common.*
+import com.aritxonly.bdfun.core.domain.FavoriteFolderTitleError
+import com.aritxonly.bdfun.core.domain.FavoriteFolderTitlePolicy
 import com.aritxonly.bdfun.core.domain.VideoActionsRepository
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoDetail
@@ -25,6 +27,9 @@ data class VideoInteractionState(
     val favoritesLoading get() = favorites.favoritesLoading
     val favoritesLoaded get() = favorites.favoritesLoaded
     val pendingFolder get() = favorites.pendingFolder
+    val creatingFolder get() = favorites.creatingFolder
+    val savingFolders get() = favorites.savingFolders
+    val lastCreatedFolderId get() = favorites.lastCreatedFolderId
 }
 
 data class SeasonFavoriteState(val selected: Boolean? = null, val busy: Boolean = false)
@@ -33,6 +38,8 @@ data class VideoFavoriteState(
     val folders: List<FavoriteFolder> = emptyList(), val folderIds: Set<Long> = emptySet(),
     val favoritesLoading: Boolean = false, val favoritesLoaded: Boolean = false,
     val pendingFolder: Long? = null,
+    val creatingFolder: Boolean = false, val savingFolders: Boolean = false,
+    val lastCreatedFolderId: Long? = null,
     val season: SeasonFavoriteState = SeasonFavoriteState(),
 )
 
@@ -110,13 +117,17 @@ class VideoInteractionStateHolder(private val repository: VideoActionsRepository
             val folders = repository.folders()
             if (folders !is Outcome.Success) return
             val ids = repository.folderIds(detail.aid)
-            if (version == revision) mutableState.update { it.copy(
-                favorites = it.favorites.copy(
-                    folders = folders.value,
+            if (version == revision) mutableState.update {
+                // 预取途中用户新建的收藏夹不能被服务端结果覆盖掉。
+                val local = it.favorites.folders.filter { folder ->
+                    folders.value.none { loaded -> loaded.id == folder.id }
+                }
+                it.copy(favorites = it.favorites.copy(
+                    folders = local + folders.value,
                     folderIds = (ids as? Outcome.Success)?.value.orEmpty(),
                     favoritesLoaded = true,
-                ),
-            ) }
+                ))
+            }
         } finally {
             if (version == revision) mutableState.update { it.copy(
                 favorites = it.favorites.copy(
@@ -183,6 +194,7 @@ class VideoInteractionStateHolder(private val repository: VideoActionsRepository
             busy = false,
             favorites = it.favorites.copy(
                 pendingFolder = null,
+                savingFolders = false,
             ),
         ) } }
     }
@@ -229,6 +241,43 @@ class VideoInteractionStateHolder(private val repository: VideoActionsRepository
         } else if (contains) "取消收藏失败" else "收藏失败"
     }
 
+    /** 新建收藏夹并放到列表最前；[lastCreatedFolderId] 让面板自动勾选新夹。 */
+    suspend fun createFolder(title: String, isPublic: Boolean): Outcome<FavoriteFolder> {
+        val name = FavoriteFolderTitlePolicy.normalize(title)
+        when (FavoriteFolderTitlePolicy.validate(name)) {
+            FavoriteFolderTitleError.Empty ->
+                return Outcome.Failure(AppError.Unknown("收藏夹名称不能为空"))
+            FavoriteFolderTitleError.TooLong ->
+                return Outcome.Failure(AppError.Unknown("收藏夹名称最多 ${FavoriteFolderTitlePolicy.MAX_LENGTH} 个字"))
+            null -> Unit
+        }
+        val before = mutableState.value
+        if (before.detail == null) return Outcome.Failure(AppError.Unknown("视频信息尚未加载"))
+        if (before.busy || before.favorites.creatingFolder || before.favorites.savingFolders) {
+            return Outcome.Failure(AppError.Unknown("正在处理，请稍后再试"))
+        }
+        val version = revision
+        mutableState.update { it.copy(favorites = it.favorites.copy(creatingFolder = true)) }
+        try {
+            val result = repository.createFolder(name, if (isPublic) 0 else 1)
+            if (result is Outcome.Success && version == revision) {
+                val folder = result.value
+                mutableState.update { state ->
+                    val folders = state.favorites.folders
+                    state.copy(favorites = state.favorites.copy(
+                        folders = if (folders.any { it.id == folder.id }) folders else listOf(folder) + folders,
+                        lastCreatedFolderId = folder.id,
+                    ))
+                }
+            }
+            return result
+        } finally {
+            if (version == revision) mutableState.update {
+                it.copy(favorites = it.favorites.copy(creatingFolder = false))
+            }
+        }
+    }
+
     /**
      * 「选完收藏夹再点完成」：把当前选择与已有收藏夹做 diff，逐个提交后一次性回写状态。
      * 不做逐次 toggle 的乐观动画，避免用户连续勾选时每个勾都发一次请求。
@@ -239,13 +288,16 @@ class VideoInteractionStateHolder(private val repository: VideoActionsRepository
         val added = desired - current
         val removed = current - desired
         if (added.isEmpty() && removed.isEmpty()) return@perform null
+        mutableState.update { it.copy(favorites = it.favorites.copy(savingFolders = true)) }
         var ok = true
         val applied = current.toMutableSet()
         for (id in added) {
-            if (repository.setFavorite(aid, id, true) is Outcome.Failure) ok = false else applied += id
+            val result = repository.setFavorite(aid, id, true)
+            if (result is Outcome.Success && result.value) applied += id else ok = false
         }
         for (id in removed) {
-            if (repository.setFavorite(aid, id, false) is Outcome.Failure) ok = false else applied -= id
+            val result = repository.setFavorite(aid, id, false)
+            if (result is Outcome.Success && result.value) applied -= id else ok = false
         }
         if (version == revision) {
             val countDelta = when {

@@ -81,9 +81,15 @@ private fun fullscreenPlayerInfo(content: VideoPlayerContent, qualityLabel: Stri
             favorited = state.favorited,
             favoriteCount = state.favoriteCount,
             shareCount = state.shareCount,
-            folders = state.folders,
-            folderIds = state.folderIds,
             loggedIn = content.loggedIn,
+            favorites = FullscreenFavoriteInfo(
+                folders = state.folders,
+                folderIds = state.folderIds,
+                loading = state.favoritesLoading,
+                pendingFolder = state.pendingFolder,
+                creatingFolder = state.creatingFolder,
+                lastCreatedFolderId = state.lastCreatedFolderId,
+            ),
         ),
         media = FullscreenMediaInfo(
             qualityLabel = qualityLabel,

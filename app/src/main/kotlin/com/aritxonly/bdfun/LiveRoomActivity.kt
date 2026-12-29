@@ -17,6 +17,8 @@ import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_AUDIO_ONLY
 import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_TOGGLE_PLAY
 import com.aritxonly.bdfun.playback.tryEnterLivePip
 import com.aritxonly.bdfun.ui.BackgroundPlayback
+import com.aritxonly.bdfun.ui.releaseVideoBrightness
+import com.aritxonly.bdfun.core.domain.shouldDeferPipToSystemAutoEnter
 
 class LiveRoomActivity : BdFunActivity() {
     override val managesOrientationOnConfigurationChange = true
@@ -116,6 +118,7 @@ class LiveRoomActivity : BdFunActivity() {
     }
 
     override fun onPause() {
+        window.releaseVideoBrightness()
         val playback = BackgroundPlayback.state.value
         if ((AppGraph.settings.backgroundPlay || liveAudioOnlyActive || isInPictureInPictureMode) &&
             playback.active && playback.playback.playWhenReady
@@ -132,10 +135,14 @@ class LiveRoomActivity : BdFunActivity() {
         if (isFinishing || isInPictureInPictureMode) return
         val session = BackgroundPlayback.state.value
         if (!session.active || !session.playback.playWhenReady) return
-        latestPipParams?.let { tryEnterLivePip(it) }
+        val params = latestPipParams ?: return
+        // 系统已声明跟手自动进小窗时不再手动请求，否则会打断系统缩窗动画。
+        if (shouldDeferPipToSystemAutoEnter(true, params.isAutoEnterEnabled)) return
+        tryEnterLivePip(params)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        window.releaseVideoBrightness()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pipMode = isInPictureInPictureMode
         val pages = AppGraph.pictureInPicturePages
