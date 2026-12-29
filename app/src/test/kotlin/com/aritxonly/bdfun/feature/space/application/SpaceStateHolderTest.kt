@@ -32,7 +32,7 @@ class SpaceStateHolderTest {
         val gate = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
         val repo = object : SpaceRepository by source {
-            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean): Outcome<List<VideoItem>> {
+            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean, afterAid: Long): Outcome<List<VideoItem>> {
                 if (byPlay) { started.complete(Unit); gate.await() }
                 return Outcome.Success(listOf(video(if (byPlay) 1 else 2)))
             }
@@ -48,7 +48,7 @@ class SpaceStateHolderTest {
     @Test fun playAllFetchesRemainingPagesInSelectedOrder() = runBlocking {
         val requests = mutableListOf<Pair<Int, Boolean>>()
         val repo = object : SpaceRepository by Fake() {
-            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean): Outcome<List<VideoItem>> {
+            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean, afterAid: Long): Outcome<List<VideoItem>> {
                 requests += page to byPlay
                 return Outcome.Success(when (page) { 1 -> listOf(video(1)); 2 -> listOf(video(2)); else -> emptyList() })
             }
@@ -63,7 +63,7 @@ class SpaceStateHolderTest {
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
         val repo = object : SpaceRepository by Fake() {
-            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean): Outcome<List<VideoItem>> {
+            override suspend fun videos(mid: Long, page: Int, byPlay: Boolean, afterAid: Long): Outcome<List<VideoItem>> {
                 if (page == 2) { entered.complete(Unit); gate.await() }
                 return Outcome.Success(listOf(video(if (byPlay) 2 else 1)))
             }
@@ -248,6 +248,7 @@ class SpaceStateHolderTest {
         var videos = emptyList<VideoItem>()
         var hook: suspend (String) -> Unit = {}
         val requests = mutableListOf<String>()
+        val afterAids = mutableListOf<Long>()
         suspend fun visit(name: String) { requests += name; hook(name) }
         var dynamicResult: Outcome<FeedPage> = Outcome.Success(FeedPage(emptyList(), "", false))
         var relation: Int? = null
@@ -259,8 +260,8 @@ class SpaceStateHolderTest {
         override suspend fun seasons(mid: Long): Outcome<List<SpaceSeason>> { visit("seasons"); return Outcome.Success(emptyList()) }
         override suspend fun dynamics(mid: Long, offset: String): Outcome<FeedPage> { visit("dynamics"); return dynamicResult }
         override suspend fun relation(mid: Long): Outcome<Int?> { visit("relation"); return Outcome.Success(relation) }
-        override suspend fun videos(mid: Long, page: Int, byPlay: Boolean): Outcome<List<VideoItem>> {
-            visit("videos:$page:${if (byPlay) "click" else "pubdate"}"); videosGate?.await()
+        override suspend fun videos(mid: Long, page: Int, byPlay: Boolean, afterAid: Long): Outcome<List<VideoItem>> {
+            visit("videos:$page:${if (byPlay) "click" else "pubdate"}"); afterAids += afterAid; videosGate?.await()
             return Outcome.Success(videos)
         }
         override suspend fun articles(mid: Long, page: Int): Outcome<List<SpaceArticle>> { visit("articles:$page"); return Outcome.Success(emptyList()) }
@@ -438,7 +439,7 @@ class SpaceStateHolderTest {
     @Test fun accountRoundTripInvalidatesOldPageEvenWhenMidReturns() = runBlocking {
         var revision = 1; val initial = revision
         val source = Fake(); source.videosGate = CompletableDeferred(); source.videos = listOf(video(9))
-        val holder = SpaceStateHolder(1, source) { revision == initial }
+        val holder = SpaceStateHolder(1, source, currentOwner = { revision == initial })
         val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadVideos(1) }
         revision = 2; revision = 3
         source.videosGate!!.complete(Unit); job.join()
@@ -486,5 +487,49 @@ class SpaceStateHolderTest {
         val holder = SpaceStateHolder(1, source); holder.loadMoreFeeds()
         assertTrue(holder.state.value.dynamics.end); assertNull(holder.nextPage(1, 0))
         holder.loadMoreFeeds(); assertEquals(1, source.requests.count { it == "dynamics" })
+    }
+
+    @Test fun submissionCursorPassesLastAidStopsOnLastMarkerAndRefreshesRecentHistory() = runBlocking {
+        val source = Fake()
+        source.videos = listOf(video(101), video(102))
+        val library = object : com.aritxonly.bdfun.core.domain.LibraryRepository {
+            override suspend fun folders() = Outcome.Success(emptyList<com.aritxonly.bdfun.core.model.library.FavoriteFolder>())
+            override suspend fun videos(folderId: Long, page: Int) = Outcome.Success(emptyList<VideoItem>() to true)
+            override suspend fun history(max: Long, viewAt: Long, business: String) = Outcome.Success(
+                com.aritxonly.bdfun.core.model.library.HistoryPage(
+                    items = listOf(
+                        com.aritxonly.bdfun.core.model.library.HistoryItem(
+                            bvid = "BV101", title = "标题", cover = "", author = "UP",
+                            viewedAt = 500L, progress = 30, duration = 100,
+                            source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = 101L, cid = 1L, business = "archive"),
+                        ),
+                    ),
+                    max = 0L, viewAt = 0L, business = "", hasMore = false,
+                ),
+            )
+            override suspend fun enrich(items: List<com.aritxonly.bdfun.core.model.library.HistoryItem>) = Outcome.Success(items)
+            override suspend fun watchLater() = Outcome.Success(emptyList<com.aritxonly.bdfun.core.model.library.HistoryItem>())
+            override suspend fun removeFavorite(aid: Long, folderId: Long) = Outcome.Success(true)
+            override suspend fun addFavorite(aid: Long, folderId: Long) = Outcome.Success(true)
+            override suspend fun deleteHistory(aid: Long) = Outcome.Success(true)
+            override suspend fun deleteWatchLater(aid: Long) = Outcome.Success(true)
+        }
+        val holder = SpaceStateHolder(1, source, library = library)
+        holder.load(isSelf = false, loggedIn = true)
+        assertFalse(holder.state.value.videos.end)
+
+        source.videos = listOf(
+            video(103).copy(
+                extras = com.aritxonly.bdfun.core.model.video.VideoItemExtras(
+                    submission = com.aritxonly.bdfun.core.model.video.VideoSubmission(0.5f, isLast = true),
+                ),
+            ),
+        )
+        holder.loadVideos(2)
+        assertEquals(listOf(0L, 102L), source.afterAids)
+        assertTrue(holder.state.value.videos.end)
+
+        holder.refreshRecentHistory()
+        assertEquals(30, holder.state.value.recent["BV101", 0L]?.progress)
     }
 }

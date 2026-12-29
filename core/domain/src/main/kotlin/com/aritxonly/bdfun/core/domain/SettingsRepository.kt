@@ -15,6 +15,7 @@ interface AppearanceSettings {
     var homeChannels: Set<String>
     /** 首页频道 Tab 的显示顺序；只影响顺序，是否显示仍由 [homeChannels] 决定。 */
     var homeChannelOrder: List<String>
+    var dynamicDefaultTab: Int
     /** 动态页顶部 Tab 的显示开关；「全部」始终开启。 */
     var dynamicFeedTabs: Set<String>
     /** 动态页顶部 Tab 的顺序。 */
@@ -60,6 +61,7 @@ interface PlaybackSettings {
     var cellularQualityPreference: Int
     var lowPower: Boolean
     var autoRotate: Boolean
+    var defaultVideoComments: Boolean
     /** 竖屏视频全屏时用竖屏播放；关闭后保持横屏并按原比例显示。 */
     var portraitVideoFullscreenPortrait: Boolean
     var showPortraitEntry: Boolean

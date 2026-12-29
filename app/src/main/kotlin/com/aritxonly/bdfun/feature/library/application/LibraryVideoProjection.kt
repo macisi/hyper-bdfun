@@ -37,6 +37,6 @@ internal fun HistoryItem.toVideoItem(): VideoItem = VideoItem(
     // PGC 历史必须带 epId 入口，详情页才会按整季拉剧集并定位到这张历史对应的那一集。
     extras = VideoItemExtras(
         cid = cid, isCharge = isCharge, recommendationEpisodeId = epId,
-        startPositionMs = if (epId > 0) progress.coerceAtLeast(0) * 1000L else 0L,
+        startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(if (epId > 0) progress.coerceAtLeast(0) * 1000L else 0L),
     ),
 )

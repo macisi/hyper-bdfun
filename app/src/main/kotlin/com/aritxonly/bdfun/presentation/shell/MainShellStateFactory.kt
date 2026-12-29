@@ -179,7 +179,11 @@ private fun rememberDynamicTabState(ui: MainShellUiStateHolder): DynamicTabState
     val tabs = remember(keys, order) {
         com.aritxonly.bdfun.core.domain.DynamicTabPolicy.ordered(keys, order)
     }
+    val defaultTab = AppGraph.settings.dynamicDefaultTab
     LaunchedEffect(tabs) {
+        if (ui.dynamicTab.isEmpty()) {
+            ui.dynamicTab = com.aritxonly.bdfun.core.domain.DynamicTabPolicy.initialKey(keys, order, defaultTab)
+        }
         if (tabs.isNotEmpty() && tabs.none { it.key == ui.dynamicTab }) {
             ui.dynamicTab = tabs.first().key
         }

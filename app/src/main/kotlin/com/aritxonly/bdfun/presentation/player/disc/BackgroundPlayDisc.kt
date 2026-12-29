@@ -75,7 +75,9 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
             if (base != null) {
                 val target = base.copy(
                     extras = base.extras.copy(
-                        startPositionMs = dependencies.playback.positionMs.coerceAtLeast(0L),
+                        startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(
+                            dependencies.playback.positionMs.coerceAtLeast(0L),
+                        ),
                     ),
                 )
                 oneTake.open(context, target, radiusPx) { onOpenFallback(target) }

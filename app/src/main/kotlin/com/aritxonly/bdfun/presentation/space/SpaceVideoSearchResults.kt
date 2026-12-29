@@ -8,7 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.feature.library.application.historyProgress
 import com.aritxonly.bdfun.input.dismissImeOnScroll
+import com.aritxonly.bdfun.ui.SearchCoverOptions
 import com.aritxonly.bdfun.ui.SearchResultRow
 import com.aritxonly.bdfun.ui.TeakLoading
 import kotlinx.coroutines.launch
@@ -36,7 +38,13 @@ internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         items(state.videos, key = { it.bvid }, contentType = { "space_video" }) { video ->
-            SearchResultRow(video, { navigateToVideo(context, video) })
+            SearchResultRow(
+                video, { navigateToVideo(context, video) },
+                coverOptions = SearchCoverOptions(
+                    isSubmission = true,
+                    history = runtime.content.snapshot.recent[video.bvid, video.cid]?.historyProgress(),
+                ),
+            )
         }
         if (state.loading) item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_loading") {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {

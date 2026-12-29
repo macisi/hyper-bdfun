@@ -53,7 +53,9 @@ internal fun FeedVideoCard(
             .background(colors.surfaceContainerHigh)
             .clickable(interactionSource = null, indication = null) {
                 val position = inlineController?.takePlayingPositionMs()
-                onOpenVideo(if (position != null) video.copy(extras = video.extras.copy(startPositionMs = position, startPositionIsExplicit = true)) else video)
+                onOpenVideo(if (position != null) video.copy(extras = video.extras.copy(
+                    startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(position, isExplicit = true),
+                )) else video)
             },
     ) {
         AsyncImage(

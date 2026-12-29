@@ -65,7 +65,36 @@ import com.aritxonly.bdfun.infra.bili.biliQualityLabel as qualityLabel
 
 internal fun spaceVideoOrder(byPlay: Boolean) = if (byPlay) "click" else "pubdate"
 
-internal suspend fun BiliApiContext.spaceVideos(mid: Long, page: Int, byPlay: Boolean): List<VideoItem> = withContext(Dispatchers.IO) {
+internal suspend fun BiliApiContext.spaceVideos(
+    mid: Long,
+    page: Int,
+    byPlay: Boolean,
+    afterAid: Long = 0L,
+): List<VideoItem> = withContext(Dispatchers.IO) {
+    if (isLoggedIn && (page <= 1 || afterAid > 0L)) {
+        val appResult = cancellableCatching {
+            val params = mutableMapOf(
+                "vmid" to mid.toString(),
+                "order" to spaceVideoOrder(byPlay),
+                "ps" to "20",
+                "build" to "9170300",
+                "mobi_app" to "android",
+                "platform" to "android",
+                "qn" to "80",
+            )
+            if (page > 1) params["aid"] = afterAid.toString()
+            signAppParams(params)
+            val data = dataRequest(
+                "/x/v2/space/archive/cursor",
+                params,
+                base = APP,
+                userAgent = APP_UA,
+                headers = APP_HEADERS,
+            )
+            mapAppSubmissions(data, mid).also(::prefetchVideoDimensions)
+        }
+        appResult.getOrNull()?.let { return@withContext it }
+    }
     cancellableCatching {
         val data = dataRequest(
             "/x/space/wbi/arc/search",

@@ -46,6 +46,9 @@ open class SettingsBindings internal constructor(
         { controller.homeChannelOrder },
         { controller.homeChannelOrder = it },
     )
+    override var dynamicDefaultTab: Int by projection.property(
+        "dynamicDefaultTabState", { controller.dynamicDefaultTab }, { controller.dynamicDefaultTab = it },
+    )
     override var dynamicFeedTabs: Set<String> by projection.property(
         "dynamicFeedTabsState",
         { controller.dynamicFeedTabs },
@@ -83,6 +86,7 @@ open class SettingsBindings internal constructor(
     override var danmakuScale: Float by projection.property("danmakuScaleState", { controller.danmakuScale }, { controller.danmakuScale = it })
     override var danmakuSpeed: Float by projection.property("danmakuSpeedState", { controller.danmakuSpeed }, { controller.danmakuSpeed = it })
     override var autoRotate: Boolean by projection.property("autoRotateState", { controller.autoRotate }, { controller.autoRotate = it })
+    override var defaultVideoComments: Boolean by projection.property("defaultVideoCommentsState", { controller.defaultVideoComments }, { controller.defaultVideoComments = it })
     override var portraitVideoFullscreenPortrait: Boolean by projection.property(
         "portraitVideoFullscreenPortraitState",
         { controller.portraitVideoFullscreenPortrait },

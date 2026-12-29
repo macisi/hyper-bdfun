@@ -127,7 +127,7 @@ internal fun HistoryItem.mineVideo(resume: Boolean): VideoItem = VideoItem(
     extras = VideoItemExtras(
         isCharge = isCharge,
         cid = if (resume) cid else 0L,
-        startPositionMs = if (resume && progress > 0) progress.toLong() * 1000 else 0L,
+        startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(if (resume && progress > 0) progress.toLong() * 1000 else 0L),
         recommendationEpisodeId = epId,
     ),
 )

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import com.aritxonly.bdfun.feature.library.application.historyProgress
 import com.aritxonly.bdfun.navigateToVideo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceVideoItems(
             RelatedRow(
                 item = video,
                 isSubmission = true,
+                history = content.snapshot.recent[video.bvid, video.cid]?.historyProgress(),
                 metaLabel = com.aritxonly.bdfun.ui.formatDate(video.pubdate),
                 onClick = {
                     navigateToVideo(context, video)

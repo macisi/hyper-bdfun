@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 /** 资料与分页只依赖仓储；头图解码、布局、手势留在表现层。 */
 internal class SpaceStateHolder(
     private val mid: Long, private val repository: SpaceRepository,
+    private val library: com.aritxonly.bdfun.core.domain.LibraryRepository? = null,
     private val currentOwner: () -> Boolean = { true },
 ) {
     val tools = SpaceToolsStateHolder(mid, repository, currentOwner)
@@ -23,6 +24,16 @@ internal class SpaceStateHolder(
     private var closed = false
     private var followBaseline: Boolean? = null
     private val active get() = !closed && currentOwner()
+
+    suspend fun refreshRecentHistory() {
+        val source = library ?: return
+        // 按页面读取一页近期记录，避免滚动投稿列表时逐条请求。
+        val result = requestCurrent { source.history(0, 0, "") }
+        if (result is Outcome.Success) {
+            val recent = SpaceRecentHistory(result.value.items)
+            mutable.update { it.copy(recent = recent) }
+        }
+    }
 
     fun close() {
         if (closed) return
@@ -104,7 +115,7 @@ internal class SpaceStateHolder(
                 val included = (fetched as? Outcome.Success)?.value?.videos.orEmpty()
                 val first = if (included.isNotEmpty()) included else (fallback as? Outcome.Success)?.value.orEmpty()
                 if (initialVideoRevision == videoRevision) mutable.update { it.copy(videos = it.videos.copy(items = first, page = 1, loaded = true,
-                    end = if (included.isNotEmpty()) first.size < 30 else first.isEmpty(),
+                    end = if (included.isNotEmpty()) first.size < 30 else first.isEmpty() || first.last().extras.lastSubmission,
                     error = (fallback as? Outcome.Failure)?.error?.messageOr("投稿加载失败"))) }
             }
         } finally {
@@ -119,12 +130,14 @@ internal class SpaceStateHolder(
         val order = videoByPlay
         mutable.update { it.copy(videos = it.videos.copy(loading = true, error = null)) }
         try {
-            val result = requestCurrent { repository.videos(mid, page, order) }
+            val afterAid = if (page > 1) mutable.value.videos.items.lastOrNull()?.aid ?: 0L else 0L
+            val result = requestCurrent { repository.videos(mid, page, order, afterAid) }
             if (revision != videoRevision) return
             mutable.update { current -> current.copy(videos = when (result) {
                 is Outcome.Success -> current.videos.copy(
                     items = if (page <= 1) result.value else (current.videos.items + result.value).distinctBy { it.bvid },
-                    page = page, end = result.value.isEmpty(), loaded = true)
+                    page = page, end = result.value.isEmpty() || result.value.last().extras.lastSubmission ||
+                        (page > 1 && result.value.last().aid == afterAid), loaded = true)
                 is Outcome.Failure -> current.videos.copy(error = result.error.messageOr("投稿加载失败"), end = true)
             }) }
         } finally {
@@ -142,13 +155,13 @@ internal class SpaceStateHolder(
         val seen = result.mapTo(hashSetOf()) { it.bvid }
         var page = if (reuse) current.page + 1 else 1
         while (active && revision == videoRevision) {
-            val batch = when (val response = requestCurrent { repository.videos(mid, page, order) }) {
+            val batch = when (val response = requestCurrent { repository.videos(mid, page, order, result.lastOrNull()?.aid ?: 0L) }) {
                 is Outcome.Success -> response.value
                 is Outcome.Failure -> return null
             }
             val before = result.size
             result.addAll(batch.filter { seen.add(it.bvid) })
-            if (batch.isEmpty() || result.size == before) break
+            if (batch.isEmpty() || batch.last().extras.lastSubmission || result.size == before) break
             page++
         }
         return if (active && revision == videoRevision) result else null
@@ -168,7 +181,7 @@ internal class SpaceStateHolder(
             return when (result) {
                 is Outcome.Success -> {
                     mutable.update { it.copy(videos = SpaceContentState(items = result.value, page = 1,
-                        end = result.value.isEmpty(), loaded = true)) }
+                        end = result.value.isEmpty() || result.value.last().extras.lastSubmission, loaded = true)) }
                     true
                 }
                 is Outcome.Failure -> {

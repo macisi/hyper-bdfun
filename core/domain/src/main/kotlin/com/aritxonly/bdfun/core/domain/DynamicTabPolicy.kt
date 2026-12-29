@@ -27,6 +27,12 @@ object DynamicTabPolicy {
             .filter { it.key in enabled }
     }
 
+    /** 未显式选择时沿用用户排序，否则选择目标分类并在隐藏时回退。 */
+    fun initialKey(keys: Set<String>, order: List<String>, preference: Int): String {
+        val preferred = listOf("", "all", "video", "pgc").getOrElse(preference) { "" }
+        return fallbackKey(keys, order, preferred)
+    }
+
     /** 当前选中的 Tab 被关掉时，落到第一个仍可见的 Tab。 */
     fun fallbackKey(keys: Set<String>, order: List<String>, current: String): String =
         ordered(keys, order).firstOrNull { it.key == current }?.key

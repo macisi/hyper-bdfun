@@ -100,7 +100,7 @@ class RouteJsonCodec {
             cid = v.optLong("cid"),
             reason = v.optString("reason"),
             isFollowed = v.optBoolean("isFollowed"),
-            startPositionMs = v.optLong("startPositionMs"),
+            startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(v.optLong("startPositionMs")),
             categoryName = v.optString("categoryName"),
             recommendationTrackId = v.optString("recommendationTrackId"),
             appRecommendation = v.optBoolean("appRecommendation"),

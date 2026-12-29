@@ -42,7 +42,7 @@ internal fun VideoDetail.toBackgroundVideoItem(
     bvid = bvid, aid = aid, title = title, cover = cover, ownerName = ownerName,
     ownerFace = ownerFace, ownerMid = ownerMid, play = play, danmaku = danmaku,
     duration = duration, pubdate = pubdate,
-    extras = VideoItemExtras(cid = cid, startPositionMs = startPositionMs),
+    extras = VideoItemExtras(cid = cid, startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(startPositionMs)),
 )
 
 internal fun teardownDetachedControllerAsync(

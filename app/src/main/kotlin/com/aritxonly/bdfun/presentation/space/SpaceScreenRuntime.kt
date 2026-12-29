@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -35,6 +36,12 @@ internal fun rememberSpaceScreenRuntime(
     }
     val isSelf = session?.mid == mid
     val loggedIn = session != null
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.LaunchedEffect(controller, lifecycle, session?.mid) {
+        if (loggedIn) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            controller.refreshRecentHistory()
+        }
+    }
     val snapshot by controller.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(snapshot.profile.space, snapshot.videos.items) {

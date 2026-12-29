@@ -142,26 +142,6 @@ internal suspend fun BiliApiContext.space(mid: Long): SpaceInfo = withContext(Di
             dataRequest("/x/relation/stat", mapOf("vmid" to mid.toString()))
         }.getOrNull()
     }
-    val videosDeferred = async {
-        cancellableCatching {
-            dataRequest(
-                "/x/space/wbi/arc/search",
-                mapOf(
-                    "mid" to mid.toString(),
-                    "pn" to "1",
-                    "ps" to "30",
-                    "order" to "pubdate",
-                    "web_location" to "1550101",
-                    "dm_img_list" to "[]",
-                    "dm_img_str" to "V2ViR0wgMS4wIChPcGVuR0wgRVMgMi4wIENocm9taXVtKQ",
-                    "dm_cover_img_str" to "QU5HTEUgKE5WSURJQSwgTlZJRElBIEdlRm9yY2UgR1RYIDEwNjAgNkdCIERpcmVjdDNEMTEp",
-                    "dm_img_inter" to "{\"ds\":[],\"wh\":[0,0,0],\"of\":[0,0,0]}",
-                ),
-                signed = true,
-                referer = "https://space.bilibili.com/$mid",
-            )
-        }.getOrNull()
-    }
     val navDeferred = async {
         cancellableCatching {
             dataRequest("/x/space/navnum", mapOf("mid" to mid.toString()))
@@ -172,13 +152,12 @@ internal suspend fun BiliApiContext.space(mid: Long): SpaceInfo = withContext(Di
 
     val info = infoDeferred.await()
     val stat = statDeferred.await()
-    val videos = videosDeferred.await()
     val nav = navDeferred.await()
     val appSpace = appSpaceDeferred.await()
     val likes = resolveSpaceLikes(info, nav) {
         readSpaceLikeCount(dataRequest("/x/space/upstat", mapOf("mid" to mid.toString())))
     }
-    return@withContext mapSpaceInfo(SpacePayloadsDto(info, stat, videos, nav, appSpace),
+    return@withContext mapSpaceInfo(SpacePayloadsDto(info, stat, null, nav, appSpace),
         likes, this@space::parseSpaceVideo)
 }
 

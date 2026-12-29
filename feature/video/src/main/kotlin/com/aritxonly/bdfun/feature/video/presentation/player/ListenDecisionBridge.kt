@@ -69,7 +69,7 @@ internal fun VideoEpisode.toSwitchPage(index: Int = 0): VideoPage = VideoPage(
 )
 
 internal fun normalizeListenQueueVideo(item: VideoItem, audioOnly: Boolean): VideoItem =
-    if (!audioOnly) item else item.copy(extras = item.extras.copy(startPositionMs = 0L))
+    if (!audioOnly) item else item.copy(extras = item.extras.copy(startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition()))
 
 internal fun resolveAudioEffectiveScope(
     mode: ListenModeInput,

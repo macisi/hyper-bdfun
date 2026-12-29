@@ -16,7 +16,7 @@ interface SpaceRepository {
     /** 举报空间页里的动态：菜单和首页动态共用一套，举报目标也走同一条接口。 */
     suspend fun reportDynamic(dynamicId: String, accusedMid: Long, reason: DynamicReportReason): Outcome<Unit>
     suspend fun relation(mid: Long): Outcome<Int?>
-    suspend fun videos(mid: Long, page: Int, byPlay: Boolean = false): Outcome<List<VideoItem>>
+    suspend fun videos(mid: Long, page: Int, byPlay: Boolean = false, afterAid: Long = 0L): Outcome<List<VideoItem>>
     suspend fun articles(mid: Long, page: Int): Outcome<List<SpaceArticle>>
     suspend fun bangumi(mid: Long, page: Int): Outcome<List<SpaceBangumi>>
     suspend fun shop(mid: Long): Outcome<List<SpaceShopItem>>

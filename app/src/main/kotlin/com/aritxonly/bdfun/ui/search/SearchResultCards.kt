@@ -158,7 +158,10 @@ internal fun SearchResultRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        SearchVideoCover(video, coverWidth, coverHeight, coverOptions.onColor, coverOptions.history, coverOptions.isSubmission)
+        SearchVideoCover(
+            video, coverWidth, coverHeight, coverOptions.onColor, coverOptions.history, coverOptions.isSubmission,
+            submissionProgress = video.extras.submissionProgress.takeIf { coverOptions.isSubmission },
+        )
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f).heightIn(min = coverHeight)) {
             SearchResultInfo(
@@ -262,6 +265,7 @@ internal fun SearchVideoCover(
     onCoverColor: ((Color) -> Unit)? = null,
     historyProgress: com.aritxonly.bdfun.feature.library.application.HistoryProgress? = null,
     isSubmission: Boolean = false,
+    submissionProgress: Float? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     Box(
@@ -287,6 +291,11 @@ internal fun SearchVideoCover(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))))
         )
+        if (submissionProgress != null && historyProgress == null) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.54f)), contentAlignment = Alignment.Center) {
+                Text("上次观看", color = Color.White, fontSize = 13.sp)
+            }
+        }
         if (historyProgress == null && !isSubmission) GridCoverMetrics(video, reserveMeta = false, scale = 0.85f)
         val time = historyProgress?.label ?: if (isSubmission && video.duration > 0) formatDuration(video.duration) else null
         if (time != null) {
@@ -301,7 +310,7 @@ internal fun SearchVideoCover(
             )
         }
         VideoChargeBadge(video.isCharge)
-        historyProgress?.fraction?.let { fraction ->
+        (historyProgress?.fraction ?: submissionProgress)?.let { fraction ->
             HistoryCoverProgress(fraction, Modifier.align(Alignment.BottomStart))
         }
     }

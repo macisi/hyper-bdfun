@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.domain.VideoStreamRequest
+import com.aritxonly.bdfun.feature.video.application.QualitySwitchResult
 import com.aritxonly.bdfun.core.model.video.Quality
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoItem
@@ -11,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CoroutineScope
-
 
 /** 页面动作只接线提示、系统入口和已有应用层控制器，不持有业务状态副本。 */
 class VideoDetailViewActions(
@@ -103,17 +103,23 @@ class VideoDetailViewActions(
 
     fun switchQuality(id: Int) {
         val d = detail ?: return
-        if (!selectionController.selectQuality(id, host.progressMs)) return
-        if (id == 0) return
+        if (id == 0) { detailController.invalidateQualityRequest(); selectionController.selectQuality(id, host.progressMs); return }
+        if (id == qualityId) { detailController.invalidateQualityRequest(); return }
+        val cid = currentCid
         val read = detailController.state.value
-        // 播放信息已经包含目标档时沿用现有 MPD，避免刷新签名地址引发第二次换源。
-        if (read.playInfoCid == currentCid && read.playInfo?.qualities?.any { it.id == id } == true) return
+        // 播放信息已经包含目标档且视频轨有效时沿用现有 MPD，避免刷新签名地址引发第二次换源。
+        if (read.playInfoCid == cid && read.playInfo?.qualities?.any { it.id == id && it.videoUrl.isNotBlank() } == true) {
+            detailController.invalidateQualityRequest(); selectionController.selectQuality(id, host.progressMs); return
+        }
+        val durationSec = d.pages.firstOrNull { it.cid == cid }?.duration?.takeIf { it > 0 } ?: d.duration
         scope.launch {
-            detailController.switchStream(
-                VideoStreamRequest(d, id, currentCid, d.duration,
-                    settings.codecPreference, settings.cdnService),
-                reloadDanmaku = false,
-            )
+            when (detailController.requestQuality(
+                VideoStreamRequest(d, id, cid, durationSec, settings.codecPreference, settings.cdnService),
+            )) {
+                QualitySwitchResult.Switched -> if (currentCid == cid) selectionController.selectQuality(id, host.progressMs)
+                QualitySwitchResult.Unavailable -> if (currentCid == cid) host.showToast("该画质暂不可用，已保留当前画质")
+                QualitySwitchResult.Stale -> Unit
+            }
         }
     }
 

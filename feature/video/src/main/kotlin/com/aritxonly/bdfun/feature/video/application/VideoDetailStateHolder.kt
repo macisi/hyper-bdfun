@@ -29,6 +29,8 @@ data class VideoDetailReadState(
     val playInfoCid: Long = 0L,
 )
 
+enum class QualitySwitchResult { Switched, Unavailable, Stale }
+
 /** 缓存与离线数据由入口提供；首屏播放就绪后，推荐和弹幕继续并行补齐。 */
 class VideoDetailStateHolder(
     private val repository: VideoRepository,
@@ -39,6 +41,7 @@ class VideoDetailStateHolder(
     val state = mutableState.asStateFlow()
     private var revision = 0L
     private var streamRevision = 0L
+    private var qualityRevision = 0L
     private var danmakuRevision = 0L
     /** 本地列表独立保存，避免覆盖接口返回的原合集。 */
     fun setLocalCollection(items: List<VideoItem>, title: String) {
@@ -64,11 +67,16 @@ class VideoDetailStateHolder(
     ) {
         revision++
         streamRevision++
+        qualityRevision++
         danmakuRevision++
         publish {
             it.copy(detail = detail, related = related.toList(), playInfo = playInfo, playInfoCid = playInfoCid,
                 danmaku = danmaku.toList(), danmakuCid = danmakuCid, loading = false)
         }
+    }
+
+    fun invalidateQualityRequest() {
+        qualityRevision++
     }
 
     fun appendDanmaku(item: DanmakuItem) {
@@ -174,6 +182,7 @@ class VideoDetailStateHolder(
     /** 清晰度只换播放源；分 P 保持原先先换源、再加载弹幕的顺序。 */
     suspend fun switchStream(request: VideoStreamRequest, reloadDanmaku: Boolean): Boolean {
         val version = ++streamRevision
+        qualityRevision++
         val commentsVersion = if (reloadDanmaku) ++danmakuRevision else danmakuRevision
         val source = playback.playInfo(request)
         if (version != streamRevision) return false
@@ -187,6 +196,25 @@ class VideoDetailStateHolder(
             if (commentsVersion == danmakuRevision) publish { it.copy(danmaku = comments, danmakuCid = request.cid) }
         }
         return version == streamRevision
+    }
+
+    /** 手动切画质先确认新地址确实包含目标档且有视频轨，不可用或静默降级时保留当前流。 */
+    suspend fun requestQuality(request: VideoStreamRequest): QualitySwitchResult {
+        val qualityVersion = ++qualityRevision
+        val version = streamRevision
+        val current = state.value
+        if (current.playInfoCid == request.cid &&
+            current.playInfo?.qualities?.any { it.id == request.quality && it.videoUrl.isNotBlank() } == true) {
+            return QualitySwitchResult.Switched
+        }
+        val source = playback.playInfo(request)
+        if (version != streamRevision || qualityVersion != qualityRevision) return QualitySwitchResult.Stale
+        val info = (source as? Outcome.Success)?.value
+        if (info == null || info.qualities.none { it.id == request.quality && it.videoUrl.isNotBlank() }) {
+            return QualitySwitchResult.Unavailable
+        }
+        publish { it.copy(playInfo = info, playInfoCid = request.cid, playError = null) }
+        return QualitySwitchResult.Switched
     }
 
     /** 过期播放地址续期用：先拉新地址，等播放器无缝切源成功后再提交状态，避免 Compose 提前重建。 */

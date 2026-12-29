@@ -33,7 +33,7 @@ class RouteJsonCodecTest {
             cid = 15,
             reason = "推荐",
             isFollowed = true,
-            startPositionMs = 123456,
+            startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(123456),
             categoryName = "游戏",
             recommendationTrackId = "track",
             appRecommendation = true,

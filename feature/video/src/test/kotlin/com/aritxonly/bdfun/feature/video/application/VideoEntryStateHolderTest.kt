@@ -69,7 +69,7 @@ class VideoEntryStateHolderTest {
             duration = 88,
             pubdate = 0,
             extras = VideoItemExtras(
-                startPositionMs = 12000,
+                startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(12000),
             ),
         )
         val holder = VideoEntryStateHolder(repository, snapshot)

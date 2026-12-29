@@ -54,6 +54,15 @@ internal class AppearanceSettingsStateHolder(
             prefs.edit().putString("home_channel_order", normalized.joinToString(",")).apply()
         }
 
+    private val dynamicDefaultTabState =
+        stateCell("dynamicDefaultTabState", prefs.getInt("dynamic_default_tab", 0).coerceIn(0, 3))
+    override var dynamicDefaultTab: Int
+        get() = dynamicDefaultTabState.value
+        set(value) {
+            val normalized = value.coerceIn(0, 3)
+            dynamicDefaultTabState.value = normalized
+            prefs.edit().putInt("dynamic_default_tab", normalized).apply()
+        }
     private val dynamicFeedTabsState = stateCell(
         "dynamicFeedTabsState",
         DynamicTabPolicy.normalize(

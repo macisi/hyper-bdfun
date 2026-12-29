@@ -34,6 +34,10 @@ internal class PlaybackSettingsStateHolder(
     private val qualitySettings = PlaybackQualitySettings(prefs) { key, initial -> stateCell(key, initial) }
     private val lowPowerState = stateCell("lowPowerState", prefs.getBoolean("low_power", false))
     private val autoRotateState = stateCell("autoRotateState", prefs.getBoolean("auto_rotate", true))
+    private val defaultVideoCommentsState = stateCell("defaultVideoCommentsState", prefs.getBoolean("default_video_comments", false))
+    override var defaultVideoComments: Boolean
+        get() = defaultVideoCommentsState.value
+        set(value) { defaultVideoCommentsState.value = value; prefs.edit().putBoolean("default_video_comments", value).apply() }
     private val portraitVideoFullscreenPortraitState = stateCell(
         "portraitVideoFullscreenPortraitState",
         prefs.getBoolean("portrait_video_fullscreen_portrait", true),
@@ -172,59 +176,28 @@ internal class PlaybackSettingsStateHolder(
 
     override var showDiscAfterVideo: Boolean
         get() = showDiscAfterVideoState.value
-        set(value) {
-            showDiscAfterVideoState.value = value
-            prefs.edit().putBoolean("show_disc_after_video", value).apply()
-        }
-
+        set(value) { showDiscAfterVideoState.value = value; prefs.edit().putBoolean("show_disc_after_video", value).apply() }
     override var exitVideoControl: Int
         get() = exitVideoControlState.value
-        set(value) {
-            exitVideoControlState.value = value
-            prefs.edit().putInt("exit_video_control", value).apply()
-        }
-
+        set(value) { exitVideoControlState.value = value; prefs.edit().putInt("exit_video_control", value).apply() }
     override var discBreathEnabled: Boolean
         get() = discBreathEnabledState.value
-        set(value) {
-            discBreathEnabledState.value = value
-            prefs.edit().putBoolean("disc_breath_enabled", value).apply()
-        }
-
+        set(value) { discBreathEnabledState.value = value; prefs.edit().putBoolean("disc_breath_enabled", value).apply() }
     override var discBreathCoverColor: Boolean
         get() = discBreathCoverColorState.value
-        set(value) {
-            discBreathCoverColorState.value = value
-            prefs.edit().putBoolean("disc_breath_cover_color", value).apply()
-        }
-
+        set(value) { discBreathCoverColorState.value = value; prefs.edit().putBoolean("disc_breath_cover_color", value).apply() }
     override var autoPlay: Boolean
         get() = autoPlayState.value
-        set(value) {
-            autoPlayState.value = value
-            prefs.edit().putBoolean("auto_play", value).apply()
-        }
-
+        set(value) { autoPlayState.value = value; prefs.edit().putBoolean("auto_play", value).apply() }
     override var autoFullscreen: Boolean
         get() = autoFullscreenState.value
-        set(value) {
-            autoFullscreenState.value = value
-            prefs.edit().putBoolean("auto_fullscreen", value).apply()
-        }
-
+        set(value) { autoFullscreenState.value = value; prefs.edit().putBoolean("auto_fullscreen", value).apply() }
     override var autoExitFullscreen: Boolean
         get() = autoExitFullscreenState.value
-        set(value) {
-            autoExitFullscreenState.value = value
-            prefs.edit().putBoolean("auto_exit_fullscreen", value).apply()
-        }
-
+        set(value) { autoExitFullscreenState.value = value; prefs.edit().putBoolean("auto_exit_fullscreen", value).apply() }
     override var autoPlayNext: Boolean
         get() = autoPlayNextState.value
-        set(value) {
-            autoPlayNextState.value = value
-            prefs.edit().putBoolean("auto_play_next", value).apply()
-        }
+        set(value) { autoPlayNextState.value = value; prefs.edit().putBoolean("auto_play_next", value).apply() }
 
     override var loopMode: Int
         get() = loopModeState.value.coerceIn(0, 2)

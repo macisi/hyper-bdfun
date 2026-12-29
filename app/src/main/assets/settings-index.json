@@ -350,6 +350,13 @@
             "default": true
           },
           {
+            "pref_name": "default_video_comments",
+            "type": "switch",
+            "title": "进入后默认显示评论区",
+            "subtitle": "在视频详情页默认切换到评论区",
+            "default": false
+          },
+          {
             "pref_name": "auto_fullscreen",
             "type": "switch",
             "title": "自动全屏",
@@ -898,6 +905,18 @@
       {
         "title": "动态页",
         "settings": [
+          {
+            "pref_name": "dynamic_default_tab",
+            "type": "dropdown",
+            "title": "动态默认展示",
+            "default": 0,
+            "options": [
+              { "title": "按分类顺序", "value": 0 },
+              { "title": "全部", "value": 1 },
+              { "title": "视频", "value": 2 },
+              { "title": "番剧", "value": 3 }
+            ]
+          },
           {
             "pref_name": "dynamic_update_reminder",
             "type": "switch",

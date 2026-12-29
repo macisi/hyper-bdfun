@@ -152,7 +152,7 @@ fun navigateToVideoAtComment(
         duration = 0,
         pubdate = 0L,
         extras = VideoItemExtras(
-            startPositionMs = seekMs,
+            startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(seekMs),
             videoDimension = runCatching { AppGraph.api.cachedVideoDimension(resolvedBvid) }.getOrNull()
                 ?.let { VideoDimension(it.width, it.height) } ?: VideoDimension(),
         ),

@@ -18,6 +18,7 @@ internal data class SpaceProfileState(
     val loading: Boolean = true, val settled: Boolean = false, val error: String? = null,
 )
 internal data class SpaceUiState(
+    val recent: SpaceRecentHistory = SpaceRecentHistory(emptyList()),
     val profile: SpaceProfileState = SpaceProfileState(), val seasons: List<SpaceSeason> = emptyList(),
     val videos: SpaceContentState<VideoItem> = SpaceContentState(),
     val articles: SpaceContentState<SpaceArticle> = SpaceContentState(),

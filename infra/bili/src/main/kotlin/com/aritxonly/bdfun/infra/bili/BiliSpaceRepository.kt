@@ -23,7 +23,8 @@ class BiliSpaceRepository(private val backend: BiliBackend) : SpaceRepository {
         dynamicId: String, accusedMid: Long, reason: com.aritxonly.bdfun.core.domain.DynamicReportReason,
     ) = biliOutcome { backend.reportDynamic(dynamicId, accusedMid, reason) }
     override suspend fun relation(mid: Long) = biliOutcome { backend.relation(mid) }
-    override suspend fun videos(mid: Long, page: Int, byPlay: Boolean) = biliOutcome { backend.spaceVideos(mid, page, byPlay) }
+    override suspend fun videos(mid: Long, page: Int, byPlay: Boolean, afterAid: Long) =
+        biliOutcome { backend.spaceVideos(mid, page, byPlay, afterAid) }
     override suspend fun articles(mid: Long, page: Int) = biliOutcome { backend.spaceArticles(mid, page) }
     override suspend fun bangumi(mid: Long, page: Int) = biliOutcome { backend.spaceBangumi(mid, page) }
     override suspend fun shop(mid: Long) = biliOutcome { backend.spaceShop(mid) }

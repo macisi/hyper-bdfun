@@ -39,7 +39,7 @@ internal class MineNavigation(
             duration = 0,
             pubdate = 0,
             extras = VideoItemExtras(
-                startPositionMs = record.videoTimeMs,
+                startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(record.videoTimeMs),
             ),
         ))
     }

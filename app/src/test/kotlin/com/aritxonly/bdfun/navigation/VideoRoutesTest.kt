@@ -17,8 +17,7 @@ class VideoRoutesTest {
         ownerFace = "", ownerMid = 0L, play = 0L, danmaku = 0L, duration = 100, pubdate = 0L,
         extras = VideoItemExtras(
             recommendationEpisodeId = epId,
-            startPositionMs = startPositionMs,
-            startPositionIsExplicit = startPositionIsExplicit,
+            startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(startPositionMs, startPositionIsExplicit),
         ),
     )
 

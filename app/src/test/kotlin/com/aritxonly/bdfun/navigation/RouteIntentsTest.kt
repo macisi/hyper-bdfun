@@ -50,7 +50,7 @@ class RouteIntentsTest {
             ownerFace = "", ownerMid = 7L, play = 1L, danmaku = 2L, duration = 100, pubdate = 3L,
             extras = VideoItemExtras(
                 recommendationEpisodeId = 9056657L,
-                startPositionMs = 8000L,
+                startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(8000L),
                 videoDimension = VideoDimension(1080, 1920),
             ),
         )

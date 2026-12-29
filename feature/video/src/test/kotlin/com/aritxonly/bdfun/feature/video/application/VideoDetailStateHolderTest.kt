@@ -187,4 +187,68 @@ class VideoDetailStateHolderTest {
         assertEquals(originalDetail, holder.state.value.detail)
         assertEquals(originalPlayInfo, holder.state.value.playInfo)
     }
+
+    private fun q(id: Int, label: String, url: String) = Quality(id, label, 1920, 1080, "30", "avc", url)
+
+    @Test fun requestQualityPreservesCurrentStreamOnFailureOrSilentDowngrade() = runBlocking {
+        val detail = VideoDetail(
+            bvid = "one", aid = 1L, title = "第一集", cover = "", desc = "",
+            owner = VideoDetailOwner("UP", "", 7, ""),
+            counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+            info = VideoDetailInfo(0L, 100, cid = 11L, tname = "", pages = listOf(VideoPage(11L, 1, "P1", 100))),
+        )
+        val initial = PlayInfo(listOf(q(80, "1080P", "v80")), "a1", "f1", 100_000L, emptyList())
+        var response: Outcome<PlayInfo> = Outcome.Failure(AppError.Network("timeout"))
+        val holder = VideoDetailStateHolder(Fake(), emptyList(), object : VideoPlaybackRepository {
+            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> = response
+            override suspend fun danmaku(cid: Long, durationSec: Int) = Outcome.Success(emptyList<DanmakuItem>())
+            override suspend fun resumePosition(detail: VideoDetail) = Outcome.Success(0L)
+        })
+        holder.restore(detail, initial, emptyList(), emptyList(), danmakuCid = 11L, playInfoCid = 11L)
+
+        assertEquals(QualitySwitchResult.Unavailable, holder.requestQuality(VideoStreamRequest(detail, 112, 11L, 100, "auto", "base")))
+        assertEquals(initial, holder.state.value.playInfo)
+        assertNull(holder.state.value.playError)
+
+        // 服务端静默降级（只返回 80 或视频轨为空）也应拒绝覆盖。
+        response = Outcome.Success(PlayInfo(listOf(q(80, "1080P", "downgraded"), q(112, "1080P+", "")), "a2", "f2", 100_000L, emptyList()))
+        assertEquals(QualitySwitchResult.Unavailable, holder.requestQuality(VideoStreamRequest(detail, 112, 11L, 100, "auto", "base")))
+        assertEquals(initial, holder.state.value.playInfo)
+
+        // 真正返回目标清晰度与有效视频轨时成功切换并更新 playInfoCid。
+        val upgraded = PlayInfo(listOf(q(112, "1080P+", "v112")), "a3", "f3", 100_000L, emptyList())
+        response = Outcome.Success(upgraded)
+        assertEquals(QualitySwitchResult.Switched, holder.requestQuality(VideoStreamRequest(detail, 112, 11L, 100, "auto", "base")))
+        assertEquals(upgraded, holder.state.value.playInfo)
+        assertEquals(11L, holder.state.value.playInfoCid)
+    }
+
+    @Test fun staleRequestQualityCannotOverwriteNewerStream() = runBlocking {
+        val detail = VideoDetail(
+            bvid = "one", aid = 1L, title = "第一集", cover = "", desc = "",
+            owner = VideoDetailOwner("UP", "", 7, ""),
+            counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+            info = VideoDetailInfo(0L, 100, cid = 11L, tname = "", pages = listOf(VideoPage(11L, 1, "P1", 100))),
+        )
+        val firstInfo = PlayInfo(listOf(q(80, "1080P", "v80")), "a1", "f1", 100_000L, emptyList())
+        val newerInfo = PlayInfo(listOf(q(64, "720P", "v64")), "a2", "f2", 100_000L, emptyList())
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val holder = VideoDetailStateHolder(Fake(), emptyList(), object : VideoPlaybackRepository {
+            override suspend fun playInfo(request: VideoStreamRequest): Outcome<PlayInfo> {
+                if (request.quality == 112) { started.complete(Unit); gate.await() }
+                return Outcome.Success(if (request.quality == 112) PlayInfo(listOf(q(112, "1080P+", "stale")), "a", "f", 100_000L, emptyList()) else newerInfo)
+            }
+            override suspend fun danmaku(cid: Long, durationSec: Int) = Outcome.Success(emptyList<DanmakuItem>())
+            override suspend fun resumePosition(detail: VideoDetail) = Outcome.Success(0L)
+        })
+        holder.restore(detail, firstInfo, emptyList(), emptyList(), danmakuCid = 11L, playInfoCid = 11L)
+
+        val slow = async { holder.requestQuality(VideoStreamRequest(detail, 112, 11L, 100, "auto", "base")) }
+        started.await()
+        assertEquals(QualitySwitchResult.Switched, holder.requestQuality(VideoStreamRequest(detail, 64, 11L, 100, "auto", "base")))
+        gate.complete(Unit)
+        assertEquals(QualitySwitchResult.Stale, slow.await())
+        assertEquals(newerInfo, holder.state.value.playInfo)
+    }
 }

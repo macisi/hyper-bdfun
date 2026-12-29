@@ -28,15 +28,25 @@ data class VideoItem(
     val videoHeight get() = extras.videoDimension.height
 }
 
+/** 视频起始定位（显式跳转 / 预览交接）。 */
+data class VideoStartPosition(
+    val ms: Long = 0L,
+    val isExplicit: Boolean = false,
+)
+
+/** 空间投稿卡片携带的观看进度与末条标记。 */
+data class VideoSubmission(
+    val progress: Float? = null,
+    val isLast: Boolean = false,
+)
+
 /** 列表来源/跳转与推荐扩展；不改变各字段的存储键与默认值。 */
 data class VideoItemExtras(
     val cid: Long = 0L,
     val reason: String = "",
     val isFollowed: Boolean = false,
-    /** 从「我的评论与弹幕」等入口跳转时，进入视频后直接定位到这个时间点。 */
-    val startPositionMs: Long = 0L,
-    /** 预览交接使用显式定位，优先于续播设置和历史记录。 */
-    val startPositionIsExplicit: Boolean = false,
+    /** 从「我的评论与弹幕」等入口跳转，以及预览交接时的起始定位。 */
+    val startPosition: VideoStartPosition = VideoStartPosition(),
     val categoryName: String = "",
     val recommendationTrackId: String = "",
     val appRecommendation: Boolean = false,
@@ -47,4 +57,11 @@ data class VideoItemExtras(
     val recommendationEpisodeId: Long = 0L,
     /** 列表接口下发的画面宽高（已按 rotate 归一化）；缺失为 0，进详情页可先按它排竖屏布局。 */
     val videoDimension: VideoDimension = VideoDimension(),
-)
+    /** 个人主页投稿页进度与最后一条游标标记。 */
+    val submission: VideoSubmission = VideoSubmission(),
+) {
+    val startPositionMs: Long get() = startPosition.ms
+    val startPositionIsExplicit: Boolean get() = startPosition.isExplicit
+    val submissionProgress: Float? get() = submission.progress
+    val lastSubmission: Boolean get() = submission.isLast
+}
