@@ -2,9 +2,13 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -63,19 +67,29 @@ fun BoxScope.ScrollTopButton(settings: SettingsBindings, bottomObstruction: andr
                 end = if (start) 0.dp else 12.dp,
                 bottom = bottomPadding,
             ),
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(140)),
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
     ) {
-        TeakGlassIconButton(
-            onClick = { action?.invoke() },
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(neoFloatingGlassVeil(isDark)),
-                contentAlignment = Alignment.Center,
+        // 淡入淡出的离屏层要覆盖圆钮外的投影，避免按按钮的方形边界截断。
+        val opacity = transition.animateFloat(
+            transitionSpec = { tween(if (targetState == EnterExitState.Visible) 180 else 140) },
+            label = "scrollTopOpacity",
+        ) { if (it == EnterExitState.Visible) 1f else 0f }
+        Box(Modifier.size(40.dp).graphicsLayer {
+            outsets = LayerOutsets(24.dp)
+            alpha = opacity.value
+        }) {
+            TeakGlassIconButton(
+                onClick = { action?.invoke() },
+                modifier = Modifier.fillMaxSize(),
             ) {
-                // 图标统一走 AppGlyph（ICON-16 预设），不再手绘箭头。
-                AppGlyph(teakIcons.drawables.ArrowUp, glyphColor, size = 18.dp)
+                Box(
+                    modifier = Modifier.fillMaxSize().background(neoFloatingGlassVeil(isDark)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // 图标统一走 AppGlyph（ICON-16 预设），不再手绘箭头。
+                    AppGlyph(teakIcons.drawables.ArrowUp, glyphColor, size = 18.dp)
+                }
             }
         }
     }

@@ -10,6 +10,7 @@ internal data class MessageNavigation(
     val feed: (MessageFeedKind, Int) -> Unit,
     val back: () -> Unit,
     val selectedSessionId: String? = null,
+    val inboxReturns: kotlinx.coroutines.flow.SharedFlow<Int>? = null,
 )
 
 internal val LocalMessageNavigation = staticCompositionLocalOf<MessageNavigation?> { null }

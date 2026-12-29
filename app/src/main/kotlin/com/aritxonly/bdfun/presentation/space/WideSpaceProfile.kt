@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,9 +43,9 @@ internal fun WideSpaceProfile(
     val busy = content.snapshot.profile.followBusy
     Column(Modifier.fillMaxWidth().background(colors.background), horizontalAlignment = Alignment.CenterHorizontally) {
         SpaceBanner(content.banner.bitmap, aspect = 2.35f)
-        // 头像描边、压图偏移和弧线点缀与竖屏同一份实现；资料列上移抵消头像只占位的 96dp。
+        // 头像上移 38dp 但保留原占位。trimBottom 同时移动内容和收缩占位，给昵称留出 14dp。
         SpaceProfileAvatar(content, actions)
-        Column(Modifier.fillMaxWidth().offset(y = (-38).dp).trimBottom(24.dp).padding(horizontal = 16.dp),
+        Column(Modifier.fillMaxWidth().trimBottom(24.dp).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(profile?.name.orEmpty(), color = colors.primary, fontSize = 21.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.Medium)

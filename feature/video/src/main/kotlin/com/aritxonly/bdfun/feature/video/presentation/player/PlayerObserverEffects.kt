@@ -81,6 +81,7 @@ fun BindPlayerObserver(
                     playback.acknowledgeEnd()
                 }
                 if (state == PlaybackPhase.Ended) {
+                    page.setPendingResume(null)
                     controlsVisible = true
                     page.controlsVisible = true
                 }

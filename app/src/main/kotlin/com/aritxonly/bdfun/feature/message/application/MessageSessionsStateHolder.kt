@@ -5,6 +5,7 @@ import com.aritxonly.bdfun.core.domain.*
 import com.aritxonly.bdfun.core.model.message.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 internal data class MessageSessionsUiState(
@@ -87,6 +88,34 @@ internal class MessageSessionsStateHolder(private val repository: MessageSession
             current.copy(sessions = current.sessions.map {
                 if (it.id != sessionId || it.unread == 0 && !it.preferences.unreadDot) it
                 else it.copy(unread = 0, preferences = it.preferences.copy(unreadDot = false))
+            })
+        }
+    }
+
+    /** 返回子收件箱时只同步其服务端角标，保留已经分页加载的其他会话。 */
+    suspend fun refreshFoldedUnread(childPageType: Int) {
+        val initial = state.first { !it.loading && !it.busy }
+        if (!ownerIsCurrent()) return
+        val targets = initial.sessions.filter { it.preferences.pageType == childPageType }.associateBy { it.id }
+        if (targets.isEmpty()) return
+        val updated = mutableMapOf<String, MessageSession>()
+        val visited = mutableSetOf<String>()
+        var cursor: String? = null
+        var fetchedPages = 0
+        do {
+            fetchedPages++
+            val result = repository.inbox(cursor, pageType)
+            if (!ownerIsCurrent() || result !is Outcome.Success) return
+            result.value.sessions.filter { it.id in targets }.forEach { updated[it.id] = it }
+            cursor = result.value.cursor?.takeIf { it != initial.inboxCursor && visited.add(it) }
+        } while (cursor != null && updated.size < targets.size && fetchedPages < 20)
+        mutable.update { current ->
+            if (current.revision != initial.revision) current else current.copy(sessions = current.sessions.map { item ->
+                val before = targets[item.id]
+                val remote = updated[item.id]
+                if (before == null || remote == null || item != before) item else item.copy(
+                    unread = remote.unread, preferences = item.preferences.copy(unreadDot = remote.preferences.unreadDot),
+                )
             })
         }
     }

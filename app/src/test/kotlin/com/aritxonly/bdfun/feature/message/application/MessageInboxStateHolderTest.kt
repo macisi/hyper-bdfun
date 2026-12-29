@@ -11,12 +11,13 @@ class MessageInboxStateHolderTest {
     private class Fake : MessageSessionsRepository {
         var page = MessageInboxPage(emptyList(), null)
         var requested: Pair<String?, Int>? = null
+        var pages: Map<String?, MessageInboxPage>? = null
         var cleared = 0
         var gate: CompletableDeferred<Unit>? = null
         var result: Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun sessions(cursor: Long, onEnriched: (List<MessageSession>) -> Unit): Outcome<MessageSessionPage> = error("新收件箱不能回退 HTTP")
         override suspend fun inbox(cursor: String?, pageType: Int, onEnriched: (List<MessageSession>) -> Unit): Outcome<MessageInboxPage> {
-            requested = cursor to pageType; return Outcome.Success(page)
+            requested = cursor to pageType; return Outcome.Success(pages?.get(cursor) ?: page)
         }
         override suspend fun unread() = Outcome.Success(mapOf("at" to 2))
         override suspend fun clearUnread(sessions: List<MessageSession>): Outcome<Boolean> = error("不能枚举旧列表来假装 ClearUnread")
@@ -50,5 +51,37 @@ class MessageInboxStateHolderTest {
         val holder = MessageSessionsStateHolder(source); holder.load()
         val task = launch(start = CoroutineStart.UNDISPATCHED) { holder.clearList() }; task.cancelAndJoin()
         assertEquals(1, holder.state.value.sessions.size); assertFalse(holder.state.value.busy)
+    }
+    @Test fun returningFromFoldedInboxUsesServerUnreadAndPreservesOtherRows() = runBlocking {
+        val folder = item().copy(id = "folder", preferences = MessageSessionPreferences(pageType = 3, unreadDot = true))
+        val other = item().copy(id = "other")
+        val source = Fake().apply { page = MessageInboxPage(listOf(folder, other), "cursor") }
+        val holder = MessageSessionsStateHolder(source); holder.load()
+        source.page = MessageInboxPage(listOf(folder.copy(unread = 0, preferences = folder.preferences.copy(unreadDot = false))), null)
+        holder.refreshFoldedUnread(3)
+        assertEquals(0, holder.state.value.sessions.first().unread)
+        assertFalse(holder.state.value.sessions.first().preferences.unreadDot)
+        assertEquals(other, holder.state.value.sessions.last())
+        assertEquals("cursor", holder.state.value.inboxCursor)
+        assertEquals(null to 1, source.requested)
+    }
+    @Test fun returningFromFoldedInboxKeepsServerUnreadWhenOtherMessagesRemain() = runBlocking {
+        val folder = item().copy(id = "folder", preferences = MessageSessionPreferences(pageType = 3, unreadDot = true))
+        val source = Fake().apply { page = MessageInboxPage(listOf(folder), null) }
+        val holder = MessageSessionsStateHolder(source); holder.load()
+        holder.refreshFoldedUnread(3)
+        assertTrue(holder.state.value.sessions.single().preferences.unreadDot)
+        assertEquals(1, holder.state.value.sessions.single().unread)
+    }
+    @Test fun foldedInboxOnLaterPageIsRefreshedWithoutDiscardingPagination() = runBlocking {
+        val folder = item().copy(id = "folder", preferences = MessageSessionPreferences(pageType = 3, unreadDot = true))
+        val source = Fake().apply { page = MessageInboxPage(listOf(folder), "saved-cursor") }
+        val holder = MessageSessionsStateHolder(source); holder.load()
+        source.pages = mapOf(null to MessageInboxPage(emptyList(), "next"),
+            "next" to MessageInboxPage(listOf(folder.copy(unread = 0, preferences = folder.preferences.copy(unreadDot = false))), null))
+        holder.refreshFoldedUnread(3)
+        assertEquals("next" to 1, source.requested)
+        assertFalse(holder.state.value.sessions.single().preferences.unreadDot)
+        assertEquals("saved-cursor", holder.state.value.inboxCursor)
     }
 }

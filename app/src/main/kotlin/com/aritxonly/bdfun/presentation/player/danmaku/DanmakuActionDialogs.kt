@@ -49,9 +49,14 @@ internal fun DanmakuReportDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         insideMargin = androidx.compose.ui.unit.DpSize(16.dp, if (layout.compactButtons) 12.dp else 16.dp),
     ) {
-        Column(Modifier.fillMaxWidth().teakDismissKeyboardOnBlank(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (layout.compactButtons) Modifier.heightIn(max = (configuration.screenHeightDp - 120).coerceAtLeast(90).dp) else Modifier)
+                .teakDismissKeyboardOnBlank(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Column(
-                Modifier.fillMaxWidth()
+                Modifier.weight(1f, fill = false).fillMaxWidth()
                     .then(layout.maxContentHeightDp?.let { Modifier.heightIn(max = it.dp) } ?: Modifier)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

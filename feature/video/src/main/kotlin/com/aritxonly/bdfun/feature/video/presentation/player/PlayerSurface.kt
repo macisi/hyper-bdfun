@@ -67,8 +67,11 @@ fun PlayerSurface(
         if (danmakuVisible) {
             val hot = if (picture.hotDanmakuEnabled && !ui.fsAudioOnly.value) ui.danmakuHit.hotPresentation.value
                 else HotDanmakuPresentation()
-            val bounds = if (LocalPortraitMode.current?.active == true) {
-                if (LocalPortraitSheetHeight.current > 0f) Modifier.fillMaxSize().clipToBounds()
+            val portraitFeed = LocalPortraitMode.current?.active == true
+            val portraitFullscreen = fullscreen && !presentation.pictureInPicture &&
+                androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+            val bounds = if (portraitFeed || portraitFullscreen) {
+                if (portraitFeed && LocalPortraitSheetHeight.current > 0f) Modifier.fillMaxSize().clipToBounds()
                 else Modifier.fillMaxSize().statusBarsPadding().displayCutoutPadding()
                     .padding(top = 32.dp, bottom = 90.dp).clipToBounds()
             } else Modifier.fillMaxSize()

@@ -50,6 +50,13 @@ class MessagePagingTest {
         assertEquals(listOf("a", "b"), calls)
         assertEquals(listOf(2, 2), sessions.map { it.unread })
     }
+    @Test fun redDotWithoutCountStillAcknowledgesItsSequence() = runBlocking {
+        val item = session("community", unread = 0)
+        val dot = item.copy(preferences = item.preferences.copy(unreadDot = true))
+        val calls = mutableListOf<MessageSession>()
+        acknowledgeUnreadSessions(listOf(dot, session("read", unread = 0))) { calls += it }
+        assertEquals(listOf(dot), calls)
+    }
     @Test fun readAckDeduplicatesAtNewestPositionAndIgnoresReadSessions() = runBlocking {
         val calls = mutableListOf<MessageSession>()
         acknowledgeUnreadSessions(listOf(session("a"), session("a", seq = 12), session("read", unread = 0))) { calls += it }

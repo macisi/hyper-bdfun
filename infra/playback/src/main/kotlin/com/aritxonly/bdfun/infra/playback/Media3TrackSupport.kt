@@ -145,12 +145,9 @@ internal fun constrainInitialDashVideo(player: ExoPlayer, dash: PlaybackDashSour
     val track = dash.videoTracks.firstOrNull { it.id == dash.videoQualityId } ?: return
     if (track.width <= 0 || track.height <= 0) return
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
         .setMaxVideoSize(track.width, track.height)
-        .apply {
-            if (track.bandwidth > 0) {
-                setMaxVideoBitrate(track.bandwidth.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            }
-        }
+        .setMaxVideoBitrate(if (track.bandwidth > 0) track.bandwidth.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else Int.MAX_VALUE)
         .build()
 }
 
@@ -166,6 +163,8 @@ internal fun applyDashVideoQualityOverride(
     val selected = findSupportedDashTrack(player.currentTracks, track, allowSupportedFallback) ?: return null
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !videoEnabled)
+        .clearVideoSizeConstraints()
+        .setMaxVideoBitrate(Int.MAX_VALUE)
         .setOverrideForType(TrackSelectionOverride(selected.group.mediaTrackGroup, selected.index))
         .build()
     return selected.id

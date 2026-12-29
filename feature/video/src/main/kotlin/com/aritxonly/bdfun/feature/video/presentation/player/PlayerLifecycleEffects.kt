@@ -6,7 +6,7 @@ import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
 import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.core.domain.resolveStopLifecycleDecision
-import com.aritxonly.bdfun.core.domain.shouldExecutePendingResume
+import com.aritxonly.bdfun.core.application.canResumeAfterInterruption
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,9 +41,7 @@ fun BindPlayerLifecycle(
             val wasPlaying = playbackIntentIsPlaying(tick.ended, tick.playWhenReady) &&
                 tick.phase != PlaybackPhase.Idle
             if (!allowResume) page.setPendingResume(null)
-            else if (wasPlaying) page.setPendingResume {
-                if (shouldExecutePendingResume(playback.refresh().ended)) playback.play()
-            }
+            else if (wasPlaying) page.setPendingResume { resumeIfUnfinished(playback) }
             playback.pause()
         }
         page.registerPause(activity, pauseHook)
@@ -73,6 +71,10 @@ fun BindPlayerLifecycle(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+}
+
+private fun resumeIfUnfinished(playback: PlaybackController) {
+    if (playback.refresh().canResumeAfterInterruption()) playback.play()
 }
 
 private fun createPlayerLifecycleObserver(
@@ -111,9 +113,7 @@ private fun createPlayerLifecycleObserver(
                     "clearPending=${decision.clearPendingResume} recPending=${decision.recordPendingResume}",
             )
             if (decision.clearPendingResume) page.setPendingResume(null)
-            else if (decision.recordPendingResume) page.setPendingResume {
-                if (shouldExecutePendingResume(playback.refresh().ended)) playback.play()
-            }
+            else if (decision.recordPendingResume) page.setPendingResume { resumeIfUnfinished(playback) }
             if (decision.pausePlayback) playback.pause()
             if (decision.enterBackgroundAudioOnly) {
                 playback.setAudioModeState(userAudioOnly = audioOnly(), appInBackground = true, inPip = false)

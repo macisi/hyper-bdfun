@@ -21,6 +21,11 @@ internal class MessageSessionActions(
     fun loadFooter() { if (loggedIn) scope.launch { controller.loadFooter() } }
     fun readAll() { scope.launch { controller.clearUnread()?.let { context.showToast(it) }; menu.confirmRead = false } }
     fun clearList() { scope.launch { controller.clearList()?.let { context.showToast(it) }; menu.confirmClear = false } }
+    fun readOnOpen(session: com.aritxonly.bdfun.core.model.message.MessageSession) {
+        if (session.unread > 0 || session.preferences.unreadDot) {
+            scope.launch { controller.mutate(session, SessionAction.Read) }
+        }
+    }
     fun mutate(action: SessionAction) {
         val target = menu.selected ?: return
         scope.launch {

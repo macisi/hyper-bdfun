@@ -33,7 +33,7 @@ fun sessionPinOperation(pinned: Boolean): String = if (pinned) "0" else "1"
 
 /** Complete every acknowledgement or propagate the failure; never turn partial success into true. */
 suspend fun acknowledgeUnreadSessions(sessions: List<MessageSession>, ack: suspend (MessageSession) -> Unit) {
-    for (session in sessions.groupBy { it.id }.values.map { group -> group.maxBy { it.maxSeqno } }.filter { it.unread > 0 }) {
+    for (session in sessions.groupBy { it.id }.values.map { group -> group.maxBy { it.maxSeqno } }.filter { it.unread > 0 || it.preferences.unreadDot }) {
         check(session.maxSeqno > 0L) { "会话缺少已读位置，请刷新后重试" }
         ack(session)
     }

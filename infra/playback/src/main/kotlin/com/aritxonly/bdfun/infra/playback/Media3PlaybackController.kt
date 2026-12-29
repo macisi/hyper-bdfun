@@ -99,6 +99,7 @@ class Media3PlaybackController(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             refresh(); if (isPlaying) mutableState.value = mutableState.value.copy(ended = false); listeners.forEach { it.onPlayingChanged(isPlaying) }
         }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { refresh() }
         override fun onPlaybackStateChanged(playbackState: Int) {
             refreshVideoFrameRate(); refresh(); listeners.forEach { it.onPhaseChanged(mutableState.value.phase) }
         }
@@ -331,14 +332,14 @@ class Media3PlaybackController(
 
     private fun performPlay(restartPos: Long?) {
         if (released) return
+        if (player.playbackState == Player.STATE_IDLE && player.playerError != null &&
+            player.currentMediaItem != null && lastSource != null) { retryJob?.cancel(); player.prepare() }
         restartPos?.let { player.seekTo(it); mutableState.value = mutableState.value.copy(ended = false) }; player.play(); refresh()
     }
-
     override fun pause() {
         if (released) return
         sourceRefresh.updatePendingAutoPlay(sourceRevision, false); player.pause(); refresh()
     }
-
     override fun seekTo(positionMs: Long) {
         if (released) return
         val target = positionMs.coerceAtLeast(0L)
@@ -347,7 +348,6 @@ class Media3PlaybackController(
                 requestedPositionMs = target, onFallback = { if (!released) { player.seekTo(target); refresh() } })) return
         player.seekTo(target); refresh()
     }
-
     override fun setScrubbingMode(scrubbing: Boolean) { if (!released) applyMedia3ScrubbingSeekParameters(player, scrubbing) }
     override fun selectAudioPreference(preference: PlaybackAudioPreference): Boolean {
         if (released) return false
@@ -360,7 +360,6 @@ class Media3PlaybackController(
         val applied = if (player.currentTracks.groups.isEmpty()) true else applyDashAudioPreferenceOverride(player, preference)
         if (applied) syncAudioPolicy(); return applied
     }
-
     override fun seekToAndPlay(positionMs: Long) {
         if (released) return
         val target = positionMs.coerceAtLeast(0L)
@@ -369,12 +368,10 @@ class Media3PlaybackController(
                 requestedPositionMs = target, requestedAutoPlay = true, onFallback = { performSeekAndPlay(target) })) return
         performSeekAndPlay(target)
     }
-
     private fun performSeekAndPlay(positionMs: Long) {
         if (released) return
         player.seekTo(positionMs); mutableState.value = mutableState.value.copy(ended = false); player.playWhenReady = true; player.play(); refresh()
     }
-
     override fun setSpeed(speed: Float) {
         if (released) return
         val clamped = speed.coerceAtLeast(0.1f)
