@@ -3,22 +3,21 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.interaction.teakDismissKeyboardOnBlank
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.core.domain.DanmakuReportReason
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
@@ -31,7 +30,8 @@ internal fun DanmakuReportDialog(
     send: suspend (DanmakuReportReason, String) -> Boolean,
 ) {
     var reason by remember(item) { mutableStateOf<DanmakuReportReason?>(null) }
-    var content by remember(item) { mutableStateOf("") }
+    val contentState = remember(item) { TextFieldState() }
+    val content = contentState.text.toString()
     var busy by remember(item) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
@@ -75,8 +75,7 @@ internal fun DanmakuReportDialog(
                     onSelect = { reason = it },
                     layout = layout,
                     otherVisible = reason == DanmakuReportReason.Other,
-                    content = content,
-                    onContentChange = { content = it },
+                    contentState = contentState,
                 )
             }
             DanmakuReportDialogActions(
@@ -103,10 +102,8 @@ private fun DanmakuReportReasonList(
     onSelect: (DanmakuReportReason) -> Unit,
     layout: DanmakuReportLayout,
     otherVisible: Boolean,
-    content: String,
-    onContentChange: (String) -> Unit,
+    contentState: TextFieldState,
 ) {
-    val colors = MiuixTheme.colorScheme
     val secondaryColors = ButtonDefaults.buttonColors()
     val primaryColors = ButtonDefaults.buttonColorsPrimary()
     Column(
@@ -142,18 +139,11 @@ private fun DanmakuReportReasonList(
             }
         }
         if (otherVisible) {
-            BasicTextField(
-                content,
-                onContentChange,
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                textStyle = TextStyle(color = colors.onBackground),
-                cursorBrush = SolidColor(colors.primary),
-                decorationBox = { field ->
-                    Box {
-                        if (content.isBlank()) Text("请填写举报说明", color = colors.onSurfaceVariantSummary)
-                        field()
-                    }
-                },
+            TextField(
+                state = contentState,
+                label = "请填写举报说明",
+                useLabelAsPlaceholder = true,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

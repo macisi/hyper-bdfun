@@ -6,8 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +34,7 @@ private val chip = Color(0xA336363F)
 internal fun LiveRoomRender.RoomHeader(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(38.dp), minWidth = 38.dp, minHeight = 38.dp) {
                 Icon(teakBackIcon(), "返回", Modifier.size(TeakChromeDefaults.currentTopBarIconSize), Color.White)
             }
             Box(Modifier.weight(1f)) {
@@ -43,7 +43,7 @@ internal fun LiveRoomRender.RoomHeader(modifier: Modifier = Modifier) {
             Spacer(Modifier.width(8.dp))
             AudiencePill()
             TeakMorphMenuAnchor(menuState) { open ->
-                IconButton(onClick = open, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = open, modifier = Modifier.size(40.dp), minWidth = 40.dp, minHeight = 40.dp) {
                     Icon(teakIcons.More, "更多", Modifier.size(TeakChromeDefaults.currentTopBarIconSize), Color.White)
                 }
             }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,11 +31,12 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.*
+import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.bdfun.navigateToLiveRoom
 import com.aritxonly.bdfun.navigateToSpace
 import com.aritxonly.teakui.TeakIconButton
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @Composable
 internal fun LiveRoomRender.RoomSheet(landscape: Boolean) {
@@ -55,7 +55,7 @@ internal fun LiveRoomRender.RoomSheet(landscape: Boolean) {
         LiveSidePanel(panel.title, dismiss) { PanelBody(panel, dismiss) }
         return
     }
-    MiuixBottomSheet(
+    HyperWindowBottomSheet(
         contentFadeHeight = 0.dp,
         show = active != null, title = panel.title, onDismissRequest = dismiss,
         onDismissFinished = { if (ui.panel == null) retained = null },
@@ -148,7 +148,7 @@ private fun <T> SheetList(load: suspend () -> List<T>?, row: @Composable (T) -> 
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            loading -> CircularProgressIndicator(color = BrandPink)
+            loading -> InfiniteProgressIndicator(color = BrandPink, size = 28.dp)
             rows == null -> Text("加载失败，点击重试", Modifier.clickable { attempt++ }.padding(16.dp))
             rows.isNullOrEmpty() -> Text("暂无数据", color = Color.LightGray)
             else -> {

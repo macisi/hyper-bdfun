@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,9 +48,15 @@ import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.LucideIcons
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowListPopup
 
 internal class ChapterListPalette(
     val primaryText: Color,
@@ -136,20 +140,34 @@ internal fun ChapterHeaderActions(
             ) {
                 Icon(teakIcons.More, contentDescription = "更多", tint = palette.primaryText, modifier = Modifier.size(16.dp))
             }
-            DropdownMenu(
-                expanded = menuExpanded,
+            WindowListPopup(
+                show = menuExpanded,
+                alignment = PopupPositionProvider.Align.TopEnd,
+                enableWindowDim = false,
                 onDismissRequest = { menuExpanded = false },
-                containerColor = palette.menuContainer,
-                shape = HyperCornerShape(14.dp),
             ) {
-                DropdownMenuItem(
-                    text = { Text("跳到首章", color = palette.menuText, fontSize = 13.5.sp) },
-                    onClick = { menuExpanded = false; onJumpFirst() },
+                val menuColors = DropdownDefaults.dropdownColors(
+                    contentColor = palette.menuText,
+                    containerColor = palette.menuContainer,
                 )
-                DropdownMenuItem(
-                    text = { Text("跳到末章", color = palette.menuText, fontSize = 13.5.sp) },
-                    onClick = { menuExpanded = false; onJumpLast() },
-                )
+                ListPopupColumn {
+                    DropdownImpl(
+                        item = DropdownItem(text = "跳到首章"),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = { menuExpanded = false; onJumpFirst() },
+                    )
+                    DropdownImpl(
+                        item = DropdownItem(text = "跳到末章"),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = { menuExpanded = false; onJumpLast() },
+                    )
+                }
             }
         }
     }

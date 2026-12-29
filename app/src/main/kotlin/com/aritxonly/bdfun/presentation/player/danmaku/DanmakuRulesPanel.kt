@@ -2,16 +2,17 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,7 +53,8 @@ private fun DanmakuRulesPanel(
     val secondaryColors = ButtonDefaults.buttonColors()
     val primaryColors = ButtonDefaults.buttonColorsPrimary()
     var kind by remember { mutableStateOf(DanmakuRuleKind.Keyword) }
-    var value by remember { mutableStateOf("") }
+    val valueState = rememberTextFieldState()
+    val value = valueState.text.toString()
     var busy by remember { mutableStateOf(false) }
     val canAdd = value.isNotBlank() && !busy
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -64,20 +66,23 @@ private fun DanmakuRulesPanel(
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(value, { value = it }, modifier = Modifier.weight(1f).padding(8.dp), singleLine = true,
-            textStyle = TextStyle(color = colors.onBackground), cursorBrush = SolidColor(colors.primary),
-            decorationBox = { field ->
-                Box {
-                    if (value.isBlank()) Text(if (kind == DanmakuRuleKind.Sender) "发送者哈希" else "输入${kind.label()}",
-                        color = colors.onSurfaceVariantSummary)
-                    field()
-                }
-            })
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TextField(
+            state = valueState,
+            enabled = !busy,
+            label = if (kind == DanmakuRuleKind.Sender) "发送者哈希" else "输入${kind.label()}",
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.weight(1f),
+        )
         TeakSlotButton(enabled = canAdd, colors = primaryColors, onClick = {
             busy = true
             scope.launch {
-                try { if (add(kind, value)) value = "" else context.showToast("添加屏蔽规则失败") }
+                try { if (add(kind, value)) valueState.clearText() else context.showToast("添加屏蔽规则失败") }
                 finally { busy = false }
             }
         }) { Text("添加", color = if (canAdd) primaryColors.contentColor else primaryColors.disabledContentColor) }

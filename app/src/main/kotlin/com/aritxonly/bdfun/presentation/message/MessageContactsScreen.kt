@@ -6,9 +6,12 @@ import com.aritxonly.teakui.theme.TeakUiStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -19,11 +22,12 @@ import com.aritxonly.bdfun.presentation.common.pullrefresh.HomePullRefreshBox
 import com.aritxonly.teakui.chrome.*
 import com.aritxonly.teakui.teakPinnedTitleBarHeight
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private class ContactPresentationState(initial: Int) {
     var group by mutableIntStateOf(initial)
-    var draft by mutableStateOf("")
+    val draftState = TextFieldState()
     var query by mutableStateOf("")
 }
 
@@ -60,14 +64,28 @@ internal fun MessageContactsScreen(initialGroup: Int, onBack: () -> Unit) {
             if (initialGroup != 2) item {
                 com.aritxonly.teakui.navigation.TeakPagerTabs(
                     options = listOf("我的关注", "我的粉丝"), selected = ui.group,
-                    onSelect = { ui.group = it; ui.query = ""; ui.draft = "" },
+                    onSelect = { ui.group = it; ui.query = ""; ui.draftState.clearText() },
                     itemWidth = 96.dp, backdrop = null, plain = true,
                 )
-                if (ui.group == 0) Row {
-                    BasicTextField(ui.draft, { ui.draft = it }, modifier = Modifier.weight(1f).padding(16.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = colors.onBackground),
-                        decorationBox = { input -> if (ui.draft.isEmpty()) Text("搜索关注的人", color = colors.onBackgroundVariant); input() })
-                    Text("搜索", color = colors.primary, modifier = Modifier.clickable { ui.query = ui.draft.trim() }.padding(16.dp))
+                if (ui.group == 0) Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextField(
+                        state = ui.draftState,
+                        label = "搜索关注的人",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        onKeyboardAction = { ui.query = ui.draftState.text.toString().trim() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "搜索",
+                        color = colors.primary,
+                        modifier = Modifier.clickable { ui.query = ui.draftState.text.toString().trim() }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                    )
                 }
             }
             items(state.people, key = { it.mid }) { person ->
