@@ -132,7 +132,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         # 输入经环境变量传递，避免日志或版本内容成为 shell 代码。
-        run: bash ./gradlew checkLayering :core:domain:test :core:application:test :infra:bili:testDebugUnitTest :feature:home:testDebugUnitTest :feature:video:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease "-PreleaseVersion=$RELEASE_VERSION" --stacktrace
+        run: bash ./gradlew checkLayering :app:lintDebug :core:domain:test :core:application:test :infra:bili:testDebugUnitTest :feature:home:testDebugUnitTest :feature:video:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease "-PreleaseVersion=$RELEASE_VERSION" --stacktrace
       - name: 校验签名并准备发布附件
         env:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}

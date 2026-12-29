@@ -1,13 +1,12 @@
 package com.aritxonly.bdfun.ui
 
-import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 
 @Composable
@@ -16,7 +15,7 @@ fun BindPlayerOrientation(
     portraitVideo: Boolean = false,
     autoRotate: Boolean = true,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     var fsLockHint by ui.fsLockHint
     val fsLocked by ui.fsLocked
     LaunchedEffect(fsLockHint) {

@@ -8,6 +8,7 @@ import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.core.domain.resolveStopLifecycleDecision
 import com.aritxonly.bdfun.core.application.canResumeAfterInterruption
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -31,7 +31,7 @@ fun BindPlayerLifecycle(
     setVideoEnabled: (Boolean) -> Unit = { (playback as? VideoPlaybackPlatform)?.setVideoEnabled(it) },
 ) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val activity = (lifecycleOwner as? Activity) ?: (LocalContext.current as? Activity)
+    val activity = (lifecycleOwner as? Activity) ?: LocalActivity.current
     val exitLog = LocalVideoExitLogger.current
     val latestAudioOnly by rememberUpdatedState(audioOnly)
     val latestSetVideoEnabled by rememberUpdatedState(setVideoEnabled)

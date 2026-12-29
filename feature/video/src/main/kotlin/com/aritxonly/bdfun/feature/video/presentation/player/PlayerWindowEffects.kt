@@ -1,13 +1,12 @@
 package com.aritxonly.bdfun.ui
 
-import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,7 +38,7 @@ fun BindPlayerSystemBars(
     portraitVideo: Boolean = false,
     autoRotate: Boolean = true,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     val tablet = isTabletDevice(LocalConfiguration.current.smallestScreenWidthDp)
     var inlineOrientation by ui.inlineOrientation
     val story = LocalPortraitMode.current?.active == true
@@ -102,7 +101,7 @@ fun BindPlayerSystemBars(
 
 @Composable
 internal fun BindPlayerWindowBrightness(videoKey: String, cid: Long, pip: Boolean, fullscreen: Boolean) {
-    val window = androidx.activity.compose.LocalActivity.current?.window ?: return
+    val window = LocalActivity.current?.window ?: return
     // 全屏退回半屏仍在同一个 Activity，系统不会自动解除窗口覆盖。
     if (fullscreen) DisposableEffect(window) { onDispose { window.releaseWindowBrightness() } }
     DisposableEffect(window, videoKey, cid, pip) {

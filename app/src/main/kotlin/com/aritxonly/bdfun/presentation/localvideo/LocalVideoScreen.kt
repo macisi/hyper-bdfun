@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.presentation.localvideo
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,7 +66,7 @@ internal fun LocalVideoScreen(
     val state by controller.state.collectAsStateWithLifecycle()
     val uiHolder = remember { LocalVideoUiStateHolder() }
     val ui by uiHolder.state.collectAsStateWithLifecycle()
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
 
     BackHandler { if (!uiHolder.handleBack()) onBack() }
     BindLocalPlayerWindow(activity, state.playing && castingDeviceName == null)
