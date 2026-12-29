@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.aritxonly.bdfun.playback
 
 import android.content.Context
@@ -6,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -13,7 +16,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.aritxonly.bdfun.R
@@ -30,69 +35,6 @@ import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-
-internal data class LocalTrackOption(
-    val groupIndex: Int,
-    val trackIndex: Int,
-    val label: String,
-    val selected: Boolean,
-)
-
-internal data class LocalVideoMediaInfo(
-    val hasMedia: Boolean = false,
-    val mediaKey: String = "",
-    val title: String = "本地视频",
-    val videoWidth: Int = 0,
-    val videoHeight: Int = 0,
-    val videoFrameRate: Float = 0f,
-    val outputMode: PlaybackVideoOutputMode = PlaybackVideoOutputMode.Standard,
-)
-
-internal data class LocalVideoDisplayOptions(
-    val speed: Float = 1.0f,
-    val boostActive: Boolean = false,
-    val resizeMode: LocalVideoResizeMode = LocalVideoResizeMode.Fit,
-    val loopSingle: Boolean = false,
-    val mirrored: Boolean = false,
-    val resumedFromMs: Long? = null,
-)
-
-internal data class LocalVideoTracksState(
-    val audioTracks: List<LocalTrackOption> = emptyList(),
-    val subtitleTracks: List<LocalTrackOption> = emptyList(),
-    val subtitlesDisabled: Boolean = false,
-    val externalSubtitleName: String? = null,
-)
-
-internal data class LocalVideoPlaybackState(
-    val media: LocalVideoMediaInfo = LocalVideoMediaInfo(),
-    val options: LocalVideoDisplayOptions = LocalVideoDisplayOptions(),
-    val tracks: LocalVideoTracksState = LocalVideoTracksState(),
-    val playing: Boolean = false,
-    val buffering: Boolean = false,
-    val ended: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val error: String? = null,
-) {
-    val hasMedia get() = media.hasMedia
-    val mediaKey get() = media.mediaKey
-    val title get() = media.title
-    val videoWidth get() = media.videoWidth
-    val videoHeight get() = media.videoHeight
-    val videoFrameRate get() = media.videoFrameRate
-    val outputMode get() = media.outputMode
-    val speed get() = options.speed
-    val boostActive get() = options.boostActive
-    val resizeMode get() = options.resizeMode
-    val loopSingle get() = options.loopSingle
-    val mirrored get() = options.mirrored
-    val resumedFromMs get() = options.resumedFromMs
-    val audioTracks get() = tracks.audioTracks
-    val subtitleTracks get() = tracks.subtitleTracks
-    val subtitlesDisabled get() = tracks.subtitlesDisabled
-    val externalSubtitleName get() = tracks.externalSubtitleName
-}
 
 internal class LocalVideoPlayerController(
     context: Context,
@@ -144,8 +86,25 @@ internal class LocalVideoPlayerController(
         }
     }
 
+    private val analyticsListener = object : AnalyticsListener {
+        override fun onVideoInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            val detected = resolveLocalOutputMode(format)
+            mutableState.update { state ->
+                val nextMode = mergeLocalOutputMode(state.media.outputMode, detected)
+                val nextFps = if (format.frameRate > 0f) format.frameRate else state.media.videoFrameRate
+                if (nextMode == state.media.outputMode && nextFps == state.media.videoFrameRate) state
+                else state.copy(media = state.media.copy(outputMode = nextMode, videoFrameRate = nextFps))
+            }
+        }
+    }
+
     init {
         exoPlayer.addListener(listener)
+        exoPlayer.addAnalyticsListener(analyticsListener)
     }
 
     fun currentMediaUri(): Uri? = currentUri
@@ -307,6 +266,7 @@ internal class LocalVideoPlayerController(
         playerViewRef?.get()?.player = null
         playerViewRef = null
         exoPlayer.removeListener(listener)
+        exoPlayer.removeAnalyticsListener(analyticsListener)
         exoPlayer.release()
     }
 
@@ -350,22 +310,38 @@ internal class LocalVideoPlayerController(
                     if (!group.isTrackSelected(i)) continue
                     val fmt = group.getTrackFormat(i)
                     if (fmt.frameRate > 0f) videoFps = fmt.frameRate
-                    val transfer = fmt.colorInfo?.colorTransfer ?: C.COLOR_TRANSFER_SDR
-                    mode = when {
-                        fmt.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> PlaybackVideoOutputMode.DolbyVision
-                        transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG -> PlaybackVideoOutputMode.Hdr
-                        else -> PlaybackVideoOutputMode.Standard
-                    }
+                    mode = mergeLocalOutputMode(mode, resolveLocalOutputMode(fmt))
                 }
             }
         }
         val disabled = exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-        mutableState.update {
-            it.copy(
-                media = it.media.copy(videoFrameRate = videoFps, outputMode = mode),
-                tracks = it.tracks.copy(audioTracks = audios, subtitleTracks = subtitles, subtitlesDisabled = disabled),
+        mutableState.update { state ->
+            val effectiveMode = mergeLocalOutputMode(state.media.outputMode, mode)
+            state.copy(
+                media = state.media.copy(videoFrameRate = videoFps, outputMode = effectiveMode),
+                tracks = state.tracks.copy(audioTracks = audios, subtitleTracks = subtitles, subtitlesDisabled = disabled),
             )
         }
+    }
+
+    private fun resolveLocalOutputMode(format: Format): PlaybackVideoOutputMode {
+        val transfer = format.colorInfo?.colorTransfer ?: C.COLOR_TRANSFER_SDR
+        return when {
+            format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> PlaybackVideoOutputMode.DolbyVision
+            transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG -> PlaybackVideoOutputMode.Hdr
+            else -> PlaybackVideoOutputMode.Standard
+        }
+    }
+
+    private fun mergeLocalOutputMode(
+        current: PlaybackVideoOutputMode,
+        detected: PlaybackVideoOutputMode,
+    ): PlaybackVideoOutputMode = when {
+        current == PlaybackVideoOutputMode.DolbyVision || detected == PlaybackVideoOutputMode.DolbyVision ->
+            PlaybackVideoOutputMode.DolbyVision
+        current == PlaybackVideoOutputMode.Hdr || detected == PlaybackVideoOutputMode.Hdr ->
+            PlaybackVideoOutputMode.Hdr
+        else -> PlaybackVideoOutputMode.Standard
     }
 
     private fun appendTracks(groupIndex: Int, group: Tracks.Group, prefix: String, target: MutableList<LocalTrackOption>) {

@@ -33,8 +33,30 @@ internal data class SessionMediaMetadata(
     val artist: String = "bdFun Neo",
     val shareUrl: String = "",
     val artwork: Bitmap? = null,
+    val artworkData: ByteArray? = null,
     val durationMs: Long = 0L,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SessionMediaMetadata) return false
+        return title == other.title &&
+            artist == other.artist &&
+            shareUrl == other.shareUrl &&
+            artwork == other.artwork &&
+            artworkData.contentEquals(other.artworkData) &&
+            durationMs == other.durationMs
+    }
+
+    override fun hashCode(): Int {
+        var result = title.hashCode()
+        result = 31 * result + artist.hashCode()
+        result = 31 * result + shareUrl.hashCode()
+        result = 31 * result + (artwork?.hashCode() ?: 0)
+        result = 31 * result + (artworkData?.contentHashCode() ?: 0)
+        result = 31 * result + durationMs.hashCode()
+        return result
+    }
+}
 
 /**
  * 统一 Media3 [SimpleBasePlayer] 适配器：前后台移交只切换 [SessionTransportHandler]，
@@ -114,7 +136,12 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
         val activeMetadata = MediaMetadata.Builder()
             .setTitle(media.title)
             .setArtist(media.artist)
-            .apply { if (media.durationMs > 0L) setDurationMs(media.durationMs) }
+            .apply {
+                if (media.durationMs > 0L) setDurationMs(media.durationMs)
+                media.artworkData?.takeIf { it.isNotEmpty() }?.let {
+                    setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                }
+            }
             .build()
         val playlist = if (queue.isNotEmpty()) {
             queue.mapIndexed { index, entry ->

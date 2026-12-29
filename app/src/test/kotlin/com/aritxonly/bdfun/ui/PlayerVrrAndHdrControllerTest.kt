@@ -1,6 +1,9 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.mutableStateOf
+import com.aritxonly.bdfun.core.application.PlaybackDynamicRange
+import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
+import com.aritxonly.bdfun.core.application.resolveEffectiveVideoOutputMode
 import com.aritxonly.bdfun.core.domain.danmakuHighRefresh
 import com.aritxonly.bdfun.feature.settings.application.MemorySettingsPreferences
 import com.aritxonly.bdfun.feature.settings.application.SettingsStateHolder
@@ -76,5 +79,33 @@ class PlayerVrrAndHdrControllerTest {
         assertEquals(1, normalizeHardwareDecoderMode(2))
         assertEquals(3, normalizeHardwareDecoderMode(3))
         assertEquals(3, normalizeHardwareDecoderMode(99))
+    }
+
+    @Test
+    fun effectiveVideoOutputModeCombinesTargetAndDecoderDynamicRange() {
+        assertEquals(
+            PlaybackVideoOutputMode.Hdr,
+            resolveEffectiveVideoOutputMode(PlaybackVideoOutputMode.Standard, PlaybackDynamicRange.Hdr10),
+        )
+        assertEquals(
+            PlaybackVideoOutputMode.Hdr,
+            resolveEffectiveVideoOutputMode(PlaybackVideoOutputMode.Standard, PlaybackDynamicRange.Hlg),
+        )
+        assertEquals(
+            PlaybackVideoOutputMode.DolbyVision,
+            resolveEffectiveVideoOutputMode(PlaybackVideoOutputMode.Standard, PlaybackDynamicRange.DolbyVision),
+        )
+        assertEquals(
+            PlaybackVideoOutputMode.Hdr,
+            resolveEffectiveVideoOutputMode(PlaybackVideoOutputMode.Hdr, PlaybackDynamicRange.Sdr),
+        )
+        assertEquals(
+            PlaybackVideoOutputMode.DolbyVision,
+            resolveEffectiveVideoOutputMode(PlaybackVideoOutputMode.DolbyVision, PlaybackDynamicRange.Hdr10),
+        )
+        assertEquals(
+            PlaybackVideoOutputMode.Standard,
+            resolveEffectiveVideoOutputMode(null, PlaybackDynamicRange.Sdr),
+        )
     }
 }

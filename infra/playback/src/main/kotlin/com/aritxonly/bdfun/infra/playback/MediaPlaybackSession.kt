@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.infra.playback
 import android.app.Notification
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.graphics.Bitmap
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -58,7 +57,7 @@ class MediaPlaybackSession(
     private var lastPlaying: Boolean? = null
     private var released = false
     private var artworkJob: Job? = null
-    private var artwork: Bitmap? = PlaybackNotificationArbiter.artworkFor(artworkUrl)
+    private var artwork: CachedArtwork? = PlaybackNotificationArbiter.artworkFor(artworkUrl)
     private var lastDuration = 0L
     private var queue: List<MediaQueueEntry> = emptyList()
     private var queueIndex = -1
@@ -134,22 +133,23 @@ class MediaPlaybackSession(
     private fun loadArtwork(url: String?) {
         if (url.isNullOrBlank()) return
         artworkJob = scope.launch {
-            val result = runCatching {
+            val cached = runCatching {
                 withContext(Dispatchers.IO) {
-                    SingletonImageLoader.get(appContext).execute(
+                    val result = SingletonImageLoader.get(appContext).execute(
                         ImageRequest.Builder(appContext)
                             .data(url)
                             .size(512)
                             .allowHardware(false)
                             .build(),
                     )
+                    val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
+                    CachedArtwork(bitmap, encodeNotificationArtwork(bitmap) ?: ByteArray(0))
                 }
             }.getOrNull()
-            val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-            if (bitmap != null && !released && artworkUrl == url) {
-                artwork = bitmap
+            if (cached != null && !released && artworkUrl == url) {
+                artwork = cached
                 if (ownsSession) {
-                    PlaybackNotificationArbiter.rememberArtwork(url, bitmap)
+                    PlaybackNotificationArbiter.rememberArtwork(url, cached)
                     updateMetadata()
                     lastPlaying?.let(::notifyState)
                 }
@@ -161,7 +161,8 @@ class MediaPlaybackSession(
         title = title,
         artist = artist,
         shareUrl = shareUrl,
-        artwork = artwork,
+        artwork = artwork?.bitmap,
+        artworkData = artwork?.data?.takeIf { it.isNotEmpty() },
         durationMs = lastDuration,
     )
 

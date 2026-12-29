@@ -63,6 +63,24 @@ data class PlaybackTelemetry(
     val activeUrlHost: String get() = transport.activeUrlHost
 }
 
+/**
+ * 合并片源预判的 [targetMode] 与解码器实时上报的 [dynamicRange]，
+ * 确保在自动画质或 1080P/4K 档位下实际解码出 HDR10/HLG/杜比视界流时仍能正确触发 HDR 窗口与直通策略。
+ */
+fun resolveEffectiveVideoOutputMode(
+    targetMode: PlaybackVideoOutputMode?,
+    dynamicRange: PlaybackDynamicRange,
+): PlaybackVideoOutputMode = when (dynamicRange) {
+    PlaybackDynamicRange.DolbyVision -> PlaybackVideoOutputMode.DolbyVision
+    PlaybackDynamicRange.Hdr10, PlaybackDynamicRange.Hlg ->
+        if (targetMode == PlaybackVideoOutputMode.DolbyVision) {
+            PlaybackVideoOutputMode.DolbyVision
+        } else {
+            PlaybackVideoOutputMode.Hdr
+        }
+    PlaybackDynamicRange.Sdr -> targetMode ?: PlaybackVideoOutputMode.Standard
+}
+
 fun formatStatsForNerdsClipboard(
     bvid: String,
     cid: Long,

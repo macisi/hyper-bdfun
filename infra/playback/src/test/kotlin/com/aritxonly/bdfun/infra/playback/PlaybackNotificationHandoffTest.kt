@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
 import android.os.Looper
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import org.junit.Assert.assertArrayEquals
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.application.MediaControlsRegistry
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
@@ -179,6 +181,21 @@ class PlaybackNotificationHandoffTest {
         adapter.seekToNext()
         adapter.seekToNextMediaItem()
         assertEquals(listOf("prev", "prev", "next", "next"), events)
+    }
+
+    @Test fun sessionPlayerAdapterPublishesArtworkDataToMediaMetadata() {
+        val adapter = SessionPlayerAdapter(Looper.getMainLooper())
+        adapter.updateMediaMetadata(SessionMediaMetadata(title = "T", artist = "A"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(adapter.currentMediaItem?.mediaMetadata?.artworkData)
+
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        adapter.updateMediaMetadata(SessionMediaMetadata(title = "T", artist = "A", artworkData = bytes))
+        shadowOf(Looper.getMainLooper()).idle()
+        val metadata = adapter.currentMediaItem?.mediaMetadata
+        assertNotNull(metadata)
+        assertArrayEquals(bytes, metadata?.artworkData)
+        assertEquals(MediaMetadata.PICTURE_TYPE_FRONT_COVER, metadata?.artworkDataType)
     }
 
     @Test fun mediaPlaybackSessionUsesCustomNextAndPreviousCallbacksAtBoundaries() {

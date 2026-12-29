@@ -15,6 +15,7 @@ import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.cast.CastDialog
 import com.aritxonly.bdfun.cast.CastRequestState
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
+import com.aritxonly.bdfun.core.application.resolveEffectiveVideoOutputMode
 import com.aritxonly.bdfun.core.domain.SettingsRepository
 import com.aritxonly.bdfun.core.domain.decideHdrWindow
 import com.aritxonly.bdfun.core.domain.parseVideoFrameRate
@@ -47,7 +48,10 @@ internal fun rememberPlayerRenderPorts(
         context, playback, presentation.fullscreenInfo, actions, ui, page,
         onCast = rememberCastRequest(media, presentation.fullscreenInfo.currentCid, ui),
         dolbyVision = {
-            playback.videoOutputTarget.value?.mode == PlaybackVideoOutputMode.DolbyVision
+            resolveEffectiveVideoOutputMode(
+                playback.videoOutputTarget.value?.mode,
+                playback.telemetry.value.dynamicRange,
+            ) == PlaybackVideoOutputMode.DolbyVision
         },
         onSleepTimerCountdown = listenUi.listenPorts.sleepTimer.setCountdown,
     ).create()
@@ -112,7 +116,8 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
         playback.setTunneledPlayback(tunneledPlayback)
     }
     val outputTarget by playback.videoOutputTarget.collectAsStateWithLifecycle()
-    val outputMode = outputTarget?.mode ?: PlaybackVideoOutputMode.Standard
+    val telemetry by playback.telemetry.collectAsStateWithLifecycle()
+    val outputMode = resolveEffectiveVideoOutputMode(outputTarget?.mode, telemetry.dynamicRange)
     val danmakuActive = settings.danmakuOn && !ui.fsAudioOnly.value && media.danmaku.isNotEmpty()
     val highRefreshDanmaku = danmakuActive && !settings.danmakuLowRefresh
     val fallbackVideoFps = remember(media.quality?.frameRate) {

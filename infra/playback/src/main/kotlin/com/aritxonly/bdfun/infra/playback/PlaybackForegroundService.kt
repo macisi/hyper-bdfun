@@ -5,7 +5,6 @@ package com.aritxonly.bdfun.infra.playback
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
-import android.graphics.Bitmap
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -48,7 +47,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
         val artist: String,
         val url: String,
         val playing: Boolean,
-        val art: Bitmap?,
+        val art: CachedArtwork?,
         val targetKey: String,
         val detached: Boolean,
     )
@@ -59,7 +58,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private var boundToBackground = false
     private var lastContent: NotificationContent? = null
     private var artUrl: String? = null
-    private var artBitmap: Bitmap? = null
+    private var artCache: CachedArtwork? = null
 
     private val transportHandler = object : SessionTransportHandler {
         override fun onPlay() {
@@ -229,25 +228,26 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private fun ensureArtwork(url: String) {
         if (url == artUrl) return
         artUrl = url
-        artBitmap = PlaybackNotificationArbiter.artworkFor(url)
-        if (url.isBlank() || artBitmap != null) return
+        artCache = PlaybackNotificationArbiter.artworkFor(url)
+        if (url.isBlank() || artCache != null) return
         scope.launch {
-            val result = runCatching {
+            val cached = runCatching {
                 withContext(Dispatchers.IO) {
-                    SingletonImageLoader.get(this@PlaybackForegroundService).execute(
+                    val result = SingletonImageLoader.get(this@PlaybackForegroundService).execute(
                         ImageRequest.Builder(this@PlaybackForegroundService)
                             .data(url)
                             .size(512)
                             .allowHardware(false)
                             .build(),
                     )
+                    val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
+                    CachedArtwork(bitmap, encodeNotificationArtwork(bitmap) ?: ByteArray(0))
                 }
-            }.getOrNull()
-            val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@launch
+            }.getOrNull() ?: return@launch
             if (artUrl != url) return@launch
-            artBitmap = bitmap
+            artCache = cached
             if (PlaybackNotificationArbiter.pageSession == null && playback.cover == url) {
-                PlaybackNotificationArbiter.rememberArtwork(url, bitmap)
+                PlaybackNotificationArbiter.rememberArtwork(url, cached)
             }
             refreshBackgroundNotification()
         }
@@ -263,7 +263,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             playback.author.ifBlank { "bdFun Neo" },
             playback.shareUrl,
             playbackIntentIsPlaying(snapshot.ended, snapshot.playWhenReady),
-            artBitmap,
+            artCache,
             targetKey,
             session.detached,
         )
@@ -294,7 +294,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
                 title = content.title,
                 artist = content.artist,
                 shareUrl = content.url,
-                artwork = content.art,
+                artwork = content.art?.bitmap,
+                artworkData = content.art?.data?.takeIf { it.isNotEmpty() },
                 durationMs = playback.durationMs,
             ),
             playing = content.playing,
@@ -309,7 +310,8 @@ abstract class PlaybackForegroundService : MediaSessionService() {
                 title = content.title,
                 artist = content.artist,
                 shareUrl = content.url,
-                artwork = content.art,
+                artwork = content.art?.bitmap,
+                artworkData = content.art?.data?.takeIf { it.isNotEmpty() },
                 durationMs = snapshot.durationMs,
             ),
         )

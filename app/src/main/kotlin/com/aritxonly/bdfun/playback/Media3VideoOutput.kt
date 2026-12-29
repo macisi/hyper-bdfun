@@ -204,8 +204,8 @@ internal class Media3VideoOutput(
 
     private fun syncSurfaceBlurRegions() {
         val surfaceView = trackedSurfaceView ?: return
-        // 杜比视界必须走纯净硬件直通表面，禁止附着 SurfaceControl 模糊区域触发 GPU 合成破坏 RPU/DVS。
-        val specs = if (visibleMode == PlaybackVideoOutputMode.DolbyVision || requestedBlurRequests.isEmpty()) {
+        // HDR10 / HLG / 杜比视界均需保持纯净 HWC 直通表面，避免附着 SurfaceControl 模糊区域触发 GPU 合成破坏 HDR 激发。
+        val specs = if (visibleMode != PlaybackVideoOutputMode.Standard || requestedBlurRequests.isEmpty()) {
             emptyList()
         } else {
             val bounds = readViewWindowBounds(surfaceView) ?: return

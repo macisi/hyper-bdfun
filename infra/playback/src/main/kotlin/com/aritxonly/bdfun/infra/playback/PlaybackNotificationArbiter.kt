@@ -28,7 +28,7 @@ internal object PlaybackNotificationArbiter {
     val pageSession: MediaPlaybackSession? get() = pages.lastOrNull()?.get()
     private var playerAdapter: SessionPlayerAdapter? = null
     private var session: MediaSession? = null
-    private var artwork: Pair<String, Bitmap>? = null
+    private var artwork: Pair<String, CachedArtwork>? = null
     private var serviceLifecycle = ServiceLifecycle.Idle
     private var service: PlaybackForegroundService? = null
     private var contentIntentProvider: (() -> android.app.PendingIntent?)? = null
@@ -112,8 +112,8 @@ internal object PlaybackNotificationArbiter {
 
     fun artworkFor(url: String?) = artwork?.takeIf { it.first == url }?.second
 
-    fun rememberArtwork(url: String, bitmap: Bitmap) {
-        artwork = url to bitmap
+    fun rememberArtwork(url: String, cached: CachedArtwork) {
+        artwork = url to cached
     }
 
     fun notificationManager(context: Context): NotificationManager =
@@ -233,3 +233,19 @@ internal object PlaybackNotificationArbiter {
         notificationManager(context).cancel(NOTIFICATION_ID)
     }
 }
+
+internal data class CachedArtwork(
+    val bitmap: Bitmap,
+    val data: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is CachedArtwork && bitmap === other.bitmap && data.contentEquals(other.data)
+
+    override fun hashCode(): Int = 31 * System.identityHashCode(bitmap) + data.contentHashCode()
+}
+
+internal fun encodeNotificationArtwork(bitmap: Bitmap): ByteArray? = runCatching {
+    java.io.ByteArrayOutputStream().use { out ->
+        if (bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) out.toByteArray() else null
+    }
+}.getOrNull()

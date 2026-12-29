@@ -246,35 +246,37 @@ internal class PlayerWindowRefreshRateController(private val window: Window) {
     }
 }
 
+private class WindowHdrLease(
+    val previousColorMode: Int,
+    val ownedColorMode: Boolean,
+    val previousFormat: Int,
+    val ownedFormat: Boolean,
+    val previousHeadroom: Float,
+) {
+    val holders = linkedSetOf<PlayerWindowHdrController>()
+}
+
+private val activeWindowHdrLeases = java.util.WeakHashMap<Window, WindowHdrLease>()
+
 internal class PlayerWindowHdrController(private val window: Window) {
-    private var ownedColorMode = false
-    private var previousColorMode = ActivityInfo.COLOR_MODE_DEFAULT
-    private var ownedFormat = false
-    private var previousFormat = PixelFormat.UNKNOWN
     private var headroomApplied = false
-    private var previousHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
     private var hdrSessionActive = false
     var appliedHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT
         private set
 
     fun enableHdr(desiredHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT) {
         runCatching {
-            if (!hdrSessionActive) {
-                hdrSessionActive = true
-                if (Build.VERSION.SDK_INT >= 35) {
-                    previousHeadroom = WindowHdrApi35.getDesiredHdrHeadroom(window)
-                }
-            }
-            if (!ownedColorMode && window.colorMode != ActivityInfo.COLOR_MODE_HDR) {
-                previousColorMode = window.colorMode
-                ownedColorMode = true
-                window.colorMode = ActivityInfo.COLOR_MODE_HDR
-            }
-            if (!ownedFormat && window.attributes.format != PixelFormat.RGBA_1010102) {
-                previousFormat = window.attributes.format
-                ownedFormat = true
-                window.setFormat(PixelFormat.RGBA_1010102)
-            }
+            val lease = activeWindowHdrLeases[window] ?: WindowHdrLease(
+                previousColorMode = window.colorMode,
+                ownedColorMode = window.colorMode != ActivityInfo.COLOR_MODE_HDR,
+                previousFormat = window.attributes.format,
+                ownedFormat = window.attributes.format != PixelFormat.RGBA_1010102,
+                previousHeadroom = if (Build.VERSION.SDK_INT >= 35) WindowHdrApi35.getDesiredHdrHeadroom(window) else HDR_HEADROOM_SYSTEM_DEFAULT,
+            ).also { activeWindowHdrLeases[window] = it }
+            if (window.colorMode != ActivityInfo.COLOR_MODE_HDR) window.colorMode = ActivityInfo.COLOR_MODE_HDR
+            if (window.attributes.format != PixelFormat.RGBA_1010102) window.setFormat(PixelFormat.RGBA_1010102)
+            lease.holders += this
+            hdrSessionActive = true
         }
         applyHeadroom(desiredHeadroom)
     }
@@ -284,30 +286,25 @@ internal class PlayerWindowHdrController(private val window: Window) {
         if (headroomApplied && safe == appliedHeadroom) return
         appliedHeadroom = safe
         headroomApplied = true
-        if (Build.VERSION.SDK_INT >= 35) {
-            WindowHdrApi35.setDesiredHdrHeadroom(window, safe)
-        }
+        if (Build.VERSION.SDK_INT >= 35) WindowHdrApi35.setDesiredHdrHeadroom(window, safe)
     }
 
     fun restore() {
-        if (!hdrSessionActive && !headroomApplied && !ownedColorMode && !ownedFormat) return
+        if (!hdrSessionActive && !headroomApplied) return
         appliedHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
-        runCatching {
-            if (headroomApplied && Build.VERSION.SDK_INT >= 35) {
-                WindowHdrApi35.setDesiredHdrHeadroom(window, sanitizeDesiredHdrHeadroom(previousHeadroom))
-            }
-            if (ownedFormat) {
-                window.setFormat(previousFormat)
-            }
-            if (ownedColorMode) {
-                window.colorMode = previousColorMode
-            }
-        }
-        ownedColorMode = false
-        ownedFormat = false
         headroomApplied = false
         hdrSessionActive = false
-        previousHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
+        val lease = activeWindowHdrLeases[window] ?: return
+        lease.holders -= this
+        if (lease.holders.isNotEmpty()) return
+        activeWindowHdrLeases.remove(window)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 35) {
+                WindowHdrApi35.setDesiredHdrHeadroom(window, sanitizeDesiredHdrHeadroom(lease.previousHeadroom))
+            }
+            if (lease.ownedFormat) window.setFormat(lease.previousFormat)
+            if (lease.ownedColorMode) window.colorMode = lease.previousColorMode
+        }
     }
 }
 

@@ -17,9 +17,8 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +101,7 @@ internal fun LocalVideoScreen(
         AndroidView(
             factory = controller::createPlayerView,
             update = controller::syncPlayerView,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (state.mirrored) -1f else 1f },
+            modifier = Modifier.fillMaxSize().then(if (state.mirrored) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
         )
         if (castingDeviceName != null) {
             LocalVideoCastingOverlay(state.title, castingDeviceName, onBack, onOpenCast, onStopCast)
@@ -116,7 +115,7 @@ internal fun LocalVideoScreen(
                 onHudChange = uiHolder::setHud,
             )
             if (state.buffering && state.error == null && state.hasMedia) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(36.dp), color = Color.White, strokeWidth = 2.5.dp)
+                InfiniteProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color.White, size = 32.dp, strokeWidth = 2.5.dp)
             }
             if (!state.hasMedia || state.error != null) LocalEmptyOrErrorOverlay(state.error, onPickVideo, controller::retry)
             LocalGestureHudPill(ui.hud)
