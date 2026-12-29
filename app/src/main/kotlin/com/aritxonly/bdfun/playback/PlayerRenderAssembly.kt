@@ -124,6 +124,7 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
         fullscreen = fullscreen,
         highRefreshDanmaku = highRefreshDanmaku,
         fallbackVideoFps = fallbackVideoFps,
+        enabled = settings.smartRefresh,
     )
     BindPlayerWindowHdrHeadroom(
         outputMode = outputMode,

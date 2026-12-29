@@ -62,6 +62,30 @@ class LibraryResponseMapperTest {
         assertEquals(0L, mapHistoryPage(JSONObject().put("list", JSONArray().put(history()))).items.single().cid)
     }
 
+    @Test fun historyMapsLiveAndArticleItemsWithCoversFallbackAndMetadata() {
+        val page = mapHistoryPage(JSONObject("""{"list":[
+            {"kid":888,"history":{"oid":888,"business":"live"},"title":"直播间","author_name":"主播",
+             "author_mid":12,"cover":"https://i0.hdslb.com/live.jpg","badge":"直播中","live_status":1},
+            {"kid":999,"history":{"oid":999,"business":"article"},"title":"专栏标题","author_name":"作者",
+             "cover":"","covers":["https://i0.hdslb.com/a.jpg"],"uri":"https://www.bilibili.com/read/cv999"}
+        ]}"""))
+        assertEquals(2, page.items.size)
+        val live = page.items[0]
+        assertEquals("live:888", live.bvid)
+        assertEquals(888L, live.aid)
+        assertEquals(12L, live.ownerMid)
+        assertEquals(1, live.liveStatus)
+        assertEquals("直播中", live.badge)
+        assertFalse(live.isVideoPlayable)
+        assertFalse(live.isArchiveVideo)
+        val article = page.items[1]
+        assertEquals("article:999", article.bvid)
+        assertTrue(article.cover.contains("a.jpg"))
+        assertEquals("https://www.bilibili.com/read/cv999", article.uri)
+        assertFalse(article.isVideoPlayable)
+        assertFalse(article.isArchiveVideo)
+    }
+
     @Test fun collectionIdsKeepNumericValuesAndObjectFallbackWithoutAddingStringSupport() {
         val ids = JSONArray("""[-1,0,7,7,"8",{"id":9},{"id":0,"media_id":10},{"id":-2}]""")
         assertEquals(setOf(-1L, 0L, 7L, 9L, 10L), mapFavoriteFolderIds(JSONObject().put("data", ids)))

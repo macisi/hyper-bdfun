@@ -108,8 +108,10 @@ fun decidePlayerFrameRate(
     videoFrameRate: Float = DEFAULT_VIDEO_REFRESH_HZ,
     highRefreshDanmaku: Boolean = false,
     panelMaxRefreshHz: Float = INTERACTION_REFRESH_HZ,
+    enabled: Boolean = true,
+    allowLtpoVrr: Boolean = true,
 ): PlayerFrameRateDecision {
-    if (!fullscreen) {
+    if (!enabled || !fullscreen || !allowLtpoVrr) {
         return PlayerFrameRateDecision(windowHz = 0f, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
     val maxHz = if (panelMaxRefreshHz.isFinite() && panelMaxRefreshHz > 0f) {
@@ -117,7 +119,7 @@ fun decidePlayerFrameRate(
     } else {
         INTERACTION_REFRESH_HZ
     }
-    val highHz = minOf(INTERACTION_REFRESH_HZ, maxHz)
+    val highHz = maxHz
     if (interacting) {
         return PlayerFrameRateDecision(windowHz = highHz, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
@@ -142,6 +144,8 @@ fun playerWindowRefreshRateHz(
     videoFrameRate: Float = DEFAULT_VIDEO_REFRESH_HZ,
     highRefreshDanmaku: Boolean = false,
     panelMaxRefreshHz: Float = INTERACTION_REFRESH_HZ,
+    enabled: Boolean = true,
+    allowLtpoVrr: Boolean = true,
 ): Float = decidePlayerFrameRate(
     playing = playing,
     interacting = interacting,
@@ -149,4 +153,6 @@ fun playerWindowRefreshRateHz(
     videoFrameRate = videoFrameRate,
     highRefreshDanmaku = highRefreshDanmaku,
     panelMaxRefreshHz = panelMaxRefreshHz,
+    enabled = enabled,
+    allowLtpoVrr = allowLtpoVrr,
 ).windowHz

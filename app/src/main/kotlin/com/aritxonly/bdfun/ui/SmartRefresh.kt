@@ -75,13 +75,21 @@ fun Modifier.smartRefresh(enabled: Boolean): Modifier {
     val controller = remember(activity) { WindowRefreshStateHolder() }
     val playing = BackgroundPlayback.playing
     val fullscreen = BackgroundPlayback.fullscreen
+    val isTablet = com.aritxonly.bdfun.core.domain.isTabletDevice(
+        androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp,
+    )
+    val active = enabled && !isTablet
     DisposableEffect(activity) {
         controller.attach(activity?.window)
         onDispose { controller.detach() }
     }
-    LaunchedEffect(enabled, playing, fullscreen) {
+    LaunchedEffect(active, playing, fullscreen) {
+        if (!active) {
+            controller.apply(false, playing, fullscreen)
+            return@LaunchedEffect
+        }
         while (true) {
-            controller.apply(enabled, playing, fullscreen)
+            controller.apply(true, playing, fullscreen)
             delay(400)
         }
     }
@@ -89,7 +97,9 @@ fun Modifier.smartRefresh(enabled: Boolean): Modifier {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
-                if (event.changes.any { it.pressed }) controller.touch()
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll ||
+                    event.changes.any { it.pressed }
+                ) controller.touch()
             }
         }
     }

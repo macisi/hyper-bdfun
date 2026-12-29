@@ -13,17 +13,25 @@ import org.json.JSONObject
 internal fun mapHistoryPage(data: JSONObject): HistoryPage {
     val items = data.optJSONArray("list").objects().mapNotNull { item ->
         val history = item.optJSONObject("history") ?: return@mapNotNull null
+        val business = history.s("business")
+        val oid = history.l("oid").coerceAtLeast(0L)
         val epId = history.l("epid").coerceAtLeast(0)
         val bvid = history.s("bvid").ifBlank {
-            if (epId == 0L) return@mapNotNull null
-            "ep$epId"
+            when {
+                epId > 0L -> "ep$epId"
+                oid > 0L && business.isNotBlank() -> "${business.lowercase()}:$oid"
+                else -> return@mapNotNull null
+            }
+        }
+        val rawCover = item.s("cover").ifBlank {
+            item.optJSONArray("covers")?.optString(0).orEmpty()
         }
         val stat = item.optJSONObject("stat") ?: item.optJSONObject("videos")
         HistoryItem(
             bvid = bvid,
             title = listOf(item.s("title"), item.s("show_title").takeIf { epId > 0 }.orEmpty())
                 .filter { it.isNotBlank() }.distinct().joinToString(" · "),
-            cover = image(item.s("cover"), 420),
+            cover = image(rawCover, 420),
             author = item.s("author_name"),
             viewedAt = item.l("view_at"),
             progress = item.optInt("progress", 0),
@@ -34,12 +42,15 @@ internal fun mapHistoryPage(data: JSONObject): HistoryPage {
                 isCharge = item.hasChargeBadge(),
             ),
             source = HistoryItemSource(
-                aid = history.l("oid"),
+                aid = oid,
                 cid = history.l("cid").coerceAtLeast(0L),
-                business = history.s("business"),
+                business = business,
                 epId = epId,
                 historyKid = item.l("kid"),
                 ownerMid = item.l("author_mid"),
+                uri = item.s("uri"),
+                badge = item.s("badge"),
+                liveStatus = if (item.has("live_status")) item.optInt("live_status", -1) else -1,
             ),
         )
     }

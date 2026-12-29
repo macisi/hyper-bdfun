@@ -126,35 +126,24 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
         } else null
         val itemContext = LocalContext.current
         val cardRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
+        val history = historyEntries[video.bvid to video.cid]
+        val playableVideo = history == null || history.isVideoPlayable
+        val rowOneTake = enableOneTake && playableVideo
         val open = {
-            onBeforeOpen?.invoke(video)
-            if (enableOneTake) {
-                oneTake.open(itemContext, video, cardRadiusPx) { onOpenVideo(video) }
-            } else {
-                onOpenVideo(video)
-            }
+            if (playableVideo) onBeforeOpen?.invoke(video)
+            if (rowOneTake) oneTake.open(itemContext, video, cardRadiusPx) { onOpenVideo(video) } else onOpenVideo(video)
         }
         // 删除爆炸的锚点：登记这一行的窗口位置，颜色取封面平均色（还没加载完时用卡面灰）。
         val coverColor = androidx.compose.runtime.remember(video.cover) {
             androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.Color?>(null)
         }
         val particleAnchor = if (particleState != null) {
-            androidx.compose.ui.Modifier.teakParticleAnchor(
-                particleState,
-                video.bvid,
-                coverColor.value ?: MiuixTheme.colorScheme.surfaceContainerHigh,
-            )
-        } else {
-            androidx.compose.ui.Modifier
-        }
-        val history = historyEntries[video.bvid to video.cid]
+            Modifier.teakParticleAnchor(particleState, video.bvid, coverColor.value ?: MiuixTheme.colorScheme.surfaceContainerHigh)
+        } else Modifier
         SearchResultRow(
             video = video,
             onClick = open,
-            modifier = (if (enableOneTake) oneTake.modifier else Modifier)
-                .then(itemModifier)
-                .then(animateRemoval)
-                .then(particleAnchor),
+            modifier = (if (rowOneTake) oneTake.modifier else Modifier).then(itemModifier).then(animateRemoval).then(particleAnchor),
             coverOptions = SearchCoverOptions(
                 onColor = if (particleState != null) ({ color -> coverColor.value = color }) else null,
                 history = history?.historyProgress(),

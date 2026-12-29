@@ -43,11 +43,16 @@ internal fun BindPlayerWindowRefreshRate(
     fullscreen: Boolean,
     highRefreshDanmaku: Boolean = false,
     fallbackVideoFps: Float = 0f,
+    enabled: Boolean = true,
 ) {
     val activity = LocalContext.current.findHostActivity() ?: return
     val window = activity.window
     val controller = remember(window) { PlayerWindowRefreshRateController(window) }
     val panelMaxHz = remember(window) { resolveDisplayMaxRefreshHz(window) }
+    val isTablet = com.aritxonly.bdfun.core.domain.isTabletDevice(
+        androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp,
+    )
+    val allowLtpoVrr = !isTablet
     DisposableEffect(controller) {
         controller.attach()
         onDispose {
@@ -55,12 +60,13 @@ internal fun BindPlayerWindowRefreshRate(
             controller.restore()
         }
     }
-    LaunchedEffect(controller, playback, ui, fullscreen, highRefreshDanmaku, fallbackVideoFps, panelMaxHz) {
-        if (!fullscreen) {
+    LaunchedEffect(controller, playback, ui, fullscreen, highRefreshDanmaku, fallbackVideoFps, panelMaxHz, enabled, allowLtpoVrr) {
+        if (!enabled || !allowLtpoVrr || !fullscreen) {
             ui.playerViewRef.value?.updateSurfaceFrameRate(0f, false)
             controller.restore()
             return@LaunchedEffect
         }
+        controller.setPowerSavingsBalanced(true)
         observeFullscreenRefreshRate(
             controller = controller,
             playback = playback,
@@ -68,6 +74,8 @@ internal fun BindPlayerWindowRefreshRate(
             highRefreshDanmaku = highRefreshDanmaku,
             fallbackVideoFps = fallbackVideoFps,
             panelMaxHz = panelMaxHz,
+            enabled = enabled,
+            allowLtpoVrr = allowLtpoVrr,
         )
     }
 }
@@ -87,6 +95,8 @@ private suspend fun observeFullscreenRefreshRate(
     highRefreshDanmaku: Boolean,
     fallbackVideoFps: Float,
     panelMaxHz: Float,
+    enabled: Boolean,
+    allowLtpoVrr: Boolean,
 ) {
     var lastTick = ui.interactionTick.intValue
     var until = 0L
@@ -110,6 +120,8 @@ private suspend fun observeFullscreenRefreshRate(
             videoFrameRate = effectiveFps,
             highRefreshDanmaku = highRefreshDanmaku,
             panelMaxRefreshHz = panelMaxHz,
+            enabled = enabled,
+            allowLtpoVrr = allowLtpoVrr,
         )
         applyDecision(controller, input.videoOutput, decision)
         if (!input.controlsOpen && now < until) {
@@ -121,6 +133,8 @@ private suspend fun observeFullscreenRefreshRate(
                 videoFrameRate = effectiveFps,
                 highRefreshDanmaku = highRefreshDanmaku,
                 panelMaxRefreshHz = panelMaxHz,
+                enabled = enabled,
+                allowLtpoVrr = allowLtpoVrr,
             )
             applyDecision(controller, input.videoOutput, settled)
         }
@@ -178,10 +192,19 @@ internal fun playerControlsOpen(ui: VideoPlayerUiStateHolder): Boolean =
 internal class PlayerWindowRefreshRateController(private val window: Window) {
     var appliedHz: Float = Float.NaN
         private set
+    private var powerSavingsBalancedActive = false
 
     fun attach() {
         if (Build.VERSION.SDK_INT >= 35) {
-            WindowFrameRateApi35.configureWindowPolicies(window)
+            WindowFrameRateApi35.configureTouchBoost(window)
+        }
+    }
+
+    fun setPowerSavingsBalanced(enabled: Boolean) {
+        if (powerSavingsBalancedActive == enabled) return
+        powerSavingsBalancedActive = enabled
+        if (Build.VERSION.SDK_INT >= 35) {
+            WindowFrameRateApi35.setPowerSavingsBalanced(window, enabled)
         }
     }
 
@@ -198,7 +221,10 @@ internal class PlayerWindowRefreshRateController(private val window: Window) {
         }
     }
 
-    fun restore() = apply(0f)
+    fun restore() {
+        setPowerSavingsBalanced(false)
+        apply(0f)
+    }
 }
 
 internal class PlayerWindowHdrController(private val window: Window) {
@@ -274,11 +300,12 @@ private fun resolveDisplayMaxRefreshHz(window: Window): Float = runCatching {
 
 @RequiresApi(35)
 private object WindowFrameRateApi35 {
-    fun configureWindowPolicies(window: Window) {
-        runCatching {
-            window.setFrameRateBoostOnTouchEnabled(true)
-            window.setFrameRatePowerSavingsBalanced(true)
-        }
+    fun configureTouchBoost(window: Window) {
+        runCatching { window.setFrameRateBoostOnTouchEnabled(true) }
+    }
+
+    fun setPowerSavingsBalanced(window: Window, enabled: Boolean) {
+        runCatching { window.setFrameRatePowerSavingsBalanced(enabled) }
     }
 
     fun setRequestedFrameRate(window: Window, hz: Float) {

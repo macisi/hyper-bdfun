@@ -100,7 +100,15 @@ internal fun LibraryPagerPage(
                 removal = data.removalSeq.takeIf { it > 0 }?.let { LibraryRemoval(it, data.removedKeys) }),
             actions = LibraryModeActions(
                 runtime.data, runtime::selectMode, runtime.interaction::toggleSelected,
-                runtime::selectFolder, runtime.navigation.onOpenVideo, { runtime.loadMore(mode) },
+                runtime::selectFolder,
+                onOpenVideo = { video ->
+                    val nonVideo = if (mode == 1) {
+                        data.history.entries.firstOrNull { it.bvid == video.bvid && it.cid == video.cid && !it.isVideoPlayable }
+                    } else null
+                    if (nonVideo != null) openNonVideoHistory(context, nonVideo)
+                    else runtime.navigation.onOpenVideo(video)
+                },
+                { runtime.loadMore(mode) },
                 { items, bvid, title ->
                     val (origin, launchMode, sourceLabel) = when (mode) {
                         1 -> Triple(PlaybackQueueOrigin.History, PlaybackQueueLaunchMode.HistorySingleItem, "历史记录")
@@ -222,11 +230,20 @@ internal fun LibrarySearchOverlay(
         ),
         // 搜索结果里点开的视频同样先准备队列，否则播完没有下一集可连。
         LibrarySearchActions(interaction::clearSearchHistory, interaction::submitQuery, interaction::closeSearch) { video ->
+            if (mode == 1) {
+                val nonVideo = data.history.entries.firstOrNull {
+                    it.bvid == video.bvid && it.cid == video.cid && !it.isVideoPlayable
+                }
+                if (nonVideo != null) {
+                    openNonVideoHistory(context, nonVideo)
+                    return@LibrarySearchActions
+                }
+            }
             val folderTitle = when (mode) { 0 -> data.favorites.folders.getOrNull(data.favorites.index)?.title ?: "收藏"; 2 -> "稍后再看"; else -> "" }
             val queue = when (mode) {
                 0 -> data.favorites.videos
                 2 -> data.watchLater.map { it.toVideoItem() }
-                else -> results
+                else -> results.filter { item -> historyEntries[item.bvid to item.cid]?.isVideoPlayable != false }
             }
             val (origin, launchMode, sourceLabel) = when (mode) {
                 0 -> Triple(PlaybackQueueOrigin.Favorites, PlaybackQueueLaunchMode.Default, "收藏夹")
@@ -289,4 +306,16 @@ internal fun LibraryTransferSheet(runtime: LibraryRuntime, data: LibraryUiState,
             }
         },
     )
+}
+
+private fun openNonVideoHistory(context: android.content.Context, entry: com.aritxonly.bdfun.core.model.library.HistoryItem) {
+    when {
+        entry.business.equals("live", ignoreCase = true) && entry.aid > 0L ->
+            com.aritxonly.bdfun.navigateToLiveRoom(context, entry.aid)
+        else -> {
+            val url = entry.externalWebUrl()
+            if (url != null) com.aritxonly.bdfun.openInAppWebPage(context, url)
+            else context.showToast("暂不支持打开该类型记录")
+        }
+    }
 }

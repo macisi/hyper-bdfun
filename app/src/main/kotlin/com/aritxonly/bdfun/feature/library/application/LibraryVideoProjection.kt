@@ -10,11 +10,24 @@ internal enum class HistoryCategory(val label: String) {
 }
 
 internal fun HistoryItem.historyCategory(): HistoryCategory = when (business.lowercase()) {
-    "article", "opus" -> HistoryCategory.Article
+    "article", "article-list", "opus" -> HistoryCategory.Article
     "live" -> HistoryCategory.Live
     "pgc", "bangumi" -> HistoryCategory.Bangumi
     "cinema", "movie", "film", "tv" -> HistoryCategory.Cinema
     else -> HistoryCategory.Video
+}
+
+internal fun HistoryItem.externalWebUrl(): String? {
+    if (uri.startsWith("http://", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)) {
+        return uri
+    }
+    if (aid <= 0L) return null
+    return when (business.lowercase()) {
+        "article" -> "https://www.bilibili.com/read/cv$aid"
+        "article-list" -> "https://www.bilibili.com/read/readlist/rl$aid"
+        "opus" -> "https://www.bilibili.com/opus/$aid"
+        else -> null
+    }
 }
 
 internal fun HistoryItem.toVideoItem(): VideoItem = VideoItem(

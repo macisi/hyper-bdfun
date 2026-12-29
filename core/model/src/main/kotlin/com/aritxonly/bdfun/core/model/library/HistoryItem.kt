@@ -1,5 +1,7 @@
 package com.aritxonly.bdfun.core.model.library
 
+private val NON_VIDEO_HISTORY_BUSINESSES = setOf("live", "article", "article-list", "opus")
+
 data class HistoryItem(
     val bvid: String,
     val title: String,
@@ -21,6 +23,15 @@ data class HistoryItem(
     val epId get() = source.epId
     val historyKid get() = source.historyKid
     val ownerMid get() = source.ownerMid
+    val uri get() = source.uri
+    val badge get() = source.badge
+    val liveStatus get() = source.liveStatus
+    val isVideoPlayable: Boolean
+        get() = business.lowercase() !in NON_VIDEO_HISTORY_BUSINESSES &&
+            (bvid.startsWith("BV", ignoreCase = true) || epId > 0L)
+    val isArchiveVideo: Boolean
+        get() = bvid.startsWith("BV", ignoreCase = true) && epId <= 0L &&
+            (business.isBlank() || business.equals("archive", ignoreCase = true))
 }
 
 data class HistoryItemSource(
@@ -35,6 +46,12 @@ data class HistoryItemSource(
     val historyKid: Long = 0,
     /** 作者 mid：用于从历史/稍后再看列表直达 UP 主页。 */
     val ownerMid: Long = 0,
+    /** 非视频历史条目（专栏/图文等）的跳转链接。 */
+    val uri: String = "",
+    /** 接口返回的顶层角标文案（如「直播中」「未开播」「专栏」「番剧」）。 */
+    val badge: String = "",
+    /** 直播历史状态：1=直播中，0=未开播，-1=非直播/未知。 */
+    val liveStatus: Int = -1,
 )
 
 data class HistoryVideoMetrics(val play: Int = 0, val danmaku: Int = 0, val isCharge: Boolean = false)

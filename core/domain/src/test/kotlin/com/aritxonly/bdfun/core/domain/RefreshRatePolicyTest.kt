@@ -138,4 +138,26 @@ class RefreshRatePolicyTest {
         assertEquals(0f, playerWindowRefreshRateHz(playing = true, interacting = true, fullscreen = false))
         assertEquals(0f, playerWindowRefreshRateHz(playing = false, interacting = true, fullscreen = false))
     }
+
+    @Test fun disabledOrTabletPolicyAlwaysHandsControlBackToSystem() {
+        assertEquals(
+            PlayerFrameRateDecision(0f, 0f, false),
+            decidePlayerFrameRate(playing = true, interacting = false, fullscreen = true, videoFrameRate = 24f, enabled = false),
+        )
+        assertEquals(
+            PlayerFrameRateDecision(0f, 0f, false),
+            decidePlayerFrameRate(playing = true, interacting = false, fullscreen = true, videoFrameRate = 24f, allowLtpoVrr = false),
+        )
+    }
+
+    @Test fun panelsAbove120HzPreserveNativeMaxRefreshDuringInteractionAndDanmaku() {
+        assertEquals(
+            PlayerFrameRateDecision(windowHz = 144f, surfaceFrameRateHz = 0f, fixedSourceSurface = false),
+            decidePlayerFrameRate(playing = true, interacting = true, fullscreen = true, videoFrameRate = 60f, panelMaxRefreshHz = 144f),
+        )
+        assertEquals(
+            PlayerFrameRateDecision(windowHz = 144f, surfaceFrameRateHz = 0f, fixedSourceSurface = false),
+            decidePlayerFrameRate(playing = true, interacting = false, fullscreen = true, videoFrameRate = 24f, highRefreshDanmaku = true, panelMaxRefreshHz = 144f),
+        )
+    }
 }

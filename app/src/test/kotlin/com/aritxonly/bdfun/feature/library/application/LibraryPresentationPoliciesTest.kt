@@ -48,4 +48,16 @@ class LibraryPresentationPoliciesTest {
         )
         assertEquals(42L, history.toVideoItem().ownerMid)
     }
+    @Test fun nonVideoHistoryCategoryAndExternalWebUrlResolution() {
+        val live = HistoryItem("live:1", "", "", "", 0, 0, 0, source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = 1, business = "live"))
+        val articleList = HistoryItem("article-list:2", "", "", "", 0, 0, 0, source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = 2, business = "article-list"))
+        val article = HistoryItem("article:3", "", "", "", 0, 0, 0, source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = 3, business = "article"))
+        val opusWithUri = HistoryItem("opus:4", "", "", "", 0, 0, 0, source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = 4, business = "opus", uri = "https://www.bilibili.com/opus/999"))
+        assertEquals(HistoryCategory.Live, live.historyCategory())
+        assertEquals(HistoryCategory.Article, articleList.historyCategory())
+        assertEquals("https://www.bilibili.com/read/cv3", article.externalWebUrl())
+        assertEquals("https://www.bilibili.com/read/readlist/rl2", articleList.externalWebUrl())
+        assertEquals("https://www.bilibili.com/opus/999", opusWithUri.externalWebUrl())
+        assertNull(live.externalWebUrl())
+    }
 }

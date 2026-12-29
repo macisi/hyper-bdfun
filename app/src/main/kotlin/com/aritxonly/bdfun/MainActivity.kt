@@ -53,8 +53,10 @@ class MainActivity : BdFunActivity() {
         }
         // 信息流固定请求 120Hz（「信息流帧率」设置项已移除）；静止降帧由「智能刷新率」
         // 在 Android 15+ 上单独处理，60Hz 设备由系统自行降级。
-        window.attributes = window.attributes.apply {
-            preferredRefreshRate = com.aritxonly.bdfun.core.domain.DEFAULT_FEED_REFRESH_RATE.toFloat()
+        if (!com.aritxonly.bdfun.core.domain.isTabletDevice(resources.configuration.smallestScreenWidthDp)) {
+            window.attributes = window.attributes.apply {
+                preferredRefreshRate = com.aritxonly.bdfun.core.domain.DEFAULT_FEED_REFRESH_RATE.toFloat()
+            }
         }
         // 自动 CDN 测速只在用户打开 CDN 选择框时进行（与 PiliPlus 一致），
         // 冷启动不再静默下载十几个节点的测速样本。

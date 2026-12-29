@@ -94,8 +94,8 @@ private fun LibraryGridBody(
         }
     }
     val rows = rememberLibraryRows(content, layout.mode, historyCategory)
-    // 稍后再看进视频时用完整列表建队列，历史/收藏仍按当前可见结果。
-    val queueRows = if (layout.mode == 2 && content.allWatchLater.isNotEmpty()) content.allWatchLater else rows
+    // 稍后再看进视频时用完整列表建队列；历史记录过滤掉直播/专栏等不可连播条目。
+    val queueRows = libraryQueueRows(layout.mode, content, rows, historyCategory)
     // 只对「用户手动删除」炸：切页签/收藏夹/历史分类是整页换内容，generation 一变只重置基线。
     val rowKeys = remember(rows) { rows.map { it.bvid } }
     val stableRowKeys = remember(rows, layout.mode) { stableVideoKeys(rows, "library-${layout.mode}-") }
@@ -158,6 +158,19 @@ private fun LibraryGridBody(
 /** 收藏页不把 folderIndex 放进 switchKey：切回「视频」时 tab 先变、folderIndex 晚一帧才变，避免双重闪烁。 */
 private fun librarySwitchKey(mode: Int, content: LibraryModeContent, history: HistoryCategory) =
     if (mode == 0) listOf(0, content.favoriteTab, content.detailFolderId) else listOf(mode, history)
+
+private fun libraryQueueRows(
+    mode: Int,
+    content: LibraryModeContent,
+    rows: List<com.aritxonly.bdfun.core.model.video.VideoItem>,
+    historyCategory: HistoryCategory,
+) = when (mode) {
+    2 -> if (content.allWatchLater.isNotEmpty()) content.allWatchLater else rows
+    1 -> content.historyEntries
+        .filter { (historyCategory == HistoryCategory.All || it.historyCategory() == historyCategory) && it.isVideoPlayable }
+        .map { it.toVideoItem() }
+    else -> rows
+}
 
 /** 记录上一次视图组合键，推导页内内容切换的滑入方向（+1 从左、-1 从右）。 */
 private class ViewSwitchMemory {
