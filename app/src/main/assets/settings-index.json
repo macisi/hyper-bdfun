@@ -66,6 +66,13 @@
             "default": true
           },
           {
+            "pref_name": "bottom_bar_raise",
+            "type": "switch",
+            "title": "抬高底栏",
+            "default": false,
+            "subtitle": "关闭系统小白条/导航条时，额外抬高底栏与底部输入栏"
+          },
+          {
             "pref_name": "font_scale",
             "type": "font_scale",
             "title": "全局字号",

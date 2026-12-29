@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.feature.settings.application
 
 import com.aritxonly.bdfun.core.model.settings.SettingValue
+import java.io.File
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,6 +49,28 @@ class RestoredSettingsBindingsTest {
             assertEquals(1, prefs.values["exit_video_control"])
             bindings.getValue("home_card_style").write(SettingValue.Number(0))
             assertEquals(0, prefs.values["home_card_style"])
+        } finally { scope.cancel() }
+    }
+
+    @Test fun bottomBarRaiseIsExposedInSettingsIndexAndPersists() {
+        val indexFile = listOf(File("src/main/assets/settings-index.json"), File("app/src/main/assets/settings-index.json"))
+            .first { it.exists() }
+        val raw = indexFile.readText()
+        assertTrue(raw.contains("\"pref_name\": \"bottom_bar_raise\""))
+        assertTrue(raw.contains("\"title\": \"抬高底栏\""))
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val prefs = MemorySettingsPreferences()
+            val settings = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
+            val binding = indexedSettingBindings(settings).getValue("bottom_bar_raise")
+            assertEquals(SettingValue.Flag(false), binding.read())
+            binding.write(SettingValue.Flag(true))
+            assertEquals(true, prefs.values["bottom_bar_raise"])
+            assertTrue(settings.bottomBarRaise)
+            binding.write(SettingValue.Flag(false))
+            assertEquals(false, prefs.values["bottom_bar_raise"])
+            assertFalse(settings.bottomBarRaise)
         } finally { scope.cancel() }
     }
 }
