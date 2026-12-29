@@ -6,7 +6,7 @@
 
 - **远端仓库**：**只推送 `hyper`**（`git@github.com:macisi/hyper-bdfun.git`），**严禁向 `origin`（上游 `QxTeak/bdFun`）推送任何分支或标签**。
 - **密钥安全**：**严禁读取或打印 `keystore.properties`**。
-- **包名与版本**：应用 ID 为 `com.macisi.hyperbdfun`（debug 自动加 `.debug`），Kotlin namespace 保持 `com.aritxonly.bdfun`。默认版本号唯一真相在 `app/build.gradle.kts` 的 `releaseVersion`（当前 `2.6.2`）；发版须同步更新 `CHANGELOG.md` 与 `app/build.gradle.kts`（及本处版本说明）。
+- **包名与版本**：应用 ID 为 `com.macisi.hyperbdfun`（debug 自动加 `.debug`），Kotlin namespace 保持 `com.aritxonly.bdfun`。默认版本号唯一真相在 `app/build.gradle.kts` 的 `releaseVersion`（当前 `2.7.0`）；发版须同步更新 `CHANGELOG.md` 与 `app/build.gradle.kts`（及本处版本说明）。
 - **尺寸红线**：单 `.kt` 文件 `<= 400` 行，单函数 `<= 80` 行，参数 `<= 12`（`checkKotlinSizes` 强校验）。
 - **文案与主题**：简体中文硬编码在 Kotlin（暂不迁 `strings.xml`）；UI 统一走 `BdFunTheme` + Miuix。
 - **真机操作边界**：默认只做本地编译与 JVM 测试，不自动装机或操作真机，除非用户明确要求。
