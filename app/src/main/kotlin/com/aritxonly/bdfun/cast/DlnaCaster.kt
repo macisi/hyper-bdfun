@@ -148,6 +148,17 @@ class DlnaCaster(context: Context) {
         }
     }
 
+    /** 通知远端渲染器停止播放。 */
+    suspend fun stopPlayback(device: CastDevice): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            executeAction(device, "Stop", "")
+        }.recoverCatching { error ->
+            if (error is CancellationException) throw error
+            if (error is DlnaException) throw error
+            throw DlnaException("停止投屏失败", error)
+        }
+    }
+
     /** 立即结束正在进行的搜索（关闭 socket 会唤醒阻塞中的 receive）。 */
     fun stop() {
         val current = socket

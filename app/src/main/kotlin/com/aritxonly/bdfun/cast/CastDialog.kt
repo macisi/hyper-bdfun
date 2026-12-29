@@ -86,6 +86,7 @@ internal fun CastDialog(
     url: String?,
     onDismiss: () -> Unit,
     maxBodyHeight: Dp? = null,
+    onCasted: ((CastDevice) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -141,6 +142,7 @@ internal fun CastDialog(
             result.fold(
                 onSuccess = {
                     context.showToast("已投屏到 ${device.friendlyName}")
+                    onCasted?.invoke(device)
                     onDismiss()
                 },
                 onFailure = { failure ->

@@ -1,15 +1,23 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.aritxonly.teakui.chrome.TeakChromeDefaults
+import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import com.kyant.shapes.Capsule
 import com.aritxonly.teakui.navigation.TeakBatchAction
 import com.aritxonly.teakui.navigation.TeakBatchActionBar
 import androidx.compose.foundation.lazy.items
@@ -21,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +51,12 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun CacheScreen(queue: DownloadQueueStateHolder, batch: CacheBatchState, onOpen: (VideoItem) -> Unit) {
+internal fun CacheScreen(
+    queue: DownloadQueueStateHolder,
+    batch: CacheBatchState,
+    onOpenLocal: () -> Unit = {},
+    onOpen: (VideoItem) -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val entries by queue.state.collectAsStateWithLifecycle()
@@ -101,14 +115,14 @@ internal fun CacheScreen(queue: DownloadQueueStateHolder, batch: CacheBatchState
                 )
             }
         }
-        if (entries.isEmpty()) CacheEmptyState()
+        if (entries.isEmpty()) CacheEmptyState(onOpenLocal)
         TeakParticleBurstLayer(particle)
 
     }
 }
 
 @Composable
-private fun CacheEmptyState() {
+private fun CacheEmptyState(onOpenLocal: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -128,21 +142,42 @@ private fun CacheEmptyState() {
                 color = colors.onBackgroundVariant,
                 fontSize = 12.sp,
             )
+            Box(
+                modifier = Modifier
+                    .padding(top = 18.dp)
+                    .clip(Capsule())
+                    .background(colors.primary)
+                    .clickable(onClick = onOpenLocal)
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            ) {
+                Text("选择本地视频播放", color = colors.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
 
 @Composable
-internal fun CacheTopActions() {
-    TeakMorphMenuAnchor(LocalPageChromeState.current.moreMenu) { onClick ->
-        TeakTopGlassButton(onClick = onClick) { LibraryThreeDotsGlyph() }
+internal fun CacheTopActions(onOpenLocal: () -> Unit = {}) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TeakTopGlassButton(onClick = onOpenLocal) {
+            Icon(
+                imageVector = teakIcons.Folder,
+                contentDescription = "播放本地视频",
+                modifier = Modifier.size(TeakChromeDefaults.currentTopBarIconSize),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+        TeakMorphMenuAnchor(LocalPageChromeState.current.moreMenu) { onClick ->
+            TeakTopGlassButton(onClick = onClick) { LibraryThreeDotsGlyph() }
+        }
     }
 }
 
 @Composable
-internal fun CachePageMenu(onBatch: () -> Unit) {
+internal fun CachePageMenu(onBatch: () -> Unit, onOpenLocal: () -> Unit = {}) {
     val chrome = LocalPageChromeState.current
     TeakMorphMenuHost(chrome.moreMenu) { dismiss ->
+        TeakMenuItem(text = "播放本地视频", onClick = { dismiss { onOpenLocal() } })
         TeakMenuItem(text = "回到顶部", onClick = { dismiss { chrome.action?.invoke() } })
         TeakMenuItem(text = "批量管理", onClick = { dismiss { onBatch() } })
     }
