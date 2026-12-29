@@ -135,6 +135,36 @@ def violations(root):
         code = code_only(path.read_text(encoding='utf-8'))
         if not re.search(r'(?m)^\s*package\s+com\.aritxonly\.bdfun\.design(?:\.|\s|$)', code):
             errors.append(f'{path}: 宿主 TeakUI 仅可保存 bdFun 专用设计适配')
+    # 禁止直接将 LocalContext.current 强转为 Activity（Android Compose Lint ContextCastToActivity Error）。
+    for module in ('app', 'feature', 'TeakUI'):
+        base = root / module
+        if not base.exists():
+            continue
+        for path in base.rglob('*.kt'):
+            parts = path.relative_to(base).parts
+            if 'build' in parts or 'test' in parts or 'androidTest' in parts:
+                continue
+            check(path, r'\bLocalContext\.current\s+as\??\s+Activity\b',
+                  '请使用 LocalActivity.current 替代 LocalContext.current as? Activity')
+    # 表现层统一使用澎湃 Miuix 原生弹窗、底部抽屉与加载指示器，禁止新增 Material3 对应组件。
+    miuix_dirs = (
+        root / APP_PACKAGE / 'presentation',
+        root / APP_PACKAGE / 'feature',
+        root / APP_PACKAGE / 'ui',
+        root / 'feature',
+    )
+    for directory in miuix_dirs:
+        if not directory.exists():
+            continue
+        for path in directory.rglob('*.kt'):
+            parts = path.relative_to(directory).parts
+            if 'build' in parts or 'test' in parts or 'androidTest' in parts:
+                continue
+            check(
+                path,
+                r'\bandroidx\.compose\.material3\.(?:AlertDialog|ModalBottomSheet|CircularProgressIndicator)\b',
+                '请使用澎湃原生控件（HyperAlertDialog / MiuixBottomSheet / Miuix InfiniteProgressIndicator）',
+            )
     return errors
 
 

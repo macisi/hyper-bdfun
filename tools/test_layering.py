@@ -117,5 +117,30 @@ val raw = """org.json.JSONObject"""
         self.check_source('app/src/main/kotlin/com/aritxonly/bdfun/presentation/Test.kt', 'com.aritxonly.bdfun.data.LogCollector.record("x", "y")', False)
         self.check_source('app/src/main/kotlin/com/aritxonly/bdfun/presentation/Test.kt', 'com.aritxonly.bdfun.data.SettingsStore()', True)
 
+    def test_local_context_cast_to_activity_is_rejected(self):
+        self.check_source(
+            'app/src/main/kotlin/com/aritxonly/bdfun/presentation/Test.kt',
+            'val activity = LocalContext.current as? Activity',
+            True,
+        )
+        self.check_source(
+            'feature/video/src/main/kotlin/com/aritxonly/bdfun/feature/video/presentation/Test.kt',
+            'val activity = LocalActivity.current',
+            False,
+        )
+
+    def test_material3_dialog_sheet_progress_are_rejected(self):
+        for symbol in ('AlertDialog', 'ModalBottomSheet', 'CircularProgressIndicator'):
+            self.check_source(
+                'app/src/main/kotlin/com/aritxonly/bdfun/presentation/Test.kt',
+                f'import androidx.compose.material3.{symbol}',
+                True,
+            )
+        self.check_source(
+            'app/src/main/kotlin/com/aritxonly/bdfun/presentation/Test.kt',
+            'import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator',
+            False,
+        )
+
 
 if __name__ == '__main__': unittest.main()
