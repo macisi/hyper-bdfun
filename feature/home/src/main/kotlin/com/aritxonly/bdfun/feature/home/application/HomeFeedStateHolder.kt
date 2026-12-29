@@ -32,7 +32,6 @@ internal class HomeFeedStateHolder(
     private var refreshBatch = 0
     private var nextBannerId = 0L
     private var cacheShownAt = 0L
-    private var lastUpdatedAt = 0L
     private var started = false
     private var interactedBeforeInitialNetwork = false
     private var generation = 0L
@@ -62,7 +61,6 @@ internal class HomeFeedStateHolder(
         generation++
         resetOnRefresh = true
         refreshBatch = 0
-        lastUpdatedAt = 0L
         cacheShownAt = 0L
         interactedBeforeInitialNetwork = false
         mutable.update {
@@ -184,7 +182,7 @@ internal class HomeFeedStateHolder(
             mutable.update { it.copy(meta = it.meta.copy(empty = it.videos.isEmpty())) }
             return
         }
-        page = 1; started = true; lastUpdatedAt = now()
+        page = 1; started = true
         val currentVideos = mutable.value.videos
         val existingIds = currentVideos.mapTo(HashSet()) { it.bvid }
         val unseen = distinct.filter { it.bvid !in existingIds }
@@ -221,12 +219,6 @@ internal class HomeFeedStateHolder(
         }
     }
 
-    suspend fun refreshIfStale() {
-        if (closed || mutable.value.loading || mutable.value.refreshing) return
-        val referenceTime = if (lastUpdatedAt > 0L) lastUpdatedAt else cacheShownAt
-        if (referenceTime > 0L && now() - referenceTime >= STALE_REFRESH_THRESHOLD_MS) refresh()
-    }
-
     suspend fun refresh() {
         if (closed || mutable.value.refreshing) return
         commitDismissed()
@@ -260,7 +252,6 @@ internal class HomeFeedStateHolder(
 
     private suspend fun handleRefreshSuccess(rawItems: List<VideoItem>) {
         val items = rawItems.distinctBy { it.bvid }
-        lastUpdatedAt = now()
         if (items.isNotEmpty()) started = true
         var freshCount = 0
         var cacheItems: List<VideoItem> = emptyList()

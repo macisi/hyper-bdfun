@@ -241,6 +241,7 @@ class FullscreenActions(
     val onComment get() = navigation.onComment
     val onShare get() = social.onShare
     val onOpenSpace get() = navigation.onOpenSpace
+    val onAuthorClick get() = navigation.onAuthorClick
     val onToggleFolder get() = social.onToggleFolder
     val onCreateFolder get() = social.onCreateFolder
     val onRequestFavorites get() = social.onRequestFavorites
@@ -276,6 +277,7 @@ data class FullscreenNavigationActions(
     val onEpisodes: () -> Unit,
     val onComment: () -> Unit,
     val onOpenSpace: () -> Unit,
+    val onAuthorClick: () -> Unit = {},
     val onOpenCachePanel: () -> Unit,
     val onPageSelected: (VideoPage) -> Unit,
     val onPictureInPicture: () -> Unit,

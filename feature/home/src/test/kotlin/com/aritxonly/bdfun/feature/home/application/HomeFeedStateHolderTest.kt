@@ -510,29 +510,6 @@ class HomeFeedStateHolderTest {
         assertEquals(10, holder.state.value.refreshBoundary)
     }
 
-    @Test fun refreshIfStaleRefreshesOnlyAtOrBeyondThreshold() = runBlocking {
-        var clock = 10_000L
-        val feed = Feed().apply {
-            load = { Outcome.Success(listOf(item("initial"))) }
-            loadRefresh = { batch -> Outcome.Success(listOf(item("fresh-$batch"))) }
-        }
-        val holder = HomeFeedStateHolder(feed, videoRepository, now = { clock })
-        holder.ensureLoaded()
-
-        clock += STALE_REFRESH_THRESHOLD_MS - 1L
-        holder.refreshIfStale()
-        assertTrue(feed.refreshRequests.isEmpty())
-
-        clock += 1L
-        holder.refreshIfStale()
-        assertEquals(listOf(1), feed.refreshRequests)
-        assertEquals(listOf("fresh-1", "initial"), holder.state.value.videos.map { it.bvid })
-
-        // Immediately checking again does not re-trigger because lastUpdatedAt moved to clock.
-        holder.refreshIfStale()
-        assertEquals(listOf(1), feed.refreshRequests)
-    }
-
     @Test fun backgroundScopeResolvesCategoriesAsynchronouslyAndCachesThem() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {

@@ -39,6 +39,7 @@ internal fun mapHistoryPage(data: JSONObject): HistoryPage {
                 business = history.s("business"),
                 epId = epId,
                 historyKid = item.l("kid"),
+                ownerMid = item.l("author_mid"),
             ),
         )
     }
@@ -88,6 +89,7 @@ internal fun mapWatchLater(data: JSONObject): List<HistoryItem> =
             source = HistoryItemSource(
                 aid = item.l("aid"),
                 cid = item.l("cid").coerceAtLeast(0L),
+                ownerMid = item.optJSONObject("owner")?.l("mid") ?: 0L,
             ),
         )
     }

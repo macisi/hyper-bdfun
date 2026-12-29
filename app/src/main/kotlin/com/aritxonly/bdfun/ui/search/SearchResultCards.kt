@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,7 +41,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.data.SearchUser
 import com.aritxonly.bdfun.data.VideoItem
+import com.aritxonly.bdfun.navigateToSpace
 import com.aritxonly.teakui.settings.TeakCheckbox
+import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -161,6 +164,7 @@ internal fun SearchResultRow(
             SearchResultInfo(
                 video, showDate, metaLabel, Modifier.fillMaxWidth().heightIn(min = coverHeight),
                 coverOptions.viewedAt, onMoreClick != null || morph.state != null, coverOptions.isSubmission,
+                authorClickable = selection == null,
             )
             if (onMoreClick != null || morph.state != null) {
                 VideoCardMoreButton(
@@ -196,8 +200,10 @@ private fun SearchResultInfo(
     viewedAt: Long = 0L,
     hasMore: Boolean = false,
     isSubmission: Boolean = false,
+    authorClickable: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
+    val context = LocalContext.current
     Column(modifier = modifier, verticalArrangement = Arrangement.SpaceBetween) {
         Column {
             Text(
@@ -220,14 +226,29 @@ private fun SearchResultInfo(
         if (isSubmission) {
             SpaceVideoStats(video, hasMore)
         } else if (metaLabel.isNullOrBlank() && video.ownerName.isNotBlank()) {
+            val canOpenAuthor = authorClickable && video.ownerMid > 0L
             Row(
                 modifier = Modifier.fillMaxWidth().padding(end = if (hasMore) 24.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                UpBadge()
-                Spacer(Modifier.width(5.dp))
-                Text(video.ownerName, color = colors.onBackgroundVariant, fontSize = 11.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(
+                    modifier = Modifier
+                        .clip(Capsule())
+                        .then(
+                            if (canOpenAuthor) {
+                                Modifier.clickable(interactionSource = null, indication = null) {
+                                    navigateToSpace(context, video.ownerMid)
+                                }
+                            } else Modifier,
+                        )
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    UpBadge()
+                    Spacer(Modifier.width(5.dp))
+                    Text(video.ownerName, color = colors.onBackgroundVariant, fontSize = 11.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

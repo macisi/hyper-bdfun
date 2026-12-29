@@ -119,6 +119,11 @@ internal class VideoFullscreenActionBindings(
         actions.interaction.onOpenSpaceClick()
     }
 
+    private val onAuthorClick: () -> Unit = {
+        touch()
+        actions.navigation.onAuthorClick()
+    }
+
     private val onToggleFolder: (Long) -> Unit = actions.interaction.onToggleFolder
 
     private val onCreateFolder: (String, Boolean) -> Unit = actions.interaction.onCreateFolder
@@ -270,6 +275,7 @@ internal class VideoFullscreenActionBindings(
             onEpisodes = onEpisodes,
             onComment = onComment,
             onOpenSpace = onOpenSpace,
+            onAuthorClick = onAuthorClick,
             onOpenCachePanel = onOpenCachePanel,
             onPageSelected = onPageSelected,
             onPictureInPicture = onPictureInPicture,

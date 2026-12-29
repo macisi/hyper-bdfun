@@ -119,9 +119,6 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     fun requestRefresh() = controller.requestRefresh()
     fun applyPendingFresh() = controller.applyPendingFresh()
     fun clearBanner(id: Long) = controller.clearBanner(id)
-    fun refreshIfStale() {
-        scope.launch { controller.refreshIfStale() }
-    }
     fun dismissRecommendation(video: VideoItem, creator: Boolean = false, category: String? = null) =
         controller.dismissRecommendation(video, creator, category)
 

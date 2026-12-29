@@ -20,7 +20,7 @@ class LibraryResponseMapperTest {
     }
 
     private fun history() = JSONObject("""{"history":{"bvid":"BV1orW46aEba","oid":117584544403664},
-        "title":"title","author_name":"author","view_at":88,"progress":-1,"duration":99,
+        "title":"title","author_name":"author","author_mid":55,"view_at":88,"progress":-1,"duration":99,
         "videos":{"view":9,"danmaku":7}}""")
 
     @Test fun historyKeepsStatFallbackCursorVariantsAndThirtyMappedItemThreshold() {
@@ -28,6 +28,7 @@ class LibraryResponseMapperTest {
         val page = mapHistoryPage(data)
         assertEquals(1, page.items.size)
         assertEquals(117584544403664L, page.items.single().aid)
+        assertEquals(55L, page.items.single().ownerMid)
         assertEquals(9, page.items.single().play)
         assertEquals(-1, page.items.single().progress)
         assertEquals(88L, page.viewAt)
@@ -112,8 +113,9 @@ class LibraryResponseMapperTest {
 
     @Test fun watchLaterAndFavoriteVideosRetainDistinctFieldsAndRawPageSizeFallback() {
         val later = mapWatchLater(JSONObject("""{"list":[{}, {"bvid":"BV1orW46aEba","aid":4,
-            "owner":{"name":"owner"},"add_at":8,"progress":5,"stat":{"view":7}}]}""")).single()
+            "owner":{"mid":77,"name":"owner"},"add_at":8,"progress":5,"stat":{"view":7}}]}""")).single()
         assertEquals("owner", later.author)
+        assertEquals(77L, later.ownerMid)
         assertEquals(8L, later.viewedAt)
         assertEquals(7, later.play)
         val valid = JSONObject("""{"bvid":"BV1orW46aEba","id":117584544403664,"upper":{"mid":9,"name":"UP"},

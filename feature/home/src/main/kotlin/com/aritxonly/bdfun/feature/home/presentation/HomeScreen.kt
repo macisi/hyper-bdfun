@@ -37,7 +37,6 @@ fun HomeScreen(
     HomeInstanceEffect(host)
     HomeFeedEffects(state, largeCards)
     val focused = interactive && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    HomeStaleRefreshEffect(state, focused)
     HomeExposureEffect(state, focused && ui.actionVideo == null)
     HomeLargeCardAutoPlayEffect(state, ui, enabled = largeCards && autoPlay.enabled && focused)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

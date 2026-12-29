@@ -3,10 +3,7 @@ package com.aritxonly.bdfun.feature.home.presentation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
@@ -46,18 +43,6 @@ internal fun HomeFeedEffects(state: HomeFeedState, largeCards: Boolean = false) 
                     state.loadMore()
                 }
             }
-    }
-}
-
-@Composable
-internal fun HomeStaleRefreshEffect(state: HomeFeedState, focused: Boolean) {
-    var wasFocused by remember(state) { mutableStateOf(focused) }
-    LaunchedEffect(state, focused) {
-        val regainedFocus = !wasFocused && focused
-        wasFocused = focused
-        if (regainedFocus) {
-            state.refreshIfStale()
-        }
     }
 }
 

@@ -35,7 +35,6 @@ internal data class HomeFeedPagingMeta(
 
 const val MAX_HOME_FEED_VIDEOS = 240
 const val COLD_START_DIRECT_REPLACE_WINDOW_MS = 3_000L
-const val STALE_REFRESH_THRESHOLD_MS = 15 * 60_000L
 
 internal fun shouldDeferColdStartFresh(
     hadCached: Boolean,

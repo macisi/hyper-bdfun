@@ -40,4 +40,12 @@ class LibraryPresentationPoliciesTest {
         assertEquals(345L, video.cid)
         assertEquals(9056657L, video.recommendationEpisodeId)
     }
+    @Test fun historyProjectionRetainsOwnerMidWhenPresent() {
+        val history = HistoryItem(
+            bvid = "BV2", title = "title", cover = "cover", author = "UP", viewedAt = 456,
+            progress = 9, duration = 100,
+            source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(ownerMid = 42L),
+        )
+        assertEquals(42L, history.toVideoItem().ownerMid)
+    }
 }

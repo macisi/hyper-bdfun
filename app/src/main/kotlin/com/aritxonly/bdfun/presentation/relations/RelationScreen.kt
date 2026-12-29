@@ -26,12 +26,18 @@ internal fun RelationScreen(mid: Long, fans: Boolean, currentMid: Long?, setting
     val order = rememberSaveable(mid, fans, saver = RelationOrderStateHolder.Saver) { RelationOrderStateHolder(false) }
     val controller = remember(mid, fans, order.frequent, currentMid) { createController(order.frequent) }
     var searching by rememberSaveable(mid, fans) { mutableStateOf(false) }
+    var lastVisitedMid by remember(mid, fans, currentMid) { mutableStateOf<Long?>(null) }
+    val openSpace: (Long) -> Unit = { targetMid ->
+        lastVisitedMid = targetMid
+        onOpenSpace(targetMid)
+    }
     androidx.activity.compose.BackHandler(enabled = searching) { searching = false }
     val (transition, overlayVisible) = rememberLibrarySearchTransition(searching)
-    RelationPageContent(controller, order, fans, currentMid, settings, onBack, onOpenSpace,
+    RelationPageContent(controller, order, fans, currentMid, settings, onBack, openSpace,
+        consumeVisitedMid = { lastVisitedMid.also { lastVisitedMid = null } },
         onSearch = { searching = true }, searchTransition = transition,
         searchOverlay = {
-            if (overlayVisible) RelationSearchPage(createController, controller, currentMid, settings, onOpenSpace,
+            if (overlayVisible) RelationSearchPage(createController, controller, currentMid, settings, openSpace,
                 onBack = { searching = false }, transition = transition)
         })
 }
@@ -39,6 +45,7 @@ internal fun RelationScreen(mid: Long, fans: Boolean, currentMid: Long?, setting
 @Composable
 private fun RelationPageContent(controller: RelationFeedStateHolder, order: RelationOrderStateHolder,
     fans: Boolean, currentMid: Long?, settings: SettingsBindings, onBack: () -> Unit, onOpenSpace: (Long) -> Unit,
+    consumeVisitedMid: () -> Long?,
     onSearch: () -> Unit, searchTransition: LibrarySearchTransition,
     searchOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     val context = LocalContext.current
@@ -52,7 +59,10 @@ private fun RelationPageContent(controller: RelationFeedStateHolder, order: Rela
     val title = if (fans) "粉丝" else "关注"
     DisposableEffect(controller, scope) { onDispose { controller.close(); scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() } }
     LaunchedEffect(controller) { listState.scrollToItem(0); controller.fetch(reset = true) }
-    MessageResumeEffect { controller.fetch(reset = true) }
+    MessageResumeEffect {
+        val visited = consumeVisitedMid() ?: return@MessageResumeEffect
+        controller.refreshRelation(visited)
+    }
     TeakActivityScaffold(
         settings = settings,
         onBack = onBack,

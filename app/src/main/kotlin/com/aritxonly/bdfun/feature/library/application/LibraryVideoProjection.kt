@@ -19,7 +19,7 @@ internal fun HistoryItem.historyCategory(): HistoryCategory = when (business.low
 
 internal fun HistoryItem.toVideoItem(): VideoItem = VideoItem(
     bvid = bvid, aid = aid, title = title, cover = cover, ownerName = author,
-    ownerFace = "", ownerMid = 0, play = play.toLong(), danmaku = danmaku.toLong(),
+    ownerFace = "", ownerMid = ownerMid, play = play.toLong(), danmaku = danmaku.toLong(),
     duration = duration, pubdate = viewedAt,
     // PGC 历史必须带 epId 入口，详情页才会按整季拉剧集并定位到这张历史对应的那一集。
     extras = VideoItemExtras(

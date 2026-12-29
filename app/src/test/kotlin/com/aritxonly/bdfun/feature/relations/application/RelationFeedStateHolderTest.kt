@@ -154,4 +154,46 @@ class RelationFeedStateHolderTest {
         holder.close(); fake.gate!!.complete(Unit); assertNull(job.await())
         assertEquals(0, holder.items.single().attribute); assertTrue(holder.state.value.busyUsers.isEmpty())
     }
+    @Test fun refreshRelationUpdatesVisitedUserInPlaceWithoutResettingPagination() = runBlocking {
+        val page1 = RelationUser(2, "u1", "", "", attribute = 2)
+        val page2 = RelationUser(3, "u2", "", "", attribute = 2)
+        val fake = Fake()
+        val holder = holder(fake)
+        fake.list = Outcome.Success(RelationPage(listOf(page1), 2, nextPage = 2))
+        holder.fetch(reset = true)
+        fake.list = Outcome.Success(RelationPage(listOf(page2), 2, nextPage = 3))
+        holder.fetch(reset = false)
+        assertEquals(listOf(2L, 3L), holder.items.map { it.mid })
+        assertEquals(3, holder.nextPage)
+        assertEquals(2, fake.reads)
+
+        fake.relation = Outcome.Success(0)
+        holder.refreshRelation(page2.mid)
+        assertEquals(2, fake.reads)
+        assertEquals(3, holder.nextPage)
+        assertEquals(listOf(2L, 3L), holder.items.map { it.mid })
+        assertEquals(2, holder.items[0].attribute)
+        assertEquals(0, holder.items[1].attribute)
+        assertEquals(1, fake.queries)
+    }
+    @Test fun refreshRelationSkipsUnknownOrOwnOrBusyUser() = runBlocking {
+        val pageUser = unknown.copy(attribute = 2)
+        val fake = Fake().apply {
+            list = Outcome.Success(RelationPage(listOf(pageUser), 1, null))
+            gate = CompletableDeferred()
+        }
+        val holder = holder(fake)
+        fake.gate = null
+        holder.fetch(reset = true)
+        holder.refreshRelation(999L)
+        holder.refreshRelation(1L)
+        holder.refreshRelation(0L)
+        assertEquals(0, fake.queries)
+
+        fake.gate = CompletableDeferred()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.changeFollow(pageUser) }
+        holder.refreshRelation(pageUser.mid)
+        assertEquals(0, fake.queries)
+        job.cancelAndJoin()
+    }
 }

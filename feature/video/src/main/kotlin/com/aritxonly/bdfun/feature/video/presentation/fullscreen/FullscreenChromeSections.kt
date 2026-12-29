@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -272,6 +273,7 @@ internal fun BoxScope.FullscreenAuthor(
             followed = info.followed,
             avatar = slots.avatar,
             consistentColors = true,
+            onAvatarClick = actions.onAuthorClick,
         ) { actions.onOpenSpace() }
     }
 
@@ -287,49 +289,34 @@ fun UpFollowChip(
     followed: Boolean,
     avatar: @Composable (String, Modifier) -> Unit,
     consistentColors: Boolean = false,
+    onAvatarClick: (() -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
-    val haptics = remember(context, hapticsEnabled, view) {
-        VideoActionHaptics(context, hapticsEnabled, view)
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .height(26.dp)
-            .clip(Capsule())
-            // 已关注也要保持半透明，不能是一块实色底盖在视频上。
-            .background(if (followed && !consistentColors) colors.surfaceContainerHigh.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f))
-            .clickable(interactionSource = null, indication = null) {
-                if (!followed) haptics.switchToggle() else haptics.tap()
-                onClick()
-            },
-    ) {
-        avatar(
-            authorFace,
-            Modifier
-                .padding(start = 2.dp, top = 2.dp, bottom = 2.dp)
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-        )
-        Spacer(Modifier.width(7.dp))
-        if (!followed) {
-            AppGlyph(teakIcons.Add, Color.White, size = 11.dp)
-            Spacer(Modifier.width(2.dp))
+    val haptics = remember(context, hapticsEnabled, view) { VideoActionHaptics(context, hapticsEnabled, view) }
+    val followClick = { if (!followed) haptics.switchToggle() else haptics.tap(); onClick() }
+    val bg = if (followed && !consistentColors) colors.surfaceContainerHigh.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f)
+    val labelColor = if (followed && !consistentColors) colors.onBackgroundVariant else Color.White
+    val rowMod = Modifier.height(26.dp).clip(Capsule()).background(bg)
+        .let { if (onAvatarClick == null) it.clickable(interactionSource = null, indication = null, onClick = followClick) else it }
+    val avatarClickMod = if (onAvatarClick != null) {
+        Modifier.clickable(interactionSource = null, indication = null) { haptics.tap(); onAvatarClick() }
+    } else Modifier
+    val labelClickMod = if (onAvatarClick != null) {
+        Modifier.clickable(interactionSource = null, indication = null, onClick = followClick)
+    } else Modifier
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = rowMod) {
+        Box(avatarClickMod.fillMaxHeight().padding(start = 2.dp, top = 2.dp, bottom = 2.dp, end = 4.dp), Alignment.Center) {
+            avatar(authorFace, Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)))
         }
-        Text(
-            text = if (followed) "已关注" else "关注",
-            color = if (followed && !consistentColors) colors.onBackgroundVariant else Color.White,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(10.dp))
+        Row(labelClickMod.fillMaxHeight().padding(start = 3.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!followed) { AppGlyph(teakIcons.Add, Color.White, size = 11.dp); Spacer(Modifier.width(2.dp)) }
+            Text(if (followed) "已关注" else "关注", color = labelColor, fontSize = 11.5.sp,
+                fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

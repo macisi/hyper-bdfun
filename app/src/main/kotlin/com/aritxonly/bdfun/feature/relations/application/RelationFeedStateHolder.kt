@@ -86,6 +86,16 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
         if (!current() || id in state.value.busyUsers || items.none { it === row }) return@withPermit
         if (result is Outcome.Success) result.value?.let { updateRelation(id, it) }
     }
+
+    /** 从个人空间返回时仅刷新刚访问过的那一行关注状态，不重置分页与滚动位置。 */
+    suspend fun refreshRelation(id: Long) = lookups.withPermit {
+        if (!current() || !isLoggedIn() || id <= 0L || id == owner || id in state.value.busyUsers) return@withPermit
+        if (items.none { it.mid == id }) return@withPermit
+        val result = repository.attribute(id)
+        currentCoroutineContext().ensureActive()
+        if (!current() || id in state.value.busyUsers || items.none { it.mid == id }) return@withPermit
+        if (result is Outcome.Success) result.value?.let { updateRelation(id, it) }
+    }
     fun updateRelation(mid: Long, attribute: Int) {
         if (current()) mutable.update { state -> state.copy(items = state.items.map {
             if (it.mid == mid) it.copy(attribute = attribute) else it

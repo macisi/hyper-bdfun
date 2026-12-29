@@ -20,6 +20,7 @@ data class HistoryItem(
     val business get() = source.business
     val epId get() = source.epId
     val historyKid get() = source.historyKid
+    val ownerMid get() = source.ownerMid
 }
 
 data class HistoryItemSource(
@@ -32,6 +33,8 @@ data class HistoryItemSource(
     val epId: Long = 0,
     /** 历史记录顶层 kid；剧集可能与 history.oid 不同。 */
     val historyKid: Long = 0,
+    /** 作者 mid：用于从历史/稍后再看列表直达 UP 主页。 */
+    val ownerMid: Long = 0,
 )
 
 data class HistoryVideoMetrics(val play: Int = 0, val danmaku: Int = 0, val isCharge: Boolean = false)
