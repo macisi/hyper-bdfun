@@ -32,6 +32,7 @@ internal class AppContainer(
 ) {
     val themePalette = AppThemePalette { settings.colorStyle }
     private var closed = false
+    private val sessionResets = com.aritxonly.bdfun.core.application.SessionResetRegistry()
     private val presentationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val videoCache by lazy { context?.let { app ->
         com.aritxonly.bdfun.core.application.DownloadQueueStateHolder(
@@ -136,27 +137,25 @@ internal class AppContainer(
             { message -> FreezeWatchdog.log("DISC", message) },
         ))
     }
-    val playbackQueue = com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder()
+    val playbackQueue = sessionResets.register(com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder()) { it.clear() }
     val localVideoCollection = com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder()
     val mediaControls = com.aritxonly.bdfun.core.application.MediaControlsRegistry()
     val playbackPauses = com.aritxonly.bdfun.core.application.PlaybackPauseRegistry()
     val pictureInPicturePages = com.aritxonly.bdfun.core.application.PictureInPicturePageRegistry()
     private val emoteImages by lazy { context?.let(::createEmoteImageLoader) }
-    private val emoteStoreLazy = lazy { com.aritxonly.bdfun.core.application.EmoteStore(
+    private val emoteStore by sessionResets.lazy({ com.aritxonly.bdfun.core.application.EmoteStore(
         com.aritxonly.bdfun.infra.bili.BiliEmoteRepository(api),
         context?.let { com.aritxonly.bdfun.infra.storage.FileEmoteCache(java.io.File(it.filesDir, "emote_panels")) },
-        { sessionController.state.value.user?.mid ?: 0L }) }
-    private val emoteStore get() = emoteStoreLazy.value
+        { sessionController.state.value.user?.mid ?: 0L }) }, { it.clear() })
     val emotes by lazy { com.aritxonly.bdfun.presentation.EmotePresentationState(emoteStore, presentationScope) }
-    private val linkTitlesLazy = lazy { com.aritxonly.bdfun.core.application.VideoLinkTitleStore(
-        com.aritxonly.bdfun.infra.bili.BiliVideoLinkTitleRepository({ api.view(it).title }, { api.viewByAid(it).bvid })) }
-    private val linkTitles get() = linkTitlesLazy.value
+    private val linkTitles by sessionResets.lazy({ com.aritxonly.bdfun.core.application.VideoLinkTitleStore(
+        com.aritxonly.bdfun.infra.bili.BiliVideoLinkTitleRepository({ api.view(it).title }, { api.viewByAid(it).bvid })) }, { it.clear() })
     val richTextDependencies by lazy {
         com.aritxonly.bdfun.ui.RichTextDependencies(emotes, linkTitles,
             { scope -> com.aritxonly.bdfun.core.application.EmojiPanelStateHolder(emoteStore, scope) },
             { context, bvid -> navigateToVideoByBvid(context, bvid) }, emoteImages)
     }
-    val commentLikesStore = com.aritxonly.bdfun.core.application.CommentLikeStore()
+    val commentLikesStore = sessionResets.register(com.aritxonly.bdfun.core.application.CommentLikeStore()) { it.clear() }
     val commentLikes by lazy { com.aritxonly.bdfun.presentation.CommentLikePresentationState(commentLikesStore, presentationScope) }
     val commentContentRepository: CommentContentRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliCommentContentRepository(api) }
     val commentRepository: CommentRepository by lazy { BiliCommentRepository(
@@ -169,17 +168,19 @@ internal class AppContainer(
         BiliRecommendationActionsRepository(
         api::addWatchLater, api::dislikeRecommendation, api::cancelDislikeRecommendation,
     )
-    private val homeSlot = SessionResourceSlot({ sessionController.identity }, {
-        val job = SupervisorJob(presentationScope.coroutineContext[Job])
-        val scope = CoroutineScope(presentationScope.coroutineContext + job)
-        val view = com.aritxonly.bdfun.feature.home.presentation.createHomeFeedState(
-            feedRepository, videoRepository,
-            recommendationActions, scope,
-            optimizer = null,
-            cache = context?.let { createHomeRecommendationCache(it, sessionController.state.value.user?.mid ?: 0L, web = false, prefetchDimensions = api::prefetchVideoDimensions) },
-            blockUser = { mid -> commentContentRepository.block(mid) })
-        HomeSlot(job, view)
-    }, { it.view.close(); it.job.cancel() })
+    private val homeSlot = sessionResets.register(
+        SessionResourceSlot({ sessionController.identity }, {
+            val job = SupervisorJob(presentationScope.coroutineContext[Job])
+            val scope = CoroutineScope(presentationScope.coroutineContext + job)
+            val view = com.aritxonly.bdfun.feature.home.presentation.createHomeFeedState(
+                feedRepository, videoRepository,
+                recommendationActions, scope,
+                optimizer = null,
+                cache = context?.let { createHomeRecommendationCache(it, sessionController.state.value.user?.mid ?: 0L, web = false, prefetchDimensions = api::prefetchVideoDimensions) },
+                blockUser = { mid -> commentContentRepository.block(mid) })
+            HomeSlot(job, view)
+        }, { it.view.close(); it.job.cancel() }),
+    ) { it.clearStale() }
     val homeFeedState: HomeFeedState get() = homeSlot.get().view
     // 首页「直播」「番剧」两段：与推荐页同一套壳，状态在各自 feature 下，接口走 infra 仓储。
     val livePageState by lazy {
@@ -228,10 +229,8 @@ internal class AppContainer(
     private val dynamicRepository by lazy {
         BiliFeedPageRepository({ type, offset, mid -> api.dynamicPage(type, offset, mid) }, api::dynamicPortal, api::dynamicUpList, api::likeFeed, api::reportDynamic)
     }
-    private val dynamicFeedSlots by lazy {
-        DynamicFeedSlots(dynamicRepository, { sessionController.identity }, { sessionController.identity.mid != null },
-            presentationScope, liveUpdateNotifier::publishFeedLiveUsers)
-    }
+    private val dynamicFeedSlots by sessionResets.lazy({ DynamicFeedSlots(dynamicRepository, { sessionController.identity },
+        { sessionController.identity.mid != null }, presentationScope, liveUpdateNotifier::publishFeedLiveUsers) }, { it.clearStale() })
     /** 动态页每个 Tab 独立列表状态；UP/直播 portal 只在「全部」加载后共享。 */
     fun dynamicFeedStateFor(type: String): FeedState = dynamicFeedSlots.stateFor(type)
     val dynamicFeedState: FeedState get() = dynamicFeedSlots.stateFor("all")
@@ -308,8 +307,7 @@ internal class AppContainer(
             override fun read() = layout
             override fun write(layout: com.aritxonly.bdfun.core.model.settings.MineLayout) { this.layout = layout }
         }) }
-    private val mineProfileStoreLazy = lazy { com.aritxonly.bdfun.feature.mine.application.MineProfileStore(System::currentTimeMillis) }
-    private val mineProfileStore get() = mineProfileStoreLazy.value
+    private val mineProfileStore by sessionResets.lazy({ com.aritxonly.bdfun.feature.mine.application.MineProfileStore(System::currentTimeMillis) }, { it.clear() })
     private val mineRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliMineRepository(api) }
     val mineDependencies by lazy {
         createMineDependencies(
@@ -380,13 +378,7 @@ internal class AppContainer(
             var previousIdentity = sessionController.identity
             sessionController.state.collect { state ->
                 if (state.identity != previousIdentity) {
-                    if (mineProfileStoreLazy.isInitialized()) mineProfileStore.clear()
-                    commentLikesStore.clear()
-                    if (emoteStoreLazy.isInitialized()) emoteStore.clear()
-                    if (linkTitlesLazy.isInitialized()) linkTitles.clear()
-                    playbackQueue.clear()
-                    dynamicFeedSlots.clearStale()
-                    homeSlot.clearStale()
+                    sessionResets.resetAll()
                     previousIdentity = state.identity
                 }
             }

@@ -50,6 +50,7 @@ bash tools/local-check.sh --apk     # --quick + :app:assembleDebug
 
 ## 5. 按需文档指针（Context Pointers）
 
+- **新增页面/Tab/接口/设置项或修改状态作用域、播放生命周期、分页加载前必读（运行时不变量、唯一原语与棘轮门禁）**：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **编码规范、Miuix 控件约束、HDR/MediaSession 契约与审查清单**：[`CODING_STANDARDS.md`](CODING_STANDARDS.md)
 - **发版流程、`CHANGELOG.md` 规范与自动更新清单**：[`docs/RELEASING.md`](docs/RELEASING.md)
 - **播放器缓冲恢复、画中画与后台保活**：[`docs/PLAYBACK_BUFFER_RECOVERY.md`](docs/PLAYBACK_BUFFER_RECOVERY.md)

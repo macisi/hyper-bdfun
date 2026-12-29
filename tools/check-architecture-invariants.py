@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""架构不变量棘轮检查：阻断新增反模式，并强制在债务减少后收紧 config/architecture-ratchet.json。"""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import re
+
+_LAYERING_PATH = Path(__file__).with_name('check-layering.py')
+_spec = importlib.util.spec_from_file_location('check_layering', _LAYERING_PATH)
+_layering = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_layering)
+code_only = _layering.code_only
+
+SCAN_ROOTS = ('app/src/main', 'feature', 'infra', 'core')
+SKIP_PARTS = {'build', 'test', 'androidTest'}
+HTTPS_OWNER = 'core/common/src/main/kotlin/com/aritxonly/bdfun/core/common/BiliImageUrl.kt'
+TEAK_LOADING_DEF = 'app/src/main/kotlin/com/aritxonly/bdfun/ui/TeakLoading.kt'
+
+RULE_MESSAGES = {
+    'no_teak_loading_stub': '禁止新增空壳 TeakLoading 调用，请使用 Miuix InfiniteProgressIndicator',
+    'no_unsigned_player_v2': '禁止新增未签名 /x/player/v2 调用，请使用 WBI 签名 /x/player/wbi/v2',
+    'no_busy_swallowed_dialog_dismiss': '禁止在 HyperAlertDialog/HyperWindowDialog 的 onDismissRequest 中吞掉关闭请求',
+    'no_duplicate_https_normalize': '禁止重复手写 HTTPS 归一化，请复用 core.common.normalizeHttpsUrl / JSONObject.httpsUrl',
+    'no_live_disc_policy_bypass': '禁止手写 liveDiscActive || 绕过悬浮圆盘策略，请走 shouldShowBackgroundDisc',
+    'no_production_println': '禁止在生产代码中使用 println，请改用 LogCollector',
+}
+
+
+def strip_comments_only(source):
+    """仅屏蔽注释（支持嵌套块注释）并保留字符串字面量与行号。"""
+    chars = list(source)
+    size = len(source)
+    i = 0
+
+    def blank(start, end):
+        for n in range(start, min(end, size)):
+            if chars[n] != '\n':
+                chars[n] = ' '
+
+    def skip_string(pos, delimiter):
+        raw = delimiter == '\"\"\"'
+        pos += len(delimiter)
+        while pos < size:
+            if not raw and source[pos] == '\\':
+                pos += 2
+            elif source.startswith(delimiter, pos):
+                return pos + len(delimiter)
+            else:
+                pos += 1
+        return pos
+
+    while i < size:
+        if source.startswith('//', i):
+            end = source.find('\n', i)
+            end = size if end < 0 else end
+            blank(i, end)
+            i = end
+        elif source.startswith('/*', i):
+            start = i
+            depth = 1
+            i += 2
+            while i < size and depth:
+                if source.startswith('/*', i):
+                    depth += 1
+                    i += 2
+                elif source.startswith('*/', i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            blank(start, i)
+        elif source.startswith('\"\"\"', i):
+            i = skip_string(i, '\"\"\"')
+        elif source[i] in ('"', "'"):
+            i = skip_string(i, source[i])
+        else:
+            i += 1
+    return ''.join(chars)
+
+
+def iter_production_kotlin(root):
+    for rel_root in SCAN_ROOTS:
+        base = root / rel_root
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob('*.kt')):
+            parts = path.relative_to(base).parts
+            if any(part in SKIP_PARTS for part in parts):
+                continue
+            yield path.relative_to(root).as_posix(), path
+
+
+def count_busy_swallowed_dialogs(code):
+    total = 0
+    for match in re.finditer(r'\b(?:HyperAlertDialog|HyperWindowDialog)\s*\(', code):
+        start = match.end() - 1
+        depth = 0
+        i = start
+        while i < len(code):
+            if code[i] == '(':
+                depth += 1
+            elif code[i] == ')':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        call_text = code[match.start():i + 1]
+        if re.search(r'onDismissRequest\s*=\s*\{[^}]*if\s*\(\s*!', call_text):
+            total += 1
+    return total
+
+
+def scan_counts(root):
+    counts = {rule: {} for rule in RULE_MESSAGES}
+
+    def record(rule, rel, value):
+        if value > 0:
+            counts[rule][rel] = value
+
+    for rel, path in iter_production_kotlin(root):
+        raw = path.read_text(encoding='utf-8')
+        code = code_only(raw)
+        no_comments = strip_comments_only(raw)
+
+        if rel != TEAK_LOADING_DEF:
+            record('no_teak_loading_stub', rel, len(re.findall(r'\bTeakLoading\s*\(', code)))
+        record('no_unsigned_player_v2', rel, len(re.findall(r'"/x/player/v2"', no_comments)))
+        record('no_busy_swallowed_dialog_dismiss', rel, count_busy_swallowed_dialogs(code))
+        if rel != HTTPS_OWNER:
+            dup_https = len(re.findall(
+                r'startsWith\("//"\)|removePrefix\("http://"\)|substring\("http://"\.length\)|replace\("http://",\s*"https://"\)',
+                no_comments,
+            ))
+            record('no_duplicate_https_normalize', rel, dup_https)
+        record('no_live_disc_policy_bypass', rel, len(re.findall(r'\bliveDiscActive\s*\|\|', code)))
+        record('no_production_println', rel, len(re.findall(r'\bprintln\s*\(', code)))
+    return counts
+
+
+def evaluate(root, ratchet_path):
+    baseline = json.loads(ratchet_path.read_text(encoding='utf-8'))
+    actual = scan_counts(root)
+    errors = []
+
+    unknown_rules = sorted(set(baseline) - set(RULE_MESSAGES))
+    for rule in unknown_rules:
+        errors.append(f'未知棘轮规则: {rule}')
+
+    for rule, message in RULE_MESSAGES.items():
+        base_map = baseline.get(rule, {})
+        actual_map = actual[rule]
+        for rel in sorted(set(base_map) | set(actual_map)):
+            base_n = base_map.get(rel, 0)
+            actual_n = actual_map.get(rel, 0)
+            if actual_n > base_n:
+                errors.append(f'[{rule}] {rel}: 命中 {actual_n} > 基线 {base_n} — {message}')
+            elif actual_n < base_n:
+                errors.append(
+                    f'[{rule}] {rel}: 命中已降至 {actual_n} < 基线 {base_n} — 请同步收紧 {ratchet_path.name}'
+                )
+    return errors
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument(
+        '--ratchet',
+        type=Path,
+        default=None,
+    )
+    args = parser.parse_args()
+    ratchet = args.ratchet or (args.root / 'config' / 'architecture-ratchet.json')
+    errors = evaluate(args.root, ratchet)
+    for error in errors:
+        print(error)
+    raise SystemExit(bool(errors))

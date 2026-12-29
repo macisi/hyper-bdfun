@@ -32,7 +32,7 @@ internal suspend fun BiliApiContext.specialDanmaku(aid: Long, cid: Long): Specia
     val files = danmakuView(aid, cid).specialDms.distinct().take(24)
     val index = ArrayList<SpecialRecord>()
     for (file in files) {
-        val url = (if (file.startsWith("//")) "https:$file" else file).toHttpUrlOrNull() ?: continue
+        val url = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(file).toHttpUrlOrNull() ?: continue
         if (!url.isBiliDanmakuCdn()) continue
         val source = cancellableCatching { transport.openSpecialSource(url, fallbackBudget) }.getOrNull() ?: continue
         if (source is InMemorySpecialSource) fallbackBudget -= source.byteLength.toInt()

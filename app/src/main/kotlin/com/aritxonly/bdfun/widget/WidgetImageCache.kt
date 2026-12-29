@@ -223,13 +223,6 @@ internal object WidgetImageCache {
         return File(File(context.applicationContext.cacheDir, DIR_NAME), "${prefix}_$digest.png")
     }
 
-    private fun normalizeUrl(url: String): String? {
-        val trimmed = url.trim()
-        if (trimmed.isEmpty()) return null
-        return when {
-            trimmed.startsWith("//") -> "https:$trimmed"
-            trimmed.startsWith("http://") -> "https://${trimmed.removePrefix("http://")}"
-            else -> trimmed
-        }
-    }
+    private fun normalizeUrl(url: String): String? =
+        com.aritxonly.bdfun.core.common.normalizeHttpsUrl(url).ifEmpty { null }
 }

@@ -1,13 +1,22 @@
 package com.aritxonly.bdfun.core.common
 
+/** 统一裁剪空白并将协议相对地址 (`//`) 或 `http://` 升级为 `https://`。 */
+fun normalizeHttpsUrl(raw: String): String = upgradeHttpsScheme(raw.trim())
+
+/** 仅接受升级后以 `https://` 开头的绝对地址，空串或相对路径返回 `null`。 */
+fun normalizeStrictHttpsUrl(raw: String?): String? =
+    normalizeHttpsUrl(raw.orEmpty()).takeIf { it.startsWith("https://", ignoreCase = true) }
+
+private fun upgradeHttpsScheme(url: String): String = when {
+    url.startsWith("//") -> "https:$url"
+    url.startsWith("http://", ignoreCase = true) -> "https://${url.substring(7)}"
+    else -> url
+}
+
 /** 沿用旧图片 URL 规则；已带裁切参数的链接不能再追加尺寸。 */
 fun biliImageUrl(url: String, width: Int = 0): String {
     if (url.isBlank()) return ""
-    var result = when {
-        url.startsWith("//") -> "https:$url"
-        url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
-        else -> url
-    }
+    var result = upgradeHttpsScheme(url)
     // GIF 不能被服务端转成静态 webp，否则动图只剩第一帧；原样交给 Coil 的动图解码器。
     if (width > 0 && !result.contains("@") && !result.isGifImage()) {
         // B 站图片的 @尺寸 必须放在路径末尾、查询串之前；直接拼在 ? 后面会得到 404。
@@ -38,11 +47,7 @@ private fun String.isGifImage(): Boolean {
  */
 fun biliImageThumbUrl(url: String, width: Int): String {
     if (url.isBlank()) return ""
-    val normalized = when {
-        url.startsWith("//") -> "https:$url"
-        url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
-        else -> url
-    }
+    val normalized = upgradeHttpsScheme(url)
     if (width <= 0 || normalized.contains("@") || normalized.isGifImage()) return normalized
     val query = normalized.indexOf('?').takeIf { it >= 0 }
     val base = if (query != null) normalized.substring(0, query) else normalized

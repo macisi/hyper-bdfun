@@ -50,16 +50,9 @@ internal fun biliImage(url: String, width: Int = 0): String =
     com.aritxonly.bdfun.core.common.biliImageUrl(url, width)
 
 internal fun biliAvatar(url: String, size: Int): String {
-    if (url.isBlank()) return ""
-    var result = when {
-        url.startsWith("//") -> "https:$url"
-        url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
-        else -> url
-    }
-    if (!result.contains("@")) {
-        result += "@${size}w_${size}h_1c.webp"
-    }
-    return result
+    val result = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(url)
+    if (result.isEmpty()) return ""
+    return if (!result.contains("@")) "$result@${size}w_${size}h_1c.webp" else result
 }
 
 private val HtmlTagPattern = Regex("<[^>]+>")

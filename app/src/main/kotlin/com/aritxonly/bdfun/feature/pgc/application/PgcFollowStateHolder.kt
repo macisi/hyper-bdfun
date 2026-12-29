@@ -1,6 +1,6 @@
 package com.aritxonly.bdfun.feature.pgc.application
 
-import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.application.PagedLoadGuard
 import com.aritxonly.bdfun.core.common.messageOr
 import com.aritxonly.bdfun.core.domain.PgcFollowRepository
 import com.aritxonly.bdfun.core.model.pgc.BangumiCard
@@ -37,7 +37,7 @@ class PgcFollowStateHolder(
 ) {
     private val mutable = MutableStateFlow(PgcFollowUiState(activeType = initialType))
     val state = mutable.asStateFlow()
-    private val tokens = mutableMapOf<Pair<PgcFollowType, PgcFollowStatus>, Int>()
+    private val loadGuard = PagedLoadGuard<Pair<PgcFollowType, PgcFollowStatus>>()
 
     suspend fun ensureLoaded() {
         val current = mutable.value.active
@@ -75,48 +75,44 @@ class PgcFollowStateHolder(
         page: Int,
         append: Boolean,
     ) {
-        if (!currentOwner()) return
         val key = type to status
-        val token = (tokens[key] ?: 0) + 1
-        tokens[key] = token
-        updateTab(key) {
-            it.copy(loading = !append, loadingMore = append, error = if (append) it.error else null)
-        }
-        try {
-            val result = repository.followingPage(type = type, status = status, page = page, pageSize = 30)
-            if (!currentOwner() || tokens[key] != token) return
-            when (result) {
-                is Outcome.Success -> updateTab(key) { current ->
+        loadGuard.run(
+            key = key,
+            isOwnerValid = currentOwner,
+            onStart = {
+                updateTab(key) {
+                    it.copy(loading = !append, loadingMore = append, error = if (append) it.error else null)
+                }
+            },
+            fetch = { repository.followingPage(type = type, status = status, page = page, pageSize = 30) },
+            onSuccess = { data ->
+                updateTab(key) { current ->
                     val merged = if (append) {
-                        (current.items + result.value.items).distinctBy { it.seasonId }
+                        (current.items + data.items).distinctBy { it.seasonId }
                     } else {
-                        result.value.items
+                        data.items
                     }
                     current.copy(
                         items = merged,
-                        total = result.value.total,
+                        total = data.total,
                         page = page,
-                        hasMore = result.value.hasMore,
+                        hasMore = data.hasMore,
                         loaded = true,
                         loading = false,
                         loadingMore = false,
                         error = null,
                     )
                 }
-                is Outcome.Failure -> updateTab(key) {
-                    it.copy(
-                        loading = false,
-                        loadingMore = false,
-                        error = result.error.messageOr("追番列表加载失败"),
-                    )
+            },
+            onFailure = { error ->
+                updateTab(key) {
+                    it.copy(loading = false, loadingMore = false, error = error.messageOr("追番列表加载失败"))
                 }
-            }
-        } finally {
-            // 取消或异常退出时必须复位 loading/loadingMore，避免后续 loadMore/ensureLoaded 永久早退锁死。
-            if (tokens[key] == token) {
+            },
+            onFinish = {
                 updateTab(key) { it.copy(loading = false, loadingMore = false) }
-            }
-        }
+            },
+        )
     }
 
     private fun updateTab(

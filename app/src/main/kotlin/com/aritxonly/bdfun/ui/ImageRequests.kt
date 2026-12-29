@@ -84,15 +84,8 @@ internal data class CoverRequestSpec(
     val retryKey: Int,
 )
 
-internal fun normalizeCoverUrl(raw: String): String {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return ""
-    return when {
-        trimmed.startsWith("//") -> "https:$trimmed"
-        trimmed.startsWith("http://") -> "https://${trimmed.removePrefix("http://")}"
-        else -> trimmed
-    }
-}
+internal fun normalizeCoverUrl(raw: String): String =
+    com.aritxonly.bdfun.core.common.normalizeHttpsUrl(raw)
 
 internal fun stripBiliCoverResizeSuffix(url: String): String {
     if (url.isBlank()) return ""

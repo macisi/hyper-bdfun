@@ -1,6 +1,6 @@
 # CODING_STANDARDS.md — 代码规范与审查清单
 
-> 供代码审查（`/code-review` Standards 轴）与改动自检使用。与 `tools/check-layering.py` / `checkKotlinSizes` 互补，聚焦自动化检查之外的设计与体验契约。
+> 供代码审查（`/code-review` Standards 轴）与改动自检使用。与 `tools/check-layering.py` / `checkKotlinSizes` 互补，聚焦自动化检查之外的设计与体验契约。运行时架构不变量、唯一共享原语与机械化棘轮门禁见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 与 `tools/check-architecture-invariants.py`。
 
 ---
 

@@ -72,6 +72,7 @@ run_gradle() {
 run_python_tools() {
     python3 tools/test_layering.py
     python3 tools/test_module_graph.py
+    python3 tools/test_architecture_invariants.py
     if [[ "$MODE" == "--ci" ]]; then
         python3 tools/test-release-notes-agent.py
         python3 tools/test_16kb_alignment.py

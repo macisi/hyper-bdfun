@@ -39,15 +39,8 @@ class BiliLiveMessageDecoder : LiveMessageDecoder {
         }
     }
 
-    private fun emoteUrl(item: JSONObject?): String {
-        val raw = item?.optString("url").orEmpty().trim()
-        return when {
-            raw.startsWith("//") -> "https:$raw"
-            raw.startsWith("http://") -> "https://" + raw.removePrefix("http://")
-            raw.startsWith("https://") -> raw
-            else -> ""
-        }
-    }
+    private fun emoteUrl(item: JSONObject?): String =
+        com.aritxonly.bdfun.core.common.normalizeStrictHttpsUrl(item?.optString("url")).orEmpty()
 
     private fun parseDanmaku(json: JSONObject, id: Long): LiveChatMessage? {
         val info = json.optJSONArray("info") ?: return null

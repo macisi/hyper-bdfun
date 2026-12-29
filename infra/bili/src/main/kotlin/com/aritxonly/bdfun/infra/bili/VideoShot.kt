@@ -37,11 +37,5 @@ suspend fun loadVideoShot(bvid: String, cid: Long): VideoShot? = withContext(Dis
     result
 }
 
-private fun normalizeVideoShotImageUrl(raw: String): String {
-    val trimmed = raw.trim()
-    return when {
-        trimmed.startsWith("//") -> "https:$trimmed"
-        trimmed.startsWith("http://", ignoreCase = true) -> "https://${trimmed.substring(7)}"
-        else -> trimmed
-    }
-}
+private fun normalizeVideoShotImageUrl(raw: String): String =
+    com.aritxonly.bdfun.core.common.normalizeHttpsUrl(raw)

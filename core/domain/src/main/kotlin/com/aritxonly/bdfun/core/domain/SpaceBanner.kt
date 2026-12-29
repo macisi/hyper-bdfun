@@ -1,10 +1,12 @@
 package com.aritxonly.bdfun.core.domain
 
-fun normalizeSpaceBanner(url: String): String = when {
-    url.startsWith("//") -> "https:$url"
-    url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
-    url.removePrefix("/").startsWith("bfs/") -> "https://i0.hdslb.com/${url.removePrefix("/")}"
-    else -> url
+fun normalizeSpaceBanner(url: String): String {
+    val normalized = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(url)
+    return if (normalized.removePrefix("/").startsWith("bfs/")) {
+        "https://i0.hdslb.com/${normalized.removePrefix("/")}"
+    } else {
+        normalized
+    }
 }
 
 /**

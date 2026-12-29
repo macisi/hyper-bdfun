@@ -13,14 +13,8 @@ import org.json.JSONArray
 
 internal fun mapVideoOnline(data: JSONObject): Pair<Long, String> = data.optLong("count", 0L) to data.s("total")
 
-internal fun normalizeSubtitleUrl(raw: String): String {
-    val trimmed = raw.trim()
-    return when {
-        trimmed.startsWith("//") -> "https:$trimmed"
-        trimmed.startsWith("http://", ignoreCase = true) -> "https://" + trimmed.substring("http://".length)
-        else -> trimmed
-    }
-}
+internal fun normalizeSubtitleUrl(raw: String): String =
+    com.aritxonly.bdfun.core.common.normalizeHttpsUrl(raw)
 
 internal fun mapSubtitleTracks(data: JSONObject): List<SubtitleTrack> {
     val subtitle = data.optJSONObject("subtitle") ?: return emptyList()

@@ -187,12 +187,8 @@ internal fun parseLivePlayUrl(json: JSONObject): String? {
 }
 
 /** 直播接口有时返回 //i0.hdslb.com/... 或 http:// 这种地址，统一升级到 https。 */
-internal fun normalizeLiveUrl(url: String): String = when {
-    url.isBlank() -> ""
-    url.startsWith("//") -> "https:$url"
-    url.startsWith("http://") -> "https://" + url.removePrefix("http://")
-    else -> url
-}
+internal fun normalizeLiveUrl(url: String): String =
+    com.aritxonly.bdfun.core.common.normalizeHttpsUrl(url)
 
 /** 人气数：1.2 万 / 356 这种中文习惯写法。 */
 private fun liveCountText(count: Long): String = when {

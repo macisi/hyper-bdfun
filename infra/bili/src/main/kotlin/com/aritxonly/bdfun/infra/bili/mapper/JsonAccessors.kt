@@ -8,6 +8,9 @@ fun JSONObject.s(key: String): String {
     return optString(key, "").takeIf { it != "null" } ?: ""
 }
 
+fun JSONObject.httpsUrl(key: String): String =
+    com.aritxonly.bdfun.core.common.normalizeHttpsUrl(s(key))
+
 fun JSONObject.l(key: String): Long = optLong(key, 0L)
 
 fun JSONArray?.objects(): List<JSONObject> {

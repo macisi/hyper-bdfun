@@ -3,16 +3,8 @@ package com.aritxonly.bdfun.infra.bili.mapper
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import org.json.JSONObject
 
-internal fun normalizeChapterImageUrl(raw: String?): String? {
-    val trimmed = raw?.trim().orEmpty()
-    if (trimmed.isEmpty()) return null
-    return when {
-        trimmed.startsWith("//") -> "https:$trimmed"
-        trimmed.startsWith("https://", ignoreCase = true) -> trimmed
-        trimmed.startsWith("http://", ignoreCase = true) -> "https://${trimmed.substring(7)}"
-        else -> null
-    }
-}
+internal fun normalizeChapterImageUrl(raw: String?): String? =
+    com.aritxonly.bdfun.core.common.normalizeStrictHttpsUrl(raw)
 
 internal fun mapVideoChapters(data: JSONObject): List<VideoChapter> {
     val points = data.optJSONArray("view_points") ?: return emptyList()
