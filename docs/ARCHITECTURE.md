@@ -40,3 +40,9 @@ python3 tools/test_architecture_invariants.py    # 运行棘轮规则正反例�
 bash tools/local-check.sh --fast                 # 快速全量静态门禁
 bash tools/local-check.sh --ci                   # 对齐 Android CI 的完整验证
 ```
+
+## 4. 演进闭环与活文档预算
+
+- **修一次，封一类**：可复发的结构性/逻辑性 Bug 修复后，优先补入 `tools/check-architecture-invariants.py` 或 JVM 契约测试；无法自动化的硬件/体验链路才写入 `CODING_STANDARDS.md` 或 `tools/adb-diag.sh`。
+- **三次法则**：同一模式出现第 3 次时下沉为 `core/common` 或 `core/application` 下的小原语，并同步封堵旧写法。
+- **活文档预算**：`AGENTS.md` `<= 70` 行、`docs/ARCHITECTURE.md` `<= 80` 行（由 `tools/git-hooks/pre-commit` 自动校验），过时方案保留历史快照标注不混入现行规范。

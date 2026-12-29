@@ -16,6 +16,7 @@
 首次检出先准备固定 UI 快照：
 ```bash
 python3 tools/setup-adaptive-teakui.py && python3 tools/setup-miuix.py
+git config core.hooksPath tools/git-hooks
 ```
 
 日常开发与提交前使用统一脚本（自动定位 JDK 21 与 `GRADLE_USER_HOME`）：

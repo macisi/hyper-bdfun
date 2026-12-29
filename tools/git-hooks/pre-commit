@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+# 1. 拦截敏感密钥文件
+if [[ -n "$STAGED" ]]; then
+    while IFS= read -r file; do
+        [[ -z "$file" ]] && continue
+        case "$file" in
+            keystore.properties|*/keystore.properties|*.jks|*.keystore|*.p12)
+                echo "pre-commit 已阻断：禁止提交敏感密钥文件 '$file'" >&2
+                exit 1
+                ;;
+        esac
+    done <<< "$STAGED"
+fi
+
+# 2. 3 秒快速架构门禁
+python3 tools/check-layering.py
+python3 tools/check-architecture-invariants.py
+
+# 3. 活文档行数预算，防止规范膨胀成无人阅读的规章大全
+check_doc_budget() {
+    local path="$1"
+    local max_lines="$2"
+    [[ -f "$path" ]] || return 0
+    local actual
+    actual="$(wc -l < "$path" | tr -d ' ')"
+    if (( actual > max_lines )); then
+        echo "pre-commit 已阻断：$path 当前 ${actual} 行，超出活文档预算 ${max_lines} 行（请精简或将细节移入按需文档）" >&2
+        exit 1
+    fi
+}
+check_doc_budget "AGENTS.md" 70
+check_doc_budget "docs/ARCHITECTURE.md" 80
+
+# 4. 设置索引变更时自动校验 catalog.js 同步
+if [[ -n "$STAGED" ]] && printf '%s\n' "$STAGED" | grep -qE '^(app/src/main/assets/settings-index\.json|docs/settings-organizer/catalog\.js)$'; then
+    if command -v node >/dev/null 2>&1; then
+        node tools/test-settings-organizer.cjs
+    else
+        echo "提示：未检测到 node，跳过 test-settings-organizer.cjs（CI 会补跑）" >&2
+    fi
+fi

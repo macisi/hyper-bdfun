@@ -34,6 +34,13 @@ jobs:
         run: |
           python3 tools/setup-adaptive-teakui.py
           python3 tools/setup-miuix.py
+      - name: Run repository tool and catalog tests
+        run: |
+          python3 tools/test_git_hooks.py
+          python3 tools/test-update-manifest.py
+          python3 tools/test-release-notes-agent.py
+          python3 tools/test-official-release.py
+          node tools/test-settings-organizer.cjs
       - name: Prepare pinned Robolectric SDK
         # 先走 Gradle 解析与缓存，测试 JVM 不再临时访问 repo1.maven.org。
         run: bash ./gradlew :app:prepareRobolectricTestSdk :infra:playback:prepareRobolectricTestSdk :danmaku-engine:prepareRobolectricTestSdk --no-parallel --max-workers=2

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REMOTE_NAME="${1:-}"
+REMOTE_URL="${2:-}"
+LOWER_URL="$(printf '%s' "$REMOTE_URL" | tr '[:upper:]' '[:lower:]')"
+
+if [[ "$REMOTE_NAME" == "origin" || "$LOWER_URL" == *"qxteak/bdfun"* ]]; then
+    echo "pre-push 已阻断：严禁向 origin / 上游 QxTeak/bdFun 推送任何分支或标签，请改用 hyper。" >&2
+    exit 1
+fi
