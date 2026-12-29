@@ -170,7 +170,7 @@ fun navigateToLiveRoom(context: Context, roomId: Long = 0L) {
         .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId))
 }
 
-fun navigateToLocalVideo(context: Context, uri: android.net.Uri) {
+internal fun navigateToLocalVideo(context: Context, uri: android.net.Uri) {
     context.teakTapHaptic()
     val intent = Intent(Intent.ACTION_VIEW, uri, context, LocalVideoActivity::class.java)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

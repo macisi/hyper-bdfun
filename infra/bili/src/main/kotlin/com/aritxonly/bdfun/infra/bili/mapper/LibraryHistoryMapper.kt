@@ -24,7 +24,7 @@ internal fun mapHistoryPage(data: JSONObject): HistoryPage {
             }
         }
         val rawCover = item.s("cover").ifBlank {
-            item.optJSONArray("covers")?.optString(0).orEmpty()
+            item.optJSONArray("covers")?.takeIf { it.length() > 0 && !it.isNull(0) }?.optString(0).orEmpty()
         }
         val stat = item.optJSONObject("stat") ?: item.optJSONObject("videos")
         HistoryItem(

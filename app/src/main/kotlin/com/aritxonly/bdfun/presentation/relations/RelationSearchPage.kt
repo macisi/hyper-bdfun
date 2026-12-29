@@ -91,8 +91,17 @@ private fun RelationSearchResults(keyword: String, createController: (Boolean) -
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var visitedMid by rememberSaveable(keyword) { mutableStateOf<Long?>(null) }
     DisposableEffect(controller) { onDispose { controller.close() } }
     LaunchedEffect(controller) { list.scrollToItem(0); controller.fetch(reset = true) }
+    MessageResumeEffect {
+        val mid = visitedMid ?: return@MessageResumeEffect
+        visitedMid = null
+        controller.refreshRelation(mid)
+        controller.items.firstOrNull { it.mid == mid }?.attribute?.let {
+            baseController.updateRelation(mid, it)
+        }
+    }
     TrackTeakPageScroll(list)
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().dismissImeOnScroll(), contentPadding = PaddingValues(
         start = 16.dp, end = 16.dp,
@@ -104,7 +113,7 @@ private fun RelationSearchResults(keyword: String, createController: (Boolean) -
             }
             Column {
                 RelationUserRow(user, user.mid in state.busyUsers, user.mid != currentMid,
-                    onOpen = { onOpenSpace(user.mid) },
+                    onOpen = { visitedMid = user.mid; onOpenSpace(user.mid) },
                     onFollow = { scope.launch {
                         controller.changeFollow(user)?.let(context::showToast)
                         controller.items.firstOrNull { it.mid == user.mid }?.attribute?.let {

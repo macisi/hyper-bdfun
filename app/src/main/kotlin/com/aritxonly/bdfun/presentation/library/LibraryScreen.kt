@@ -102,9 +102,7 @@ internal fun LibraryPagerPage(
                 runtime.data, runtime::selectMode, runtime.interaction::toggleSelected,
                 runtime::selectFolder,
                 onOpenVideo = { video ->
-                    val nonVideo = if (mode == 1) {
-                        data.history.entries.firstOrNull { it.bvid == video.bvid && it.cid == video.cid && !it.isVideoPlayable }
-                    } else null
+                    val nonVideo = if (mode == 1) findNonVideoHistory(data.history.entries, video) else null
                     if (nonVideo != null) openNonVideoHistory(context, nonVideo)
                     else runtime.navigation.onOpenVideo(video)
                 },
@@ -231,9 +229,7 @@ internal fun LibrarySearchOverlay(
         // 搜索结果里点开的视频同样先准备队列，否则播完没有下一集可连。
         LibrarySearchActions(interaction::clearSearchHistory, interaction::submitQuery, interaction::closeSearch) { video ->
             if (mode == 1) {
-                val nonVideo = data.history.entries.firstOrNull {
-                    it.bvid == video.bvid && it.cid == video.cid && !it.isVideoPlayable
-                }
+                val nonVideo = historyEntries[video.bvid to video.cid]?.takeIf { !it.isVideoPlayable }
                 if (nonVideo != null) {
                     openNonVideoHistory(context, nonVideo)
                     return@LibrarySearchActions
@@ -307,6 +303,11 @@ internal fun LibraryTransferSheet(runtime: LibraryRuntime, data: LibraryUiState,
         },
     )
 }
+
+private fun findNonVideoHistory(
+    entries: List<com.aritxonly.bdfun.core.model.library.HistoryItem>,
+    video: com.aritxonly.bdfun.core.model.video.VideoItem,
+) = entries.firstOrNull { it.bvid == video.bvid && it.cid == video.cid && !it.isVideoPlayable }
 
 private fun openNonVideoHistory(context: android.content.Context, entry: com.aritxonly.bdfun.core.model.library.HistoryItem) {
     when {

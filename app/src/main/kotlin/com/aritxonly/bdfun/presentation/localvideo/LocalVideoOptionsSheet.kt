@@ -45,15 +45,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.LOCAL_VIDEO_SPEED_OPTIONS
 import com.aritxonly.bdfun.core.domain.formatLocalSpeedLabel
+import com.aritxonly.bdfun.feature.localvideo.application.LocalPlayerPanel
 import com.aritxonly.bdfun.playback.LocalTrackOption
 import com.aritxonly.bdfun.playback.LocalVideoPlaybackState
 import com.aritxonly.bdfun.ui.CastGlyphSmall
 import com.aritxonly.bdfun.ui.PipGlyphSmall
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import kotlin.math.abs
-
-internal enum class LocalPlayerPanel { None, More, Speed, Subtitles, Audio }
 
 private val PanelAccentPink = Color(0xFFFB7299)
 
@@ -135,7 +135,7 @@ private fun MorePanelContent(state: LocalVideoPlaybackState, actions: LocalPanel
             CastGlyphSmall(Color.White, sizeDp = 22.dp)
         }
         QuickTile("镜像翻转", Modifier.weight(1f), active = state.mirrored, onClick = actions.onToggleMirror) {
-            Icon(teakIcons.RotateLeft, null, Modifier.size(22.dp), if (state.mirrored) PanelAccentPink else Color.White)
+            AppGlyph(teakIcons.drawables.MirrorRectangular, if (state.mirrored) PanelAccentPink else Color.White, size = 22.dp)
         }
     }
     Spacer(Modifier.height(4.dp))

@@ -51,8 +51,8 @@ class MainActivity : BdFunActivity() {
                 ),
             )
         }
-        // 信息流固定请求 120Hz（「信息流帧率」设置项已移除）；静止降帧由「智能刷新率」
-        // 在 Android 15+ 上单独处理，60Hz 设备由系统自行降级。
+        // 手机端信息流固定请求 120Hz（「信息流帧率」设置项已移除）；静止降帧由「智能刷新率」单独处理。
+        // 平板端豁免 preferredRefreshRate，交由系统自适应刷新率调度（避免压制 144Hz 等面板）。
         if (!com.aritxonly.bdfun.core.domain.isTabletDevice(resources.configuration.smallestScreenWidthDp)) {
             window.attributes = window.attributes.apply {
                 preferredRefreshRate = com.aritxonly.bdfun.core.domain.DEFAULT_FEED_REFRESH_RATE.toFloat()

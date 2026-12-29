@@ -67,9 +67,10 @@ class LibraryResponseMapperTest {
             {"kid":888,"history":{"oid":888,"business":"live"},"title":"直播间","author_name":"主播",
              "author_mid":12,"cover":"https://i0.hdslb.com/live.jpg","badge":"直播中","live_status":1},
             {"kid":999,"history":{"oid":999,"business":"article"},"title":"专栏标题","author_name":"作者",
-             "cover":"","covers":["https://i0.hdslb.com/a.jpg"],"uri":"https://www.bilibili.com/read/cv999"}
+             "cover":"","covers":["https://i0.hdslb.com/a.jpg"],"uri":"https://www.bilibili.com/read/cv999"},
+            {"kid":1000,"history":{"oid":1000,"business":"opus"},"title":"空封面","covers":[null]}
         ]}"""))
-        assertEquals(2, page.items.size)
+        assertEquals(3, page.items.size)
         val live = page.items[0]
         assertEquals("live:888", live.bvid)
         assertEquals(888L, live.aid)
@@ -84,6 +85,7 @@ class LibraryResponseMapperTest {
         assertEquals("https://www.bilibili.com/read/cv999", article.uri)
         assertFalse(article.isVideoPlayable)
         assertFalse(article.isArchiveVideo)
+        assertEquals("", page.items[2].cover)
     }
 
     @Test fun collectionIdsKeepNumericValuesAndObjectFallbackWithoutAddingStringSupport() {

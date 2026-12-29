@@ -25,6 +25,7 @@ import com.aritxonly.bdfun.core.domain.localVideoProgressKey
 import com.aritxonly.bdfun.core.domain.resolveLocalVideoTitle
 import com.aritxonly.bdfun.core.domain.resolveSubtitleMimeType
 import com.aritxonly.bdfun.core.domain.shouldRestoreLocalProgress
+import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoProgressStorage
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,9 +94,11 @@ internal data class LocalVideoPlaybackState(
     val externalSubtitleName get() = tracks.externalSubtitleName
 }
 
-internal class LocalVideoPlayerController(context: Context) {
+internal class LocalVideoPlayerController(
+    context: Context,
+    private val progressStore: LocalVideoProgressStorage = LocalVideoProgressStore(context.applicationContext),
+) {
     private val appContext = context.applicationContext
-    private val progressStore = LocalVideoProgressStore(appContext)
     private val mutableState = MutableStateFlow(LocalVideoPlaybackState())
     val state = mutableState.asStateFlow()
 
@@ -151,7 +154,6 @@ internal class LocalVideoPlayerController(context: Context) {
         val view = LayoutInflater.from(context).inflate(R.layout.teak_player_view_surface, null, false) as PlayerView
         view.player = exoPlayer
         view.resizeMode = aspectMode(mutableState.value.resizeMode)
-        view.keepScreenOn = true
         playerViewRef = WeakReference(view)
         return view
     }

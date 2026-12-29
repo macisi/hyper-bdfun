@@ -77,17 +77,23 @@ class LocalCastForegroundService : Service() {
         private const val NOTIFICATION_ID = 4207
 
         fun start(context: Context, deviceName: String, title: String) {
-            runCatching {
+            try {
                 val intent = Intent(context, LocalCastForegroundService::class.java)
                     .setAction(ACTION_START)
                     .putExtra(EXTRA_DEVICE_NAME, deviceName)
                     .putExtra(EXTRA_TITLE, title)
                 context.startForegroundService(intent)
+            } catch (_: IllegalStateException) {
+            } catch (_: SecurityException) {
             }
         }
 
         fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, LocalCastForegroundService::class.java)) }
+            try {
+                context.stopService(Intent(context, LocalCastForegroundService::class.java))
+            } catch (_: IllegalStateException) {
+            } catch (_: SecurityException) {
+            }
         }
     }
 }

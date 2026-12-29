@@ -51,10 +51,13 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.formatLocalDurationMs
 import com.aritxonly.bdfun.core.domain.formatLocalSpeedLabel
 import com.aritxonly.bdfun.design.PauseGlyph
+import com.aritxonly.bdfun.design.PlayGlyph
+import com.aritxonly.bdfun.feature.localvideo.application.LocalPlayerPanel
 import com.aritxonly.bdfun.playback.LocalVideoPlaybackState
 import com.aritxonly.bdfun.ui.CastGlyphSmall
 import com.aritxonly.bdfun.ui.FullscreenStatusLine
 import com.aritxonly.bdfun.ui.PipGlyphSmall
+import com.aritxonly.bdfun.ui.TeakIcon
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import kotlin.math.abs
 
@@ -180,7 +183,7 @@ private fun LocalVideoBottomBar(
         ) {
             LocalIconBtn(onTogglePlayPause) {
                 if (state.playing) PauseGlyph(Color.White)
-                else Icon(teakIcons.Play, "播放", Modifier.size(24.dp), Color.White)
+                else PlayGlyph(TeakIcon.PlayerPlay, Color.White, size = 24.dp)
             }
             Text(
                 text = "${formatLocalDurationMs(displayPos)} / ${formatLocalDurationMs(state.durationMs)}",
@@ -209,6 +212,7 @@ private fun LocalSeekBar(
     var widthPx by remember { mutableIntStateOf(1) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
     val currentDur by rememberUpdatedState(durationMs)
+    val currentPos by rememberUpdatedState(positionMs)
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     Box(
         modifier = Modifier
@@ -242,7 +246,7 @@ private fun LocalSeekBar(
                             onSeekCommit(target)
                         }
                     },
-                    onDragCancel = { onScrubChange(false, positionMs) },
+                    onDragCancel = { onScrubChange(false, currentPos) },
                 )
             },
         contentAlignment = Alignment.Center,

@@ -9,15 +9,22 @@ import java.io.BufferedOutputStream
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.net.URLEncoder
 import java.security.SecureRandom
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * 零依赖局域网 HTTP Range 流服务器：把本地 content:// 或 file:// 视频按字节偏移
@@ -26,80 +33,97 @@ import java.util.concurrent.Executors
 internal class LocalCastHttpServer(context: Context) {
     private val appContext = context.applicationContext
     private var serverSocket: ServerSocket? = null
-    private var executor: ExecutorService? = null
+    private var serverScope: CoroutineScope? = null
     @Volatile private var running = false
     @Volatile private var activeToken = ""
     @Volatile private var activeUri: Uri? = null
     @Volatile private var activeName = "video.mp4"
+    @Volatile private var activeUrl: String? = null
+
+    fun currentUrlFor(uri: Uri): String? =
+        if (running && activeUri == uri) activeUrl else null
 
     fun start(uri: Uri, displayName: String?): String? {
+        currentUrlFor(uri)?.let { return it }
         stop()
         val ip = findLanIpv4Address() ?: return null
-        val server = runCatching {
+        val server = try {
             ServerSocket(0).apply { reuseAddress = true }
-        }.getOrNull() ?: return null
+        } catch (_: IOException) {
+            return null
+        } catch (_: SecurityException) {
+            return null
+        }
         val token = randomToken()
         val safeName = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "video.mp4"
-        val pool = Executors.newCachedThreadPool()
+        val encoded = URLEncoder.encode(safeName, "UTF-8").replace("+", "%20")
+        val url = "http://$ip:${server.localPort}/$token/$encoded"
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         activeToken = token
         activeUri = uri
         activeName = safeName
+        activeUrl = url
         serverSocket = server
-        executor = pool
+        serverScope = scope
         running = true
-        pool.execute { acceptLoop(server) }
-        val encoded = URLEncoder.encode(safeName, "UTF-8").replace("+", "%20")
-        return "http://$ip:${server.localPort}/$token/$encoded"
+        scope.launch { acceptLoop(server, scope) }
+        return url
     }
 
     fun stop() {
         running = false
         activeUri = null
         activeToken = ""
+        activeUrl = null
         val socket = serverSocket
         serverSocket = null
-        runCatching { socket?.close() }
-        val pool = executor
-        executor = null
-        runCatching { pool?.shutdownNow() }
+        if (socket != null) {
+            try { socket.close() } catch (_: IOException) {}
+        }
+        val scope = serverScope
+        serverScope = null
+        scope?.cancel()
     }
 
-    private fun acceptLoop(server: ServerSocket) {
-        while (running) {
-            val client = runCatching { server.accept() }.getOrNull() ?: break
-            val pool = executor ?: run { runCatching { client.close() }; break }
-            pool.execute { handleClient(client) }
+    private fun acceptLoop(server: ServerSocket, scope: CoroutineScope) {
+        while (running && scope.isActive) {
+            val client = try { server.accept() } catch (_: IOException) { break }
+            scope.launch { handleClient(client) }
         }
     }
 
     private fun handleClient(client: Socket) {
-        client.use { socket ->
-            socket.soTimeout = 15_000
-            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-            val requestLine = reader.readLine() ?: return
-            val parts = requestLine.split(' ')
-            if (parts.size < 2) return
-            val method = parts[0].uppercase()
-            val path = parts[1].substringBefore('?')
-            var rangeHeader: String? = null
-            while (true) {
-                val line = reader.readLine() ?: break
-                if (line.isEmpty()) break
-                if (line.startsWith("Range:", ignoreCase = true)) {
-                    rangeHeader = line.substringAfter(':').trim()
+        try {
+            client.use { socket ->
+                socket.soTimeout = 15_000
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                val requestLine = reader.readLine() ?: return
+                val parts = requestLine.split(' ')
+                if (parts.size < 2) return
+                val method = parts[0].uppercase()
+                val path = parts[1].substringBefore('?')
+                var rangeHeader: String? = null
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    if (line.startsWith("Range:", ignoreCase = true)) {
+                        rangeHeader = line.substringAfter(':').trim()
+                    }
                 }
+                val output = BufferedOutputStream(socket.getOutputStream())
+                val uri = activeUri
+                if (uri == null || !path.startsWith("/$activeToken/")) {
+                    writeStatus(output, "404 Not Found")
+                    return
+                }
+                if (method != "GET" && method != "HEAD") {
+                    writeStatus(output, "405 Method Not Allowed")
+                    return
+                }
+                streamUri(uri, method == "HEAD", rangeHeader, output)
             }
-            val output = BufferedOutputStream(socket.getOutputStream())
-            val uri = activeUri
-            if (uri == null || !path.startsWith("/$activeToken/")) {
-                writeStatus(output, "404 Not Found")
-                return
-            }
-            if (method != "GET" && method != "HEAD") {
-                writeStatus(output, "405 Method Not Allowed")
-                return
-            }
-            streamUri(uri, method == "HEAD", rangeHeader, output)
+        } catch (_: IOException) {
+            // 对端中断或超时属于正常流控现象，直接关闭连接。
         }
     }
 
@@ -120,11 +144,9 @@ internal class LocalCastHttpServer(context: Context) {
                 val start = range?.first ?: 0L
                 val end = range?.last ?: (totalLength - 1L)
                 val length = end - start + 1L
-                val mime = resolveVideoMimeType(activeName)
-                val status = if (range != null) "206 Partial Content" else "200 OK"
                 val headers = buildString {
-                    append("HTTP/1.1 $status\r\n")
-                    append("Content-Type: $mime\r\n")
+                    append("HTTP/1.1 ${if (range != null) "206 Partial Content" else "200 OK"}\r\n")
+                    append("Content-Type: ${resolveVideoMimeType(activeName)}\r\n")
                     append("Accept-Ranges: bytes\r\n")
                     append("Content-Length: $length\r\n")
                     if (range != null) append("Content-Range: bytes $start-$end/$totalLength\r\n")
@@ -150,14 +172,17 @@ internal class LocalCastHttpServer(context: Context) {
         }
     }
 
-    private fun openDescriptor(uri: Uri): ParcelFileDescriptor? = runCatching {
+    private fun openDescriptor(uri: Uri): ParcelFileDescriptor? = try {
         if (uri.scheme.equals("file", ignoreCase = true)) {
-            val path = uri.path ?: return null
-            ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+            uri.path?.let { ParcelFileDescriptor.open(File(it), ParcelFileDescriptor.MODE_READ_ONLY) }
         } else {
             appContext.contentResolver.openAssetFileDescriptor(uri, "r")?.parcelFileDescriptor
         }
-    }.getOrNull()
+    } catch (_: FileNotFoundException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 
     private fun writeStatus(output: BufferedOutputStream, status: String) {
         output.write("HTTP/1.1 $status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
@@ -170,7 +195,7 @@ internal class LocalCastHttpServer(context: Context) {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    private fun findLanIpv4Address(): String? = runCatching {
+    private fun findLanIpv4Address(): String? = try {
         val interfaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .sortedByDescending { it.name.startsWith("wlan", ignoreCase = true) }
         interfaces.firstNotNullOfOrNull { net ->
@@ -179,5 +204,7 @@ internal class LocalCastHttpServer(context: Context) {
                 .firstOrNull { addr -> addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress }
                 ?.hostAddress
         }
-    }.getOrNull()
+    } catch (_: SocketException) {
+        null
+    }
 }

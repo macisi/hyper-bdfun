@@ -24,17 +24,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,12 +40,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aritxonly.bdfun.core.domain.decidePlayerFrameRate
 import com.aritxonly.bdfun.core.domain.formatLocalDurationMs
-import com.aritxonly.bdfun.core.domain.isTabletDevice
+import com.aritxonly.bdfun.feature.localvideo.application.LocalPlayerPanel
+import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiState
+import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiStateHolder
 import com.aritxonly.bdfun.playback.LocalVideoPlayerController
+import com.aritxonly.bdfun.ui.BindLocalPlayerWindowRefreshRate
 import com.aritxonly.bdfun.ui.BindPlayerWindowHdrHeadroom
-import com.aritxonly.bdfun.ui.PlayerWindowRefreshRateController
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 
@@ -69,33 +65,24 @@ internal fun LocalVideoScreen(
     onStopCast: () -> Unit,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val uiHolder = remember { LocalVideoUiStateHolder() }
+    val ui by uiHolder.state.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
-    val isTablet = isTabletDevice(LocalConfiguration.current.smallestScreenWidthDp)
-    var controlsVisible by remember { mutableStateOf(true) }
-    var locked by remember { mutableStateOf(false) }
-    var panel by remember { mutableStateOf(LocalPlayerPanel.None) }
-    var scrubbing by remember { mutableStateOf(false) }
-    var scrubPositionMs by remember { mutableLongStateOf(0L) }
-    var interactionTick by remember { mutableIntStateOf(0) }
-    var hud by remember { mutableStateOf<LocalGestureHud?>(null) }
 
-    BackHandler {
-        when {
-            panel != LocalPlayerPanel.None -> panel = LocalPlayerPanel.None
-            locked -> controlsVisible = true
-            else -> onBack()
-        }
-    }
+    BackHandler { if (!uiHolder.handleBack()) onBack() }
     BindLocalPlayerWindow(activity, state.playing && castingDeviceName == null)
     BindPlayerWindowHdrHeadroom(state.outputMode, fullscreen = true)
-    BindLocalRefreshRate(activity, state.playing, panel != LocalPlayerPanel.None || controlsVisible, state.videoFrameRate, smartRefreshEnabled, isTablet)
-    LocalPlayerTimers(controller, state.hasMedia, state.playing, scrubbing, controlsVisible, panel, interactionTick, pipMode, state.resumedFromMs) {
-        controlsVisible = false
-    }
+    BindLocalPlayerWindowRefreshRate(
+        playing = state.playing,
+        interacting = ui.panel != LocalPlayerPanel.None || ui.controlsVisible,
+        videoFps = state.videoFrameRate,
+        enabled = smartRefreshEnabled,
+    )
+    LocalPlayerTimers(controller, ui, state.hasMedia, state.playing, pipMode, state.resumedFromMs, uiHolder::hideControls)
 
     val panelActions = LocalPanelActions(
-        onDismiss = { panel = LocalPlayerPanel.None },
-        onOpenPanel = { panel = it },
+        onDismiss = uiHolder::closePanel,
+        onOpenPanel = uiHolder::openPanel,
         onPickVideo = onPickVideo,
         onEnterPip = onEnterPip,
         onOpenCast = onOpenCast,
@@ -121,28 +108,31 @@ internal fun LocalVideoScreen(
             LocalVideoCastingOverlay(state.title, castingDeviceName, onBack, onOpenCast, onStopCast)
         } else if (!pipMode) {
             LocalVideoGestureLayer(
-                locked = locked, playing = state.playing, positionMs = state.positionMs, durationMs = state.durationMs, speed = state.speed,
-                onToggleControls = { controlsVisible = !controlsVisible; interactionTick++ },
-                onTogglePlayPause = { controller.togglePlayPause(); interactionTick++ },
-                onBoostChanged = controller::setBoost, onSeekCommit = { controller.seekTo(it); interactionTick++ }, onHudChange = { hud = it },
+                locked = ui.locked, playing = state.playing, positionMs = state.positionMs, durationMs = state.durationMs, speed = state.speed,
+                onToggleControls = uiHolder::toggleControls,
+                onTogglePlayPause = { controller.togglePlayPause(); uiHolder.bumpInteraction() },
+                onBoostChanged = controller::setBoost,
+                onSeekCommit = { controller.seekTo(it); uiHolder.bumpInteraction() },
+                onHudChange = uiHolder::setHud,
             )
             if (state.buffering && state.error == null && state.hasMedia) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(36.dp), color = Color.White, strokeWidth = 2.5.dp)
             }
             if (!state.hasMedia || state.error != null) LocalEmptyOrErrorOverlay(state.error, onPickVideo, controller::retry)
-            LocalGestureHudPill(hud)
+            LocalGestureHudPill(ui.hud)
             LocalResumePill(state.resumedFromMs, onRestart = controller::restartFromBeginning)
             LocalVideoControls(
-                state = state, visible = controlsVisible, locked = locked, scrubbing = scrubbing, scrubPositionMs = scrubPositionMs,
+                state = state, visible = ui.controlsVisible, locked = ui.locked, scrubbing = ui.scrubbing, scrubPositionMs = ui.scrubPositionMs,
                 actions = LocalVideoControlActions(
-                    onBack = onBack, onOpenCast = { interactionTick++; onOpenCast() }, onEnterPip = onEnterPip,
-                    onOpenPanel = { panel = it; interactionTick++ }, onToggleLock = { locked = !locked; controlsVisible = true; interactionTick++ },
-                    onTogglePlayPause = { controller.togglePlayPause(); interactionTick++ }, onToggleOrientation = { onToggleOrientation(); interactionTick++ },
-                    onScrubChange = { active, pos -> scrubbing = active; scrubPositionMs = pos; interactionTick++ },
-                    onSeekCommit = { controller.seekTo(it); interactionTick++ },
+                    onBack = onBack, onOpenCast = { uiHolder.bumpInteraction(); onOpenCast() }, onEnterPip = onEnterPip,
+                    onOpenPanel = uiHolder::openPanel, onToggleLock = uiHolder::toggleLock,
+                    onTogglePlayPause = { controller.togglePlayPause(); uiHolder.bumpInteraction() },
+                    onToggleOrientation = { onToggleOrientation(); uiHolder.bumpInteraction() },
+                    onScrubChange = uiHolder::setScrubbing,
+                    onSeekCommit = { controller.seekTo(it); uiHolder.bumpInteraction() },
                 ),
             )
-            LocalVideoOptionsSheet(panel, state, panelActions)
+            LocalVideoOptionsSheet(ui.panel, state, panelActions)
         }
     }
 }
@@ -150,52 +140,29 @@ internal fun LocalVideoScreen(
 @Composable
 private fun LocalPlayerTimers(
     controller: LocalVideoPlayerController,
+    ui: LocalVideoUiState,
     hasMedia: Boolean,
     playing: Boolean,
-    scrubbing: Boolean,
-    controlsVisible: Boolean,
-    panel: LocalPlayerPanel,
-    interactionTick: Int,
     pipMode: Boolean,
     resumedFromMs: Long?,
     onHideControls: () -> Unit,
 ) {
-    LaunchedEffect(playing, scrubbing, hasMedia) {
+    LaunchedEffect(playing, ui.scrubbing, hasMedia) {
         var ticks = 0
-        while (hasMedia && !scrubbing) {
+        while (hasMedia && !ui.scrubbing) {
             controller.refreshPosition()
             if (playing && ++ticks % 20 == 0) controller.persistProgress()
             delay(if (playing) 250L else 600L)
         }
     }
-    LaunchedEffect(controlsVisible, playing, scrubbing, panel, interactionTick, pipMode) {
-        if (!pipMode && controlsVisible && playing && !scrubbing && panel == LocalPlayerPanel.None) {
+    LaunchedEffect(ui.controlsVisible, playing, ui.scrubbing, ui.panel, ui.interactionTick, pipMode) {
+        if (!pipMode && ui.controlsVisible && playing && !ui.scrubbing && ui.panel == LocalPlayerPanel.None) {
             delay(3_500L)
             onHideControls()
         }
     }
     LaunchedEffect(resumedFromMs) {
         if (resumedFromMs != null) { delay(5_000L); controller.dismissResumeBanner() }
-    }
-}
-
-@Composable
-private fun BindLocalRefreshRate(
-    activity: Activity?,
-    playing: Boolean,
-    interacting: Boolean,
-    videoFps: Float,
-    enabled: Boolean,
-    isTablet: Boolean,
-) {
-    val window = activity?.window ?: return
-    val controller = remember(window) { PlayerWindowRefreshRateController(window) }
-    DisposableEffect(controller) { controller.attach(); onDispose { controller.restore() } }
-    LaunchedEffect(controller, playing, interacting, videoFps, enabled, isTablet) {
-        if (!enabled || isTablet) { controller.restore(); return@LaunchedEffect }
-        val decision = decidePlayerFrameRate(playing, interacting, fullscreen = true, videoFrameRate = videoFps, enabled = true, allowLtpoVrr = true)
-        controller.setPowerSavingsBalanced(true)
-        controller.apply(decision.windowHz)
     }
 }
 
@@ -248,17 +215,9 @@ private fun LocalEmptyOrErrorOverlay(error: String?, onPickVideo: () -> Unit, on
         Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(error ?: "请选择本地视频文件开始播放", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (error != null) OverlayActionButton("重试", primary = false, onClick = onRetry)
-                OverlayActionButton("选择本地视频", primary = true, onClick = onPickVideo)
+                if (error != null) LocalActionPill("重试", primary = false, onClick = onRetry)
+                LocalActionPill("选择本地视频", primary = true, onClick = onPickVideo)
             }
         }
     }
-}
-
-@Composable
-private fun OverlayActionButton(label: String, primary: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.clip(Capsule()).background(if (primary) Color(0xFFFB7299) else Color.White.copy(alpha = 0.18f))
-            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 9.dp),
-    ) { Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
 }

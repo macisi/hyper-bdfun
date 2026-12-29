@@ -26,7 +26,7 @@ internal fun RelationScreen(mid: Long, fans: Boolean, currentMid: Long?, setting
     val order = rememberSaveable(mid, fans, saver = RelationOrderStateHolder.Saver) { RelationOrderStateHolder(false) }
     val controller = remember(mid, fans, order.frequent, currentMid) { createController(order.frequent) }
     var searching by rememberSaveable(mid, fans) { mutableStateOf(false) }
-    var lastVisitedMid by remember(mid, fans, currentMid) { mutableStateOf<Long?>(null) }
+    var lastVisitedMid by rememberSaveable(mid, fans, currentMid) { mutableStateOf<Long?>(null) }
     val openSpace: (Long) -> Unit = { targetMid ->
         lastVisitedMid = targetMid
         onOpenSpace(targetMid)

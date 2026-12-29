@@ -15,11 +15,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import com.aritxonly.bdfun.cast.CastDevice
 import com.aritxonly.bdfun.cast.CastDialog
 import com.aritxonly.bdfun.cast.DlnaCaster
@@ -34,7 +31,18 @@ import com.aritxonly.bdfun.playback.LocalVideoPlayerController
 import com.aritxonly.bdfun.presentation.localvideo.LocalVideoScreen
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 import com.aritxonly.bdfun.ui.showToast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private data class LocalVideoSessionState(
+    val pipMode: Boolean = false,
+    val castDialogVisible: Boolean = false,
+    val castHttpUrl: String? = null,
+    val castingDevice: CastDevice? = null,
+)
 
 class LocalVideoActivity : BdFunActivity() {
     override val managesOrientationOnConfigurationChange = true
@@ -42,11 +50,7 @@ class LocalVideoActivity : BdFunActivity() {
 
     private lateinit var controller: LocalVideoPlayerController
     private lateinit var castServer: LocalCastHttpServer
-    private var pipMode by mutableStateOf(false)
-    private var castDialogVisible by mutableStateOf(false)
-    private var castHttpUrl by mutableStateOf<String?>(null)
-    private var castingDevice by mutableStateOf<CastDevice?>(null)
-    private var launchedAutoPicker = false
+    private val sessionState = MutableStateFlow(LocalVideoSessionState())
     private var orientedMediaKey = ""
 
     private val castStopReceiver = object : BroadcastReceiver() {
@@ -67,21 +71,16 @@ class LocalVideoActivity : BdFunActivity() {
         controller = LocalVideoPlayerController(this)
         castServer = LocalCastHttpServer(this)
         registerReceiver(castStopReceiver, IntentFilter(LocalCastForegroundService.ACTION_CAST_STOPPED), RECEIVER_NOT_EXPORTED)
-        val hasInitialMedia = loadFromIntent(intent)
+        loadFromIntent(intent)
         val settings = AppGraph.settings
         setContent {
             val state by controller.state.collectAsStateWithLifecycle()
+            val session by sessionState.collectAsStateWithLifecycle()
             val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) openPickedVideo(uri)
             }
             val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) controller.attachExternalSubtitle(uri, queryFileMeta(uri).first)
-            }
-            LaunchedEffect(hasInitialMedia) {
-                if (!hasInitialMedia && !launchedAutoPicker && savedInstanceState == null) {
-                    launchedAutoPicker = true
-                    videoPicker.launch(arrayOf("video/*"))
-                }
             }
             LaunchedEffect(state.mediaKey, state.videoWidth, state.videoHeight) {
                 applyAutoOrientationIfNeeded(state.mediaKey, state.videoWidth, state.videoHeight)
@@ -89,10 +88,13 @@ class LocalVideoActivity : BdFunActivity() {
             LiveRoomTheme(settings) {
                 LocalVideoScreen(
                     controller = controller,
-                    pipMode = pipMode,
-                    castingDeviceName = castingDevice?.friendlyName,
+                    pipMode = session.pipMode,
+                    castingDeviceName = session.castingDevice?.friendlyName,
                     smartRefreshEnabled = settings.smartRefresh,
-                    onBack = { finish() },
+                    onBack = {
+                        stopCasting(resumeLocal = false)
+                        finish()
+                    },
                     onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
                     onPickSubtitle = { subtitlePicker.launch(arrayOf("*/*")) },
                     onToggleOrientation = ::toggleOrientation,
@@ -101,20 +103,10 @@ class LocalVideoActivity : BdFunActivity() {
                     onStopCast = { stopCasting(resumeLocal = true) },
                 )
                 CastDialog(
-                    visible = castDialogVisible,
-                    url = castHttpUrl,
-                    onDismiss = {
-                        castDialogVisible = false
-                        if (castingDevice == null) {
-                            castServer.stop()
-                            castHttpUrl = null
-                        }
-                    },
-                    onCasted = { device ->
-                        castingDevice = device
-                        controller.pause()
-                        LocalCastForegroundService.start(this@LocalVideoActivity, device.friendlyName, state.title)
-                    },
+                    visible = session.castDialogVisible,
+                    url = session.castHttpUrl,
+                    onDismiss = ::dismissCastDialog,
+                    onCasted = { device -> onDeviceCasted(device, state.title) },
                 )
             }
         }
@@ -126,28 +118,27 @@ class LocalVideoActivity : BdFunActivity() {
         loadFromIntent(intent)
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (::controller.isInitialized && controller.state.value.playing && !isInPictureInPictureMode && castingDevice == null) {
-            tryEnterLocalPip()
-        }
-    }
-
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        pipMode = isInPictureInPictureMode
+        sessionState.update { it.copy(pipMode = isInPictureInPictureMode) }
     }
 
     override fun onStop() {
         if (::controller.isInitialized) {
             controller.persistProgress()
-            if (!isInPictureInPictureMode && !isChangingConfigurations && castingDevice == null) controller.pause()
+            val casting = sessionState.value.castingDevice != null
+            if (!isInPictureInPictureMode && !isChangingConfigurations && !casting) controller.pause()
         }
         super.onStop()
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(castStopReceiver) }
+        try { unregisterReceiver(castStopReceiver) } catch (_: IllegalArgumentException) {}
+        val activeDevice = sessionState.value.castingDevice
+        if (activeDevice != null) {
+            sessionState.update { it.copy(castingDevice = null) }
+            sendStopToDevice(activeDevice)
+        }
         LocalCastForegroundService.stop(this)
         if (::castServer.isInitialized) castServer.stop()
         window.releaseWindowBrightness()
@@ -156,15 +147,18 @@ class LocalVideoActivity : BdFunActivity() {
     }
 
     private fun openPickedVideo(uri: Uri) {
-        runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        if (castingDevice != null) stopCasting(resumeLocal = false)
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+        }
+        if (sessionState.value.castingDevice != null) stopCasting(resumeLocal = false)
         val (name, size) = queryFileMeta(uri)
         controller.load(uri, name, size)
     }
 
     private fun loadFromIntent(intent: Intent?): Boolean {
         val uri = intent?.data ?: intent?.getParcelableExtra(EXTRA_LOCAL_VIDEO_URI, Uri::class.java) ?: return false
-        if (castingDevice != null) stopCasting(resumeLocal = false)
+        if (sessionState.value.castingDevice != null) stopCasting(resumeLocal = false)
         val (name, size) = queryFileMeta(uri)
         controller.load(uri, name, size)
         return true
@@ -179,29 +173,45 @@ class LocalVideoActivity : BdFunActivity() {
 
     private fun openCastDialog() {
         val uri = controller.currentMediaUri() ?: run { showToast("当前没有可投屏的视频"); return }
-        val url = castServer.start(uri, controller.state.value.title)
+        val url = castServer.currentUrlFor(uri) ?: castServer.start(uri, controller.state.value.title)
         if (url == null) { showToast("请先连接与电视相同的 Wi-Fi"); return }
-        castHttpUrl = url
-        castDialogVisible = true
+        sessionState.update { it.copy(castHttpUrl = url, castDialogVisible = true) }
+    }
+
+    private fun dismissCastDialog() {
+        val keepServer = sessionState.value.castingDevice != null
+        sessionState.update {
+            it.copy(castDialogVisible = false, castHttpUrl = if (keepServer) it.castHttpUrl else null)
+        }
+        if (!keepServer && ::castServer.isInitialized) castServer.stop()
+    }
+
+    private fun onDeviceCasted(device: CastDevice, title: String) {
+        val previous = sessionState.value.castingDevice
+        if (previous != null && previous.controlUrl != device.controlUrl) sendStopToDevice(previous)
+        sessionState.update { it.copy(castingDevice = device) }
+        controller.pause()
+        LocalCastForegroundService.start(this, device.friendlyName, title)
     }
 
     private fun stopCasting(resumeLocal: Boolean) {
-        val device = castingDevice
-        castingDevice = null
-        castDialogVisible = false
-        castHttpUrl = null
+        val device = sessionState.value.castingDevice
+        sessionState.update { it.copy(castingDevice = null, castDialogVisible = false, castHttpUrl = null) }
         LocalCastForegroundService.stop(this)
         if (::castServer.isInitialized) castServer.stop()
-        if (device != null) {
-            lifecycleScope.launch {
-                val caster = DlnaCaster(applicationContext)
-                try { caster.stopPlayback(device) } finally { caster.close() }
-            }
-        }
+        if (device != null) sendStopToDevice(device)
         if (resumeLocal && ::controller.isInitialized) controller.play()
     }
 
-    private fun queryFileMeta(uri: Uri): Pair<String?, Long> = runCatching {
+    private fun sendStopToDevice(device: CastDevice) {
+        val appContext = applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val caster = DlnaCaster(appContext)
+            try { caster.stopPlayback(device) } finally { caster.close() }
+        }
+    }
+
+    private fun queryFileMeta(uri: Uri): Pair<String?, Long> = try {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null to -1L
             val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -210,7 +220,11 @@ class LocalVideoActivity : BdFunActivity() {
             val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else -1L
             name to size
         } ?: (null to -1L)
-    }.getOrDefault(null to -1L)
+    } catch (_: SecurityException) {
+        null to -1L
+    } catch (_: IllegalArgumentException) {
+        null to -1L
+    }
 
     private fun toggleOrientation() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -220,8 +234,9 @@ class LocalVideoActivity : BdFunActivity() {
     private fun tryEnterLocalPip() {
         val current = controller.state.value
         val (w, h) = resolveLocalVideoAspectRatio(current.videoWidth, current.videoHeight)
-        runCatching {
+        try {
             enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(w, h)).build())
+        } catch (_: IllegalStateException) {
         }
     }
 

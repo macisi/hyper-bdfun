@@ -94,23 +94,23 @@ internal fun LocalVideoCastingOverlay(
             )
             Spacer(Modifier.height(26.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CastActionPill("切换设备", primary = false, onClick = onSwitchDevice)
-                CastActionPill("退出投屏", primary = true, onClick = onStopCast)
+                LocalActionPill("切换设备", primary = false, onClick = onSwitchDevice)
+                LocalActionPill("退出投屏", primary = true, onClick = onStopCast)
             }
         }
     }
 }
 
 @Composable
-private fun CastActionPill(label: String, primary: Boolean, onClick: () -> Unit) {
+internal fun LocalActionPill(label: String, primary: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(Capsule())
             .background(if (primary) Color(0xFFFB7299) else Color.White.copy(alpha = 0.16f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     }
 }

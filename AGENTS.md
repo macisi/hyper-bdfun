@@ -198,7 +198,7 @@ infra:playback         ExoPlayer 适配、后台播放 Service、媒体通知、
 | 坑 | 说明 |
 |---|---|
 | Miuix 版本锁 | composite build 不能混 AGP 版本，升级 Miuix 要同时对齐 AGP / Kotlin / Compose |
-| 主界面限帧 | `MainActivity` 固定请求 120Hz；「信息流帧率」设置项已移除，60Hz 设备由系统降级；静止降帧/播放帧率由「智能刷新率」单独处理。底栏玻璃每帧要录整屏，**别删这段**，否则会掉帧 |
+| 主界面限帧 | 手机端 `MainActivity` 固定请求 120Hz（「信息流帧率」设置项已移除，60Hz 设备由系统降级）；平板端（`isTabletDevice`）豁免 `preferredRefreshRate`，交由系统自适应刷新率调度（兼容 144Hz 等面板）。静止降帧/播放帧率由「智能刷新率」单独处理（平板端同样交还系统）。手机端底栏玻璃每帧要录整屏，**别删手机端这段**，否则会掉帧 |
 | `BUILD_STAMP` | 每次构建写入构建时刻；`versionName` 由 `releaseVersion` 决定，debug 加 `-debug` 后缀 |
 | debug 包名 | 自动加 `.debug` 后缀；`-Ppkg=` 会覆盖并**取消**该后缀 |
 | `minSdk 37` | 只面向 Android 17 基线，不要加低于 37 的降级兼容代码 |

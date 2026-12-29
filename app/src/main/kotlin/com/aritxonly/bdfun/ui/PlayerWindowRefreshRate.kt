@@ -80,6 +80,35 @@ internal fun BindPlayerWindowRefreshRate(
     }
 }
 
+@Composable
+internal fun BindLocalPlayerWindowRefreshRate(
+    playing: Boolean,
+    interacting: Boolean,
+    videoFps: Float,
+    enabled: Boolean,
+) {
+    val activity = LocalContext.current.findHostActivity() ?: return
+    val window = activity.window
+    val controller = remember(window) { PlayerWindowRefreshRateController(window) }
+    val panelMaxHz = remember(window) { resolveDisplayMaxRefreshHz(window) }
+    val isTablet = com.aritxonly.bdfun.core.domain.isTabletDevice(
+        androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp,
+    )
+    DisposableEffect(controller) { controller.attach(); onDispose { controller.restore() } }
+    LaunchedEffect(controller, playing, interacting, videoFps, enabled, isTablet, panelMaxHz) {
+        if (!enabled || isTablet) {
+            controller.restore()
+            return@LaunchedEffect
+        }
+        val decision = decidePlayerFrameRate(
+            playing = playing, interacting = interacting, fullscreen = true,
+            videoFrameRate = videoFps, panelMaxRefreshHz = panelMaxHz, enabled = true, allowLtpoVrr = true,
+        )
+        controller.setPowerSavingsBalanced(true)
+        controller.apply(decision.windowHz)
+    }
+}
+
 private data class PlayerVrrInputs(
     val tick: Int,
     val controlsOpen: Boolean,
@@ -195,30 +224,20 @@ internal class PlayerWindowRefreshRateController(private val window: Window) {
     private var powerSavingsBalancedActive = false
 
     fun attach() {
-        if (Build.VERSION.SDK_INT >= 35) {
-            WindowFrameRateApi35.configureTouchBoost(window)
-        }
+        WindowFrameRateApi35.configureTouchBoost(window)
     }
 
     fun setPowerSavingsBalanced(enabled: Boolean) {
         if (powerSavingsBalancedActive == enabled) return
         powerSavingsBalancedActive = enabled
-        if (Build.VERSION.SDK_INT >= 35) {
-            WindowFrameRateApi35.setPowerSavingsBalanced(window, enabled)
-        }
+        WindowFrameRateApi35.setPowerSavingsBalanced(window, enabled)
     }
 
     fun apply(hz: Float) {
         val normalized = if (hz.isFinite() && hz > 0f) hz else 0f
         if (normalized == appliedHz) return
         appliedHz = normalized
-        runCatching {
-            if (Build.VERSION.SDK_INT >= 35) {
-                WindowFrameRateApi35.setRequestedFrameRate(window, normalized)
-            } else {
-                window.attributes = window.attributes.apply { preferredRefreshRate = normalized }
-            }
-        }
+        runCatching { WindowFrameRateApi35.setRequestedFrameRate(window, normalized) }
     }
 
     fun restore() {

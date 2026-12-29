@@ -97,9 +97,7 @@ fun Modifier.smartRefresh(enabled: Boolean): Modifier {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
-                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll ||
-                    event.changes.any { it.pressed }
-                ) controller.touch()
+                if (event.changes.any { it.pressed }) controller.touch()
             }
         }
     }
