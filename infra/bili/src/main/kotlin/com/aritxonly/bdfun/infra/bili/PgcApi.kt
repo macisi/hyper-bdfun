@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.infra.bili
 
 import com.aritxonly.bdfun.core.common.biliImageThumbUrl
 import com.aritxonly.bdfun.core.model.pgc.BangumiCard
+import com.aritxonly.bdfun.core.model.pgc.PgcFollowPage
 import com.aritxonly.bdfun.infra.bili.mapper.mapPgcTimeline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,31 +11,57 @@ import org.json.JSONObject
 private const val pgcReferer = "https://www.bilibili.com/anime/"
 
 /**
+ * 追番/追剧完整分页（/x/space/bangumi/follow/list）。
+ * type=1 番剧、type=2 影视；followStatus=0 全部/1 想看/2 在看/3 看过。
+ */
+internal suspend fun BiliApiContext.pgcFollowingPage(
+    page: Int = 1,
+    pageSize: Int = 30,
+    type: Int = 1,
+    followStatus: Int = 0,
+): PgcFollowPage = withContext(Dispatchers.IO) {
+    if (!isLoggedIn || mid <= 0L) return@withContext PgcFollowPage(emptyList(), 0, page, pageSize, false)
+    val safePage = page.coerceAtLeast(1)
+    val safeSize = pageSize.coerceIn(1, 50)
+    val data = dataRequest(
+        "/x/space/bangumi/follow/list",
+        mapOf(
+            "vmid" to mid.toString(),
+            "type" to type.toString(),
+            "follow_status" to followStatus.toString(),
+            "pn" to safePage.toString(),
+            "ps" to safeSize.toString(),
+        ),
+        referer = pgcReferer,
+    )
+    mapPgcFollowPage(data, safePage, safeSize)
+}
+
+internal fun mapPgcFollowPage(data: JSONObject, page: Int, pageSize: Int): PgcFollowPage {
+    val list = data.optJSONArray("list")
+    val items = if (list == null) {
+        emptyList()
+    } else {
+        (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.toBangumiCard() }
+    }
+    val total = data.optInt("total", 0)
+    val hasMore = items.isNotEmpty() && (page * pageSize < total || (total == 0 && items.size >= pageSize))
+    return PgcFollowPage(
+        items = items,
+        total = total.coerceAtLeast(items.size),
+        page = page,
+        pageSize = pageSize,
+        hasMore = hasMore,
+    )
+}
+
+/**
  * 最近追番（PiliPlus 的「我的追番」接口 /x/space/bangumi/follow/list）。
  * type=1 番剧、type=2 影视；未登录返回空列表，页面只显示推荐。
  */
 internal suspend fun BiliApiContext.pgcFollowing(page: Int = 1, type: Int = 1): List<BangumiCard> =
-    withContext(Dispatchers.IO) {
-        // 这个接口必须带自己的 mid；未登录时直接返回空，别把 -101 当成页面错误。
-        if (!isLoggedIn || mid <= 0L) return@withContext emptyList()
-        cancellableCatching {
-            val data = dataRequest(
-                "/x/space/bangumi/follow/list",
-                mapOf(
-                    "vmid" to mid.toString(),
-                    "type" to type.toString(),
-                    "follow_status" to "0",
-                    "pn" to page.toString(),
-                    "ps" to "15",
-                ),
-                referer = pgcReferer,
-            )
-            val list = data.optJSONArray("list") ?: return@cancellableCatching emptyList()
-            (0 until list.length()).mapNotNull { i ->
-                list.optJSONObject(i)?.toBangumiCard()
-            }
-        }.getOrDefault(emptyList())
-    }
+    cancellableCatching { pgcFollowingPage(page = page, pageSize = 15, type = type, followStatus = 0).items }
+        .getOrDefault(emptyList())
 
 /**
  * 番剧/影视推荐（PiliPlus 番剧索引同款 /pgc/season/index/result）。
@@ -116,5 +143,7 @@ private fun JSONObject.toBangumiCard(): BangumiCard? {
         },
         vip = badge.contains("会员"),
         badge = badge.trim(),
+        progress = optString("progress").orEmpty().trim(),
+        followStatus = optInt("follow_status", 0),
     )
 }

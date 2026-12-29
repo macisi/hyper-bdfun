@@ -186,7 +186,8 @@ internal class VideoFullscreenActionBindings(
 
     private val onSubtitleSelected: (SubtitleTrack?) -> Unit = { track ->
         clearRewindSubtitleManualOverride(ui)
-        // 面板里的「关闭字幕」与手动选轨同步字幕开关，回退自动字幕才会尊重用户的明确选择。
+        // 面板里的「关闭字幕」与手动选轨同步持久化开关与运行态，避免切分 P 后状态割裂。
+        settings.subtitlesEnabled = track != null
         ui.fsSubtitlesOn.value = track != null
         actions.transport.onSubtitleSelected(track)
     }

@@ -175,6 +175,7 @@ fun BindVideoPageMetadata(
     metadataController: com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder,
     interactionController: com.aritxonly.bdfun.feature.video.application.VideoInteractionStateHolder,
     ui: VideoDetailUiStateHolder, localCollection: Boolean,
+    autoSelectSubtitles: Boolean = false,
 ) {
     LaunchedEffect(detail?.bvid, detail?.ugcSeasonId, loggedIn, localCollection) {
         val d = detail
@@ -197,11 +198,24 @@ fun BindVideoPageMetadata(
         metadataController.loadOnline(d.aid, currentCid)
     }
 
-    // 官方字幕轨：切分 P 后重新拉，默认关闭。
+    // 官方字幕轨：仅在打开视频或切分 P 时拉取，避免手动选轨写回 autoSelectSubtitles 后反向触发重拉覆盖用户选择。
+    val latestAutoSelect = androidx.compose.runtime.rememberUpdatedState(autoSelectSubtitles)
     LaunchedEffect(detail?.aid, currentCid) {
         val d = detail ?: return@LaunchedEffect
-        if (prepared != null) return@LaunchedEffect
-        if (d.aid > 0 && currentCid > 0) metadataController.loadSubtitles(d.aid, currentCid)
+        if (prepared != null || d.aid <= 0 || currentCid <= 0) return@LaunchedEffect
+        metadataController.loadSubtitles(
+            aid = d.aid,
+            cid = currentCid,
+            autoSelectPreferred = latestAutoSelect.value,
+        )
+    }
+    LaunchedEffect(detail?.aid, currentCid, prepared) {
+        if (prepared == null) return@LaunchedEffect
+        val meta = metadataController.state.value
+        if (latestAutoSelect.value && meta.selectedSubtitle == null && meta.subtitles.isNotEmpty()) {
+            val track = com.aritxonly.bdfun.core.domain.pickPreferredRewindSubtitleTrack(meta.subtitles)
+            if (track != null) metadataController.selectSubtitle(track)
+        }
     }
 
     // 详情一到位就预取收藏夹，点「收藏」时直接出内容，不再转圈

@@ -49,3 +49,16 @@ GitHub mapper 固定样本取自 2026-11-16 的公开 releases API 返回，包�
 关于页版本、快照、编译时间归入同一“版本信息”设置组，讨论等动作另组。更新日志采用原ChangelogScreen列表布局，自动加载仓储发布数据，展示加载、空与失败重试状态。
 
 快照内容与编译时间均由 Gradle 配置阶段自动生成，快照显示 Git commit，存在本地改动时带 -dirty 后缀。
+
+## 强制更新与最低支持版本
+
+- 持久化策略保存在仓库 `config/update-policy.json`：
+  ```json
+  {
+    "minSupportedVersion": null,
+    "forceUpdateMessage": ""
+  }
+  ```
+- `tools/generate-update-manifest.py` 默认读取该文件，并在 `minSupportedVersion` 非空时向 `update-manifest.json`（保持 `schemaVersion: 1` 向前兼容）写入 `minSupportedVersion`、`minSupportedVersionCode` 与 `forceUpdateMessage`。
+- 手动发版（`release.yml`）支持 `force_update`（将当前发布版本设为最低支持版本）、`min_supported_version` 与 `force_update_message` 输入；日常清单刷新（`update-manifest.yml`）同样检出 `config/update-policy.json` 并同步刷新 latest Release 附件，避免后续发版静默重置最低版本。
+- 客户端仅在 `currentVersionCode < minSupportedVersionCode` **且**存在 `>= minSupportedVersionCode` 的可用更新包/发布页时才进入锁定态升级页（防误配自锁）。

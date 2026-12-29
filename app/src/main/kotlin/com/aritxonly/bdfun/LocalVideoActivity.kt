@@ -121,6 +121,25 @@ class LocalVideoActivity : BdFunActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         sessionState.update { it.copy(pipMode = isInPictureInPictureMode) }
+        val pages = AppGraph.pictureInPicturePages
+        if (isInPictureInPictureMode) {
+            pages.enter(this) { closeLocalPipPage(removeTask = false) }
+            return
+        }
+        pages.exit(this)
+        if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
+            closeLocalPipPage(removeTask = true)
+        }
+    }
+
+    private fun closeLocalPipPage(removeTask: Boolean) {
+        if (isFinishing || isDestroyed) return
+        stopCasting(resumeLocal = false)
+        if (::controller.isInitialized) {
+            controller.persistProgress()
+            controller.pause()
+        }
+        if (removeTask) finishAndRemoveTask() else finish()
     }
 
     override fun onStop() {
@@ -133,6 +152,7 @@ class LocalVideoActivity : BdFunActivity() {
     }
 
     override fun onDestroy() {
+        AppGraph.pictureInPicturePages.exit(this)
         try { unregisterReceiver(castStopReceiver) } catch (_: IllegalArgumentException) {}
         val activeDevice = sessionState.value.castingDevice
         if (activeDevice != null) {

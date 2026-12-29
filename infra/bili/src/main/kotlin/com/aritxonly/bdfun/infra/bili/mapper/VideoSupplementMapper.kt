@@ -13,17 +13,32 @@ import org.json.JSONArray
 
 internal fun mapVideoOnline(data: JSONObject): Pair<Long, String> = data.optLong("count", 0L) to data.s("total")
 
+internal fun normalizeSubtitleUrl(raw: String): String {
+    val trimmed = raw.trim()
+    return when {
+        trimmed.startsWith("//") -> "https:$trimmed"
+        trimmed.startsWith("http://", ignoreCase = true) -> "https://" + trimmed.substring("http://".length)
+        else -> trimmed
+    }
+}
+
 internal fun mapSubtitleTracks(data: JSONObject): List<SubtitleTrack> {
     val subtitle = data.optJSONObject("subtitle") ?: return emptyList()
     return subtitle.optJSONArray("subtitles").objects().mapNotNull { item ->
-        val url = item.s("subtitle_url")
+        val rawUrl = item.s("subtitle_url")
             .ifBlank { item.s("subtitle_url_v2") }
+        val url = normalizeSubtitleUrl(rawUrl)
         if (url.isBlank()) return@mapNotNull null
+        val lan = item.s("lan")
+        // B 站 ai-zh（中文自动生成）为 type=1 且 ai_type=0，ai_type>0 仅表示 AI 翻译，因此需三路并判。
+        val isAi = item.optInt("type", 0) == 1 ||
+            item.optInt("ai_type", 0) > 0 ||
+            lan.startsWith("ai-", ignoreCase = true)
         SubtitleTrack(
-            id = item.s("id").ifBlank { item.s("lan") },
-            label = item.s("lan_doc").ifBlank { item.s("lan") },
-            url = if (url.startsWith("//")) "https:$url" else url,
-            isAi = item.optInt("ai_type", 0) > 0,
+            id = item.s("id").ifBlank { lan },
+            label = item.s("lan_doc").ifBlank { lan },
+            url = url,
+            isAi = isAi,
         )
     }
 }

@@ -668,7 +668,8 @@
           {
             "pref_name": "show_disc_after_video",
             "type": "switch",
-            "title": "退出视频页后继续播放",
+            "title": "退出播放页后继续播放",
+            "subtitle": "适用于视频页与直播间；关闭后离开页面立即停止播放",
             "default": false
           },
           {
@@ -1003,6 +1004,13 @@
         "title": "入口与预览",
         "settings": [
           {
+            "pref_name": "pgc_follow",
+            "type": "mine_switch",
+            "title": "展开追番与追剧",
+            "storage": "mine_layout",
+            "default": true
+          },
+          {
             "pref_name": "history",
             "type": "mine_switch",
             "title": "展开历史记录",
@@ -1077,7 +1085,7 @@
             "pref_name": "auto_check_update",
             "type": "switch",
             "title": "启动时自动检查更新",
-            "subtitle": "每日最多自动检查一次新版本",
+            "subtitle": "每 4 小时最多自动检查一次；关闭后仅存在强制更新时提醒",
             "default": true
           }
         ]

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.application.resolveEffectiveVideoOutputMode
@@ -201,7 +202,9 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         positionMs = positionMs,
         onSelectSubtitle = actions.transport.onSubtitleSelected,
     )
-    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio)
+    val hasChapters = presentation.fullscreenInfo.chapters.isNotEmpty() && ports.picture.chapterProgressAlwaysVisible
+    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio,
+        playback, playing, story, hasChapters, Modifier.zIndex(10.5f))
     PlayerStatsOverlay(
         visible = ui.statsBridge.statsVisible.value && !presentation.pictureInPicture,
         fullscreen = fullscreen,

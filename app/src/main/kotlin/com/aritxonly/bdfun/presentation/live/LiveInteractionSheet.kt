@@ -125,7 +125,11 @@ private fun LiveRoomRender.PanelBody(panel: LivePanel, dismiss: () -> Unit) {
                 val context = LocalContext.current
                 MoreRoomRow(room) {
                     ui.panel = null
-                    navigateToLiveRoom(context, room.roomId)
+                    context.startActivity(
+                        android.content.Intent(context, com.aritxonly.bdfun.LiveRoomActivity::class.java)
+                            .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_ROOM_ID, room.roomId)
+                            .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_FROM_LIVE_PAGE, false),
+                    )
                     context.findLiveActivity()?.finish()
                 }
             }

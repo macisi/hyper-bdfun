@@ -123,6 +123,7 @@ private fun MineSectionOrder(runtime: SettingsPageRuntime, showSentHistory: Bool
             item("order-" + section.key) {
                 val title = when (section) {
                     MineSection.Shortcuts -> "常用功能"
+                    MineSection.PgcFollow -> "追番与追剧"
                     MineSection.History -> "历史记录"
                     MineSection.Favorites -> "我的收藏"
                     MineSection.WatchLater -> "稍后再看"

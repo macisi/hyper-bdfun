@@ -237,6 +237,7 @@ private fun MainMineTab(session: UserProfile?, settings: SettingsBindings, mineL
             { navigateToWatchLater(context) }, { navigateToCache(context) },
             { navigateToMySent(context) }, { navigateToSpace(context, it) },
             { mid, fans -> RelationActivity.open(context, mid, fans) }, { navigateToVideo(context, it) },
+            { initialTab -> navigateToPgcFollow(context, initialTab) },
         ),
         AppGraph.mineDependencies, mineList,
     )

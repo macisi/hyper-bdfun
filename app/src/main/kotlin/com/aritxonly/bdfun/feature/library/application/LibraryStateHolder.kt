@@ -336,21 +336,30 @@ internal class LibraryStateHolder(
         }
     }
 
-    suspend fun transferSelected(moving: Boolean, target: FavoriteFolder, ids: Set<String>): String? {
+    suspend fun transferSelected(
+        moving: Boolean,
+        target: FavoriteFolder,
+        ids: Set<String>,
+        externalVideos: List<VideoItem> = emptyList(),
+    ): String? {
         if (!isActive || ids.isEmpty() || mutable.value.busy || mutable.value.loading[0] == true) return null
         val snapshot = mutable.value.favorites
-        val source = snapshot.folders.getOrNull(snapshot.index) ?: return null
+        val source = if (!moving && externalVideos.isNotEmpty()) null else snapshot.folders.getOrNull(snapshot.index) ?: return null
         // 移动到原收藏夹不应把刚添加成功的视频再删除。
-        if (moving && target.id == source.id) return "已在「${target.title}」中"
+        if (moving && source != null && target.id == source.id) return "已在「${target.title}」中"
+        val pool = if (!moving && externalVideos.isNotEmpty()) externalVideos else snapshot.videos
+        val matched = pool.filter { it.bvid in ids }
+        if (matched.isEmpty()) return "未找到可操作的视频"
         mutable.update { it.copy(busy = true) }
         var allOk = true
         try {
-            for (video in snapshot.videos.filter { it.bvid in ids }) {
+            for (video in matched) {
                 val added = request { repository.addFavorite(video.aid, target.id) }
                 if (added !is Outcome.Success || !added.value) { allOk = false; continue }
-                if (moving) {
+                if (moving && source != null) {
                     val removed = request { repository.removeFavorite(video.aid, source.id) }
-                    if (removed is Outcome.Success && removed.value) remove(0, setOf(video.bvid)) else allOk = false                }
+                    if (removed is Outcome.Success && removed.value) remove(0, setOf(video.bvid)) else allOk = false
+                }
             }
             return if (!allOk) "部分操作失败，请重试" else if (moving) "已移动到「${target.title}」" else "已复制到「${target.title}」"
         } finally {

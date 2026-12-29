@@ -10,6 +10,8 @@ data class HalfMoreState(
     val sleepAtMs: Long,
     val statsVisible: Boolean = false,
     val sleepTimerSummary: String = "不开启",
+    val subtitleLabel: String = "",
+    val hasSubtitles: Boolean = false,
 )
 
 data class HalfMoreQuickActions(

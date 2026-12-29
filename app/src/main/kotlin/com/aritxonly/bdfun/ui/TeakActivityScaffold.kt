@@ -68,9 +68,12 @@ internal fun TeakActivityScaffold(
     val topOverlay = slots.topOverlay
     val menuOverlay = slots.menuOverlay
     // 唱片抬到页面底部控件上方时，占用的就是「回到顶部」那一格。
-    val liveDiscActive = BackgroundPlayback.liveActive
-    val discAllowed = liveDiscActive || (settings.showDiscAfterVideo && settings.exitVideoControl == 1)
-    val discLifted = showBackgroundDisc && discLift > 0.dp && discAllowed && BackgroundPlayback.active &&
+    val discAllowed = com.aritxonly.bdfun.core.domain.shouldShowBackgroundDisc(
+        showDiscAfterVideo = settings.showDiscAfterVideo,
+        exitVideoControl = settings.exitVideoControl,
+        playbackActive = BackgroundPlayback.active,
+    )
+    val discLifted = showBackgroundDisc && discLift > 0.dp && discAllowed &&
         !com.aritxonly.teakui.chrome.isWideFoldTopBar()
     PageChromeScope {
     TeakBareTheme(settings) { _, materialColors ->
@@ -129,12 +132,13 @@ private fun androidx.compose.foundation.layout.BoxScope.BackgroundDiscOverlay(
     discLift: androidx.compose.ui.unit.Dp,
     discEndPadding: androidx.compose.ui.unit.Dp?,
 ) {
-    // 播放控件选「画中画」时由系统小窗接管，不再多停一张唱片。
-    val liveDiscActive = BackgroundPlayback.liveActive
-    val discAllowed = liveDiscActive || (settings.showDiscAfterVideo && settings.exitVideoControl == 1)
-    if (com.aritxonly.teakui.chrome.isWideFoldTopBar() || !showBackgroundDisc ||
-        !discAllowed || !BackgroundPlayback.active
-    ) return
+    // 播放控件选「画中画」或关闭退出续播时不再多停一张唱片。
+    val discAllowed = com.aritxonly.bdfun.core.domain.shouldShowBackgroundDisc(
+        showDiscAfterVideo = settings.showDiscAfterVideo,
+        exitVideoControl = settings.exitVideoControl,
+        playbackActive = BackgroundPlayback.active,
+    )
+    if (com.aritxonly.teakui.chrome.isWideFoldTopBar() || !showBackgroundDisc || !discAllowed) return
     val context = LocalContext.current
     val discPlacement = rememberDiscPlacement(settings, stackedInSearch = false)
     val endPadding = discEndPadding ?: discPlacement.endPadding

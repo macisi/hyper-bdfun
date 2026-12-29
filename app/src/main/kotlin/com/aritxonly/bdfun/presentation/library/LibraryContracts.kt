@@ -14,12 +14,31 @@ internal class LibraryDependencies(
     val createInteraction: (kotlinx.coroutines.CoroutineScope, String) -> LibraryInteractionStateHolder,
     val playbackQueue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder,
     val localCollection: com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder,
+    val createCollected: () -> LibraryCollectedStateHolder = {
+        LibraryCollectedStateHolder(
+            object : com.aritxonly.bdfun.core.domain.LibraryRepository {
+                override suspend fun folders() = com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<FavoriteFolder>())
+                override suspend fun videos(folderId: Long, page: Int) =
+                    com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<VideoItem>() to false)
+                override suspend fun history(max: Long, viewAt: Long, business: String) =
+                    com.aritxonly.bdfun.core.common.Outcome.Success(com.aritxonly.bdfun.core.model.library.HistoryPage(emptyList(), 0, 0, "", false))
+                override suspend fun enrich(items: List<HistoryItem>) = com.aritxonly.bdfun.core.common.Outcome.Success(items)
+                override suspend fun watchLater() = com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<HistoryItem>())
+                override suspend fun removeFavorite(aid: Long, folderId: Long) = com.aritxonly.bdfun.core.common.Outcome.Success(false)
+                override suspend fun addFavorite(aid: Long, folderId: Long) = com.aritxonly.bdfun.core.common.Outcome.Success(false)
+                override suspend fun deleteHistory(aid: Long) = com.aritxonly.bdfun.core.common.Outcome.Success(false)
+                override suspend fun deleteWatchLater(aid: Long) = com.aritxonly.bdfun.core.common.Outcome.Success(false)
+            },
+            { false },
+        )
+    },
 )
 
-/** 收藏页二级视图：默认「视频」（默认收藏夹视频流），可切到「收藏夹」总览卡片。 */
+/** 收藏页二级视图：视频 / 收藏夹 / 订阅合集（他人合集与收藏的他人收藏夹）。 */
 internal enum class FavoriteViewTab(val label: String) {
     Videos("视频"),
     Folders("收藏夹"),
+    Subscriptions("订阅合集"),
 }
 
 internal sealed interface FavoriteEditorTarget {
@@ -36,6 +55,7 @@ internal class LibraryFavoriteActions(
     val onOpenCreateFolder: () -> Unit = {},
     val onOpenEditFolder: (FavoriteFolder) -> Unit = {},
     val onRequestDeleteFolder: (FavoriteFolder) -> Unit = {},
+    val collected: LibraryCollectedActions = LibraryCollectedActions(),
 )
 
 /** 收藏页内容：视图/详情/预览打包，避免 LibraryModeContent 突破 12 参数限制。 */
@@ -49,6 +69,7 @@ internal data class FavoriteContentState(
     val folderPreviews: Map<Long, List<VideoItem>> = emptyMap(),
     val previewLoadingIds: Set<Long> = emptySet(),
     val previewFailedIds: Set<Long> = emptySet(),
+    val collected: CollectedFavoritesUiState = CollectedFavoritesUiState(),
 )
 
 internal data class LibraryModeContent(

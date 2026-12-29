@@ -28,10 +28,13 @@ internal fun rememberMainBottomNavigationVisual(
     val barSelectedColor = if (dark) Color(0xFFF5F5F5) else Color(0xFF141414)
 
     val discWide = wideNavigation
-    // 播放控件选「画中画」时由系统小窗接管，底栏不再多停一张唱片。
-    val liveDiscActive = BackgroundPlayback.liveActive
-    val discVisible = !searchVisible && BackgroundPlayback.active &&
-        (liveDiscActive || (settings.showDiscAfterVideo && settings.exitVideoControl == 1))
+    // 播放控件选「画中画」或关闭退出续播时，不展示唱片浮窗。
+    val discVisible = !searchVisible &&
+        com.aritxonly.bdfun.core.domain.shouldShowBackgroundDisc(
+            showDiscAfterVideo = settings.showDiscAfterVideo,
+            exitVideoControl = settings.exitVideoControl,
+            playbackActive = BackgroundPlayback.active,
+        )
     val discSlot = rememberSpringFloat(
         target = if (discVisible) 1f else 0f,
         stiffness = 300f,

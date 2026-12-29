@@ -204,4 +204,31 @@ class MinePreviewStateHolderTest {
         assertEquals(4, holder.state.value[MinePreviewKind.Favorites].folders.size)
     }
 
+    @Test fun pgcFollowLoadsBangumiAndCinemaPreviewsWithTotals() = runBlocking {
+        val pgcRepo = object : com.aritxonly.bdfun.core.domain.PgcFollowRepository {
+            override suspend fun followingPage(
+                type: com.aritxonly.bdfun.core.model.pgc.PgcFollowType,
+                status: com.aritxonly.bdfun.core.model.pgc.PgcFollowStatus,
+                page: Int,
+                pageSize: Int,
+            ) = Outcome.Success(
+                com.aritxonly.bdfun.core.model.pgc.PgcFollowPage(
+                    items = listOf(com.aritxonly.bdfun.core.model.pgc.BangumiCard(seasonId = type.apiValue.toLong(), title = type.label, cover = "")),
+                    total = if (type == com.aritxonly.bdfun.core.model.pgc.PgcFollowType.Bangumi) 12 else 5,
+                    page = page,
+                    pageSize = pageSize,
+                    hasMore = false,
+                ),
+            )
+        }
+        val holder = MinePreviewStateHolder(Fake(), pgcRepo) { true }
+        holder.load(MineLayout(pgcFollow = true))
+        val section = holder.state.value[MinePreviewKind.PgcFollow]
+        assertTrue(section.loaded)
+        assertEquals(12, section.bangumiTotal)
+        assertEquals(5, section.cinemaTotal)
+        assertEquals(1, section.bangumi.size)
+        assertEquals(1, section.cinema.size)
+    }
+
 }

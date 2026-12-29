@@ -312,24 +312,22 @@ internal class AppContainer(
     private val mineProfileStore get() = mineProfileStoreLazy.value
     private val mineRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliMineRepository(api) }
     val mineDependencies by lazy {
-        com.aritxonly.bdfun.ui.MineDependencies({ profile ->
-            val identity = sessionController.identity
-            com.aritxonly.bdfun.feature.mine.application.MineStateHolder(profile, mineRepository, mineProfileStore,
-                { sessionController.identity == identity && identity.mid == profile?.mid })
-        }, sentHistory?.records ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()), mineLayout, { profile ->
-            val identity = sessionController.identity
-            com.aritxonly.bdfun.feature.mine.application.MinePreviewStateHolder(
-                com.aritxonly.bdfun.infra.bili.BiliLibraryRepository(api),
-                { !closed && sessionController.identity == identity && identity.mid == profile?.mid })
-        }, playbackQueue)
+        createMineDependencies(
+            api = api,
+            mineRepository = mineRepository,
+            mineProfileStore = mineProfileStore,
+            recent = sentHistory?.records ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()),
+            mineLayout = mineLayout,
+            playbackQueue = playbackQueue,
+            currentIdentity = { sessionController.identity },
+            isActive = { !closed },
+        )
     }
     val libraryDependencies by lazy {
-        com.aritxonly.bdfun.ui.LibraryDependencies(::libraryStateHolder, { scope, historyScope ->
-            com.aritxonly.bdfun.feature.library.application.LibraryInteractionStateHolder(
-                settings.repository.general, settings.state.map { Unit }, scope, historyScope,
-            )
-        }, playbackQueue, localVideoCollection)
+        createLibraryDependencies(api, settings, playbackQueue, localVideoCollection) { sessionController.identity }
     }
+    fun pgcFollowStateHolder(initialType: com.aritxonly.bdfun.core.model.pgc.PgcFollowType) =
+        createPgcFollowStateHolder(api, initialType) { sessionController.identity }
     fun libraryStateHolder(): com.aritxonly.bdfun.feature.library.application.LibraryStateHolder {
         val identity = sessionController.identity
         return com.aritxonly.bdfun.feature.library.application.LibraryStateHolder(

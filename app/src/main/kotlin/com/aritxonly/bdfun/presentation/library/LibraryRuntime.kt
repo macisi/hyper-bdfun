@@ -26,6 +26,7 @@ internal class LibraryRuntime(
     val chrome: PageChromePresentationState, val presentation: LibraryPresentationStateHolder,
     val scope: kotlinx.coroutines.CoroutineScope, val context: android.content.Context,
     val dependencies: LibraryDependencies, val navigation: LibraryNavigation, val request: LibraryScreenRequest,
+    val collected: LibraryCollectedStateHolder = dependencies.createCollected(),
 ) {
     val currentMode get() = request.fixedMode ?: pager.currentPage
     suspend fun loadWatchLater() { data.loadWatchLater(); interaction.resetWatchLaterCount() }
@@ -110,8 +111,14 @@ internal class LibraryRuntime(
     }
     fun transfer(kind: Int, target: FavoriteFolder) {
         val selected = interaction.beginTransfer(kind) ?: return
+        val collectedDetail = collected.state.value.detail
+        val externalVideos = if (!selected.moving && collectedDetail.activeItem != null) {
+            collectedDetail.videos
+        } else {
+            emptyList()
+        }
         scope.launch {
-            data.transferSelected(selected.moving, target, selected.ids)?.let { context.showToast(it) }
+            data.transferSelected(selected.moving, target, selected.ids, externalVideos)?.let { context.showToast(it) }
             // 移动/复制后来源和目标收藏夹的数量都会变，刷新顶部收藏夹栏。
             data.refreshFolderCounts()
         }
@@ -187,7 +194,8 @@ internal fun rememberLibraryRuntime(
         }
     }
     val presentation = remember(chrome) { LibraryPresentationStateHolder(chrome) }
+    val collected = remember(data) { dependencies.createCollected() }
     val count = if (request.fixedMode == null) MODES.size else 1
     val pager = rememberPagerState(pageCount = { count })
-    return LibraryRuntime(data, interaction, pager, chrome, presentation, scope, context, dependencies, navigation, request)
+    return LibraryRuntime(data, interaction, pager, chrome, presentation, scope, context, dependencies, navigation, request, collected)
 }

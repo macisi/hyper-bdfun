@@ -60,9 +60,7 @@ class MainActivity : BdFunActivity() {
         }
         // 自动 CDN 测速只在用户打开 CDN 选择框时进行（与 PiliPlus 一致），
         // 冷启动不再静默下载十几个节点的测速样本。
-        if (savedInstanceState == null) checkUpdateOnStartup { startupUpdate.value = it }
-        handleIntent(intent)
-        maybeEnterPortraitOnColdStart(savedInstanceState, intent)
+        runStartupEntryFlow(savedInstanceState, intent)
         setContent {
             val splashDark = when (settings.darkMode) {
                 1 -> false
@@ -121,6 +119,22 @@ class MainActivity : BdFunActivity() {
         )
     }
 
+    private fun runStartupEntryFlow(savedInstanceState: Bundle?, intent: Intent?) {
+        val cachedForce = UpdateEnforcementStore.readActive(this)
+        if (cachedForce != null) {
+            openForcedUpdatePage(cachedForce.message)
+            return
+        }
+        if (savedInstanceState == null) {
+            checkUpdateOnStartup(
+                onOptionalUpdate = { startupUpdate.value = it },
+                onForcedUpdate = { openForcedUpdatePage(it.forceMessage) },
+            )
+        }
+        handleIntent(intent)
+        maybeEnterPortraitOnColdStart(savedInstanceState, intent)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -129,6 +143,10 @@ class MainActivity : BdFunActivity() {
 
     override fun onResume() {
         super.onResume()
+        UpdateEnforcementStore.readActive(this)?.let {
+            openForcedUpdatePage(it.message)
+            return
+        }
         AppGraph.refreshRemoteSettings()
         // 只在这次进程的第一次前台读取剪贴板：旋转重建、从视频页返回都不再重复弹跳转。
         if (!clipboardChecked) {

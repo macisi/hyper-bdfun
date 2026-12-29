@@ -121,6 +121,7 @@ open class SettingsBindings internal constructor(
     override var exitVideoControl: Int by projection.property("exitVideoControlState", { controller.exitVideoControl }, { controller.exitVideoControl = it })
     override var discBreathEnabled: Boolean by projection.property("discBreathEnabledState", { controller.discBreathEnabled }, { controller.discBreathEnabled = it })
     override var discBreathCoverColor: Boolean by projection.property("discBreathCoverColorState", { controller.discBreathCoverColor }, { controller.discBreathCoverColor = it })
+    override var subtitlesEnabled: Boolean by projection.property("subtitlesEnabledState", { controller.subtitlesEnabled }, { controller.subtitlesEnabled = it })
     override var autoPlay: Boolean by projection.property("autoPlayState", { controller.autoPlay }, { controller.autoPlay = it })
     override var autoFullscreen: Boolean by projection.property(
         "autoFullscreenState", { controller.autoFullscreen }, { controller.autoFullscreen = it },

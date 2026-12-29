@@ -71,6 +71,10 @@ internal class PlaybackSettingsStateHolder(
         "cdnServiceState",
         prefs.getString("cdn_service", BASE_CDN_ID) ?: BASE_CDN_ID,
     )
+    private val subtitlesEnabledState = stateCell(
+        "subtitlesEnabledState",
+        prefs.getBoolean("subtitles_enabled", false),
+    )
 
     private val backgroundPipState = stateCell("backgroundPipState", prefs.getBoolean("background_pip", false))
     private val backgroundPlayState = stateCell("backgroundPlayState", prefs.getBoolean("background_play", false))
@@ -186,6 +190,9 @@ internal class PlaybackSettingsStateHolder(
     override var discBreathCoverColor: Boolean
         get() = discBreathCoverColorState.value
         set(value) { discBreathCoverColorState.value = value; prefs.edit().putBoolean("disc_breath_cover_color", value).apply() }
+    override var subtitlesEnabled: Boolean
+        get() = subtitlesEnabledState.value
+        set(value) { subtitlesEnabledState.value = value; prefs.edit().putBoolean("subtitles_enabled", value).apply() }
     override var autoPlay: Boolean
         get() = autoPlayState.value
         set(value) { autoPlayState.value = value; prefs.edit().putBoolean("auto_play", value).apply() }

@@ -176,4 +176,18 @@ class UpdateManifestMapperTest {
         val result = repo.catalog() as Outcome.Success
         assertEquals("镜像 Raw", result.value.sourceLabel)
     }
+
+    @Test fun parsesOptionalForceUpdatePolicyKeepingSchemaV1Compatible() {
+        val legacy = parseUpdateManifest(sampleManifest, "legacy")
+        assertNull(legacy.policy.minSupportedVersion)
+
+        val forcedJson = sampleManifest.replace(
+            "\"schemaVersion\": 1,",
+            "\"schemaVersion\": 1, \"minSupportedVersion\": \"2.1.0\", \"minSupportedVersionCode\": 20100, \"forceUpdateMessage\": \"必须升级\",",
+        )
+        val forced = parseUpdateManifest(forcedJson, "forced")
+        assertEquals("2.1.0", forced.policy.minSupportedVersion?.name)
+        assertEquals(20100, forced.policy.minSupportedVersion?.code)
+        assertEquals("必须升级", forced.policy.forceUpdateMessage)
+    }
 }

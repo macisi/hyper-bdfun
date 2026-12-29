@@ -15,7 +15,9 @@ class MineLayoutStateHolderTest {
     @Test fun sectionOrderSurvivesHidingAndRecreation() {
         val store = Store()
         val holder = MineLayoutStateHolder(store)
+        holder.setPgcFollow(false)
         holder.setHistory(true)
+        holder.move(MineSection.History, -1)
         holder.move(MineSection.History, -1)
         holder.move(MineSection.History, -1)
         holder.move(MineSection.Sent, 1)
@@ -29,7 +31,7 @@ class MineLayoutStateHolderTest {
 
     @Test fun savedKeysIgnoreUnknownAndDuplicateEntriesAndAppendMissingSections() {
         assertEquals(MineSection.entries, MineSection.restoreOrder(null))
-        assertEquals(listOf(MineSection.Sent, MineSection.Shortcuts, MineSection.History,
+        assertEquals(listOf(MineSection.Sent, MineSection.Shortcuts, MineSection.PgcFollow, MineSection.History,
             MineSection.Favorites, MineSection.WatchLater),
             MineSection.restoreOrder("sent_history_entry,old,sent_history_entry"))
     }
@@ -37,10 +39,10 @@ class MineLayoutStateHolderTest {
     @Test fun independentChoicesSurviveControllerRecreation() {
         val store = Store()
         val holder = MineLayoutStateHolder(store)
-        assertEquals(MineLayout(false, false, false), holder.state.value)
-        holder.setHistory(true); holder.setFavorites(true); holder.setWatchLater(true)
+        assertEquals(MineLayout(false, false, false, pgcFollow = true), holder.state.value)
+        holder.setHistory(true); holder.setFavorites(true); holder.setWatchLater(true); holder.setPgcFollow(false)
         holder.setFavorites(false)
-        assertEquals(MineLayout(true, false, true), MineLayoutStateHolder(store).state.value)
+        assertEquals(MineLayout(true, false, true, pgcFollow = false), MineLayoutStateHolder(store).state.value)
         assertEquals(store.saved, holder.state.value)
     }
 }

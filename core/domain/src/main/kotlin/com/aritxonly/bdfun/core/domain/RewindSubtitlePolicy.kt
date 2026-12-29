@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.domain
 
+import com.aritxonly.bdfun.core.model.video.SubtitleCue
 import com.aritxonly.bdfun.core.model.video.SubtitleTrack
 
 const val REWIND_SUBTITLE_MIN_DELTA_MS: Long = 2_000L
@@ -58,4 +59,29 @@ private fun isChineseSubtitleTrack(track: SubtitleTrack): Boolean {
         label.contains("中文") ||
         label.contains("简体") ||
         label.contains("繁体")
+}
+
+/** 按播放位置查找当前生效字幕；优先二分定位，重叠区间时退回匹配最后一条。 */
+fun findActiveSubtitleCue(cues: List<SubtitleCue>, positionMs: Long): SubtitleCue? {
+    if (cues.isEmpty()) return null
+    var low = 0
+    var high = cues.lastIndex
+    var candidate = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (cues[mid].fromMs <= positionMs) {
+            candidate = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    if (candidate < 0) return null
+    if (positionMs <= cues[candidate].toMs) return cues[candidate]
+    // 少数非严格递增或重叠字幕，向前短扫几条保证不丢字。
+    val stop = (candidate - 8).coerceAtLeast(0)
+    for (i in candidate - 1 downTo stop) {
+        if (positionMs in cues[i].fromMs..cues[i].toMs) return cues[i]
+    }
+    return null
 }

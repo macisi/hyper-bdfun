@@ -79,8 +79,12 @@ internal fun LibraryPagerPage(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val allowTransfer = mode == 0
     val favoriteState = rememberFavoritePageState(runtime)
+    val collectedState by runtime.collected.state.collectAsStateWithLifecycle()
     val detailFolder = favoriteState.detailFolderId?.let { id -> data.favorites.folders.firstOrNull { it.id == id } }
     LaunchedEffect(data.favorites.folders, data.favorites.ready) { if (mode == 0) favoriteState.syncWithFolders() }
+    LaunchedEffect(mode, favoriteState.tab) {
+        if (mode == 0 && favoriteState.tab == FavoriteViewTab.Subscriptions) runtime.collected.loadIfNeeded()
+    }
     if (mode == 0) {
         BackHandler(enabled = runtime.currentMode == 0) {
             if (searchOverlayHost?.dismissTopMenu?.invoke() == true) return@BackHandler
@@ -88,9 +92,15 @@ internal fun LibraryPagerPage(
         }
         SyncFavoriteChrome(searchOverlayHost, runtime, detailFolder, favoriteState)
     }
-    val morphMenu = rememberLibraryCardMorphMenu(allowTransfer, context, scope, runtime)
-    val modeContent = remember(runtime.interaction, data, interaction, mode, favoriteState.tab, favoriteState.detailFolderId) {
-        libraryModeContent(runtime.interaction, data, interaction, mode, favoriteState.tab, favoriteState.detailFolderId)
+    val morphMenu = rememberLibraryCardMorphMenu(
+        allowTransfer = allowTransfer,
+        readOnlyCollection = mode == 0 && favoriteState.tab == FavoriteViewTab.Subscriptions,
+        context = context,
+        scope = scope,
+        runtime = runtime,
+    )
+    val modeContent = remember(runtime.interaction, data, interaction, mode, favoriteState.tab, favoriteState.detailFolderId, collectedState) {
+        libraryModeContent(runtime.interaction, data, interaction, mode, favoriteState.tab, favoriteState.detailFolderId, collectedState)
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalVideoCardMorphMenu provides morphMenu) {
         LibraryModePage(
@@ -146,6 +156,7 @@ internal fun LibraryPagerPage(
 @Composable
 private fun rememberLibraryCardMorphMenu(
     allowTransfer: Boolean,
+    readOnlyCollection: Boolean,
     context: android.content.Context,
     scope: kotlinx.coroutines.CoroutineScope,
     runtime: LibraryRuntime,
@@ -154,13 +165,17 @@ private fun rememberLibraryCardMorphMenu(
         add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("保存封面", enabled = video.cover.isNotBlank()) {
             saveVideoCover(context, scope, video.cover)
         })
-        add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("删除", danger = true) {
-            runtime.sheetAction("delete", video)
-        })
-        if (allowTransfer) {
-            add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("移动到收藏夹") {
-                runtime.sheetAction("move", video)
+        if (!readOnlyCollection) {
+            add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("删除", danger = true) {
+                runtime.sheetAction("delete", video)
             })
+        }
+        if (allowTransfer) {
+            if (!readOnlyCollection) {
+                add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("移动到收藏夹") {
+                    runtime.sheetAction("move", video)
+                })
+            }
             add(com.aritxonly.teakui.navigation.TeakMorphMenuItem("复制到收藏夹") {
                 runtime.sheetAction("copy", video)
             })
@@ -171,6 +186,7 @@ private fun rememberLibraryCardMorphMenu(
 internal fun libraryModeContent(
     interaction: LibraryInteractionStateHolder, data: LibraryUiState, ui: LibraryInteractionState, mode: Int,
     favoriteTab: FavoriteViewTab = FavoriteViewTab.Videos, detailFolderId: Long? = null,
+    collected: CollectedFavoritesUiState = CollectedFavoritesUiState(),
 ) = LibraryModeContent(
     favorite = FavoriteContentState(
         folders = data.favorites.folders,
@@ -182,6 +198,7 @@ internal fun libraryModeContent(
         folderPreviews = data.favorites.folderPreviews,
         previewLoadingIds = data.favorites.previewLoadingIds,
         previewFailedIds = data.favorites.previewFailedIds,
+        collected = collected,
     ),
     historyEntries = interaction.visibleEntries(data.history.entries),
     watchLaterEntries = interaction.visibleEntries(data.watchLater).take(ui.watchLaterVisibleCount),
@@ -270,9 +287,11 @@ internal fun LibraryTransferSheet(runtime: LibraryRuntime, data: LibraryUiState,
     val folderIndex = data.favorites.index
     // 移动 / 复制：与视频页点「收藏」后弹出的收藏夹菜单同一套底部面板。
     val activeTransfer = ui.transferMode
-    val sourceId = folders.getOrNull(folderIndex)?.id
+    val collectedDetailActive = runtime.collected.state.collectAsStateWithLifecycle().value.detail.activeItem != null
+    val copyFromCollected = activeTransfer == 2 && collectedDetailActive
+    val sourceId = if (copyFromCollected) null else folders.getOrNull(folderIndex)?.id
     val targets = androidx.compose.runtime.remember(folders, sourceId) {
-        folders.filter { it.id != sourceId }
+        if (sourceId == null) folders else folders.filter { it.id != sourceId }
     }
     val folderOptions = androidx.compose.runtime.remember(targets) {
         targets.map { folder ->

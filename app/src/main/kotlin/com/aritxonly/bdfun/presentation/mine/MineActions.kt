@@ -51,6 +51,9 @@ internal fun MineQuickActions(cardShape: androidx.compose.ui.graphics.Shape, nav
         QuickAction("稍后再看", Modifier.weight(1f), onClick = navigation.onOpenWatchLater) {
             androidx.compose.material3.Icon(teakIcons.SearchDevice, null, Modifier.size(26.dp), tint = MineBlue)
         }
+        QuickAction("追番追剧", Modifier.weight(1f), onClick = { navigation.onOpenPgcFollow(0) }) {
+            androidx.compose.material3.Icon(teakIcons.Play, null, Modifier.size(26.dp), tint = MineBlue)
+        }
     }
 }
 

@@ -34,11 +34,13 @@ import com.aritxonly.bdfun.design.HyperCornerShape
 internal fun MinePreviewCard(kind: MinePreviewKind, section: MinePreviewSection, navigation: MineNavigation,
     prepareQueue: (List<com.aritxonly.bdfun.core.model.video.VideoItem>, String) -> Unit, retry: () -> Unit) {
     val openAll = when (kind) {
+        MinePreviewKind.PgcFollow -> { { navigation.onOpenPgcFollow(0) } }
         MinePreviewKind.History -> navigation.onOpenHistory
         MinePreviewKind.Favorites -> navigation.onOpenLibrary
         MinePreviewKind.WatchLater -> navigation.onOpenWatchLater
     }
     val title = when (kind) {
+        MinePreviewKind.PgcFollow -> "追番与追剧"
         MinePreviewKind.History -> "历史记录"
         MinePreviewKind.Favorites -> "我的收藏"
         MinePreviewKind.WatchLater -> "稍后再看"

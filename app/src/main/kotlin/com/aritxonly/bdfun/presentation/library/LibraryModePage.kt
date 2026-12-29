@@ -45,7 +45,9 @@ internal fun LibraryModePage(content: LibraryModeContent, layout: LibraryModeLay
     if (layout.isActive) TrackTeakPageScroll(gridState)
     val showOverview = layout.mode == 0 && content.detailFolderId == null &&
         content.favoriteTab == FavoriteViewTab.Folders
-    LibraryModeEffects(gridState, layout, actions, enableLoadMore = !showOverview)
+    val showSubscriptions = layout.mode == 0 && content.detailFolderId == null &&
+        content.favoriteTab == FavoriteViewTab.Subscriptions
+    LibraryModeEffects(gridState, layout, actions, enableLoadMore = !showOverview && !showSubscriptions)
     // 收藏/历史/稍后再看共用一份删除爆炸：删卡片时在卡片原位置炸一簇粒子，
     // 列表本身仍按原来的顺序瞬间重排（懒网格不重排就没有动画可言）。
     val particle = rememberTeakParticleBurstState()
@@ -124,12 +126,9 @@ private fun LibraryGridBody(
         keys = rowKeys,
         expectedRemovals = visibleRemovals,
     )
-    val showOverview = layout.mode == 0 && content.detailFolderId == null &&
-        content.favoriteTab == FavoriteViewTab.Folders
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalContentSwitch provides switch,
-        LocalDisableVideoRowFade provides (layout.mode == 0),
-    ) {
+    val showOverview = layout.mode == 0 && content.detailFolderId == null && content.favoriteTab == FavoriteViewTab.Folders
+    val showSubscriptions = layout.mode == 0 && content.detailFolderId == null && content.favoriteTab == FavoriteViewTab.Subscriptions
+    androidx.compose.runtime.CompositionLocalProvider(LocalContentSwitch provides switch, LocalDisableVideoRowFade provides (layout.mode == 0)) {
         // 组合期取好：LazyGrid 的 scope 不是 @Composable，不能在里面读 CompositionLocal。
         val switchItem = Modifier.contentSwitchItem(minAlpha = if (layout.mode == 0) 1f else 0f)
         LazyVerticalGrid(
@@ -142,14 +141,12 @@ private fun LibraryGridBody(
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             libraryGridHeader(content, layout, actions, historyCategory, selectCategory)
-            if (showOverview) {
-                libraryFavoriteOverviewItems(content, actions, switchItem)
-            } else {
-                libraryModeGridItems(
-                    content, layout, actions, historyCategory, rows, queueRows, switchItem, particle,
-                    precomputedKeys = stableRowKeys,
-                    precomputedHistoryEntries = historyEntryMap,
-                )
+            when {
+                showOverview -> libraryFavoriteOverviewItems(content, actions, switchItem)
+                showSubscriptions -> libraryCollectedItems(content.favorite.collected, actions.favorite.collected,
+                    actions.onOpenVideo, actions.onPrepareCollection, switchItem)
+                else -> libraryModeGridItems(content, layout, actions, historyCategory, rows, queueRows, switchItem, particle,
+                    stableRowKeys, historyEntryMap)
             }
         }
     }
@@ -295,7 +292,9 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.libraryGridHead
                 }
             }
         }
-        if (mode == 0 && content.detailFolderId == null) {
+        if (mode == 0 && content.detailFolderId == null &&
+            !(content.favoriteTab == FavoriteViewTab.Subscriptions && content.favorite.collected.detail.activeItem != null)
+        ) {
             item(key = "favorite-tabs", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryFavoriteTabBar(content.favoriteTab, onFavoriteTabSelect)
             }

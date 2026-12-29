@@ -146,6 +146,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("defaultAudioOnlyMode", 0, 2, { it.defaultAudioOnlyMode }, { s, v -> s.defaultAudioOnlyMode = v }),
             SettingCase("codecPreference", "auto", "avc", { it.codecPreference }, { s, v -> s.codecPreference = v }),
             SettingCase("cdnService", "base", "auto", { it.cdnService }, { s, v -> s.cdnService = v }),
+            SettingCase("subtitlesEnabled", false, true, { it.subtitlesEnabled }, { s, v -> s.subtitlesEnabled = v }),
             )
             val setters = SettingsRepository::class.java.methods
                 .filter { it.name.startsWith("set") && it.parameterCount == 1 }

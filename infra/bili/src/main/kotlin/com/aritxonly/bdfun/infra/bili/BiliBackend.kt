@@ -54,6 +54,8 @@ open class BiliBackend(context: Context, debug: Boolean, log: (String, String) -
     suspend fun liveAreaList(parentId: Long = 0L) = api.liveAreaList(parentId)
     suspend fun liveFollowers() = api.liveFollowers()
     suspend fun pgcFollowing(page: Int = 1, type: Int = 1) = api.pgcFollowing(page, type)
+    suspend fun pgcFollowingPage(page: Int = 1, pageSize: Int = 30, type: Int = 1, followStatus: Int = 0) =
+        api.pgcFollowingPage(page, pageSize, type, followStatus)
     suspend fun pgcIndex(page: Int = 1, pageSize: Int = 20, seasonType: Int = 1) =
         api.pgcIndex(page, pageSize, seasonType)
     suspend fun pgcTimeline(types: Int) = api.pgcTimeline(types)
@@ -135,6 +137,9 @@ open class BiliBackend(context: Context, debug: Boolean, log: (String, String) -
         cover: String,
     ) = api.editFavoriteFolder(folderId, title, intro, privacy, cover)
     suspend fun deleteFavoriteFolder(folderId: Long) = api.deleteFavoriteFolder(folderId)
+    suspend fun collectedFavoriteFolders(page: Int) = api.collectedFavoriteFolders(page)
+    suspend fun favoriteSeasonVideos(seasonId: Long, page: Int) = api.favoriteSeasonVideos(seasonId, page)
+    suspend fun uncollectFavoriteFolder(folderId: Long) = api.uncollectFavoriteFolder(folderId)
     suspend fun favoriteVideos(folderId: Long) = api.favoriteVideos(folderId)
     suspend fun favoriteVideosPage(folderId: Long, page: Int) = api.favoriteVideosPage(folderId, page)
     suspend fun userFeeds(mid: Long, offset: String = "") = api.userFeeds(mid, offset)

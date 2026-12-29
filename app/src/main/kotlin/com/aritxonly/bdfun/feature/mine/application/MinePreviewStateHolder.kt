@@ -3,8 +3,12 @@ package com.aritxonly.bdfun.feature.mine.application
 import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.LibraryRepository
+import com.aritxonly.bdfun.core.domain.PgcFollowRepository
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.library.HistoryItem
+import com.aritxonly.bdfun.core.model.pgc.BangumiCard
+import com.aritxonly.bdfun.core.model.pgc.PgcFollowStatus
+import com.aritxonly.bdfun.core.model.pgc.PgcFollowType
 import com.aritxonly.bdfun.core.model.settings.MineLayout
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
@@ -15,10 +19,12 @@ import kotlinx.coroutines.flow.asStateFlow
 internal const val MineVideoPreviewLimit = 5
 internal const val MineFolderPreviewLimit = 4
 
-internal enum class MinePreviewKind { History, Favorites, WatchLater }
+internal enum class MinePreviewKind { PgcFollow, History, Favorites, WatchLater }
 internal data class MinePreviewSection(
     val loading: Boolean = false, val loaded: Boolean = false, val error: AppError? = null,
     val entries: List<HistoryItem> = emptyList(), val folders: List<FavoriteFolder> = emptyList(),
+    val bangumi: List<BangumiCard> = emptyList(), val cinema: List<BangumiCard> = emptyList(),
+    val bangumiTotal: Int = 0, val cinemaTotal: Int = 0,
 )
 internal data class MinePreviewUiState(val sections: Map<MinePreviewKind, MinePreviewSection> = emptyMap()) {
     operator fun get(kind: MinePreviewKind) = sections[kind] ?: MinePreviewSection()
@@ -26,7 +32,9 @@ internal data class MinePreviewUiState(val sections: Map<MinePreviewKind, MinePr
 
 /** 每轮配置拥有独立代数；取消或账号失效后不能把旧列表发布给新页面。 */
 internal class MinePreviewStateHolder(
-    private val repository: LibraryRepository, private val currentOwner: () -> Boolean,
+    private val repository: LibraryRepository,
+    private val pgcFollowRepository: PgcFollowRepository? = null,
+    private val currentOwner: () -> Boolean,
 ) {
     private val mutable = MutableStateFlow(MinePreviewUiState())
     val state = mutable.asStateFlow()
@@ -37,6 +45,7 @@ internal class MinePreviewStateHolder(
         val token = ++generation
         if (!active(token)) { mutable.value = MinePreviewUiState(); return@coroutineScope }
         val enabled = buildSet {
+            if (layout.pgcFollow && pgcFollowRepository != null) add(MinePreviewKind.PgcFollow)
             if (layout.history) add(MinePreviewKind.History)
             if (layout.favorites) add(MinePreviewKind.Favorites)
             if (layout.watchLater) add(MinePreviewKind.WatchLater)
@@ -44,6 +53,7 @@ internal class MinePreviewStateHolder(
         // 前台刷新保留已展示的内容，只移除被用户关闭的区块；新代数不继承旧请求的忙碌锁。
         mutable.value = MinePreviewUiState(mutable.value.sections.filterKeys { it in enabled }
             .mapValues { (_, section) -> section.copy(loading = false) })
+        if (layout.pgcFollow && pgcFollowRepository != null) launch { loadSection(MinePreviewKind.PgcFollow, token) }
         if (layout.history) launch { loadSection(MinePreviewKind.History, token) }
         if (layout.favorites) launch { loadSection(MinePreviewKind.Favorites, token) }
         if (layout.watchLater) launch { loadSection(MinePreviewKind.WatchLater, token) }
@@ -69,6 +79,7 @@ internal class MinePreviewStateHolder(
         }
     }
     private suspend fun fetch(kind: MinePreviewKind, token: Int): Outcome<MinePreviewSection> = when (kind) {
+        MinePreviewKind.PgcFollow -> pgcFollowPreviews(token)
         MinePreviewKind.Favorites -> favoritePreviews(token)
         MinePreviewKind.History -> when (val result = repository.history(0, 0, "")) {
             is Outcome.Success -> Outcome.Success(MinePreviewSection(entries = enrichPreviews(result.value.items, token)))
@@ -78,6 +89,26 @@ internal class MinePreviewStateHolder(
             is Outcome.Success -> Outcome.Success(MinePreviewSection(entries = enrichPreviews(result.value, token)))
             is Outcome.Failure -> result
         }
+    }
+    private suspend fun pgcFollowPreviews(token: Int): Outcome<MinePreviewSection> = coroutineScope {
+        val repo = pgcFollowRepository ?: return@coroutineScope Outcome.Success(MinePreviewSection())
+        checkOwner(token)
+        val bangumiDeferred = async { repo.followingPage(PgcFollowType.Bangumi, PgcFollowStatus.All, 1, 10) }
+        val cinemaDeferred = async { repo.followingPage(PgcFollowType.Cinema, PgcFollowStatus.All, 1, 10) }
+        val bangumiRes = bangumiDeferred.await()
+        val cinemaRes = cinemaDeferred.await()
+        checkOwner(token)
+        if (bangumiRes is Outcome.Failure && cinemaRes is Outcome.Failure) return@coroutineScope bangumiRes
+        val bPage = (bangumiRes as? Outcome.Success)?.value
+        val cPage = (cinemaRes as? Outcome.Success)?.value
+        Outcome.Success(
+            MinePreviewSection(
+                bangumi = bPage?.items.orEmpty(),
+                cinema = cPage?.items.orEmpty(),
+                bangumiTotal = bPage?.total ?: 0,
+                cinemaTotal = cPage?.total ?: 0,
+            ),
+        )
     }
     private suspend fun enrichPreviews(items: List<HistoryItem>, token: Int): List<HistoryItem> {
         val entries = items.sortedByDescending { it.viewedAt }.take(MineVideoPreviewLimit)

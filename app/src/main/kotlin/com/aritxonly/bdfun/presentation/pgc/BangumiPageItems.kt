@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +56,20 @@ internal fun LazyGridScope.bangumiFollowSection(
 ) {
     item(key = "pgc-follow", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_follow") {
         Column {
-            BangumiSectionTitle(title)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { com.aritxonly.bdfun.navigateToPgcFollow(context, if (title.contains("剧")) 1 else 0) }
+                    .padding(end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { BangumiSectionTitle(title) }
+                Text(
+                    text = "查看全部",
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    fontSize = 12.sp,
+                )
+            }
             if (state.following.isNotEmpty()) {
                 FullBleedRow(
                     sidePadding = sidePadding,
@@ -152,9 +166,10 @@ internal fun BangumiCardItem(item: BangumiCard, onClick: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             // 固定高度：没有「全x话」的卡片也留出同样空间，保证一排卡片底边齐平。
             Box(Modifier.height(18.dp), contentAlignment = Alignment.CenterStart) {
-                if (item.indexShow.isNotBlank()) {
+                val caption = item.progress.ifBlank { item.indexShow }
+                if (caption.isNotBlank()) {
                     Text(
-                        text = item.indexShow,
+                        text = caption,
                         color = colors.onBackgroundVariant,
                         fontSize = 10.5.sp,
                         lineHeight = 14.sp,

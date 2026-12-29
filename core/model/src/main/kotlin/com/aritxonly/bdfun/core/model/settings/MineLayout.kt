@@ -5,10 +5,12 @@ data class MineLayout(
     val favorites: Boolean = false,
     val watchLater: Boolean = false,
     val order: List<MineSection> = MineSection.entries,
+    val pgcFollow: Boolean = true,
 ) {
     fun visibleSections(showSentHistory: Boolean) = order.filter {
         when (it) {
             MineSection.Shortcuts -> true
+            MineSection.PgcFollow -> pgcFollow
             MineSection.History -> history
             MineSection.Favorites -> favorites
             MineSection.WatchLater -> watchLater
@@ -18,7 +20,7 @@ data class MineLayout(
 }
 
 enum class MineSection(val key: String) {
-    Shortcuts("shortcuts"), History("history"), Favorites("favorites"),
+    Shortcuts("shortcuts"), PgcFollow("pgc_follow"), History("history"), Favorites("favorites"),
     WatchLater("watch_later"), Sent("sent_history_entry");
 
     companion object {

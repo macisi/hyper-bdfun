@@ -175,9 +175,12 @@ private fun SpeedPanelContent(state: LocalVideoPlaybackState, actions: LocalPane
 @Composable
 private fun SubtitlesPanelContent(state: LocalVideoPlaybackState, actions: LocalPanelActions) {
     PanelTitle("字幕", actions.onDismiss)
-    TrackRow("关闭字幕", state.subtitlesDisabled) { actions.tracks.onDisableSubtitles() }
+    TrackRow("关闭字幕", state.subtitlesDisabled) { actions.tracks.onDisableSubtitles(); actions.onDismiss() }
     state.subtitleTracks.forEach { track ->
-        TrackRow(track.label, !state.subtitlesDisabled && track.selected) { actions.tracks.onSelectSubtitle(track) }
+        TrackRow(track.label, !state.subtitlesDisabled && track.selected) {
+            actions.tracks.onSelectSubtitle(track)
+            actions.onDismiss()
+        }
     }
     val pickLabel = state.externalSubtitleName?.let { "已加载：$it（点击更换）" } ?: "加载本地字幕 (.srt / .vtt / .ass)"
     TrackRow(pickLabel, false, highlight = true, onClick = { actions.onDismiss(); actions.tracks.onPickSubtitle() })

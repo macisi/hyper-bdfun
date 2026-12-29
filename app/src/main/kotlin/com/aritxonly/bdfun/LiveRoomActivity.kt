@@ -7,14 +7,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit
 import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_AUDIO_ONLY
 import com.aritxonly.bdfun.playback.ACTION_LIVE_PIP_TOGGLE_PLAY
+import com.aritxonly.bdfun.playback.applyPlaybackPageExit
 import com.aritxonly.bdfun.playback.tryEnterLivePip
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 import com.aritxonly.bdfun.design.releaseWindowBrightness
@@ -24,11 +27,14 @@ class LiveRoomActivity : BdFunActivity() {
     override val managesOrientationOnConfigurationChange = true
     override val managesEdgeToEdge = true
     internal var liveAudioOnlyActive: Boolean = false
+    internal var liveRoomOffline: Boolean = false
     internal var pipMode by mutableStateOf(false)
     internal var latestPipParams: PictureInPictureParams? = null
     internal var onPipTogglePlay: (() -> Unit)? = null
     internal var onPipAudioOnly: (() -> Unit)? = null
     internal var onPipStopAndClose: (() -> Unit)? = null
+    internal var onPauseForExit: (() -> Unit)? = null
+    internal var isLivePlaying: () -> Boolean = { false }
     private var pipReceiverRegistered = false
     private var portraitLocked = false
 
@@ -59,6 +65,12 @@ class LiveRoomActivity : BdFunActivity() {
                 background.live.roomId == requestedRoomId && (fromCapsule || background.detached))
         BackgroundPlayback.stopDetached()
         AppGraph.pictureInPicturePages.closeOthers(this)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = exitLivePage()
+            },
+        )
         setContent {
             LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId, initialAudioOnly = restoreAudioOnly) }
         }
@@ -109,6 +121,11 @@ class LiveRoomActivity : BdFunActivity() {
             runCatching { unregisterReceiver(pipActionReceiver) }
             pipReceiverRegistered = false
         }
+        val settings = AppGraph.settings
+        if (shouldPauseForVideoPageExit(!settings.continueAfterVideoExit, isFinishing, isChangingConfigurations)) {
+            BackgroundPlayback.cancelHandOff()
+            onPauseForExit?.invoke()
+        }
         super.onStop()
     }
 
@@ -120,12 +137,30 @@ class LiveRoomActivity : BdFunActivity() {
     override fun onPause() {
         window.releaseWindowBrightness()
         val playback = BackgroundPlayback.state.value
-        if ((AppGraph.settings.backgroundPlay || liveAudioOnlyActive || isInPictureInPictureMode) &&
+        // 退页时的保活已在 exitLivePage() 的 finish() 前预启；此处只处理非退页的退后台/小窗场景。
+        if (!isFinishing && (AppGraph.settings.backgroundPlay || isInPictureInPictureMode) &&
             playback.active && playback.playback.playWhenReady
         ) {
             BackgroundPlayback.startKeepAlive(this)
         }
         super.onPause()
+    }
+
+    /** 统一直播间退出编排，与视频页共用 continueAfterVideoExit 与 exitVideoControl 策略。 */
+    internal fun exitLivePage() {
+        val settings = AppGraph.settings
+        val returningToLive = intent?.getBooleanExtra(EXTRA_FROM_LIVE_PAGE, false) == true
+        val canContinue = settings.continueAfterVideoExit && !liveRoomOffline && isLivePlaying()
+        applyPlaybackPageExit(
+            continueAfterExit = canContinue,
+            returningToPlayer = returningToLive,
+            exitVideoControl = settings.exitVideoControl,
+            pause = { onPauseForExit?.invoke() },
+            enterPip = {
+                if (liveAudioOnlyActive) false
+                else latestPipParams?.let { tryEnterLivePip(it) } == true
+            },
+        )
     }
 
     override fun onUserLeaveHint() {
@@ -182,6 +217,7 @@ class LiveRoomActivity : BdFunActivity() {
 
     companion object {
         const val EXTRA_ROOM_ID = "room_id"
+        internal const val EXTRA_FROM_LIVE_PAGE = "from_live_page"
         internal const val EXTRA_RESTORE_LIVE_AUDIO_ONLY = "restore_live_audio_only"
     }
 }

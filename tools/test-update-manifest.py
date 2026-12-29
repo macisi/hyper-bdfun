@@ -148,6 +148,24 @@ class UpdateManifestGeneratorTest(unittest.TestCase):
         self.assertEqual(manifest["releases"][0]["apkName"], "hyper-bdfun-v2.3.1.apk")
         self.assertEqual(manifest["releases"][0]["apkSize"], 34567890)
 
+    def test_load_update_policy_and_embed_fields(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            policy_path = Path(tmp) / "update-policy.json"
+            policy_path.write_text('{"minSupportedVersion":"2.6.0","forceUpdateMessage":"请更新"}', encoding="utf-8")
+            policy = MOD.load_update_policy(policy_file=str(policy_path))
+            self.assertEqual(policy["minSupportedVersion"], "2.6.0")
+            self.assertEqual(policy["minSupportedVersionCode"], 20600)
+            self.assertEqual(policy["forceUpdateMessage"], "请更新")
+            overridden = MOD.load_update_policy(policy_file=str(policy_path), min_supported_override="v2.6.2")
+            self.assertEqual(overridden["minSupportedVersionCode"], 20602)
+            with self.assertRaises(ValueError):
+                MOD.load_update_policy(min_supported_override="not-a-version")
+            manifest = MOD.build_manifest(raw_releases=[], policy=policy)
+            self.assertEqual(manifest["minSupportedVersion"], "2.6.0")
+            self.assertEqual(manifest["minSupportedVersionCode"], 20600)
+            self.assertEqual(manifest["forceUpdateMessage"], "请更新")
+
 
 if __name__ == "__main__":
     unittest.main()

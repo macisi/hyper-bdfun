@@ -99,12 +99,39 @@ def fetch_github_releases(repo: str) -> list[dict[str, Any]]:
     return releases
 
 
+def load_update_policy(
+    policy_file: str = "",
+    min_supported_override: str = "",
+    force_message_override: str = "",
+) -> dict[str, Any]:
+    raw_policy: dict[str, Any] = {}
+    if policy_file:
+        path = Path(policy_file)
+        if path.is_file():
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                raw_policy = loaded
+    raw_min = min_supported_override.strip() if min_supported_override.strip() else str(raw_policy.get("minSupportedVersion") or "").strip()
+    raw_msg = force_message_override.strip() if force_message_override.strip() else str(raw_policy.get("forceUpdateMessage") or "").strip()
+    if not raw_min:
+        return {}
+    version_name, version_code = parse_version(raw_min)
+    if version_code < 0:
+        raise ValueError(f"Invalid minSupportedVersion: {raw_min}")
+    return {
+        "minSupportedVersion": version_name,
+        "minSupportedVersionCode": version_code,
+        "forceUpdateMessage": raw_msg,
+    }
+
+
 def build_manifest(
     raw_releases: list[dict[str, Any]],
     mirror_prefixes: list[str] | None = None,
     local_sha256_map: dict[str, str] | None = None,
     sha256_fetcher: Any = None,
     generated_at: str | None = None,
+    policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     local_sums = dict(local_sha256_map or {})
     entries: list[dict[str, Any]] = []
@@ -164,12 +191,18 @@ def build_manifest(
 
     entries.sort(key=lambda r: (r["versionCode"], r["publishedAt"]), reverse=True)
     timestamp = generated_at or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {
+    manifest: dict[str, Any] = {
         "schemaVersion": 1,
         "generatedAt": timestamp,
         "mirrorPrefixes": normalize_mirror_prefixes(mirror_prefixes or DEFAULT_MIRROR_PREFIXES),
         "releases": entries,
     }
+    if policy and policy.get("minSupportedVersion") and int(policy.get("minSupportedVersionCode", -1)) > 0:
+        manifest["minSupportedVersion"] = policy["minSupportedVersion"]
+        manifest["minSupportedVersionCode"] = int(policy["minSupportedVersionCode"])
+        if policy.get("forceUpdateMessage"):
+            manifest["forceUpdateMessage"] = str(policy["forceUpdateMessage"])
+    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -179,6 +212,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mirrors", default=os.environ.get("UPDATE_MIRROR_PREFIXES", ""))
     parser.add_argument("--local-sha256-file", default="", help="Optional local SHA256SUMS.txt for newest release")
     parser.add_argument("--releases-json", default="", help="Optional local releases JSON file for offline testing")
+    parser.add_argument("--policy-file", default="config/update-policy.json", help="Persistent update policy JSON")
+    parser.add_argument("--min-supported-version", default=os.environ.get("UPDATE_MIN_SUPPORTED_VERSION", ""))
+    parser.add_argument("--force-update-message", default=os.environ.get("UPDATE_FORCE_MESSAGE", ""))
     args = parser.parse_args(argv)
 
     raw_releases = (
@@ -192,12 +228,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.local_sha256_file and Path(args.local_sha256_file).exists()
         else {}
     )
+    policy = load_update_policy(
+        policy_file=args.policy_file,
+        min_supported_override=args.min_supported_version,
+        force_message_override=args.force_update_message,
+    )
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     manifest = build_manifest(
         raw_releases=raw_releases,
         mirror_prefixes=mirror_list,
         local_sha256_map=local_sums,
         sha256_fetcher=lambda url: fetch_text_url(url, token),
+        policy=policy,
     )
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)

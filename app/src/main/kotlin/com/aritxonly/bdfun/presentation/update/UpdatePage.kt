@@ -42,6 +42,7 @@ data class UpdatePageActions(
     val onSelectDownloadMode: (UpdateDownloadMode) -> Unit,
     val onHistory: () -> Unit,
     val onBrowser: (String) -> Unit,
+    val onAutoCheckUpdateChange: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -51,6 +52,7 @@ fun UpdatePage(
     download: UpdateDownloadState,
     actions: UpdatePageActions,
     animationsEnabled: Boolean = true,
+    autoCheckUpdate: Boolean = true,
 ) {
     AnimatedContent(
         targetState = state.history,
@@ -65,7 +67,7 @@ fun UpdatePage(
         label = "updateChangelogNavigation",
     ) { showLogs ->
         if (showLogs) com.aritxonly.bdfun.ui.ChangelogContent(state.releases, state.checking, state.error, actions.onCheck)
-        else UpdateCheckContent(current, state, download, actions)
+        else UpdateCheckContent(current, state, download, actions, autoCheckUpdate)
     }
 }
 
@@ -75,6 +77,7 @@ private fun UpdateCheckContent(
     state: UpdateUiState,
     download: UpdateDownloadState,
     actions: UpdatePageActions,
+    autoCheckUpdate: Boolean,
 ) {
     val scroll = rememberScrollState()
     TrackTeakPageScroll(scroll)
@@ -89,6 +92,9 @@ private fun UpdateCheckContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             UpdateVersionHeader(cleanCurrent, state)
+            if (state.forced) {
+                ForceUpdateBanner(state.forceMessage.ifBlank { DEFAULT_FORCE_UPDATE_MESSAGE })
+            }
             if (state.release != null) {
                 UpdateDownloadModeBar(
                     selected = state.downloadMode,
@@ -108,8 +114,49 @@ private fun UpdateCheckContent(
                     Text("当前版本暂无更新日志", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             }
+            if (!state.forced) {
+                AutoCheckUpdateToggleCard(autoCheckUpdate, actions.onAutoCheckUpdateChange)
+            }
         }
         UpdateBottomActions(state, download, actions)
+    }
+}
+
+@Composable
+private fun ForceUpdateBanner(message: String) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.error.copy(alpha = 0.12f), teakContainerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("此版本需要强制更新", color = colors.error, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(message, color = colors.onSurface, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun AutoCheckUpdateToggleCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainer, teakContainerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("启动时自动检查更新", color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "每 4 小时最多自动检查一次；关闭后仅存在强制更新时提醒",
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+            )
+        }
+        top.yukonga.miuix.kmp.basic.Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

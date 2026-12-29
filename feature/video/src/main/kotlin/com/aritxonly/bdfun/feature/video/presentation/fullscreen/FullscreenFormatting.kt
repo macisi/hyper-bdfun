@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.core.domain.findActiveSubtitleCue
 import com.aritxonly.bdfun.core.model.video.SubtitleCue
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -59,36 +60,56 @@ private val clockFormatter = ThreadLocal.withInitial {
 
 fun clockText(): String = clockFormatter.get()!!.format(Date())
 
-/** 字幕层：控件自动隐藏后仍然显示当前句。 */
+/** 字幕层：控件自动隐藏后仍然显示当前句；竖屏紧凑模式对齐官方 App 胶囊样式与右上角 AI 标识。 */
 @Composable
 fun SubtitleOverlay(
     cues: List<SubtitleCue>,
     positionMs: Long,
     bottomPadding: androidx.compose.ui.unit.Dp,
+    compact: Boolean = false,
+    isAi: Boolean = false,
 ) {
-
     if (cues.isEmpty()) return
-    val cue = remember(cues, positionMs) {
-        cues.lastOrNull { positionMs >= it.fromMs && positionMs <= it.toMs }
-    } ?: return
+    val cue = remember(cues, positionMs) { findActiveSubtitleCue(cues, positionMs) } ?: return
+    val horizontalOuter = if (compact) 16.dp else 40.dp
+    val corner = if (compact) 6.dp else 8.dp
+    val innerH = if (compact) 10.dp else 14.dp
+    val innerV = if (compact) 4.dp else 6.dp
+    val textSize = if (compact) 13.sp else 17.sp
+    val lineHeight = if (compact) 18.sp else 24.sp
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp)
+            .padding(horizontal = horizontalOuter)
             .padding(bottom = bottomPadding),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Text(
-            text = cue.text,
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Normal,
-            textAlign = TextAlign.Center,
+        Box(
             modifier = Modifier
-                .clip(HyperCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-        )
+                .clip(HyperCornerShape(corner))
+                .background(Color.Black.copy(alpha = 0.62f))
+                .padding(horizontal = innerH, vertical = innerV),
+        ) {
+            Text(
+                text = cue.text,
+                color = Color.White,
+                fontSize = textSize,
+                lineHeight = lineHeight,
+                fontWeight = if (compact) FontWeight.Medium else FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                modifier = if (isAi) Modifier.padding(end = if (compact) 10.dp else 14.dp) else Modifier,
+            )
+            if (isAi) {
+                Text(
+                    text = "AI",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = if (compact) 7.sp else 9.sp,
+                    lineHeight = if (compact) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
+        }
     }
 }
 

@@ -65,9 +65,13 @@ class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) 
         if (version == tagsRevision) mutableState.update { it.copy(tags = tags) }
     }
 
-    suspend fun loadSubtitles(aid: Long, cid: Long) = coroutineScope {
+    suspend fun loadSubtitles(
+        aid: Long,
+        cid: Long,
+        autoSelectPreferred: Boolean = false,
+    ) = coroutineScope {
         val version = ++pageRevision
-        // 旧字幕响应不能在切 P 后恢复旧字幕；列表仍等接口返回后再按旧行为重置。
+        // 旧字幕响应不能在切 P 后恢复旧字幕；列表仍等接口返回后再按偏好决定是否自动选轨。
         subtitleRevision++
         val resetAiSummary = state.value.chapterCid != cid &&
             state.value.aiSummaryCid != cid &&
@@ -82,9 +86,22 @@ class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) 
         }
         val chapters = async { repository.chapters(aid, cid).valueOr(emptyList()) }
         val tracks = repository.subtitles(aid, cid).valueOr(emptyList())
+        val preferredTrack = if (autoSelectPreferred) pickPreferredRewindSubtitleTrack(tracks) else null
         if (version == pageRevision) {
-            subtitleRevision++
-            mutableState.update { it.copy(subtitles = tracks, selectedSubtitle = null, subtitleCues = emptyList()) }
+            val cueVersion = ++subtitleRevision
+            mutableState.update {
+                it.copy(
+                    subtitles = tracks,
+                    selectedSubtitle = preferredTrack,
+                    subtitleCues = emptyList(),
+                )
+            }
+            if (preferredTrack != null) {
+                val cues = repository.subtitleCues(preferredTrack.url).valueOr(emptyList())
+                if (version == pageRevision && cueVersion == subtitleRevision) {
+                    mutableState.update { it.copy(subtitleCues = cues) }
+                }
+            }
         }
         val loadedChapters = chapters.await()
         if (version == pageRevision) mutableState.update { it.copy(chapterCid = cid, chapters = loadedChapters) }

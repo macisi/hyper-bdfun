@@ -22,6 +22,23 @@ internal fun parseUpdateManifest(rawJson: String, sourceLabel: String): UpdateCa
         mirrorPrefixes = mirrorPrefixes,
         sourceLabel = sourceLabel,
         generatedAtMs = parseIsoInstantMs(root.optString("generatedAt")),
+        policy = parseUpdatePolicy(root),
+    )
+}
+
+private fun parseUpdatePolicy(root: JSONObject): UpdatePolicy {
+    val rawMin = if (root.isNull("minSupportedVersion")) "" else root.optString("minSupportedVersion").trim()
+    val rawCode = root.optInt("minSupportedVersionCode", -1)
+    val minVersion = when {
+        rawMin.isNotEmpty() -> AppVersion.parse(rawMin)
+            ?: rawCode.takeIf { it > 0 }?.let { AppVersion(rawMin.removePrefix("v"), it) }
+        rawCode > 0 -> AppVersion(rawCode.toString(), rawCode)
+        else -> null
+    }
+    val message = if (root.isNull("forceUpdateMessage")) "" else root.optString("forceUpdateMessage").trim()
+    return UpdatePolicy(
+        minSupportedVersion = minVersion,
+        forceUpdateMessage = message,
     )
 }
 

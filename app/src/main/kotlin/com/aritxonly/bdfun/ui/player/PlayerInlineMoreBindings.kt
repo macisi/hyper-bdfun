@@ -51,6 +51,8 @@ internal fun PlayerInlineMore(
     // 半屏「更多」：与全屏 MorePanel 同一套设置项，复用评论区同款底部弹簧面板。
     if (!fullscreen) {
         val confirmedQualityId = presentation.fullscreenInfo.media.confirmedQualityId
+        val subtitles = presentation.fullscreenInfo.subtitles
+        val selectedSubtitle = presentation.fullscreenInfo.selectedSubtitle
         HalfScreenMoreSheet(
             visible = halfMoreOpen,
             accentColor = com.aritxonly.bdfun.BrandPink,
@@ -66,16 +68,16 @@ internal fun PlayerInlineMore(
                 videoQualitySelection(media, confirmedQualityId, viewerVip)
             },
             onQualitySelected = fsActions.onQualitySelected,
-            state = inlineMoreState(ui, settings.backgroundPlay, listenUi.sleepTimer.summaryLabel()),
+            subtitlePicker = HalfMoreSubtitlePicker(subtitles, selectedSubtitle, fsActions.onSubtitleSelected),
+            state = inlineMoreState(ui, settings.backgroundPlay, listenUi.sleepTimer.summaryLabel(), subtitles, selectedSubtitle),
             quick = inlineMoreQuickActions(
                 context, cacheQualities.isNotEmpty(), actions, fsActions, ui,
                 onRequestCache = { cachePickerOpen = true },
                 onPictureInPictureRequested = { pendingPip = true },
             ),
             settings = inlineMoreSettingsActions(
-                playback = playback,
-                ui = ui,
-                settings = settings,
+                playback, ui, settings, context, subtitles, selectedSubtitle,
+                fsActions.onSubtitleSelected,
                 onOpenDanmakuSettings = { danmakuSheetOpen = true },
                 onOpenCdnSettings = { cdnSheetOpen = true },
                 onSetSleepTimer = listenUi.listenPorts.sleepTimer.setCountdown,
@@ -103,18 +105,26 @@ internal fun PlayerInlineMore(
     }
 }
 
-private fun inlineMoreState(ui: VideoPlayerUiStateHolder, backgroundPlay: Boolean, sleepTimerSummary: String) =
-    HalfMoreState(
-        speed = ui.speed.value,
-        autoPlayNext = ui.fsAutoPlayNext.value,
-        loopMode = ui.fsLoopMode.value,
-        mirror = ui.fsMirror.value,
-        backgroundPlay = backgroundPlay,
-        subtitlesOn = ui.fsSubtitlesOn.value,
-        sleepAtMs = ui.fsSleepAt.value,
-        statsVisible = ui.statsBridge.statsVisible.value,
-        sleepTimerSummary = sleepTimerSummary,
-    )
+private fun inlineMoreState(
+    ui: VideoPlayerUiStateHolder,
+    backgroundPlay: Boolean,
+    sleepTimerSummary: String,
+    subtitles: List<com.aritxonly.bdfun.core.model.video.SubtitleTrack>,
+    selectedSubtitle: com.aritxonly.bdfun.core.model.video.SubtitleTrack?,
+) = HalfMoreState(
+    speed = ui.speed.value,
+    autoPlayNext = ui.fsAutoPlayNext.value,
+    loopMode = ui.fsLoopMode.value,
+    mirror = ui.fsMirror.value,
+    backgroundPlay = backgroundPlay,
+    subtitlesOn = selectedSubtitle != null,
+    sleepAtMs = ui.fsSleepAt.value,
+    statsVisible = ui.statsBridge.statsVisible.value,
+    sleepTimerSummary = sleepTimerSummary,
+    subtitleLabel = selectedSubtitle?.label?.ifBlank { "已开启" }
+        ?: if (subtitles.isEmpty()) "暂无字幕" else "已关闭",
+    hasSubtitles = subtitles.isNotEmpty(),
+)
 
 /** 三个二级面板的开关；打包后主函数不用再铺一长串布尔。 */
 private class PlayerMoreSubSheets(
@@ -239,6 +249,10 @@ private fun inlineMoreQuickActions(    context: Context, hasCacheQuality: Boolea
 private fun inlineMoreSettingsActions(
     playback: PlaybackController, ui: VideoPlayerUiStateHolder,
     settings: com.aritxonly.bdfun.core.domain.SettingsRepository,
+    context: Context,
+    subtitles: List<com.aritxonly.bdfun.core.model.video.SubtitleTrack>,
+    selectedSubtitle: com.aritxonly.bdfun.core.model.video.SubtitleTrack?,
+    onSubtitleSelected: (com.aritxonly.bdfun.core.model.video.SubtitleTrack?) -> Unit,
     onOpenDanmakuSettings: () -> Unit,
     onOpenCdnSettings: () -> Unit,
     onSetSleepTimer: (Long) -> Unit,
@@ -247,7 +261,6 @@ private fun inlineMoreSettingsActions(
     var fsAutoPlayNext by ui.fsAutoPlayNext
     var fsLoopMode by ui.fsLoopMode
     var fsMirror by ui.fsMirror
-    var fsSubtitlesOn by ui.fsSubtitlesOn
     var fsSleepAt by ui.fsSleepAt
     return HalfMoreSettingsActions(
         onSpeed = {
@@ -261,9 +274,13 @@ private fun inlineMoreSettingsActions(
             settings.backgroundPlay = !settings.backgroundPlay
         },
         onSubtitlesToggle = {
-            // 关闭字幕是明确的用户选择，回退时不能再自动拉起。
-            clearRewindSubtitleManualOverride(ui)
-            fsSubtitlesOn = !fsSubtitlesOn
+            if (selectedSubtitle != null) {
+                onSubtitleSelected(null)
+            } else {
+                val track = com.aritxonly.bdfun.core.domain.pickPreferredRewindSubtitleTrack(subtitles)
+                if (track != null) onSubtitleSelected(track)
+                else context.showToast("当前视频暂无字幕")
+            }
         },
         onDanmakuSettings = onOpenDanmakuSettings,
         onCdnSettings = onOpenCdnSettings,

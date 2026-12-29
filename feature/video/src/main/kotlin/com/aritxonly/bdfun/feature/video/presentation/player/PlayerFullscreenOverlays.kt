@@ -330,17 +330,38 @@ internal fun PlayerSubtitleLayer(
     fullscreenInfo: FullscreenPlayerInfo, fullscreen: Boolean,
     ui: VideoPlayerUiStateHolder, positionMs: Long,
     videoAspectRatio: Float? = null,
+    playback: com.aritxonly.bdfun.core.application.PlaybackController? = null,
+    playing: Boolean = false,
+    storyMode: Boolean = false,
+    hasChapterBar: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val fsAudioOnly by ui.fsAudioOnly
     val fsSubtitlesOn by ui.fsSubtitlesOn
     val rewindWindow by ui.rewindSubtitleWindow
-    val rewindActive = rewindWindow?.isActiveAt(positionMs) == true
+    val rewindAutoSelected by ui.rewindSubtitleAutoSelected
     val fsPanel by ui.fsPanel
     val controlsVisible by ui.controlsVisible
+    val cues = fullscreenInfo.subtitleCues
+    // 独立 120ms 轻时钟读取实时位置，避免依赖 1Hz 全局状态刷新导致字幕延迟或漏短句。
+    val livePos = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(positionMs) }
+    androidx.compose.runtime.LaunchedEffect(positionMs, playing, cues) {
+        livePos.longValue = positionMs
+    }
+    androidx.compose.runtime.LaunchedEffect(playback, playing, cues) {
+        if (playback == null || !playing || cues.isEmpty()) return@LaunchedEffect
+        while (true) {
+            livePos.longValue = playback.currentPositionMs()
+            kotlinx.coroutines.delay(120L)
+        }
+    }
+    val effectivePos = if (playback != null && playing && cues.isNotEmpty()) livePos.longValue else positionMs
+    val rewindActive = rewindWindow?.isActiveAt(effectivePos) == true
+    val normalVisible = fsSubtitlesOn && fullscreenInfo.selectedSubtitle != null
     // 字幕层：控件自动隐藏后仍然保留当前句，回退窗口内临时拉起并在结束后渐隐收起。
-    if (!fsAudioOnly && (fsSubtitlesOn || rewindActive) && fsPanel == FullscreenPanel.None) {
+    if (!fsAudioOnly && (normalVisible || (rewindAutoSelected && rewindActive)) && fsPanel == FullscreenPanel.None) {
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter,
         ) {
             val insets = com.aritxonly.bdfun.core.domain.resolveLetterboxOverlayInsets(
@@ -350,15 +371,20 @@ internal fun PlayerSubtitleLayer(
                 fullscreen = fullscreen,
                 controlsVisible = controlsVisible,
                 subtitleGuard = true,
+                hasChapterBar = hasChapterBar,
+                storyMode = storyMode,
+                portraitFullscreenControls = fullscreen && maxHeight > maxWidth,
             )
             RewindSubtitleOverlay(
-                cues = fullscreenInfo.subtitleCues,
-                positionMs = positionMs,
+                cues = cues,
+                positionMs = effectivePos,
                 bottomPadding = insets.subtitleBottomPaddingDp.dp,
-                normalVisible = fsSubtitlesOn,
+                normalVisible = normalVisible,
                 rewindActive = rewindActive,
+                rewindAutoSelected = rewindAutoSelected,
+                compact = !fullscreen || maxWidth < 500.dp,
+                isAi = fullscreenInfo.selectedSubtitle?.isAi == true,
             )
         }
     }
-
 }

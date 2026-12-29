@@ -111,6 +111,7 @@ interface PlaybackSettings {
     var audioQualityPreference: Int
     var codecPreference: String
     var cdnService: String
+    var subtitlesEnabled: Boolean
 }
 
 interface DanmakuSettings {

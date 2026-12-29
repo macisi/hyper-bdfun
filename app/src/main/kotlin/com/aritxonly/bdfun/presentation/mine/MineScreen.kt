@@ -121,6 +121,11 @@ private fun MineSectionContent(
 ) {
     val kind = when (section) {
         MineSection.Shortcuts -> return MineShortcuts(navigation)
+        MineSection.PgcFollow -> return MinePgcPreviewCard(
+            section = previews[MinePreviewKind.PgcFollow],
+            navigation = navigation,
+            onRetry = { retry(MinePreviewKind.PgcFollow) },
+        )
         MineSection.Sent -> return MineRecent(TeakUiStyle.design.cardShape(teakContainerShape(22.dp)), recent, navigation)
         MineSection.History -> MinePreviewKind.History
         MineSection.Favorites -> MinePreviewKind.Favorites
@@ -128,6 +133,7 @@ private fun MineSectionContent(
     }
     MinePreviewCard(kind, previews[kind], navigation, { items, bvid ->
         val (origin, launchMode, label) = when (kind) {
+            MinePreviewKind.PgcFollow -> return@MinePreviewCard
             MinePreviewKind.History -> Triple(
                 com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.History,
                 com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.HistorySingleItem,

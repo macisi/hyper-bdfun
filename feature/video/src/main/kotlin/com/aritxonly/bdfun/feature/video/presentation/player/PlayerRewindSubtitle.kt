@@ -86,17 +86,23 @@ internal fun RewindSubtitleOverlay(
     bottomPadding: Dp,
     normalVisible: Boolean,
     rewindActive: Boolean,
+    rewindAutoSelected: Boolean = false,
+    compact: Boolean = false,
+    isAi: Boolean = false,
 ) {
-    if (normalVisible && cues.isNotEmpty()) {
+    val showRewindBadge = rewindAutoSelected && rewindActive && cues.isNotEmpty()
+    if (!showRewindBadge && normalVisible && cues.isNotEmpty()) {
         SubtitleOverlay(
             cues = cues,
             positionMs = positionMs,
             bottomPadding = bottomPadding,
+            compact = compact,
+            isAi = isAi,
         )
         return
     }
     AnimatedVisibility(
-        visible = !normalVisible && rewindActive && cues.isNotEmpty(),
+        visible = showRewindBadge,
         enter = fadeIn(animationSpec = tween(180)),
         exit = fadeOut(animationSpec = tween(300)),
     ) {
@@ -121,6 +127,8 @@ internal fun RewindSubtitleOverlay(
                 cues = cues,
                 positionMs = positionMs,
                 bottomPadding = bottomPadding,
+                compact = compact,
+                isAi = isAi,
             )
         }
     }

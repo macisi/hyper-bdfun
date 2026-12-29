@@ -5,7 +5,7 @@ window.SETTINGS_CATALOG = [
     "route": "settings/appearance",
     "groups": [
       {
-        "title": "主题与风格",
+        "title": "外观主题",
         "settings": [
           {
             "pref_name": "dark_mode",
@@ -26,75 +26,6 @@ window.SETTINGS_CATALOG = [
                 "value": 2
               }
             ]
-          },
-          {
-            "pref_name": "color_style",
-            "type": "dropdown",
-            "title": "色彩风格",
-            "default": 0,
-            "options": [
-              {
-                "title": "AC 粉",
-                "value": 0
-              },
-              {
-                "title": "Hyper 蓝",
-                "value": 1
-              },
-              {
-                "title": "XM 橙",
-                "value": 2
-              },
-              {
-                "title": "OP 绿",
-                "value": 3
-              }
-            ]
-          },
-          {
-            "pref_name": "design_style",
-            "type": "dropdown",
-            "title": "设计风格",
-            "cloud_managed": true,
-            "default": 0,
-            "options": [
-              {
-                "title": "跟随",
-                "value": 0
-              },
-              {
-                "title": "HyperOS",
-                "value": 1
-              },
-              {
-                "title": "ColorOS",
-                "value": 2
-              },
-              {
-                "title": "OriginOS",
-                "value": 3
-              }
-            ]
-          },
-          {
-            "pref_name": "interface_style",
-            "type": "dropdown",
-            "title": "界面风格",
-            "default": 2,
-            "options": [
-              {
-                "title": "现代",
-                "value": 2
-              },
-              {
-                "title": "哔哩哔哩",
-                "value": 0
-              },
-              {
-                "title": "经典",
-                "value": 1
-              }
-            ]
           }
         ]
       },
@@ -105,7 +36,7 @@ window.SETTINGS_CATALOG = [
             "pref_name": "blur",
             "type": "switch",
             "title": "高级材质",
-            "subtitle": "Deadliner 自研玻璃渲染管线，如使用时卡顿可尝试关闭",
+            "subtitle": "澎湃原生液态玻璃材质，如遇到掉帧或功耗偏高可关闭",
             "default": true
           },
           {
@@ -119,7 +50,8 @@ window.SETTINGS_CATALOG = [
             "pref_name": "predictive_back",
             "type": "switch",
             "title": "预测性返回",
-            "default": false
+            "subtitle": "开启后支持侧滑返回跟手预览",
+            "default": true
           },
           {
             "pref_name": "smart_refresh",
@@ -139,7 +71,7 @@ window.SETTINGS_CATALOG = [
             "type": "switch",
             "title": "抬高底栏",
             "default": false,
-            "subtitle": "解决未开启安卓导航条时底栏位置过低的问题"
+            "subtitle": "关闭系统小白条/导航条时，额外抬高底栏与底部输入栏"
           },
           {
             "pref_name": "font_scale",
@@ -151,8 +83,30 @@ window.SETTINGS_CATALOG = [
           {
             "pref_name": "vibration",
             "type": "switch",
-            "title": "震动",
+            "title": "触感反馈",
+            "subtitle": "澎湃线性马达轻触与交互振感",
             "default": true
+          },
+          {
+            "pref_name": "haptic_intensity",
+            "type": "dropdown",
+            "title": "触感反馈强度",
+            "default": 1,
+            "options": [
+              {
+                "title": "轻柔",
+                "value": 0
+              },
+              {
+                "title": "标准",
+                "value": 1
+              },
+              {
+                "title": "清脆",
+                "value": 2
+              }
+            ],
+            "visible_when": "vibration"
           }
         ]
       },
@@ -377,6 +331,13 @@ window.SETTINGS_CATALOG = [
             "type": "switch",
             "title": "自动旋转",
             "default": true
+          },
+          {
+            "pref_name": "portrait_video_fullscreen_portrait",
+            "type": "switch",
+            "title": "竖屏视频全屏时用竖屏播放",
+            "subtitle": "关闭后竖屏视频全屏将保持横屏并按原比例显示",
+            "default": true
           }
         ]
       },
@@ -388,6 +349,13 @@ window.SETTINGS_CATALOG = [
             "type": "switch",
             "title": "进入视频自动播放",
             "default": true
+          },
+          {
+            "pref_name": "default_video_comments",
+            "type": "switch",
+            "title": "进入后默认显示评论区",
+            "subtitle": "在视频详情页默认切换到评论区",
+            "default": false
           },
           {
             "pref_name": "auto_fullscreen",
@@ -412,6 +380,14 @@ window.SETTINGS_CATALOG = [
               {
                 "title": "自动",
                 "value": 0
+              },
+              {
+                "title": "8K",
+                "value": 127
+              },
+              {
+                "title": "杜比视界",
+                "value": 126
               },
               {
                 "title": "HDR",
@@ -450,6 +426,14 @@ window.SETTINGS_CATALOG = [
                 "value": 0
               },
               {
+                "title": "8K",
+                "value": 127
+              },
+              {
+                "title": "杜比视界",
+                "value": 126
+              },
+              {
                 "title": "HDR",
                 "value": 125
               },
@@ -482,33 +466,50 @@ window.SETTINGS_CATALOG = [
             "default": true
           },
           {
-            "pref_name": "adaptive_buffering",
+            "pref_name": "auto_play_next",
             "type": "switch",
-            "title": "自适应缓冲",
-            "subtitle": "在本机学习观看习惯，调整预加载量。关闭后仍会根据播放倍速补充缓冲",
+            "title": "自动连播",
+            "subtitle": "当前视频播完后自动播放下一集或相关推荐",
             "default": true
           },
           {
-            "pref_name": "decoder_mode",
+            "pref_name": "loop_mode",
             "type": "dropdown",
-            "title": "硬解模式",
+            "title": "循环播放模式",
             "default": 0,
             "options": [
               {
-                "title": "自动",
+                "title": "不循环",
                 "value": 0
               },
               {
-                "title": "硬件解码",
+                "title": "单集循环",
                 "value": 1
               },
               {
-                "title": "软件解码",
+                "title": "列表循环",
                 "value": 2
+              }
+            ]
+          },
+          {
+            "pref_name": "sponsor_skip_mode",
+            "type": "dropdown",
+            "title": "空降助手",
+            "subtitle": "跳过片头、广告等低价值片段",
+            "default": 1,
+            "options": [
+              {
+                "title": "关闭",
+                "value": 0
               },
               {
-                "title": "硬件解码（禁回退）",
-                "value": 3
+                "title": "提示",
+                "value": 1
+              },
+              {
+                "title": "自动跳过",
+                "value": 2
               }
             ]
           },
@@ -560,11 +561,90 @@ window.SETTINGS_CATALOG = [
             "default": false
           },
           {
+            "pref_name": "default_audio_only_mode",
+            "type": "dropdown",
+            "title": "默认仅播声音",
+            "subtitle": "打开视频时自动以仅播声音模式起步以节省流量",
+            "default": 0,
+            "options": [
+              {
+                "title": "关闭",
+                "value": 0
+              },
+              {
+                "title": "仅移动网络自动仅播声音",
+                "value": 1
+              },
+              {
+                "title": "始终默认仅播声音",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "pref_name": "audio_quality_preference",
+            "type": "dropdown",
+            "title": "默认优先音质",
+            "subtitle": "视频包含多音轨时的默认偏好，不支持时自动回退标准音轨",
+            "default": 0,
+            "options": [
+              {
+                "title": "自动",
+                "value": 0
+              },
+              {
+                "title": "优先杜比全景声",
+                "value": 1
+              },
+              {
+                "title": "优先 Hi-Res 无损",
+                "value": 2
+              },
+              {
+                "title": "仅标准高音质",
+                "value": 3
+              }
+            ]
+          },
+          {
             "pref_name": "bt_latency_enabled",
             "type": "switch",
             "title": "蓝牙耳机延迟补偿",
             "default": false,
             "subtitle": "检测到蓝牙耳机设备时自动校准播放延迟"
+          },
+          {
+            "pref_name": "bt_latency_ms",
+            "type": "dropdown",
+            "title": "蓝牙延迟补偿值",
+            "default": 100,
+            "options": [
+              {
+                "title": "50 ms",
+                "value": 50
+              },
+              {
+                "title": "100 ms",
+                "value": 100
+              },
+              {
+                "title": "150 ms",
+                "value": 150
+              },
+              {
+                "title": "200 ms",
+                "value": 200
+              },
+              {
+                "title": "250 ms",
+                "value": 250
+              },
+              {
+                "title": "300 ms",
+                "value": 300
+              }
+            ],
+            "visible_when": "bt_latency_enabled"
           }
         ]
       },
@@ -589,7 +669,8 @@ window.SETTINGS_CATALOG = [
           {
             "pref_name": "show_disc_after_video",
             "type": "switch",
-            "title": "退出视频页后继续播放",
+            "title": "退出播放页后继续播放",
+            "subtitle": "适用于视频页与直播间；关闭后离开页面立即停止播放",
             "default": false
           },
           {
@@ -635,12 +716,6 @@ window.SETTINGS_CATALOG = [
       {
         "title": "视频详情页",
         "settings": [
-          {
-            "pref_name": "show_portrait_entry",
-            "type": "switch",
-            "title": "显示竖屏模式进入通道",
-            "default": true
-          },
           {
             "pref_name": "immersive_status",
             "type": "switch",
@@ -719,27 +794,6 @@ window.SETTINGS_CATALOG = [
         "title": "弹幕",
         "settings": [
           {
-            "pref_name": "sponsor_skip_mode",
-            "type": "dropdown",
-            "title": "空降助手",
-            "subtitle": "跳过片头、广告等低价值片段",
-            "default": 1,
-            "options": [
-              {
-                "title": "关闭",
-                "value": 0
-              },
-              {
-                "title": "提示",
-                "value": 1
-              },
-              {
-                "title": "自动跳过",
-                "value": 2
-              }
-            ]
-          },
-          {
             "pref_name": "hot_danmaku",
             "type": "switch",
             "title": "弹幕计数",
@@ -748,8 +802,10 @@ window.SETTINGS_CATALOG = [
           {
             "pref_name": "dm_low_refresh",
             "type": "switch",
-            "title": "降低弹幕刷新率",
-            "default": true
+            "inverted": true,
+            "title": "120Hz 自适应高刷弹幕",
+            "subtitle": "跟随屏幕刷新率渲染弹幕；关闭时限制 60 帧并在全屏静止时按视频真实帧率落档",
+            "default": false
           },
           {
             "pref_name": "video_interaction",
@@ -770,18 +826,26 @@ window.SETTINGS_CATALOG = [
         "title": "竖屏",
         "settings": [
           {
-            "pref_name": "launch_portrait_feed",
-            "type": "switch",
-            "title": "首次启动自动进入竖屏模式",
-            "subtitle": "冷启动直接进入竖屏模式，可手动退出后回到首页",
-            "default": false
-          },
-          {
             "pref_name": "portrait_mode_disabled",
             "type": "switch",
             "title": "竖屏模式屏蔽",
             "subtitle": "开启后屏蔽所有竖屏模式相关功能",
             "default": false
+          },
+          {
+            "pref_name": "launch_portrait_feed",
+            "type": "switch",
+            "title": "首次启动自动进入竖屏模式",
+            "subtitle": "冷启动直接进入竖屏模式，可手动退出后回到首页",
+            "default": false,
+            "visible_when": "!portrait_mode_disabled"
+          },
+          {
+            "pref_name": "show_portrait_entry",
+            "type": "switch",
+            "title": "视频详情页显示竖屏入口",
+            "default": true,
+            "visible_when": "!portrait_mode_disabled"
           }
         ]
       },
@@ -837,43 +901,36 @@ window.SETTINGS_CATALOG = [
             "type": "switch",
             "title": "视频推荐理由显示",
             "default": true
-          },
-          {
-            "pref_name": "recommend_web",
-            "type": "switch",
-            "title": "首页使用 Web 端推荐",
-            "default": false
-          },
-          {
-            "pref_name": "recommendation_toggle",
-            "type": "extension",
-            "title": "推荐算法优化",
-            "subtitle": "本地优化推荐内容，减少重复推送",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_toggle"
-          },
-          {
-            "pref_name": "recommendation_clear",
-            "type": "extension",
-            "title": "清除推荐学习记录",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_clear"
-          },
-          {
-            "pref_name": "recommendation_error",
-            "type": "extension",
-            "title": "推荐记录",
-            "storage": "none",
-            "default": "",
-            "visible_when": "extension:recommendation_error"
           }
         ]
       },
       {
         "title": "动态页",
         "settings": [
+          {
+            "pref_name": "dynamic_default_tab",
+            "type": "dropdown",
+            "title": "动态默认展示",
+            "default": 0,
+            "options": [
+              {
+                "title": "按分类顺序",
+                "value": 0
+              },
+              {
+                "title": "全部",
+                "value": 1
+              },
+              {
+                "title": "视频",
+                "value": 2
+              },
+              {
+                "title": "番剧",
+                "value": 3
+              }
+            ]
+          },
           {
             "pref_name": "dynamic_update_reminder",
             "type": "switch",
@@ -960,6 +1017,13 @@ window.SETTINGS_CATALOG = [
         "title": "入口与预览",
         "settings": [
           {
+            "pref_name": "pgc_follow",
+            "type": "mine_switch",
+            "title": "展开追番与追剧",
+            "storage": "mine_layout",
+            "default": true
+          },
+          {
             "pref_name": "history",
             "type": "mine_switch",
             "title": "展开历史记录",
@@ -1000,45 +1064,7 @@ window.SETTINGS_CATALOG = [
           {
             "pref_name": "app_identity",
             "type": "app_identity",
-            "title": "bdFun",
-            "storage": "none",
-            "default": ""
-          }
-        ]
-      },
-      {
-        "title": "开发者",
-        "settings": [
-          {
-            "pref_name": "developer_aritx",
-            "type": "developer",
-            "title": "AritxOnly",
-            "storage": "none",
-            "default": ""
-          },
-          {
-            "pref_name": "developer_teak",
-            "type": "developer",
-            "title": "Teak",
-            "storage": "none",
-            "default": ""
-          }
-        ]
-      },
-      {
-        "title": "贡献者",
-        "settings": [
-          {
-            "pref_name": "contributor_xubu",
-            "type": "developer",
-            "title": "xu-bu",
-            "storage": "none",
-            "default": ""
-          },
-          {
-            "pref_name": "contributor_maochenyu",
-            "type": "developer",
-            "title": "maochenyu-me",
+            "title": "HyperBili",
             "storage": "none",
             "default": ""
           }
@@ -1067,26 +1093,32 @@ window.SETTINGS_CATALOG = [
             "title": "编译时间",
             "storage": "none",
             "default": ""
+          },
+          {
+            "pref_name": "auto_check_update",
+            "type": "switch",
+            "title": "启动时自动检查更新",
+            "subtitle": "每 4 小时最多自动检查一次；关闭后仅存在强制更新时提醒",
+            "default": true
+          }
+        ]
+      },
+      {
+        "title": "存储与缓存",
+        "settings": [
+          {
+            "pref_name": "clear_cache",
+            "type": "action",
+            "title": "清除缓存",
+            "subtitle": "清理图片与临时缓存，不影响登录状态与离线下载",
+            "storage": "none",
+            "default": ""
           }
         ]
       },
       {
         "title": "关于",
         "settings": [
-          {
-            "pref_name": "discussion",
-            "type": "action",
-            "title": "加入 Telegram 群组",
-            "storage": "none",
-            "default": ""
-          },
-          {
-            "pref_name": "qq_group",
-            "type": "action",
-            "title": "加入 QQ 群聊",
-            "storage": "none",
-            "default": ""
-          },
           {
             "pref_name": "help",
             "type": "action",

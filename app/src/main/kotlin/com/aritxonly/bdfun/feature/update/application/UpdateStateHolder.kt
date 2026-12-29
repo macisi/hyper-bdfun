@@ -5,6 +5,12 @@ import com.aritxonly.bdfun.core.domain.update.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class UpdateForceState(
+    val forced: Boolean = false,
+    val message: String = "",
+    val minSupportedVersion: AppVersion? = null,
+)
+
 data class UpdateUiState(
     val checking: Boolean = false,
     val checked: Boolean = false,
@@ -16,7 +22,12 @@ data class UpdateUiState(
     val mirrorPrefixes: List<String> = UpdateMirrorPolicy.DEFAULT_MIRROR_PREFIXES,
     val sourceLabel: String = "",
     val downloadMode: UpdateDownloadMode = UpdateDownloadMode.AUTO_ACCELERATE,
-)
+    val force: UpdateForceState = UpdateForceState(),
+) {
+    val forced: Boolean get() = force.forced
+    val forceMessage: String get() = force.message
+    val minSupportedVersion: AppVersion? get() = force.minSupportedVersion
+}
 
 class UpdateStateHolder(private val repository: UpdateRepository, private val current: AppVersion) {
     private val mutable = MutableStateFlow(UpdateUiState())
@@ -37,16 +48,20 @@ class UpdateStateHolder(private val repository: UpdateRepository, private val cu
             when (val result = repository.catalog()) {
                 is Outcome.Success -> {
                     val catalog = result.value
-                    val includePreview = current.name.startsWith("preview-")
+                    val evaluation = evaluateUpdate(catalog, current)
                     mutable.value = mutable.value.copy(
                         checking = false,
                         checked = true,
-                        release = latestRelease(catalog.releases, includePreview)
-                            ?.takeIf { it.version.code > current.code },
+                        release = evaluation.release,
                         releases = catalog.releases.sortedByDescending { it.version.code },
                         currentRelease = catalog.releases.firstOrNull { it.version.name == current.name },
                         mirrorPrefixes = catalog.mirrorPrefixes,
                         sourceLabel = catalog.sourceLabel,
+                        force = UpdateForceState(
+                            forced = evaluation.forced,
+                            message = evaluation.forceMessage,
+                            minSupportedVersion = evaluation.minSupportedVersion,
+                        ),
                     )
                 }
                 is Outcome.Failure -> mutable.value = mutable.value.copy(

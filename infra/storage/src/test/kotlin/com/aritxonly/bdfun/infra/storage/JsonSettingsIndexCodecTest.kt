@@ -78,8 +78,9 @@ class JsonSettingsIndexCodecTest {
         val result = codec.decode(file.readText())
         assertTrue(result.toString(), result is SettingsIndexImport.Success)
         val index = SettingsIndex((result as SettingsIndexImport.Success).categories)
-        // 索引项总数：v2.6.0 已有 88 项，新增默认进评论区与动态默认展示后为 90 项；增删设置时同步更新这里。
-        assertEquals(90, index.settings.size)
+        // 索引项总数：v2.6.1 已有 90 项，新增「我的」页追番与追剧开关后为 91 项；增删设置时同步更新这里。
+        assertEquals(91, index.settings.size)
+        assertEquals(SettingValue.Flag(true), index.settings.getValue("pgc_follow").default)
         assertEquals(SettingValue.Flag(false), index.settings.getValue("default_video_comments").default)
         assertEquals(SettingValue.Number(0), index.settings.getValue("dynamic_default_tab").default)
         assertFalse(index.settings.containsKey("developer_aritx"))

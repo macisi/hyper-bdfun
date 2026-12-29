@@ -33,10 +33,13 @@ fun HalfScreenMoreSheet(
     maxBodyHeight: androidx.compose.ui.unit.Dp? = null,
     /** 弹层完全收起后的回调，例如进入小窗需要等浮层消失再触发。 */
     onDismissFinished: (() -> Unit)? = null,
+    subtitlePicker: HalfMoreSubtitlePicker? = null,
 ) {
 
     var pendingQuality by remember { mutableStateOf(false) }
     var qualityOpen by remember { mutableStateOf(false) }
+    var pendingSubtitle by remember { mutableStateOf(false) }
+    var subtitleOpen by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val timerMinutes = if (state.sleepAtMs > now) {
         ((state.sleepAtMs - now + 59_999L) / 60_000L).toInt()
@@ -52,6 +55,10 @@ fun HalfScreenMoreSheet(
             if (pendingQuality) {
                 pendingQuality = false
                 qualityOpen = true
+            }
+            if (pendingSubtitle) {
+                pendingSubtitle = false
+                subtitleOpen = true
             }
             onDismissFinished?.invoke()
         },
@@ -76,22 +83,54 @@ fun HalfScreenMoreSheet(
                 onDismiss()
             }
             HalfMorePlaybackSettings(state, settings, timerMinutes, accentColor)
-            HalfMoreExtraSettings(state, settings, accentColor)
+            HalfMoreExtraSettings(
+                state = state,
+                settings = settings,
+                accentColor = accentColor,
+                onOpenSubtitlePicker = if (subtitlePicker != null && subtitlePicker.tracks.isNotEmpty()) {
+                    {
+                        pendingSubtitle = true
+                        onDismiss()
+                    }
+                } else null,
+            )
         }
     }
-    HyperActionSheet(
-        visible = qualityOpen,
-        onDismiss = { qualityOpen = false },
-        title = "画质",
-        maxBodyHeight = maxBodyHeight,
-    ) {
+    HalfMoreOptionPickers(
+        qualityOpen = qualityOpen, onQualityDismiss = { qualityOpen = false },
+        quality = quality, onQualitySelected = onQualitySelected,
+        subtitleOpen = subtitleOpen, onSubtitleDismiss = { subtitleOpen = false },
+        subtitlePicker = subtitlePicker, accentColor = accentColor, maxBodyHeight = maxBodyHeight,
+    )
+}
+
+@Composable
+private fun HalfMoreOptionPickers(
+    qualityOpen: Boolean, onQualityDismiss: () -> Unit,
+    quality: VideoQualitySelection, onQualitySelected: (Int) -> Unit,
+    subtitleOpen: Boolean, onSubtitleDismiss: () -> Unit,
+    subtitlePicker: HalfMoreSubtitlePicker?, accentColor: androidx.compose.ui.graphics.Color,
+    maxBodyHeight: androidx.compose.ui.unit.Dp?,
+) {
+    HyperActionSheet(visible = qualityOpen, onDismiss = onQualityDismiss, title = "画质", maxBodyHeight = maxBodyHeight) {
         val colors = MiuixTheme.colorScheme
-        VideoQualityRows(quality, colors.onSurface, colors.primary) {
-            onQualitySelected(it)
-            qualityOpen = false
+        VideoQualityRows(quality, colors.onSurface, colors.primary) { onQualitySelected(it); onQualityDismiss() }
+    }
+    if (subtitlePicker != null) {
+        HyperActionSheet(visible = subtitleOpen, onDismiss = onSubtitleDismiss, title = "字幕", maxBodyHeight = maxBodyHeight) {
+            val colors = MiuixTheme.colorScheme
+            HalfMoreSubtitleRows(subtitlePicker.tracks, subtitlePicker.selected, colors.onSurface, accentColor) {
+                subtitlePicker.onSelect(it); onSubtitleDismiss()
+            }
         }
     }
 }
+
+data class HalfMoreSubtitlePicker(
+    val tracks: List<com.aritxonly.bdfun.core.model.video.SubtitleTrack>,
+    val selected: com.aritxonly.bdfun.core.model.video.SubtitleTrack?,
+    val onSelect: (com.aritxonly.bdfun.core.model.video.SubtitleTrack?) -> Unit,
+)
 
 @Composable
 private fun HalfMoreQuickRow(onDismiss: () -> Unit, quick: HalfMoreQuickActions) {
@@ -155,6 +194,7 @@ private fun HalfMorePlaybackSettings(state: HalfMoreState, settings: HalfMoreSet
 private fun HalfMoreExtraSettings(
     state: HalfMoreState, settings: HalfMoreSettingsActions,
     accentColor: androidx.compose.ui.graphics.Color,
+    onOpenSubtitlePicker: (() -> Unit)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     HalfMoreSwitchRow(
@@ -164,13 +204,22 @@ private fun HalfMoreExtraSettings(
         glyph = { BackgroundListenGlyph(colors.onBackground) },
         onToggle = settings.onBackgroundPlay,
     )
-    HalfMoreSwitchRow(
-        accentColor = accentColor,
-        label = "字幕",
-        checked = state.subtitlesOn,
-        glyph = { SubtitleGlyph(colors.onBackground) },
-        onToggle = settings.onSubtitlesToggle,
-    )
+    if (onOpenSubtitlePicker != null) {
+        HalfMoreChoiceRow(
+            label = "字幕",
+            value = state.subtitleLabel.ifBlank { if (state.subtitlesOn) "已开启" else "已关闭" },
+            glyph = { SubtitleGlyph(colors.onBackground) },
+            onClick = onOpenSubtitlePicker,
+        )
+    } else {
+        HalfMoreSwitchRow(
+            accentColor = accentColor,
+            label = "字幕",
+            checked = state.subtitlesOn,
+            glyph = { SubtitleGlyph(colors.onBackground) },
+            onToggle = settings.onSubtitlesToggle,
+        )
+    }
     HalfMoreChoiceRow(
         label = "弹幕设置",
         value = "",

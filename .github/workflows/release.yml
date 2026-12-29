@@ -18,6 +18,20 @@ on:
         description: '使用 DeepSeek Agent 根据提交自动生成并自审日志'
         default: false
         type: boolean
+      force_update:
+        description: '将本次发布版本设为最低支持版本（触发强制更新）'
+        default: false
+        type: boolean
+      min_supported_version:
+        description: '可选：覆盖强制更新最低支持版本（留空沿用 config/update-policy.json）'
+        required: false
+        default: ''
+        type: string
+      force_update_message:
+        description: '可选：强制更新提示文案'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -211,21 +225,32 @@ jobs:
           gh release create "$RELEASE_TAG" release/*.apk release/SHA256SUMS.txt release/mapping.txt \
             --notes-file release/release-notes.md \
             --title "hyper-bdfun $RELEASE_TAG" "${args[@]}"
-      - name: 检出清单生成脚本
+      - name: 检出清单生成脚本与更新策略
         uses: actions/checkout@v4
         with:
           path: manifest-tools
           sparse-checkout: |
             tools/generate-update-manifest.py
+            config/update-policy.json
           sparse-checkout-cone-mode: false
       - name: 生成并发布 update-meta 更新清单
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          FORCE_UPDATE_INPUT: ${{ inputs.force_update }}
+          UPDATE_MIN_SUPPORTED_VERSION: ${{ inputs.min_supported_version }}
+          UPDATE_FORCE_MESSAGE: ${{ inputs.force_update_message }}
         run: |
+          if [[ "$FORCE_UPDATE_INPUT" == "true" && -z "$UPDATE_MIN_SUPPORTED_VERSION" ]]; then
+            UPDATE_MIN_SUPPORTED_VERSION="$RELEASE_VERSION"
+          fi
           python3 manifest-tools/tools/generate-update-manifest.py \
             --repo "$GH_REPO" \
+            --policy-file manifest-tools/config/update-policy.json \
+            --min-supported-version "$UPDATE_MIN_SUPPORTED_VERSION" \
+            --force-update-message "$UPDATE_FORCE_MESSAGE" \
             --local-sha256-file release/SHA256SUMS.txt \
             --output "$RUNNER_TEMP/update-manifest.json"
           gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/update-manifest.json" --clobber

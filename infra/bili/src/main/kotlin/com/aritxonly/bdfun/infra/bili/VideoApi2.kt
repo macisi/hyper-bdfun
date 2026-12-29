@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.infra.bili
 
 import com.aritxonly.bdfun.infra.bili.mapper.readVideoDetail
+import com.aritxonly.bdfun.infra.bili.mapper.normalizeSubtitleUrl
 import com.aritxonly.bdfun.infra.bili.message.grpcRequest
 import com.aritxonly.bdfun.infra.bili.mapper.mapVideoDetail
 import com.aritxonly.bdfun.core.domain.playbackCodecPriority
@@ -125,12 +126,16 @@ internal val subtitleCodec by lazy {
 }
 
 internal suspend fun BiliApiContext.subtitles(aid: Long, cid: Long): List<SubtitleTrack> = withContext(Dispatchers.IO) {
+    // Web 端 AI 字幕（ai-zh）已迁移到 WBI 签名的 /x/player/wbi/v2，未签名旧接口会返回空轨或空 URL。
     val web = cancellableCatching {
         val data = dataRequest(
-            "/x/player/v2",
+            "/x/player/wbi/v2",
             mapOf("aid" to aid.toString(), "cid" to cid.toString()),
+            signed = true,
         )
         mapSubtitleTracks(data)
+    }.onFailure { err ->
+        log("SUBTITLE", "subtitles wbi failed aid=$aid cid=$cid: ${err.message}")
     }
     web.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
     val prefix = "bilibili.community.service.dm.v1."
@@ -142,26 +147,41 @@ internal suspend fun BiliApiContext.subtitles(aid: Long, cid: Long): List<Subtit
             codec = subtitleCodec,
         )
         mapSubtitleTracks(reply)
+    }.onFailure { err ->
+        log("SUBTITLE", "subtitles dmView fallback failed aid=$aid cid=$cid: ${err.message}")
     }
     fallback.getOrNull()?.takeIf { it.isNotEmpty() } ?: web.getOrDefault(emptyList())
 }
 
 /** 下载并解析字幕 JSON（B 站字幕是 `body[]` 的 from/to/content）。 */
-
 internal suspend fun BiliApiContext.subtitleCues(url: String): List<SubtitleCue> = withContext(Dispatchers.IO) {
-    cancellableCatching {
-        val request = Request.Builder()
-            .url(if (url.startsWith("//")) "https:$url" else url)
-            .header("User-Agent", UA)
-            .header("Referer", "https://www.bilibili.com/")
-            .get()
-            .build()
-        val text = http.await(request).use { response ->
-            if (!response.isSuccessful) return@cancellableCatching emptyList()
-            response.body?.string().orEmpty()
+    val safeUrl = normalizeSubtitleUrl(url)
+    if (safeUrl.isBlank()) return@withContext emptyList()
+    var lastError: Throwable? = null
+    repeat(2) { attempt ->
+        val result = cancellableCatching {
+            val request = Request.Builder()
+                .url(safeUrl)
+                .header("User-Agent", UA)
+                .header("Referer", "https://www.bilibili.com/")
+                .get()
+                .build()
+            val text = http.await(request).use { response ->
+                if (!response.isSuccessful) {
+                    log("SUBTITLE", "subtitleCues http ${response.code} attempt=$attempt url=${safeUrl.substringBefore('?')}")
+                    return@cancellableCatching emptyList()
+                }
+                response.body?.string().orEmpty()
+            }
+            mapSubtitleCues(text)
         }
-        mapSubtitleCues(text)
-    }.getOrDefault(emptyList())
+        if (result.isSuccess) return@withContext result.getOrDefault(emptyList())
+        lastError = result.exceptionOrNull()
+    }
+    if (lastError != null) {
+        log("SUBTITLE", "subtitleCues failed url=${safeUrl.substringBefore('?')}: ${lastError?.message}")
+    }
+    emptyList()
 }
 
 internal fun BiliApiContext.parseSpaceVideo(item: JSONObject): VideoItem? = mapSpaceVideo(item, ::cleanHtml)

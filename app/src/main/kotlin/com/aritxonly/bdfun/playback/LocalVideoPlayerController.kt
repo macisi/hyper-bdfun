@@ -20,7 +20,10 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import android.graphics.Color
+import android.graphics.Typeface
 import com.aritxonly.bdfun.R
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.domain.LOCAL_VIDEO_BOOST_SPEED
@@ -113,6 +116,7 @@ internal class LocalVideoPlayerController(
         val view = LayoutInflater.from(context).inflate(R.layout.teak_player_view_surface, null, false) as PlayerView
         view.player = exoPlayer
         view.resizeMode = aspectMode(mutableState.value.resizeMode)
+        configureLocalSubtitleView(view)
         playerViewRef = WeakReference(view)
         return view
     }
@@ -122,7 +126,27 @@ internal class LocalVideoPlayerController(
         if (playerView.player !== exoPlayer) playerView.player = exoPlayer
         val desiredResize = aspectMode(mutableState.value.resizeMode)
         if (playerView.resizeMode != desiredResize) playerView.resizeMode = desiredResize
+        configureLocalSubtitleView(playerView)
         playerViewRef = WeakReference(playerView)
+    }
+
+    private fun configureLocalSubtitleView(playerView: PlayerView) {
+        val subtitleView = playerView.subtitleView ?: return
+        subtitleView.setApplyEmbeddedStyles(false)
+        subtitleView.setApplyEmbeddedFontSizes(false)
+        subtitleView.setBottomPaddingFraction(0.10f)
+        subtitleView.setStyle(
+            CaptionStyleCompat(
+                Color.WHITE,
+                Color.argb(158, 0, 0, 0),
+                Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_NONE,
+                Color.TRANSPARENT,
+                Typeface.DEFAULT,
+            ),
+        )
+        // 外层 AndroidView 镜像翻转时反向抵消字幕视图，避免本地字幕左右反字。
+        subtitleView.scaleX = if (mutableState.value.mirrored) -1f else 1f
     }
 
     fun load(uri: Uri, displayName: String?, sizeBytes: Long = -1L) {

@@ -22,6 +22,14 @@ interface LibraryRepository {
     ): Outcome<FavoriteFolder> = Outcome.Failure(AppError.Unknown("不支持编辑收藏夹"))
     suspend fun deleteFolder(folderId: Long): Outcome<Unit> =
         Outcome.Failure(AppError.Unknown("不支持删除收藏夹"))
+    suspend fun collectedFolders(page: Int): Outcome<CollectedFavoritePage> =
+        Outcome.Failure(AppError.Unknown("不支持订阅合集"))
+    suspend fun seasonVideos(seasonId: Long, page: Int): Outcome<Pair<List<VideoItem>, Boolean>> =
+        Outcome.Failure(AppError.Unknown("不支持合集视频列表"))
+    suspend fun uncollectFolder(folderId: Long): Outcome<Unit> =
+        Outcome.Failure(AppError.Unknown("不支持取消收藏"))
+    suspend fun uncollectSeason(seasonId: Long): Outcome<Unit> =
+        Outcome.Failure(AppError.Unknown("不支持取消订阅合集"))
     suspend fun videos(folderId: Long, page: Int): Outcome<Pair<List<VideoItem>, Boolean>>
     suspend fun history(max: Long, viewAt: Long, business: String): Outcome<HistoryPage>
     suspend fun enrich(items: List<HistoryItem>): Outcome<List<HistoryItem>>

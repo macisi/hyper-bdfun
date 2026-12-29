@@ -15,4 +15,8 @@ data class BangumiCard(
     val badge: String = "",
     /** 一句话简介（番剧详情 subtitle/evaluate），头图副标题用；列表卡片不显示。 */
     val subtitle: String = "",
+    /** 观看进度文案（来自追番/追剧列表），例如「看到第5话 12:34」。 */
+    val progress: String = "",
+    /** 追番状态：0 全部、1 想看、2 在看、3 看过。 */
+    val followStatus: Int = 0,
 )

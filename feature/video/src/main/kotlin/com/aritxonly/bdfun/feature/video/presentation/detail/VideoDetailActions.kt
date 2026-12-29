@@ -348,10 +348,12 @@ class VideoDetailViewActions(
         onBack()
     }
 
-    /** 收起态的回首页键：同样先交棒，再由宿主把主界面拉回推荐页。 */
+    /** 收起态的回首页键：交给宿主按退出策略统一决定停播/进小窗/交棒并清回推荐页。 */
     fun openHome() {
-        logLeave("uiOpenHome")
-        handOffIfNeeded()
+        log?.invoke(
+            "VIDEO_EXIT",
+            "uiOpenHome bvid=${video.bvid} continueOnExit=${settings.continueAfterVideoExit}",
+        )
         host.openHome()
     }
 

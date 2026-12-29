@@ -100,12 +100,14 @@ private fun CdnIndexedDropdown(entry: Setting, runtime: SettingsPageRuntime) {
 private fun MineIndexedSwitch(entry: Setting, runtime: SettingsPageRuntime) {
     val layout by runtime.mineLayout.state.collectAsStateWithLifecycle()
     val checked = when (entry.prefName) {
+        "pgc_follow" -> layout.pgcFollow
         "history" -> layout.history
         "favorites" -> layout.favorites
         else -> layout.watchLater
     }
     TeakSettingsSwitchRow(entry.title, entry.subtitle.orEmpty(), checked) { value ->
         when (entry.prefName) {
+            "pgc_follow" -> runtime.mineLayout.setPgcFollow(value)
             "history" -> runtime.mineLayout.setHistory(value)
             "favorites" -> runtime.mineLayout.setFavorites(value)
             "watch_later" -> runtime.mineLayout.setWatchLater(value)

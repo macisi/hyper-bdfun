@@ -1,41 +1,31 @@
 package com.aritxonly.bdfun
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Rect
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import com.aritxonly.bdfun.core.application.ForegroundPlaybackAttachment
-import com.aritxonly.bdfun.core.application.PlaybackController
-import com.aritxonly.bdfun.core.domain.LivePlayback
-import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
-import com.aritxonly.bdfun.feature.live.presentation.LivePlaybackRuntime
-import com.aritxonly.bdfun.playback.buildLivePipParams
-import com.aritxonly.bdfun.playback.tryEnterLivePip
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
-import com.aritxonly.bdfun.ui.LiveRoomScreen
-import com.aritxonly.bdfun.ui.LiveRoomContent
-import com.aritxonly.bdfun.ui.LiveRoomActions
-import com.aritxonly.bdfun.ui.LiveRoomLocalState
-import com.aritxonly.bdfun.ui.LiveRoomPanelActions
-import com.aritxonly.bdfun.ui.LiveRoomLocalActions
-import com.aritxonly.bdfun.ui.showToast
-import com.aritxonly.bdfun.ui.BdFunTheme
+import com.aritxonly.bdfun.playback.buildLivePipParams
+import com.aritxonly.bdfun.playback.tryEnterLivePip
+import com.aritxonly.bdfun.ui.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalSettingsBindings provides settings,
-        com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
+        LocalRichTextDependencies provides AppGraph.richTextDependencies,
     ) {
-        com.aritxonly.bdfun.ui.BindHapticIntensity(settings)
+        BindHapticIntensity(settings)
         BdFunTheme(
             dark = true,
             lightColors = hyperLightColors(),
@@ -44,7 +34,7 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
             blurEnabled = settings.blurEnabled, refractionEnabled = settings.refractionEnabled, fontScale = settings.fontScale,
             hapticsEnabled = settings.vibrationEnabled,
             predictiveBackEnabled = settings.predictiveBackEnabled,
-        ) { com.aritxonly.bdfun.ui.WithOfficialMiuixGlass { content() } }
+        ) { WithOfficialMiuixGlass { content() } }
     }
 }
 
@@ -64,7 +54,7 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     var confirmed by remember(controller) { mutableStateOf(false) }
     var pendingLikes by remember(controller) { mutableIntStateOf(0) }
     var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var playerBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var playerBounds by remember { mutableStateOf<Rect?>(null) }
     LiveRoomBackgroundBridge(
         activity = activity, context = context, requestedRoomId = requestedRoomId,
         settings = settings, controller = controller, playback = playback,
@@ -97,15 +87,14 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
         onLikeTriggered = {
             liked = true
             pendingLikes++
-            // 连续点击累加，但定时任务只保留一个；不能每点一次就 cancel 重来，否则连击时永远不上报。
             if (likeJob?.isActive != true) likeJob = scope.launch {
                 while (pendingLikes > 0) {
-                    kotlinx.coroutines.delay(800)
+                    delay(800)
                     val count = pendingLikes
                     pendingLikes = 0
                     val result = controller.likeRoom(count) { confirmed = true }
                     liked = confirmed || pendingLikes > 0
-                    result?.let(context::showToast) // 成功静默，只有登录失效、房间未就绪或网络失败时才提示。
+                    result?.let(context::showToast)
                 }
             }
         },
@@ -133,16 +122,16 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
 private fun buildLiveRoomActions(
     activity: ComponentActivity,
     liveActivity: LiveRoomActivity?,
-    context: android.content.Context,
-    scope: kotlinx.coroutines.CoroutineScope,
+    context: Context,
+    scope: CoroutineScope,
     controller: LiveRoomStateHolder,
-    playerBoundsProvider: () -> android.graphics.Rect?,
-    onPlayerBoundsChanged: (android.graphics.Rect) -> Unit,
+    playerBoundsProvider: () -> Rect?,
+    onPlayerBoundsChanged: (Rect) -> Unit,
     onLikeTriggered: () -> Unit,
 ): LiveRoomActions = LiveRoomActions(
     onSend = { text -> scope.launch { controller.sendMessage(text)?.let(context::showToast) } },
     onLike = onLikeTriggered,
-    onBack = { activity.finish() },
+    onBack = { if (liveActivity != null) liveActivity.exitLivePage() else activity.finish() },
     onSelectQuality = { qn -> if (qn != controller.state.value.playback.quality) controller.reload(qn) },
     onTogglePlay = controller::togglePlaying,
     onToggleDanmaku = controller::toggleDanmaku,
@@ -175,198 +164,13 @@ private fun buildLiveRoomActions(
     ),
 )
 
-@Composable
-private fun LiveRoomPipEffects(
-    activity: ComponentActivity,
-    context: android.content.Context,
-    settings: SettingsBindings,
-    controller: LiveRoomStateHolder,
-    playing: Boolean,
-    audioOnly: Boolean,
-    roomOffline: Boolean,
-    playerBounds: android.graphics.Rect?,
-) {
-    val liveActivity = activity as? LiveRoomActivity ?: return
-    val autoEnter = settings.backgroundPlay && settings.backgroundPip && !audioOnly && !roomOffline && playing
-    LaunchedEffect(playing, autoEnter, playerBounds) {
-        val params = com.aritxonly.bdfun.playback.buildLivePipParams(context, playing, autoEnter, playerBounds)
-        liveActivity.latestPipParams = params
-        runCatching { liveActivity.setPictureInPictureParams(params) }
-    }
-    DisposableEffect(liveActivity, controller) {
-        liveActivity.onPipTogglePlay = controller::togglePlaying
-        liveActivity.onPipAudioOnly = { controller.toggleAudioOnly(!controller.state.value.playback.audioOnly) }
-        liveActivity.onPipStopAndClose = {
-            if (controller.state.value.playback.playing) controller.togglePlaying()
-            controller.close(releasePlayback = true)
-        }
-        onDispose {
-            liveActivity.onPipTogglePlay = null
-            liveActivity.onPipAudioOnly = null
-            liveActivity.onPipStopAndClose = null
-        }
-    }
-}
-
-@Composable
-private fun LiveRoomBackgroundBridge(
-    activity: ComponentActivity,
-    context: android.content.Context,
-    requestedRoomId: Long,
-    settings: SettingsBindings,
-    controller: LiveRoomStateHolder,
-    playback: LivePlaybackRuntime,
-    liveController: PlaybackController,
-    audioOnly: Boolean,
-    roomOffline: Boolean,
-) {
-    val ownerToken = remember { Any() }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val room = controller.displayRoom
-    LaunchedEffect(room.roomId, room.title, room.uname, room.cover, room.face) {
-        val roomId = room.roomId.takeIf { it > 0L } ?: requestedRoomId
-        val title = room.title.ifBlank { "直播中" }
-        val author = room.uname.ifBlank { "HyperBili 直播" }
-        val cover = room.cover.ifBlank { room.face }
-        playback.updateMediaMetadata(title, author, cover)
-        AppGraph.backgroundPlayback.updateLiveInfo(roomId, title, author, cover)
-    }
-    LaunchedEffect(audioOnly) {
-        (activity as? LiveRoomActivity)?.liveAudioOnlyActive = audioOnly
-        AppGraph.backgroundPlayback.updateAudioOnlyMode(audioOnly)
-        liveController.setBackgroundAudioOnly(audioOnly)
-    }
-    LaunchedEffect(roomOffline) {
-        if (!roomOffline) return@LaunchedEffect
-        (activity as? LiveRoomActivity)?.liveAudioOnlyActive = false
-        AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
-        liveController.setBackgroundAudioOnly(false)
-        AppGraph.backgroundPlayback.stopKeepAlive()
-        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            AppGraph.backgroundPlayback.stopDetached()
-            AppGraph.backgroundPlayback.detach(ownerToken)
-        }
-    }
-    DisposableEffect(controller, playback) {
-        val attachmentActions = object : ForegroundPlaybackAttachment.Actions {
-            override fun next() {}
-            override fun previous() {}
-            override fun togglePlayPause() = controller.togglePlaying()
-            override fun boostStart() {}
-            override fun boostEnd() {}
-            override fun seekTo(ms: Long) {}
-            override fun exit() {
-                if (controller.state.value.playback.playing) controller.togglePlaying()
-                activity.finish()
-            }
-        }
-        AppGraph.backgroundPlayback.attach(ownerToken, liveController, attachmentActions)
-        playback.setPlaybackCommandListener { playing -> controller.syncPlaying(playing) }
-        playback.setMediaControlsEnabled(false)
-        onDispose {
-            playback.setPlaybackCommandListener(null)
-            (activity as? LiveRoomActivity)?.liveAudioOnlyActive = false
-            AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
-            val snapshot = controller.state.value.playback
-            val shouldHandOff = activity.isFinishing &&
-                !activity.isChangingConfigurations &&
-                !snapshot.roomOffline &&
-                snapshot.playing &&
-                (snapshot.audioOnly || settings.backgroundPlay || settings.continueAfterVideoExit)
-            if (shouldHandOff) {
-                val currentRoom = controller.displayRoom
-                val handOffRoomId = currentRoom.roomId.takeIf { it > 0L } ?: requestedRoomId
-                controller.close(releasePlayback = false)
-                playback.setVideoEnabled(false)
-                AppGraph.backgroundPlayback.adoptLive(
-                    exo = liveController,
-                    roomId = handOffRoomId,
-                    title = currentRoom.title.ifBlank { "直播中" },
-                    author = currentRoom.uname.ifBlank { "HyperBili 直播" },
-                    cover = currentRoom.cover.ifBlank { currentRoom.face },
-                    context = context,
-                    audioOnly = snapshot.audioOnly,
-                )
-            } else {
-                AppGraph.backgroundPlayback.detach(ownerToken)
-                controller.close(releasePlayback = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiveRoomLifecycleEffects(
-    activity: ComponentActivity,
-    controller: LiveRoomStateHolder,
-    playback: LivePlayback,
-    liveController: PlaybackController,
-    audioOnlyProvider: () -> Boolean,
-    backgroundPlayProvider: () -> Boolean,
-) {
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner, activity, controller, playback, liveController) {
-        val observer = LifecycleEventObserver { _, event ->
-            val audioOnly = audioOnlyProvider()
-            val inPip = activity.isInPictureInPictureMode
-            when (event) {
-                Lifecycle.Event.ON_STOP -> if (!activity.isFinishing) {
-                    if (audioOnly || backgroundPlayProvider() || inPip) {
-                        playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = true, inPip = inPip))
-                        if (!inPip) liveController.setBackgroundAudioOnly(true)
-                    } else if (controller.state.value.playback.playing) {
-                        controller.togglePlaying()
-                    }
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    liveController.setBackgroundAudioOnly(audioOnly)
-                    playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = false, inPip = inPip))
-                }
-                else -> Unit
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-}
-
-@Composable
-private fun LiveRoomWindowEffects(activity: ComponentActivity, playing: Boolean) {
-    DisposableEffect(playing) {
-        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        if (playing) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
-        onDispose { activity.window.clearFlags(flag) }
-    }
-    val config = LocalConfiguration.current
-    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val isTablet = com.aritxonly.bdfun.core.domain.isTabletDevice(config.smallestScreenWidthDp)
-    BackHandler(enabled = isLandscape && !isTablet) {
-        activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    }
-}
-
 private fun toggleLiveFullscreen(activity: ComponentActivity) {
-    activity.requestedOrientation = if (activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    activity.requestedOrientation = if (activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     } else if (AppGraph.settings.autoRotate) {
-        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    } else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    } else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 }
 
-internal fun isPortraitStream(decodedRatio: Float, portraitHint: Boolean): Boolean {
-    return if (decodedRatio.isFinite() && decodedRatio > 0f) decodedRatio < 1f else portraitHint
-}
-
-@Composable
-private fun LivePortraitOrientationEffect(
-    playback: LivePlaybackRuntime,
-    controller: LiveRoomStateHolder,
-    activity: LiveRoomActivity?,
-): Boolean {
-    val ratio by playback.aspectRatio.collectAsState()
-    val portrait = isPortraitStream(ratio, controller.displayRoom.portrait)
-    LaunchedEffect(portrait, activity?.pipMode) {
-        if (activity?.pipMode != true) activity?.syncStreamOrientation(portrait)
-    }
-    return portrait
-}
+internal fun isPortraitStream(decodedRatio: Float, portraitHint: Boolean): Boolean =
+    if (decodedRatio.isFinite() && decodedRatio > 0f) decodedRatio < 1f else portraitHint

@@ -30,26 +30,25 @@ fun resolveLetterboxOverlayInsets(
     fullscreen: Boolean,
     controlsVisible: Boolean,
     subtitleGuard: Boolean,
+    hasChapterBar: Boolean = false,
+    storyMode: Boolean = false,
+    portraitFullscreenControls: Boolean = false,
 ): LetterboxOverlayInsets {
     val barDp = resolveVerticalLetterboxBarDp(
         containerWidthDp = containerWidthDp,
         containerHeightDp = containerHeightDp,
         videoAspectRatio = videoAspectRatio,
     )
-    val baseSubtitleDp = when {
-        fullscreen && controlsVisible -> 116f
-        controlsVisible -> 52f
-        fullscreen -> 24f
-        else -> 14f
-    }
-    val hasRoomInBar = barDp >= 24f
-    val subtitleBottomPaddingDp = if (fullscreen && !controlsVisible && hasRoomInBar) {
-        (barDp - 14f).coerceIn(10f, 34f)
-    } else if (!fullscreen && !controlsVisible && barDp >= 32f) {
-        (barDp * 0.45f).coerceIn(12f, 28f)
-    } else {
-        baseSubtitleDp
-    }
+    val videoHeightDp = (containerHeightDp - barDp * 2f).coerceAtLeast(0f)
+    val subtitleBottomPaddingDp = resolveSubtitleBottomPaddingDp(
+        barDp = barDp,
+        videoHeightDp = videoHeightDp,
+        fullscreen = fullscreen,
+        controlsVisible = controlsVisible,
+        hasChapterBar = hasChapterBar,
+        storyMode = storyMode,
+        portraitFullscreenControls = portraitFullscreenControls,
+    )
     val baseDanmakuMarginDp = if (subtitleGuard) 56f else 18f
     val danmakuBottomMarginDp = maxOf(baseDanmakuMarginDp, barDp + if (subtitleGuard) 24f else 8f)
     return LetterboxOverlayInsets(
@@ -57,4 +56,46 @@ fun resolveLetterboxOverlayInsets(
         subtitleBottomPaddingDp = subtitleBottomPaddingDp,
         danmakuBottomMarginDp = danmakuBottomMarginDp,
     )
+}
+
+private fun resolveSubtitleBottomPaddingDp(
+    barDp: Float,
+    videoHeightDp: Float,
+    fullscreen: Boolean,
+    controlsVisible: Boolean,
+    hasChapterBar: Boolean,
+    storyMode: Boolean,
+    portraitFullscreenControls: Boolean,
+): Float {
+    val shallowLetterbox = barDp in 24f..56f
+    val deepLetterbox = barDp > 56f
+    // 故事模式底部固定有作者/标题/进度条区块，需抬升到操作栏之上。
+    if (storyMode) {
+        return maxOf(if (deepLetterbox) barDp + 24f else 0f, 210f)
+    }
+    // 浅黑边（如 16:10 平板播 16:9）无控件时允许沉入底边黑框。
+    if (shallowLetterbox && !controlsVisible) {
+        return if (fullscreen) (barDp - 14f).coerceIn(10f, 34f) else (barDp * 0.45f).coerceIn(12f, 28f)
+    }
+    // 深黑边（如竖屏全屏播 16:9，barDp ≈ 327dp）必须锚定在画面底部以内，不能掉到手机底边；
+    // 竖屏全屏若控件可见，同时保证不低于底部控制栏安全高度（164dp）。
+    if (deepLetterbox) {
+        val inVideoLift = (videoHeightDp * 0.12f).coerceIn(22f, 36f)
+        val insideVideo = barDp + inVideoLift
+        return if (fullscreen && portraitFullscreenControls && controlsVisible) {
+            maxOf(insideVideo, 164f)
+        } else {
+            insideVideo
+        }
+    }
+    if (!fullscreen) {
+        // 竖屏半屏 16:9 对齐官方 App：无控件时略高于底边（避开硬字幕与章节条），有控件时避开操作栏。
+        if (controlsVisible) return if (hasChapterBar) 72f else 54f
+        val inVideoLift = (videoHeightDp * 0.12f).coerceIn(24f, 34f)
+        return maxOf(inVideoLift, if (hasChapterBar) 36f else 0f)
+    }
+    if (portraitFullscreenControls) {
+        return if (controlsVisible) 164f else 36f
+    }
+    return if (controlsVisible) 116f else 24f
 }

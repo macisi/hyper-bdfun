@@ -49,4 +49,66 @@ class LetterboxOverlayPolicyTest {
         )
         assertEquals(116f, insets.subtitleBottomPaddingDp, 0.01f)
     }
+
+    @Test fun portraitInline16By9ElevatesSubtitleAboveHardcodedBottomText() {
+        val hidden = resolveLetterboxOverlayInsets(
+            containerWidthDp = 400f,
+            containerHeightDp = 225f,
+            videoAspectRatio = 16f / 9f,
+            fullscreen = false,
+            controlsVisible = false,
+            subtitleGuard = true,
+            hasChapterBar = false,
+        )
+        assertEquals(27f, hidden.subtitleBottomPaddingDp, 0.2f)
+
+        val withChapter = resolveLetterboxOverlayInsets(
+            containerWidthDp = 400f,
+            containerHeightDp = 225f,
+            videoAspectRatio = 16f / 9f,
+            fullscreen = false,
+            controlsVisible = false,
+            subtitleGuard = true,
+            hasChapterBar = true,
+        )
+        assertTrue(withChapter.subtitleBottomPaddingDp >= 36f)
+    }
+
+    @Test fun portraitFullscreen16By9AnchorsInsideVideoFrameNotScreenBottom() {
+        val insets = resolveLetterboxOverlayInsets(
+            containerWidthDp = 400f,
+            containerHeightDp = 880f,
+            videoAspectRatio = 16f / 9f,
+            fullscreen = true,
+            controlsVisible = false,
+            subtitleGuard = true,
+            portraitFullscreenControls = true,
+        )
+        assertTrue(insets.verticalBarDp > 300f)
+        assertTrue(insets.subtitleBottomPaddingDp > insets.verticalBarDp + 20f)
+    }
+
+    @Test fun portraitStoryAndVerticalFullscreenClearBottomChrome() {
+        val story = resolveLetterboxOverlayInsets(
+            containerWidthDp = 400f,
+            containerHeightDp = 880f,
+            videoAspectRatio = 9f / 16f,
+            fullscreen = true,
+            controlsVisible = true,
+            subtitleGuard = true,
+            storyMode = true,
+        )
+        assertTrue(story.subtitleBottomPaddingDp >= 210f)
+
+        val verticalControls = resolveLetterboxOverlayInsets(
+            containerWidthDp = 400f,
+            containerHeightDp = 880f,
+            videoAspectRatio = 9f / 16f,
+            fullscreen = true,
+            controlsVisible = true,
+            subtitleGuard = true,
+            portraitFullscreenControls = true,
+        )
+        assertTrue(verticalControls.subtitleBottomPaddingDp >= 160f)
+    }
 }

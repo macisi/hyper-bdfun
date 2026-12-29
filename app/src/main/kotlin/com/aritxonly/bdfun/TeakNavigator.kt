@@ -170,6 +170,14 @@ fun navigateToLiveRoom(context: Context, roomId: Long = 0L) {
         .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId))
 }
 
+fun navigateToPgcFollow(context: Context, initialTab: Int = 0) {
+    context.teakTapHaptic()
+    context.startActivity(
+        Intent(context, PgcFollowActivity::class.java)
+            .putExtra(PgcFollowActivity.EXTRA_INITIAL_TAB, initialTab.coerceIn(0, 1)),
+    )
+}
+
 internal fun navigateToLocalVideo(context: Context, uri: android.net.Uri) {
     context.teakTapHaptic()
     val intent = Intent(Intent.ACTION_VIEW, uri, context, LocalVideoActivity::class.java)

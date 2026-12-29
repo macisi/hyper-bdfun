@@ -29,6 +29,41 @@ internal fun resolveVideoExitAction(
     return VideoExitAction.HandOffAndFinish
 }
 
+/** 统一视频页、直播间与收起态「回首页」的退出编排：续播时在 finish 前预启保活，关闭时立即停播。 */
+internal fun androidx.activity.ComponentActivity.applyPlaybackPageExit(
+    continueAfterExit: Boolean,
+    returningToPlayer: Boolean,
+    exitVideoControl: Int,
+    pause: () -> Unit,
+    enterPip: () -> Boolean,
+    onAction: (VideoExitAction, Boolean) -> Unit = { _, _ -> },
+    finishAfterExit: () -> Unit = { finish() },
+) {
+    val willContinue = shouldContinueOnVideoExit(continueAfterExit, returningToPlayer)
+    if (willContinue) BackgroundPlayback.startKeepAlive(this)
+    val action = resolveVideoExitAction(
+        continueAfterVideoExit = continueAfterExit,
+        returningToVideo = returningToPlayer,
+        exitVideoControl = exitVideoControl,
+        pipEntered = enterPip,
+    )
+    onAction(action, willContinue)
+    when (action) {
+        VideoExitAction.PauseAndFinish -> {
+            BackgroundPlayback.cancelHandOff()
+            pause()
+            finishAfterExit()
+        }
+        VideoExitAction.EnterPip -> {
+            BackgroundPlayback.cancelHandOff()
+        }
+        VideoExitAction.HandOffAndFinish -> {
+            BackgroundPlayback.requestHandOff()
+            finishAfterExit()
+        }
+    }
+}
+
 internal fun resolveReturningToVideoPage(
     hasTransitionParent: Boolean,
     backStackSize: Int,
@@ -75,35 +110,21 @@ internal fun VideoActivity.logVideoExitState(event: String) {
  */
 internal fun VideoActivity.applyVideoExitPlayback(pause: () -> Unit) {
     val settings = AppGraph.settings
-    val returningToVideo = isReturningToVideoPage()
-    val willContinue = shouldContinueOnVideoExit(settings.continueAfterVideoExit, returningToVideo)
-    if (willContinue) BackgroundPlayback.startKeepAlive(this)
-    val action = resolveVideoExitAction(
-        continueAfterVideoExit = settings.continueAfterVideoExit,
-        returningToVideo = returningToVideo,
+    applyPlaybackPageExit(
+        continueAfterExit = settings.continueAfterVideoExit,
+        returningToPlayer = isReturningToVideoPage(),
         exitVideoControl = settings.exitVideoControl,
-        pipEntered = {
+        pause = pause,
+        enterPip = {
             val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
             val ok = requestVideoPip(params)
             LogCollector.record("VIDEO_EXIT", "applyVideoExitPlayback pipAttempt ok=$ok")
             ok
         },
+        onAction = { action, willContinue ->
+            logVideoExitState("applyVideoExitPlayback action=$action willContinue=$willContinue")
+        },
     )
-    logVideoExitState("applyVideoExitPlayback action=$action willContinue=$willContinue")
-    when (action) {
-        VideoExitAction.PauseAndFinish -> {
-            BackgroundPlayback.cancelHandOff()
-            pause()
-            finish()
-        }
-        VideoExitAction.EnterPip -> {
-            BackgroundPlayback.cancelHandOff()
-        }
-        VideoExitAction.HandOffAndFinish -> {
-            BackgroundPlayback.requestHandOff()
-            finish()
-        }
-    }
 }
 
 /**

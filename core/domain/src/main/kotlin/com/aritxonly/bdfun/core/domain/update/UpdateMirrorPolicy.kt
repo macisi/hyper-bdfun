@@ -16,6 +16,7 @@ data class UpdateCatalog(
     val mirrorPrefixes: List<String> = UpdateMirrorPolicy.DEFAULT_MIRROR_PREFIXES,
     val sourceLabel: String = "",
     val generatedAtMs: Long = 0L,
+    val policy: UpdatePolicy = UpdatePolicy(),
 )
 
 data class UpdateManifestSource(

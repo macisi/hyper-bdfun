@@ -24,6 +24,7 @@ internal class MineNavigation(
     val onOpenHistory: () -> Unit, val onOpenWatchLater: () -> Unit, val onOpenCache: () -> Unit,
     val onOpenSentHistory: () -> Unit, val onOpenSpace: (Long) -> Unit,
     val onOpenRelation: (Long, Boolean) -> Unit, val onOpenVideo: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit,
+    val onOpenPgcFollow: (Int) -> Unit = {},
 ) {
     fun openRecord(record: SentRecord) {
         if (record.bvid.isNotBlank()) onOpenVideo(com.aritxonly.bdfun.core.model.video.VideoItem(

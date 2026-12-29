@@ -14,6 +14,7 @@ import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.feature.library.application.LibraryUiState
 import com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderDeleteDialog
 import com.aritxonly.bdfun.feature.library.presentation.FavoriteFolderEditorSheet
+import kotlinx.coroutines.launch
 
 /**
  * 收藏页（mode == 0）的二级视图状态：主层「视频 / 收藏夹」、收藏夹详情与编辑/删除入口。
@@ -54,13 +55,20 @@ internal class FavoritePageState(
     fun selectTab(next: FavoriteViewTab) {
         val interaction = runtime.interaction
         if (interaction.state.value.batchMode) interaction.pageChanged()
+        if (next != FavoriteViewTab.Subscriptions) runtime.collected.closeDetail()
         tab = next
         detailFolderId = null
         syncTopBarNow(null)
-        if (next == FavoriteViewTab.Videos) {
-            val favorites = runtime.data.state.value.favorites
-            val defaultIndex = resolveDefaultFavoriteFolderIndex(favorites.folders)
-            if (defaultIndex >= 0 && favorites.index != defaultIndex) runtime.selectFolder(defaultIndex)
+        when (next) {
+            FavoriteViewTab.Videos -> {
+                val favorites = runtime.data.state.value.favorites
+                val defaultIndex = resolveDefaultFavoriteFolderIndex(favorites.folders)
+                if (defaultIndex >= 0 && favorites.index != defaultIndex) runtime.selectFolder(defaultIndex)
+            }
+            FavoriteViewTab.Subscriptions -> {
+                runtime.scope.launch { runtime.collected.loadIfNeeded() }
+            }
+            FavoriteViewTab.Folders -> Unit
         }
     }
 
@@ -97,6 +105,9 @@ internal class FavoritePageState(
         confirmDeleteFolderId != null -> { if (!busy) confirmDeleteFolderId = null; true }
         editorTarget != null -> { if (!busy) editorTarget = null; true }
         !runtime.interaction.back() -> true
+        runtime.collected.state.value.detail.activeItem != null -> {
+            runtime.collected.closeDetail(); syncTopBarNow(null); true
+        }
         detailFolderId != null -> { detailFolderId = null; syncTopBarNow(null); true }
         else -> false
     }
@@ -162,6 +173,19 @@ internal fun libraryFavoriteActions(
     onOpenCreateFolder = { state.openEditor(FavoriteEditorTarget.Create) },
     onOpenEditFolder = { folder -> state.openEditor(FavoriteEditorTarget.Edit(folder)) },
     onRequestDeleteFolder = { folder -> if (!folder.isDefault) state.requestDelete(folder.id) },
+    collected = LibraryCollectedActions(
+        onOpenDetail = { item -> runtime.scope.launch { runtime.collected.openDetail(item) } },
+        onCloseDetail = { runtime.collected.closeDetail() },
+        onLoadMore = { runtime.scope.launch { runtime.collected.loadMore() } },
+        onLoadMoreDetail = { runtime.scope.launch { runtime.collected.loadMoreDetail() } },
+        onRetry = { runtime.scope.launch { runtime.collected.refresh() } },
+        onUncollect = { item ->
+            runtime.scope.launch {
+                runtime.collected.uncollect(item)?.let { runtime.context.showToast(it) }
+                    ?: runtime.context.showToast("已取消订阅")
+            }
+        },
+    ),
 )
 
 /** 把收藏页的视图/详情状态投影给页面外壳，驱动标题、顶栏按钮与返回行为。 */

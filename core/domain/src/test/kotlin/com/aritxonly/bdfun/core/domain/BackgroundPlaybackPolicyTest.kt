@@ -21,4 +21,51 @@ class BackgroundPlaybackPolicyTest {
         assertFalse(shouldKeepPlaybackAlive(false, true, true))
         assertFalse(shouldKeepPlaybackAlive(true, false, true))
     }
+
+    @Test fun backgroundDiscRespectsExitSettingAndControlMode() {
+        assertTrue(shouldShowBackgroundDisc(showDiscAfterVideo = true, exitVideoControl = 1, playbackActive = true))
+        assertFalse(shouldShowBackgroundDisc(showDiscAfterVideo = false, exitVideoControl = 1, playbackActive = true))
+        assertFalse(shouldShowBackgroundDisc(showDiscAfterVideo = true, exitVideoControl = 0, playbackActive = true))
+        assertFalse(shouldShowBackgroundDisc(showDiscAfterVideo = true, exitVideoControl = 1, playbackActive = false))
+    }
+
+    @Test fun disposeHandOffRequiresExitSettingAndRequest() {
+        assertTrue(
+            shouldHandOffOnPlayerPageDispose(
+                finishing = true,
+                changingConfiguration = false,
+                continueAfterVideoExit = true,
+                handOffRequested = true,
+                playing = true,
+            ),
+        )
+        assertFalse(
+            shouldHandOffOnPlayerPageDispose(
+                finishing = true,
+                changingConfiguration = false,
+                continueAfterVideoExit = false,
+                handOffRequested = true,
+                playing = true,
+            ),
+        )
+        assertFalse(
+            shouldHandOffOnPlayerPageDispose(
+                finishing = true,
+                changingConfiguration = false,
+                continueAfterVideoExit = true,
+                handOffRequested = false,
+                playing = true,
+            ),
+        )
+        assertFalse(
+            shouldHandOffOnPlayerPageDispose(
+                finishing = true,
+                changingConfiguration = false,
+                continueAfterVideoExit = true,
+                handOffRequested = true,
+                playing = true,
+                unavailable = true,
+            ),
+        )
+    }
 }

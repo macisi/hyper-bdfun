@@ -25,39 +25,32 @@ import java.util.concurrent.TimeUnit
 
 /** Activity 和设置右栏共用同一页面装配，安装权限回调仍由所在 Activity 持有。 */
 @Composable
-internal fun UpdateScreenRoute() {
+internal fun UpdateScreenRoute(
+    forced: Boolean = false,
+    initialForceMessage: String = "",
+    onForcedChanged: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
+    val settings = AppGraph.settings
     val controller = remember {
         UpdateStateHolder(
             GithubUpdateRepository(),
             AppVersion(BuildConfig.VERSION_NAME.removeSuffix("-debug"), BuildConfig.VERSION_CODE),
         )
     }
-    val downloadClient = remember {
-        HttpClients.base.newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
-            .writeTimeout(25, TimeUnit.SECONDS)
-            .callTimeout(0, TimeUnit.MILLISECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .build()
-    }
+    val downloadClient = rememberUpdateDownloadClient()
     val downloader = remember(downloadClient) { UpdateDownloader(context.applicationContext, downloadClient) }
     val state by controller.state.collectAsStateWithLifecycle()
     val download by downloader.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val launchInstall = rememberUpdateInstallerLauncher()
     var lastAutoInstalledPath by remember { mutableStateOf<String?>(null) }
-
     val startDownload: (UpdateDownloadMode) -> Unit = { mode ->
-        val release = controller.state.value.release
-        if (release != null) {
+        controller.state.value.release?.let {
             lastAutoInstalledPath = null
-            downloader.start(scope, release, controller.state.value.mirrorPrefixes, mode)
+            downloader.start(scope, it, controller.state.value.mirrorPrefixes, mode)
         }
     }
-
     LaunchedEffect(download) {
         val ready = download as? UpdateDownloadState.ReadyToInstall ?: return@LaunchedEffect
         if (lastAutoInstalledPath != ready.filePath) {
@@ -65,10 +58,15 @@ internal fun UpdateScreenRoute() {
             launchInstall(ready.filePath)
         }
     }
-
-    BackHandler(state.history) { controller.showHistory(false) }
+    var autoCheckUpdate by remember { mutableStateOf(settings.autoCheckUpdate) }
+    BindForceUpdateCacheSync(context, state)
+    val effectiveForced = if (state.checked && state.error == null) state.forced else forced
+    val effectiveForceMessage = state.forceMessage.ifBlank { initialForceMessage }
+    LaunchedEffect(effectiveForced) { onForcedChanged(effectiveForced) }
+    BackHandler(enabled = state.history || effectiveForced) {
+        if (state.history) controller.showHistory(false)
+    }
     LaunchedEffect(Unit) { controller.check() }
-
     val actions = UpdatePageActions(
         onCheck = { scope.launch { controller.check() } },
         onDownload = { startDownload(state.downloadMode) },
@@ -84,14 +82,49 @@ internal fun UpdateScreenRoute() {
             if (!state.history && state.releases.isEmpty()) scope.launch { controller.check() }
         },
         onBrowser = { url -> openExternalUrl(context, url) },
+        onAutoCheckUpdateChange = { enabled ->
+            autoCheckUpdate = enabled
+            settings.autoCheckUpdate = enabled
+        },
     )
     UpdatePage(
         current = BuildConfig.VERSION_NAME,
-        state = state,
+        state = state.copy(
+            force = state.force.copy(forced = effectiveForced, message = effectiveForceMessage),
+        ),
         download = download,
         actions = actions,
-        animationsEnabled = AppGraph.settings.animationsEnabled,
+        animationsEnabled = settings.animationsEnabled,
+        autoCheckUpdate = autoCheckUpdate,
     )
+}
+
+@Composable
+private fun rememberUpdateDownloadClient() = remember {
+    HttpClients.base.newBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.MILLISECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+}
+
+@Composable
+private fun BindForceUpdateCacheSync(
+    context: android.content.Context,
+    state: com.aritxonly.bdfun.feature.update.application.UpdateUiState,
+) {
+    LaunchedEffect(state.checked, state.error, state.forced, state.minSupportedVersion) {
+        if (!state.checked || state.error != null) return@LaunchedEffect
+        val minVer = state.minSupportedVersion
+        if (state.forced && minVer != null) {
+            UpdateEnforcementStore.persist(context, minVer.code, minVer.name, state.forceMessage)
+        } else {
+            UpdateEnforcementStore.clear(context)
+        }
+    }
 }
 
 @Composable

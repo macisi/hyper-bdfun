@@ -10,6 +10,16 @@ on:
         required: false
         default: ''
         type: string
+      min_supported_version:
+        description: '可选：覆盖强制更新最低支持版本（留空沿用 config/update-policy.json）'
+        required: false
+        default: ''
+        type: string
+      force_update_message:
+        description: '可选：强制更新提示文案'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -24,12 +34,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: 检出脚本
+      - name: 检出脚本与更新策略
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
             tools/generate-update-manifest.py
             tools/test-update-manifest.py
+            config/update-policy.json
           sparse-checkout-cone-mode: false
       - name: 校验清单生成脚本
         run: python3 tools/test-update-manifest.py
@@ -38,10 +49,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           UPDATE_MIRROR_PREFIXES: ${{ inputs.mirror_prefixes }}
+          UPDATE_MIN_SUPPORTED_VERSION: ${{ inputs.min_supported_version }}
+          UPDATE_FORCE_MESSAGE: ${{ inputs.force_update_message }}
         run: |
           python3 tools/generate-update-manifest.py \
             --repo "$GH_REPO" \
+            --policy-file config/update-policy.json \
+            --min-supported-version "$UPDATE_MIN_SUPPORTED_VERSION" \
+            --force-update-message "$UPDATE_FORCE_MESSAGE" \
             --output "$RUNNER_TEMP/update-manifest.json"
+          LATEST_TAG="$(gh release view --repo "$GH_REPO" --json tagName --jq '.tagName' 2>/dev/null || true)"
+          if [[ -n "$LATEST_TAG" ]]; then
+            gh release upload "$LATEST_TAG" "$RUNNER_TEMP/update-manifest.json" --repo "$GH_REPO" --clobber || true
+          fi
           mkdir -p "$RUNNER_TEMP/update-meta-repo"
           cp "$RUNNER_TEMP/update-manifest.json" "$RUNNER_TEMP/update-meta-repo/update-manifest.json"
           cd "$RUNNER_TEMP/update-meta-repo"
