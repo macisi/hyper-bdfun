@@ -73,7 +73,8 @@ internal fun SpaceToolsDialogs(
     val scope = runtime.scope
     HyperAlertDialog(
         show = ui.confirmBlock,
-        onDismissRequest = { if (!state.blockBusy) ui.confirmBlock = false },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = { ui.confirmBlock = false },
         miuixTitle = if (content.loggedIn) "拉黑此用户？" else "请先登录",
         miuixSummary = state.message ?: "拉黑后可在消息设置的黑名单中管理。",
         confirmButton = {

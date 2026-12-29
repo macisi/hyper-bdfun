@@ -13,12 +13,18 @@ class BiliMessageSessionsRepository(private val backend: BiliBackend) : MessageS
             val page = backend.messageSessions(false, cursor?.toLongOrNull() ?: 0L, onEnriched = onEnriched)
             return@biliOutcome MessageInboxPage(page.items, page.next?.toString())
         }
+        if (pageType != 1 && backend.api.webOnlyIm) {
+            throw BiliException(-101, "网页登录暂不支持此消息操作，请重新扫码获取 App 凭证")
+        }
         val request = JSONObject().put("pagination_params", cursor?.let(::JSONObject) ?: JSONObject())
         val data = if (pageType == 1) backend.api.imRequest("SessionMain", "SessionMainReq", "SessionMainReply", request)
             else backend.api.imRequest("SessionSecondary", "SessionSecondaryReq", "SessionSecondaryReply", request.put("page_type", pageType))
         mapImInbox(data, cursor)
     }
     override suspend fun clearInbox(pageType: Int) = biliOutcome {
+        if (backend.api.webOnlyIm) {
+            throw BiliException(-101, "网页登录暂不支持此消息操作，请重新扫码获取 App 凭证")
+        }
         backend.api.imRequest("DeleteSessionList", "DeleteSessionListReq", "DeleteSessionListReply", JSONObject().put("page_type", pageType)); Unit
     }
     override suspend fun readInbox(pageType: Int, sessions: List<MessageSession>) = biliOutcome {
@@ -35,12 +41,16 @@ class BiliMessageSessionsRepository(private val backend: BiliBackend) : MessageS
         when (action) {
             SessionAction.Delete -> backend.removeMessageSession(session)
             SessionAction.Pin -> {
-                val method = if (session.pinned) "UnpinSession" else "PinSession"
-                val type = if (session.pinned) "UnPinSession" else "PinSession"
-                val identity = session.preferences.identity.ifBlank {
-                    JSONObject().put("private_id", JSONObject().put("talker_uid", session.talkerId)).toString()
+                if (backend.api.webOnlyIm) {
+                    backend.api.pinMessageSession(session, !session.pinned)
+                } else {
+                    val method = if (session.pinned) "UnpinSession" else "PinSession"
+                    val type = if (session.pinned) "UnPinSession" else "PinSession"
+                    val identity = session.preferences.identity.ifBlank {
+                        JSONObject().put("private_id", JSONObject().put("talker_uid", session.talkerId)).toString()
+                    }
+                    backend.api.imRequest(method, type + "Req", type + "Reply", JSONObject().put("session_id", JSONObject(identity)))
                 }
-                backend.api.imRequest(method, type + "Req", type + "Reply", JSONObject().put("session_id", JSONObject(identity)))
             }
             SessionAction.Mute -> backend.muteMessageSession(session, !session.muted)
             SessionAction.Read -> backend.markSessionsRead(listOf(session))

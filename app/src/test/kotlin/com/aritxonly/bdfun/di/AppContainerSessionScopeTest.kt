@@ -21,6 +21,9 @@ class AppContainerSessionScopeTest {
         "dynamicFeedSlots",
         "privateChatDrafts",
         "mineProfileStore",
+        "livePageState",
+        "bangumiPageState",
+        "cinemaPageState",
     )
 
     private val processAccountIndependent = setOf(
@@ -34,11 +37,7 @@ class AppContainerSessionScopeTest {
         "cinemaRankState",
     )
 
-    private val ratchetSessionLeakDebt = setOf(
-        "livePageState",
-        "bangumiPageState",
-        "cinemaPageState",
-    )
+    private val ratchetSessionLeakDebt = emptySet<String>()
 
     private val stateNameSuffixes = listOf(
         "State",

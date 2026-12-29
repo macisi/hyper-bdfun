@@ -81,6 +81,7 @@ internal fun PlayerInlineMore(
                 onOpenDanmakuSettings = { danmakuSheetOpen = true },
                 onOpenCdnSettings = { cdnSheetOpen = true },
                 onSetSleepTimer = listenUi.listenPorts.sleepTimer.setCountdown,
+                onMirrorChanged = fsActions.onMirrorChanged,
             ),
         )
         // 弹幕设置 / CDN / 缓存画质三个二级面板挂在一起，主函数只负责状态。
@@ -256,11 +257,12 @@ private fun inlineMoreSettingsActions(
     onOpenDanmakuSettings: () -> Unit,
     onOpenCdnSettings: () -> Unit,
     onSetSleepTimer: (Long) -> Unit,
+    onMirrorChanged: (Boolean) -> Unit,
 ): HalfMoreSettingsActions {
     var speed by ui.speed
     var fsAutoPlayNext by ui.fsAutoPlayNext
     var fsLoopMode by ui.fsLoopMode
-    var fsMirror by ui.fsMirror
+    val fsMirror by ui.fsMirror
     var fsSleepAt by ui.fsSleepAt
     return HalfMoreSettingsActions(
         onSpeed = {
@@ -269,7 +271,8 @@ private fun inlineMoreSettingsActions(
         },
         onAutoPlayNext = { fsAutoPlayNext = !fsAutoPlayNext },
         onLoopMode = { fsLoopMode = it },
-        onMirror = { fsMirror = !fsMirror },
+        // 与全屏面板共用同一处杜比视界守卫，避免半屏开关绕过直通保护。
+        onMirror = { onMirrorChanged(!fsMirror) },
         onBackgroundPlay = {
             settings.backgroundPlay = !settings.backgroundPlay
         },

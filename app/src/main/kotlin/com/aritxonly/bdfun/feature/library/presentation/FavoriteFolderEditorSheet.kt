@@ -113,7 +113,8 @@ internal fun FavoriteFolderEditorSheet(
     HyperWindowBottomSheet(
         show = show,
         title = if (editor is FavoriteEditorTarget.Edit) "编辑收藏夹" else "新建收藏夹",
-        onDismissRequest = { if (!busy) onDismiss() },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = onDismiss,
         allowDismiss = !busy,
         sheetHeight = SheetHeight.MEDIUM,
         maxBodyHeight = sheetMaxHeight,
@@ -335,7 +336,8 @@ internal fun FavoriteFolderDeleteDialog(
 ) {
     HyperAlertDialog(
         show = show,
-        onDismissRequest = { if (!busy) onDismiss() },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = onDismiss,
         miuixTitle = "删除收藏夹？",
         miuixSummary = if (folder == null) "" else
             "「${folder.title}」中的 ${folder.count} 个收藏会一并移除，且不可恢复。",

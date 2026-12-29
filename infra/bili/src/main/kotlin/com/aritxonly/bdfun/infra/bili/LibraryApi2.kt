@@ -193,17 +193,26 @@ internal suspend fun BiliApiContext.relationStat(mid: Long): Pair<Long, Long> = 
 /** 用户获赞总数（官方空间统计）。 */
 
 internal suspend fun BiliApiContext.followings(): List<FollowedUser> = withContext(Dispatchers.IO) {
-    val data = dataRequest(
-        "/x/relation/followings",
-        mapOf(
-            "vmid" to mid.toString(),
-            "pn" to "1",
-            "ps" to "50",
-            "order" to "desc",
-            "order_type" to "attention",
-        ),
-    )
-    mapFollowings(data)
+    val result = mutableListOf<FollowedUser>()
+    val seen = hashSetOf<Long>()
+    val pageSize = 50
+    for (page in 1..6) {
+        val data = dataRequest(
+            "/x/relation/followings",
+            mapOf(
+                "vmid" to mid.toString(),
+                "pn" to page.toString(),
+                "ps" to pageSize.toString(),
+                "order" to "desc",
+                "order_type" to "attention",
+            ),
+        )
+        val batch = mapFollowings(data)
+        val added = batch.count { user -> seen.add(user.mid).also { if (it) result += user } }
+        val total = data.optInt("total", 0)
+        if (batch.isEmpty() || added == 0 || batch.size < pageSize || (total > 0 && result.size >= total)) break
+    }
+    result
 }
 
-/** 视频字幕列表：`/x/player/v2` 的 `subtitle.subtitles`（含 AI 字幕）。 */
+/** 视频字幕列表：`/x/player/wbi/v2` 的 `subtitle.subtitles`（含 AI 字幕）。 */

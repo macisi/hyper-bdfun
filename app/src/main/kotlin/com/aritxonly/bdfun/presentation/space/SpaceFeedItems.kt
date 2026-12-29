@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.ui.FeedCard
-import com.aritxonly.bdfun.ui.TeakLoading
 import com.aritxonly.bdfun.ui.feedItemContentType
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
@@ -30,7 +29,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
                     .padding(vertical = 28.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                TeakLoading(size = 34.dp)
+                top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 34.dp)
             }
         }
     } else if (dynamics.isEmpty()) {

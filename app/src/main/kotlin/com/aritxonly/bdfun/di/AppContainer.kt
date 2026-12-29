@@ -183,13 +183,13 @@ internal class AppContainer(
     ) { it.clearStale() }
     val homeFeedState: HomeFeedState get() = homeSlot.get().view
     // 首页「直播」「番剧」两段：与推荐页同一套壳，状态在各自 feature 下，接口走 infra 仓储。
-    val livePageState by lazy {
+    val livePageState by sessionResets.lazy({
         com.aritxonly.bdfun.presentation.live.LivePageStateHolder(
             com.aritxonly.bdfun.infra.bili.BiliLiveDiscoverRepository(api), liveUpdateNotifier::publishLiveFollowers)
-    }
-    val bangumiPageState by lazy {
+    }, { it.clear() })
+    val bangumiPageState by sessionResets.lazy({
         com.aritxonly.bdfun.presentation.pgc.BangumiPageStateHolder(com.aritxonly.bdfun.infra.bili.BiliPgcDiscoverRepository(api))
-    }
+    }, { it.clear() })
     // 首页「热门」段：单列表分页，接口与 PiliPlus 热门页一致。
     val popularPageState by lazy {
         com.aritxonly.bdfun.presentation.popular.PopularPageStateHolder(
@@ -200,10 +200,10 @@ internal class AppContainer(
             com.aritxonly.bdfun.infra.bili.BiliPgcRankRepository(api))
     }
     // 首页「影视」段：界面与番剧页完全同构，只是数据换成电影/电视剧/纪录片/综艺。
-    val cinemaPageState by lazy {
+    val cinemaPageState by sessionResets.lazy({
         com.aritxonly.bdfun.presentation.pgc.BangumiPageStateHolder(
             com.aritxonly.bdfun.infra.bili.BiliCinemaDiscoverRepository(api))
-    }
+    }, { it.clear() })
     val cinemaRankState by lazy {
         com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(
             com.aritxonly.bdfun.infra.bili.BiliPgcRankRepository(api),

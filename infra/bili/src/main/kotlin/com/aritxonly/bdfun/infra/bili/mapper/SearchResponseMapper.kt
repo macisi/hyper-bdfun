@@ -16,7 +16,7 @@ internal fun mapMentionUsers(data: JSONObject): List<SearchUser> = data.optJSONA
     .mapNotNull { item ->
         val mid = item.optString("uid").toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
         val name = item.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        SearchUser(mid, name, item.optString("face"), "", fans = item.optLong("fans"))
+        SearchUser(mid, name, item.httpsUrl("face"), "", fans = item.optLong("fans"))
     }
     .distinctBy { it.mid }
 
@@ -45,7 +45,7 @@ internal fun mapSearchDiscovery(data: JSONObject): List<SearchHotWord> {
                 SearchHotWord(
                     keyword = word,
                     showName = item.optString("show_name").ifBlank { word },
-                    icon = item.optString("icon"),
+                    icon = item.httpsUrl("icon"),
                 ),
             )
         }

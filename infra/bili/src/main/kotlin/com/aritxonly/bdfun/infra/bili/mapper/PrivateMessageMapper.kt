@@ -20,7 +20,7 @@ internal fun mapPrivateMessagePage(data: JSONObject, own: Long, before: Long?): 
             6, 7 -> content?.s("title").orEmpty()
             else -> content?.s("content").orEmpty().ifBlank { raw }
         }
-        val image = if (type in listOf(2, 6) && !withdrawn) content?.s("url").orEmpty() else ""
+        val image = if (type in listOf(2, 6) && !withdrawn) content?.httpsUrl("url").orEmpty() else ""
         val card = if (type in listOf(7, 10, 11, 12, 13, 14, 16, 18) && content != null && !withdrawn) mapChatCard(content, type) else null
         if (text.isBlank() && image.isBlank() && type != 1 && card == null) return@mapNotNull null
         ChatMessage(
@@ -44,7 +44,7 @@ internal fun mapPrivateMessagePage(data: JSONObject, own: Long, before: Long?): 
     }.sortedBy { it.sequence }
     val next = data.optString("min_seqno").toLongOrNull() ?: 0L
     return ChatMessagePage(items, sessionContinuation(before ?: 0L, next, data.optInt("has_more") == 1),
-        data.optJSONArray("e_infos").objects().associate { it.s("text") to it.s("gif_url").ifBlank { it.s("url") } })
+        data.optJSONArray("e_infos").objects().associate { it.s("text") to it.httpsUrl("gif_url").ifBlank { it.httpsUrl("url") } })
 }
 
 private fun sharedVideoSnapshot(value: JSONObject, type: Int): SharedVideoInfo? {
@@ -62,7 +62,7 @@ private fun sharedVideoSnapshot(value: JSONObject, type: Int): SharedVideoInfo? 
     }
     return SharedVideoInfo(
         bvid, value.s("title").ifBlank { "视频" },
-        value.s("cover").ifBlank { value.s("thumb") }.ifBlank { value.s("pic_url") },
+        value.httpsUrl("cover").ifBlank { value.httpsUrl("thumb") }.ifBlank { value.httpsUrl("pic_url") },
         value.optLong("view"), value.optLong("danmaku"), value.s("desc"),
         aid, epId, value.s("author"),
     )

@@ -1,0 +1,83 @@
+package com.aritxonly.bdfun.presentation
+
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.domain.LiveDiscoverRepository
+import com.aritxonly.bdfun.core.domain.PgcDiscoverRepository
+import com.aritxonly.bdfun.core.model.live.LiveArea
+import com.aritxonly.bdfun.core.model.live.LiveCard
+import com.aritxonly.bdfun.core.model.live.LiveFollower
+import com.aritxonly.bdfun.core.model.live.LiveHome
+import com.aritxonly.bdfun.core.model.pgc.BangumiCard
+import com.aritxonly.bdfun.presentation.live.LivePageStateHolder
+import com.aritxonly.bdfun.presentation.pgc.BangumiPageStateHolder
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DiscoverPageClearTest {
+    @Test fun livePageClearEmptiesStateNotifiesAndDropsStaleInflightResponse() = runBlocking {
+        val gate = CompletableDeferred<Outcome<LiveHome>>()
+        val followerUpdates = mutableListOf<List<LiveFollower>>()
+        val repo = object : LiveDiscoverRepository {
+            override suspend fun home(page: Int) = gate.await()
+            override suspend fun list(page: Int, parentAreaId: Long, areaId: Long) = Outcome.Success(emptyList<LiveCard>())
+            override suspend fun followers() = Outcome.Success(listOf(LiveFollower(1L, 2L, "u", "", "t")))
+        }
+        val holder = LivePageStateHolder(repo) { followerUpdates += it }
+
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.ensureLoaded() }
+        assertTrue(holder.loading)
+
+        holder.clear()
+        assertFalse(holder.loading)
+        assertTrue(holder.followers.isEmpty())
+        assertTrue(holder.areas.isEmpty())
+        assertTrue(holder.cards.isEmpty())
+        assertEquals(emptyList<LiveFollower>(), followerUpdates.last())
+
+        gate.complete(
+            Outcome.Success(
+                LiveHome(
+                    following = listOf(LiveFollower(1L, 2L, "stale", "")),
+                    areas = listOf(LiveArea(1L, "area", 0L, 1L)),
+                    cards = listOf(LiveCard(10L, "stale", "u", "", "area")),
+                ),
+            ),
+        )
+        job.join()
+        assertTrue(holder.cards.isEmpty())
+        assertTrue(holder.areas.isEmpty())
+        assertTrue(holder.followers.isEmpty())
+    }
+
+    @Test fun bangumiPageClearEmptiesStateAndDropsStaleInflightResponse() = runBlocking {
+        val gate = CompletableDeferred<Outcome<List<BangumiCard>>>()
+        val repo = object : PgcDiscoverRepository {
+            override suspend fun following(page: Int) = Outcome.Success(listOf(BangumiCard(1L, "f", "")))
+            override suspend fun recommend(page: Int) = gate.await()
+            override suspend fun timeline() = Outcome.Success(listOf(BangumiCard(2L, "t", "")))
+            override suspend fun seasonIntro(seasonId: Long) = Outcome.Success("")
+        }
+        val holder = BangumiPageStateHolder(repo)
+
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.ensureLoaded() }
+        assertTrue(holder.loading)
+
+        holder.clear()
+        assertFalse(holder.loading)
+        assertTrue(holder.following.isEmpty())
+        assertTrue(holder.cards.isEmpty())
+        assertTrue(holder.timeline.isEmpty())
+
+        gate.complete(Outcome.Success(listOf(BangumiCard(3L, "stale", ""))))
+        job.join()
+        assertTrue(holder.cards.isEmpty())
+        assertTrue(holder.following.isEmpty())
+        assertTrue(holder.timeline.isEmpty())
+    }
+}

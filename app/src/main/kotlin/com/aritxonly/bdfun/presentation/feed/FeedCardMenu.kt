@@ -255,7 +255,8 @@ internal fun DynamicReportDialog(
         show = true,
         title = "举报动态",
         summary = item.text.take(48).ifBlank { item.name },
-        onDismissRequest = { if (!submitted) onDismiss() },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DynamicReportReason.entries.chunked(2).forEach { row ->

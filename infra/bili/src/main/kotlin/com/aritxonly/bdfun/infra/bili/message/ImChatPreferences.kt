@@ -18,7 +18,7 @@ internal suspend fun BiliApiContext.imChatPreferences(talker: Long): ChatPrefere
         dataRequest("/link_setting/v1/link_setting/get_msg_dnd",
             imChatReadParams(csrf, mapOf("own_uid" to mid.toString(), "uids_str" to talker.toString())), base = BILI_VC)
     }
-    val pin = biliOutcome { imChatReadStage("置顶设置") {
+    val pin = if (webOnlyIm) null else biliOutcome { imChatReadStage("置顶设置") {
         imRequest("SessionUpdate", "SessionUpdateReq", "SessionUpdateReply",
             JSONObject().put("session_id", privateIdentity(talker)))
             .optJSONObject("session")?.optBoolean("is_pinned") ?: error("响应缺少会话")
@@ -27,20 +27,41 @@ internal suspend fun BiliApiContext.imChatPreferences(talker: Long): ChatPrefere
         rawRequest("/x/im/user_infos", imChatReadParams(csrf, mapOf("uids" to talker.toString())), base = BILI_VC)
             .optJSONArray("data")?.optJSONObject(0)
     }
-    return ChatPreferences(user?.optString("name").orEmpty(), user?.optString("face").orEmpty(), (pin as? Outcome.Success)?.value,
+    return ChatPreferences(
+        user?.optString("name").orEmpty(),
+        com.aritxonly.bdfun.core.common.normalizeHttpsUrl(user?.optString("face").orEmpty()),
+        (pin as? Outcome.Success)?.value,
         dnd.optJSONArray("uid_settings")?.optJSONObject(0)?.optInt("setting") == 1,
         if (ss.optInt("show_push_setting") == 1) ss.optInt("push_setting") == 0 else null,
         ss.optInt("follow_status") == 128,
-        pinError = (pin as? Outcome.Failure)?.error?.messageOr("置顶设置加载失败"))
+        pinError = (pin as? Outcome.Failure)?.error?.messageOr("置顶设置加载失败"),
+    )
 }
 
 internal suspend fun BiliApiContext.imSetChatPreference(talker: Long, action: ChatPreferenceAction, enabled: Boolean) {
     val params = mapOf("csrf" to csrf, "csrf_token" to csrf, "build" to "0", "mobi_app" to "web")
     when (action) {
         ChatPreferenceAction.Pin -> {
-            val method = if (enabled) "PinSession" else "UnpinSession"
-            val type = if (enabled) "PinSession" else "UnPinSession"
-            imRequest(method, type + "Req", type + "Reply", JSONObject().put("session_id", privateIdentity(talker)))
+            if (webOnlyIm) {
+                pinMessageSession(
+                    com.aritxonly.bdfun.core.model.message.MessageSession(
+                        id = "1_$talker",
+                        talkerId = talker,
+                        sessionType = 1,
+                        name = "",
+                        avatar = "",
+                        preview = "",
+                        time = 0L,
+                        unread = 0,
+                        isSystem = false,
+                    ),
+                    enabled,
+                )
+            } else {
+                val method = if (enabled) "PinSession" else "UnpinSession"
+                val type = if (enabled) "PinSession" else "UnPinSession"
+                imRequest(method, type + "Req", type + "Reply", JSONObject().put("session_id", privateIdentity(talker)))
+            }
         }
         ChatPreferenceAction.Mute -> dataRequest("/link_setting/v1/link_setting/set_msg_dnd", params + mapOf(
             "uid" to mid.toString(), "setting" to if (enabled) "1" else "0", "dnd_uid" to talker.toString()), base = BILI_VC, method = "POST")

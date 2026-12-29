@@ -15,7 +15,12 @@ internal fun mapImInbox(data: JSONObject, previous: String?): MessageInboxPage {
 }
 
 private fun mapImMenu(items: JSONArray?) = items.imObjects().map {
-    MessageMenuItem(it.optInt("type"), it.optString("title"), it.optString("url"), it.optString("icon"))
+    MessageMenuItem(
+        it.optInt("type"),
+        it.optString("title"),
+        com.aritxonly.bdfun.core.common.normalizeHttpsUrl(it.optString("url")),
+        com.aritxonly.bdfun.core.common.normalizeHttpsUrl(it.optString("icon")),
+    )
 }
 
 internal fun mapImSession(value: JSONObject): MessageSession {
@@ -30,14 +35,15 @@ internal fun mapImSession(value: JSONObject): MessageSession {
         value.optLong("timestamp") / 1_000_000, value.optJSONObject("unread")?.optInt("number") ?: 0,
         id.optJSONObject("system_id")?.optInt("type") == 8, maxSeqno = value.optLong("sequence_number"), sessionTs = value.optLong("timestamp"),
         preferences = MessageSessionPreferences(pinned = value.optBoolean("is_pinned"), muted = value.optBoolean("is_muted"),
-            identity = id.toString(), pageType = page, chatUrl = value.optString("chat_url"),
+            identity = id.toString(), pageType = page,
+            chatUrl = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(value.optString("chat_url")),
             avatarMid = info.optJSONObject("avatar")?.optLong("mid") ?: 0,
             unreadDot = value.optJSONObject("unread")?.optInt("style") == 1))
 }
 
 private fun findAvatarUrl(value: Any?): String {
     if (value is JSONObject) {
-        val remote = value.optJSONObject("remote")?.optString("url").orEmpty()
+        val remote = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(value.optJSONObject("remote")?.optString("url").orEmpty())
         if (remote.isNotBlank()) return remote
         for (key in value.keys()) findAvatarUrl(value.opt(key)).takeIf { it.isNotBlank() }?.let { return it }
     } else if (value is JSONArray) {

@@ -41,11 +41,10 @@ internal fun MessageFeedSheet(
     }
     HyperAlertDialog(
         show = menu.confirmDelete && target != null,
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
         onDismissRequest = {
-            if (!snapshot.busy) {
-                menu.confirmDelete = false
-                menu.selected = null
-            }
+            menu.confirmDelete = false
+            menu.selected = null
         },
         miuixTitle = "删除通知？",
         miuixSummary = if (kind == MessageFeedKind.Like)

@@ -28,7 +28,7 @@ internal fun HomeScreenRoute(
             card = { video, large, cardAutoPlay, onOpen, onLongClick, onMore, morphState, onMorphTrigger ->
                 HomeFeedCard(video, large, cardAutoPlay, onOpen, onLongClick, onMore, morphState, onMorphTrigger)
             },
-            loading = { color, size -> TeakLoading(color = color, size = size) },
+            loading = { color, size -> top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(color = color, size = size) },
             onMessage = { context.showToast(it) },
             onEnter = { if (BuildConfig.DEBUG) com.aritxonly.bdfun.data.LiveCounters.homeInstances++ },
             onExit = { if (BuildConfig.DEBUG) com.aritxonly.bdfun.data.LiveCounters.homeInstances-- },

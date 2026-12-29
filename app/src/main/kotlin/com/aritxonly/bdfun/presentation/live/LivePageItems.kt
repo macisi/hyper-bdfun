@@ -53,7 +53,6 @@ import com.aritxonly.bdfun.navigateToLogin
 import com.aritxonly.bdfun.ui.AnchorBadge
 import com.aritxonly.bdfun.ui.FeedCardShape
 import com.aritxonly.bdfun.ui.LiveAvatar
-import com.aritxonly.bdfun.ui.TeakLoading
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.teakui.navigation.TeakChip
 import com.aritxonly.teakui.navigation.TeakSlidingChipRow

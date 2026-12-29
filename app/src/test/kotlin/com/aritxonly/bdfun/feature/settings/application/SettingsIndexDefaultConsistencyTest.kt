@@ -22,11 +22,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
 class SettingsIndexDefaultConsistencyTest {
-    private val knownDefaultDrift = setOf(
-        "cdn_service",
-        "gesture_center_fullscreen",
-        "gesture_boost_swipe",
-    )
+    private val knownDefaultDrift = emptySet<String>()
 
     @Test fun settingsIndexDefaultsMatchStateHolderDefaults() {
         val indexFile = listOf(

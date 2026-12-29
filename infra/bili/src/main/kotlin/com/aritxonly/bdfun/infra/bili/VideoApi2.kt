@@ -221,7 +221,11 @@ internal fun BiliApiContext.parsePlayInfo(
 
 internal suspend fun BiliApiContext.chapters(aid: Long, cid: Long): List<com.aritxonly.bdfun.core.model.video.VideoChapter> = withContext(Dispatchers.IO) {
     cancellableCatching {
-        val data = dataRequest("/x/player/v2", mapOf("aid" to aid.toString(), "cid" to cid.toString()))
+        val data = dataRequest(
+            "/x/player/wbi/v2",
+            mapOf("aid" to aid.toString(), "cid" to cid.toString()),
+            signed = true,
+        )
         com.aritxonly.bdfun.infra.bili.mapper.mapVideoChapters(data)
     }.getOrDefault(emptyList())
 }

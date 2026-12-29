@@ -39,6 +39,19 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
     fun requestRefresh() {
         refreshRequest++
     }
+
+    /** 账号切换时递增代际使在途请求失效，并清空追番/推荐/时间表缓存。 */
+    fun clear() {
+        token++
+        following = emptyList()
+        cards = emptyList()
+        timeline = emptyList()
+        page = 1
+        hasMore = true
+        loading = false
+        refreshing = false
+        error = null
+    }
     private var page = 1
     private var hasMore = true
     private var token = 0

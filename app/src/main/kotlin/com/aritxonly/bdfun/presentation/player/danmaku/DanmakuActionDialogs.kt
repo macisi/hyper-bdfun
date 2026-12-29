@@ -46,7 +46,8 @@ internal fun DanmakuReportDialog(
         show = true,
         title = "举报弹幕",
         summary = null,
-        onDismissRequest = { if (!busy) onDismiss() },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = onDismiss,
         insideMargin = androidx.compose.ui.unit.DpSize(16.dp, if (layout.compactButtons) 12.dp else 16.dp),
     ) {
         Column(
@@ -187,7 +188,7 @@ internal fun DanmakuFollowSendDialog(text: String?, onDismiss: () -> Unit, send:
     var busy by remember(content) { mutableStateOf(false) }
     val dismissColors = ButtonDefaults.buttonColors()
     val confirmColors = ButtonDefaults.buttonColorsPrimary()
-    HyperWindowDialog(show = true, title = "发送同款弹幕", summary = content, onDismissRequest = { if (!busy) onDismiss() }) {
+    HyperWindowDialog(show = true, title = "发送同款弹幕", summary = content, onDismissRequest = onDismiss) {
         TeakDialogActions(horizontalSpacing = 6.dp, dismiss = { slot ->
             TeakSlotButton(onClick = onDismiss, enabled = !busy, colors = dismissColors, modifier = slot) {
                 Text("取消", color = if (!busy) dismissColors.contentColor else dismissColors.disabledContentColor)

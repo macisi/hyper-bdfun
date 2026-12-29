@@ -19,7 +19,7 @@ internal fun parseComment(
         obj.keys().forEach { rawKey ->
             // 接口里的 key 是 "[doge]"，正文里是 [doge]，统一成不带括号的 "doge"
             val key = rawKey.removeSurrounding("[", "]").trim()
-            val url = obj.optJSONObject(rawKey)?.s("url").orEmpty()
+            val url = obj.optJSONObject(rawKey)?.httpsUrl("url").orEmpty()
             if (key.isNotBlank() && url.isNotBlank()) emotes[key] = url
         }
     }

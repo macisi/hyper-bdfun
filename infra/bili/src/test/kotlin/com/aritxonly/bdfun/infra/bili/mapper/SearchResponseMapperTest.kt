@@ -73,7 +73,8 @@ class SearchResponseMapperTest {
             "icon":"http://i0.hdslb.com/a.png"},{"keyword":"word"},{"keyword":"word"},{"keyword":""}]}}""")
         assertEquals(
             listOf(
-                SearchHotWord(" word ", "展示一", "http://i0.hdslb.com/a.png"),
+                // 统一升级 http:// 为 https://，避免 Android 网络安全策略拦截图片资源。
+                SearchHotWord(" word ", "展示一", "https://i0.hdslb.com/a.png"),
                 SearchHotWord("word"),
                 SearchHotWord("word"),
             ),

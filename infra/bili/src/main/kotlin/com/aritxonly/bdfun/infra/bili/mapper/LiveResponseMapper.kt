@@ -113,7 +113,7 @@ internal fun mapLiveEmoticons(json: JSONObject): Map<String, String> {
             for (e in 0 until emoticons.length()) {
                 val item = emoticons.optJSONObject(e) ?: continue
                 val emoji = item.optString("emoji").removeSurrounding("[", "]")
-                val url = item.optString("url")
+                val url = normalizeLiveUrl(item.optString("url"))
                 if (emoji.isNotBlank() && url.isNotBlank()) put(emoji, url)
             }
         }
@@ -171,9 +171,11 @@ internal fun parseLivePlayUrl(json: JSONObject): String? {
                 val codecName = codec.optString("codec_name")
                 val infos = codec.optJSONArray("url_info") ?: continue
                 val first = infos.optJSONObject(0) ?: continue
-                val url = first.optString("host") +
-                    codec.optString("base_url") +
-                    first.optString("extra")
+                val url = normalizeLiveUrl(
+                    first.optString("host") +
+                        codec.optString("base_url") +
+                        first.optString("extra"),
+                )
                 if (url.isBlank()) continue
                 if (fallback == null) fallback = url
                 // 直播优先 FLV + AVC：兼容性最好，Media3 直接能播

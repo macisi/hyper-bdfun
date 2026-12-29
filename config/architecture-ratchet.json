@@ -1,33 +1,7 @@
 {
-  "no_teak_loading_stub": {
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/comment/thread/CommentThreadList.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/feed/FeedAuthorSidebar.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/feed/FeedAvatarRow.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/feed/FeedFooter.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/feed/FeedIndicators.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/login/LoginQrCard.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/pgc/BangumiRankBoardScreen.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/pgc/BangumiRankPage.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/shell/HomeScreenRoute.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/space/SpaceFeedItems.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/space/SpaceLoadingContent.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/space/SpaceVideoSearchResults.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/space/SpaceWidgets.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/ui/video/VideoScreenLayout.kt": 1
-  },
-  "no_unsigned_player_v2": {
-    "infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/LibraryApi.kt": 1,
-    "infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/VideoApi2.kt": 1
-  },
-  "no_busy_swallowed_dialog_dismiss": {
-    "app/src/main/kotlin/com/aritxonly/bdfun/feature/library/presentation/FavoriteFolderEditorSheet.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/feed/FeedCardMenu.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/message/MessageFeedSheet.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/message/MessageSessionSheets.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/player/danmaku/DanmakuActionDialogs.kt": 2,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/player/danmaku/DanmakuSelectionActions.kt": 1,
-    "app/src/main/kotlin/com/aritxonly/bdfun/presentation/space/SpaceToolsUi.kt": 1
-  },
+  "no_teak_loading_stub": {},
+  "no_unsigned_player_v2": {},
+  "no_busy_swallowed_dialog_dismiss": {},
   "no_duplicate_https_normalize": {},
   "no_live_disc_policy_bypass": {},
   "no_production_println": {}

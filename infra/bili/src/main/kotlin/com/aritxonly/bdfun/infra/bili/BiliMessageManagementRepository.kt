@@ -31,21 +31,31 @@ class BiliMessageManagementRepository(private val backend: BiliBackend) : Messag
             mapLikeDetail(data)
         }
     }
+    private fun requireAppIm() {
+        if (backend.api.webOnlyIm) {
+            throw BiliException(-101, "消息设置与屏蔽词需要 App 登录凭证，请重新扫码登录")
+        }
+    }
     override suspend fun settings(type: Int) = biliOutcome {
+        requireAppIm()
         mapImSettings(backend.api.imRequest("GetImSettings", "GetImSettingsReq", "GetImSettingsReply", JSONObject().put("type", type)))
     }
     override suspend fun setSetting(setting: ImSetting, enabled: Boolean?, choice: Int?) = biliOutcome {
+        requireAppIm()
         backend.api.imRequest("SetImSettings", "SetImSettingsReq", "SetImSettingsReply", settingUpdate(setting, enabled, choice)); Unit
     }
     override suspend fun keywords() = biliOutcome {
+        requireAppIm()
         val data = backend.api.imRequest("KeywordBlockingList", "KeywordBlockingListReq", "KeywordBlockingListReply")
         MessageKeywordList(data.optJSONArray("items").imObjects().map { it.optString("keyword") },
             data.optInt("list_limit"), data.optInt("char_limit"), data.optString("list_limit_text"))
     }
     override suspend fun addKeyword(keyword: String) = biliOutcome {
+        requireAppIm()
         backend.api.imRequest("KeywordBlockingAdd", "KeywordBlockingAddReq", "KeywordBlockingAddReply", JSONObject().put("keyword", keyword)); Unit
     }
     override suspend fun deleteKeyword(keyword: String) = biliOutcome {
+        requireAppIm()
         backend.api.imRequest("KeywordBlockingDelete", "KeywordBlockingDeleteReq", "KeywordBlockingDeleteReply", JSONObject().put("keyword", keyword)); Unit
     }
 }
@@ -55,6 +65,11 @@ internal fun mapLikeDetail(data: JSONObject): MessageLikeDetail {
     return MessageLikeDetail(listOf(card?.optString("business").orEmpty(), card?.optString("title").orEmpty())
         .filter { it.isNotBlank() }.joinToString(": "), data.optJSONArray("items").imObjects().mapNotNull { value ->
         val user = value.optJSONObject("user") ?: return@mapNotNull null
-        MessageLikePerson(user.optLong("mid"), user.optString("nickname"), user.optString("avatar"), value.optLong("like_time"))
+        MessageLikePerson(
+            user.optLong("mid"),
+            user.optString("nickname"),
+            com.aritxonly.bdfun.core.common.normalizeHttpsUrl(user.optString("avatar")),
+            value.optLong("like_time"),
+        )
     })
 }

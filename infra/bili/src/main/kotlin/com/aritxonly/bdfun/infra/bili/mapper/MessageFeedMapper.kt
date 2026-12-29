@@ -87,9 +87,11 @@ private fun MessageFeedItemDto.presentation(): MessageFeedPresentation {
         .ifBlank { item.s("title") }
     val title = detail?.s("title").orEmpty().ifBlank { item.s("title") }
     val subjectCover = if (isLike || isAt || commentOnMyVideo) {
-        detail?.s("image").orEmpty()
-            .ifBlank { detail?.s("cover").orEmpty() }
-            .ifBlank { detail?.s("pic").orEmpty() }
+        com.aritxonly.bdfun.core.common.normalizeHttpsUrl(
+            detail?.s("image").orEmpty()
+                .ifBlank { detail?.s("cover").orEmpty() }
+                .ifBlank { detail?.s("pic").orEmpty() },
+        )
     } else {
         ""
     }

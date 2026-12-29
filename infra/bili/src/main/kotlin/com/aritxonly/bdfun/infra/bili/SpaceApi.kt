@@ -168,17 +168,26 @@ internal suspend fun resolveSpaceLikes(info: JSONObject, nav: JSONObject?, fetch
 
 internal suspend fun BiliApiContext.spaceSeasonsSeries(mid: Long): List<SpaceSeason> = withContext(Dispatchers.IO) {
     cancellableCatching {
-        val data = dataRequest(
-            "/x/polymer/web-space/seasons_series_list",
-            mapOf(
-                "mid" to mid.toString(),
-                "page_num" to "1",
-                "page_size" to "10",
-                "web_location" to "333.1387",
-            ),
-            referer = "https://space.bilibili.com/$mid",
-        )
-        mapSpaceCollections(data)
+        val result = mutableListOf<SpaceSeason>()
+        val seen = hashSetOf<Pair<Long, Boolean>>()
+        val pageSize = 20
+        for (page in 1..10) {
+            val data = dataRequest(
+                "/x/polymer/web-space/seasons_series_list",
+                mapOf(
+                    "mid" to mid.toString(),
+                    "page_num" to page.toString(),
+                    "page_size" to pageSize.toString(),
+                    "web_location" to "333.1387",
+                ),
+                referer = "https://space.bilibili.com/$mid",
+            )
+            val batch = mapSpaceCollections(data)
+            val added = batch.count { item -> seen.add(item.id to item.isSeries).also { if (it) result += item } }
+            val total = data.optJSONObject("items_lists")?.optJSONObject("page")?.optInt("total", 0) ?: 0
+            if (batch.isEmpty() || added == 0 || batch.size < pageSize || (total > 0 && result.size >= total)) break
+        }
+        result
     }.getOrDefault(emptyList())
 }
 

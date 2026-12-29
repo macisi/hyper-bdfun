@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -52,7 +53,7 @@ internal fun LiveRoomRender.RoomSheet(landscape: Boolean) {
             if (ui.panel == null) retained = null
         }
         BackHandler(enabled = active != null, onBack = dismiss)
-        LiveSidePanel(panel.title, dismiss) { PanelBody(panel, dismiss) }
+        LiveSidePanel(panel.title, reveal.value, dismiss) { PanelBody(panel, dismiss) }
         return
     }
     HyperWindowBottomSheet(
@@ -71,12 +72,13 @@ internal fun LiveRoomRender.RoomSheet(landscape: Boolean) {
 
 /** 横屏设置面板沿用直播左侧的渐变遮罩，避免和全屏播放控件抢层级。 */
 @Composable
-private fun LiveSidePanel(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun LiveSidePanel(title: String, reveal: Float, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelWidth = (maxWidth.value * 0.41f).dp.coerceAtLeast(360.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = reveal }
                 .background(
                     Brush.horizontalGradient(
                         0f to Color.Transparent,
@@ -94,6 +96,10 @@ private fun LiveSidePanel(title: String, onDismiss: () -> Unit, content: @Compos
                 .align(Alignment.CenterEnd)
                 .width(panelWidth)
                 .fillMaxHeight()
+                .graphicsLayer {
+                    alpha = reveal
+                    translationX = (1f - reveal) * size.width
+                }
                 .clickable(interactionSource = null, indication = null) {}
                 .navigationBarsPadding()
                 .padding(start = 32.dp, end = 30.dp, top = 30.dp, bottom = 18.dp),

@@ -20,8 +20,11 @@ internal fun readPortraitBatch(data: JSONObject, cursor: Long): PortraitBatch {
             val owner = row.optJSONObject("owner") ?: continue
             val id = row.optString("bvid")
             if (!id.startsWith("BV") || stat.optLong("aid") <= 0L) continue
-            add(VideoItem(id, stat.optLong("aid"), row.optString("title"), row.optString("cover"),
-                owner.optString("name"), owner.optString("face"), owner.optLong("mid"),
+            add(VideoItem(id, stat.optLong("aid"), row.optString("title"),
+                com.aritxonly.bdfun.core.common.normalizeHttpsUrl(row.optString("cover")),
+                owner.optString("name"),
+                com.aritxonly.bdfun.core.common.normalizeHttpsUrl(owner.optString("face")),
+                owner.optLong("mid"),
                 stat.optLong("view"), stat.optLong("danmaku"), row.optInt("duration"), row.optLong("pubdate")))
         }
     }

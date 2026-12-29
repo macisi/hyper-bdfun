@@ -244,7 +244,7 @@ internal suspend fun BiliApiContext.historyPage(
 }
 
 /**
- * 云端观看进度：/x/player/v2 会返回登录账号在该视频上的 last_play_time。
+ * 云端观看进度：/x/player/wbi/v2 会返回登录账号在该视频上的 last_play_time。
  * 这是 B 站自己的续播数据，换设备/重装后仍然有效。
  * last_play_cid 和当前 cid 不一致时说明上次看的是别的分 P，不套用。
  */
@@ -257,8 +257,9 @@ internal suspend fun BiliApiContext.cloudResumePositionMs(
     if (aid <= 0 || cid <= 0 || !isLoggedIn) return@withContext 0L
     val data = cancellableCatching {
         dataRequest(
-            "/x/player/v2",
+            "/x/player/wbi/v2",
             mapOf("aid" to aid.toString(), "cid" to cid.toString()),
+            signed = true,
         )
     }.getOrNull() ?: return@withContext 0L
     mapCloudResumePositionMs(data, cid, durationSec)

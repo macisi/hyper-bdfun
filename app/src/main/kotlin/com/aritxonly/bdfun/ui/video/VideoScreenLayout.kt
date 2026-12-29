@@ -36,7 +36,7 @@ internal fun VideoScreenLayout(
                 },
                 player = { viewport -> VideoDetailPlayerWindow(content, presentation, events, inlineLayout,
                     viewport, holders.ui, actions, holders.metadata, scope) },
-                loading = { modifier, color -> TeakLoading(modifier = modifier, color = color) },
+                loading = { modifier, color -> top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(modifier = modifier, color = color) },
                 togglePlayback = background::togglePlayPause, accentColor = BrandPink, playIcon = TeakIcon.PlayerPlay,
                 onBack = { actions.leaveVideo() }, onHome = { actions.openHome() },
             ))

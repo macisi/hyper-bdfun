@@ -219,13 +219,13 @@ window.SETTINGS_CATALOG = [
             "pref_name": "gesture_center_fullscreen",
             "type": "switch",
             "title": "视频中部上下划屏切换/退出全屏模式",
-            "default": true
+            "default": false
           },
           {
             "pref_name": "gesture_boost_swipe",
             "type": "switch",
             "title": "长按倍速划动调速",
-            "default": true
+            "default": false
           },
           {
             "pref_name": "boost_default_speed",
@@ -546,7 +546,7 @@ window.SETTINGS_CATALOG = [
             "pref_name": "cdn_service",
             "type": "cdn_dropdown",
             "title": "CDN 设置",
-            "default": "auto",
+            "default": "base",
             "subtitle": "如发现播放问题，请选择原地址"
           }
         ]

@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.aritxonly.bdfun.ui.TeakLoading
 
 @Composable
 internal fun SpaceLoadingContent(
@@ -22,7 +21,7 @@ internal fun SpaceLoadingContent(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            TeakLoading(size = 44.dp)
+            top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 44.dp)
         }
     }
 }

@@ -74,7 +74,7 @@ private fun DanmakuModerationConfirmation(
     val dismissColors = ButtonDefaults.buttonColors()
     val confirmColors = ButtonDefaults.buttonColorsPrimary()
     HyperWindowDialog(show = true, title = if (action == DanmakuMenuAction.Recall) "撤回这条弹幕？" else "屏蔽这位作者的弹幕？",
-        onDismissRequest = { if (!busy) onDismiss() }) {
+        onDismissRequest = onDismiss) {
         TeakDialogActions(horizontalSpacing = 8.dp, dismiss = { slot ->
             TeakSlotButton(onClick = onDismiss, enabled = !busy, colors = dismissColors, modifier = slot) {
                 Text("取消", color = if (!busy) dismissColors.contentColor else dismissColors.disabledContentColor)

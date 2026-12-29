@@ -70,7 +70,7 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
     if (state.activeLoading) {
         item(key = "loading", span = StaggeredGridItemSpan.FullLine, contentType = "feed_loading") {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                TeakLoading(size = 34.dp)
+                top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 34.dp)
             }
         }
     }

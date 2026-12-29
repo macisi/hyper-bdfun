@@ -37,7 +37,8 @@ internal fun MessageSessionSheets(
     MessageInboxDropdown(snapshot, menu, showContactsFallback, onRefresh)
     HyperAlertDialog(
         show = menu.confirmRead,
-        onDismissRequest = { if (!busy) menu.confirmRead = false },
+        // 无条件响应返回关闭，避免 Miuix 预测性返回将弹窗锁死在屏外。
+        onDismissRequest = { menu.confirmRead = false },
         miuixTitle = "一键已读",
         miuixSummary = "是否清除全部新消息提醒？",
         confirmButton = {

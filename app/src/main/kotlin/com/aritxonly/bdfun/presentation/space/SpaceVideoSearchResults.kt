@@ -12,7 +12,6 @@ import com.aritxonly.bdfun.feature.library.application.historyProgress
 import com.aritxonly.bdfun.input.dismissImeOnScroll
 import com.aritxonly.bdfun.ui.SearchCoverOptions
 import com.aritxonly.bdfun.ui.SearchResultRow
-import com.aritxonly.bdfun.ui.TeakLoading
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -48,7 +47,7 @@ internal fun ColumnScope.SpaceVideoSearchResults(runtime: SpaceScreenRuntime) {
         }
         if (state.loading) item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_loading") {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                TeakLoading(size = 32.dp)
+                top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 32.dp)
             }
         }
         if (!state.loading && state.videos.isEmpty() && state.message == null) item(span = { GridItemSpan(maxLineSpan) }, contentType = "space_empty") {

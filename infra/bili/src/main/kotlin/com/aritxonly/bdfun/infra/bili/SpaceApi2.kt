@@ -142,19 +142,21 @@ internal suspend fun BiliApiContext.spaceBangumi(mid: Long, page: Int): List<Spa
     withContext(Dispatchers.IO) {
         cancellableCatching {
             val data = dataRequest(
-                "/x/space/bangumi",
+                "/x/space/bangumi/follow/list",
                 mapOf(
-                    "mid" to mid.toString(),
+                    "vmid" to mid.toString(),
+                    "type" to "1",
                     "pn" to page.toString(),
                     "ps" to "30",
+                    "follow_status" to "0",
                 ),
-                referer = "https://space.bilibili.com/$mid",
+                referer = "https://space.bilibili.com/$mid/bangumi",
             )
             mapSpaceBangumi(data)
         }.getOrDefault(emptyList())
     }
 
-/** UP 主小店：mall.bilibili.com 的 App 签名 POST 接口，先取第一页 8 个。 */
+/** UP 主小店：mall.bilibili.com 的 App 签名 POST 接口，单页最多取 20 个（游标协议待真实样本确认后再接翻页）。 */
 
 internal suspend fun BiliApiContext.spaceShop(mid: Long): List<SpaceShopItem> = withContext(Dispatchers.IO) {
     cancellableCatching {
@@ -174,7 +176,7 @@ internal suspend fun BiliApiContext.spaceShop(mid: Long): List<SpaceShopItem> = 
             .put("from", "cps_productTab_$mid")
             .put("searchAfter", 0)
             .put("msource", "cps_productTab_$mid")
-            .put("pageSize", 8)
+            .put("pageSize", 20)
             .put("upMid", mid.toString())
             .toString()
         val request = Request.Builder()

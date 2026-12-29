@@ -16,7 +16,7 @@ internal fun mapChatCard(value: JSONObject, type: Int): ChatMessageCard {
             16 -> "https://www.bilibili.com/bangumi/play/ep${value.s("id") }"
             else -> ""
         }
-        else -> value.s("jump_uri").ifBlank { value.s("jump_url") }
+        else -> com.aritxonly.bdfun.core.common.normalizeHttpsUrl(value.s("jump_uri").ifBlank { value.s("jump_url") })
     }
     val text = when (type) {
         18 -> runCatching { JSONArray(value.s("content")).objects().joinToString("\n") { it.s("text") } }
@@ -27,13 +27,20 @@ internal fun mapChatCard(value: JSONObject, type: Int): ChatMessageCard {
     }
     val links = listOf("", "_2", "_3").mapNotNull { suffix ->
         value.s("jump_uri$suffix").takeIf { it.isNotBlank() }?.let {
-            ChatMessageCard(value.s("jump_text$suffix").ifBlank { "查看详情" }, url = it)
+            ChatMessageCard(
+                value.s("jump_text$suffix").ifBlank { "查看详情" },
+                url = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(it),
+            )
         }
     }
     val children = if (type == 16) value.optJSONArray("sub_cards").objects().map {
-        ChatMessageCard(it.s("title"), image = it.s("cover"), url = it.s("jump_url"))
+        ChatMessageCard(
+            it.s("title"),
+            image = it.httpsUrl("cover"),
+            url = com.aritxonly.bdfun.core.common.normalizeHttpsUrl(it.s("jump_url")),
+        )
     } else links
     return ChatMessageCard(value.s("title").ifBlank { value.s("main_title") }, text,
-        value.s("cover").ifBlank { value.s("thumb") }.ifBlank { value.s("pic_url") }
-            .ifBlank { value.optJSONArray("image_urls")?.optString(0).orEmpty() }, url, children)
+        value.httpsUrl("cover").ifBlank { value.httpsUrl("thumb") }.ifBlank { value.httpsUrl("pic_url") }
+            .ifBlank { com.aritxonly.bdfun.core.common.normalizeHttpsUrl(value.optJSONArray("image_urls")?.optString(0).orEmpty()) }, url, children)
 }

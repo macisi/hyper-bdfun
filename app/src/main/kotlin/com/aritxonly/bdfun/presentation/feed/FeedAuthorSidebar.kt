@@ -70,7 +70,7 @@ internal fun FeedAuthorSidebar(
                 if (onSelectUp != null) onSelectUp(author.mid) else scope.launch { state.filterTo(author.mid) }
             }
         }
-        if (state.authorsLoading) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TeakLoading(size = 28.dp) } }
+        if (state.authorsLoading) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 28.dp) } }
         if (state.authorsError != null || state.authorsHasMore) item {
             Text(if (state.authorsError != null) "加载失败，点击重试" else "更多 UP", color = colors.primary, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().clickable { scope.launch {

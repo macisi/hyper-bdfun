@@ -86,7 +86,7 @@ private fun CommentThreadItems(render: CommentThreadRender) {
                         .padding(vertical = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    TeakLoading(size = 34.dp)
+                    top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 34.dp)
                 }
             }
         }

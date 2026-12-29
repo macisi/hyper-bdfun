@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder
 import com.aritxonly.bdfun.ui.FeedCardShape
-import com.aritxonly.bdfun.ui.TeakLoading
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import com.aritxonly.teakui.teakOverlayTitleBarInset
@@ -64,7 +63,7 @@ internal fun BangumiRankBoardScreen(
 
     when {
         ui.entries.isEmpty() && ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            TeakLoading(size = 40.dp)
+            top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 40.dp)
         }
 
         ui.entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

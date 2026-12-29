@@ -53,6 +53,23 @@ internal class LivePageStateHolder(
     fun requestRefresh() {
         refreshRequest++
     }
+
+    /** 账号切换时递增代际使在途请求失效，并清空与当前账号相关的直播关注与列表缓存。 */
+    fun clear() {
+        token++
+        followers = emptyList()
+        areas = emptyList()
+        cards = emptyList()
+        selectedKey = 0L
+        selectedParent = 0L
+        selectedSub = 0L
+        page = 1
+        hasMore = true
+        loading = false
+        refreshing = false
+        error = null
+        onLiveFollowersUpdated(emptyList())
+    }
     private var selectedParent = 0L
     private var selectedSub = 0L
     private var page = 1

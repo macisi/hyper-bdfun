@@ -52,7 +52,7 @@ internal fun LoginQrCard(bitmap: Bitmap?, loading: Boolean, saveQr: () -> Unit) 
                     .clip(ContinuousCornerShape(12.dp)),
             )
         } else if (loading) {
-            TeakLoading(
+            top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(
                 modifier = Modifier.size(28.dp),
                 color = colors.primary,
             )
