@@ -32,6 +32,7 @@ internal class LibraryFavoriteActions(
     val onSelectTab: (FavoriteViewTab) -> Unit = {},
     val onOpenFolderDetail: (FavoriteFolder) -> Unit = {},
     val onLoadFolderPreview: (Long) -> Unit = {},
+    val onOpenPreviewVideo: (FavoriteFolder, List<VideoItem>, VideoItem) -> Unit = { _, _, _ -> },
     val onOpenCreateFolder: () -> Unit = {},
     val onOpenEditFolder: (FavoriteFolder) -> Unit = {},
     val onRequestDeleteFolder: (FavoriteFolder) -> Unit = {},

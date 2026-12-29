@@ -97,7 +97,7 @@ class VideoDetailViewActions(
             val message = interactionController.applyFolders(folderIds)
             if (message != null) host.showToast(message)
             // 全部成功才收起；部分失败保留面板和暂存勾选，用户可直接重试未保存的收藏夹。
-            if (message == null || message == "已更新收藏") favSheet = false
+            if (message == null || interactionController.state.value.folderIds == folderIds) favSheet = false
         }
     }
 

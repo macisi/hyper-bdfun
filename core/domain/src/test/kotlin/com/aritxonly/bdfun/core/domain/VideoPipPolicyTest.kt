@@ -52,8 +52,7 @@ class VideoPipPolicyTest {
 
     @Test
     fun manualEnterIsSkippedWhenSystemAutoEnterDrivesTheTransition() {
-        assertTrue(shouldDeferPipToSystemAutoEnter(sdkSupportsAutoEnter = true, autoEnterEnabled = true))
-        assertFalse(shouldDeferPipToSystemAutoEnter(sdkSupportsAutoEnter = true, autoEnterEnabled = false))
-        assertFalse(shouldDeferPipToSystemAutoEnter(sdkSupportsAutoEnter = false, autoEnterEnabled = true))
+        assertTrue(shouldDeferPipToSystemAutoEnter(autoEnterEnabled = true))
+        assertFalse(shouldDeferPipToSystemAutoEnter(autoEnterEnabled = false))
     }
 }

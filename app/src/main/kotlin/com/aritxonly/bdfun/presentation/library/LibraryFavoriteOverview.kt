@@ -195,9 +195,8 @@ private fun FavoriteFolderPreviewRow(previews: List<VideoItem>, folder: Favorite
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { video ->
             FavoriteFolderPreviewItem(video, Modifier.weight(1f)) {
-                // 先按该夹前 3 条准备队列再打开：不切换当前收藏夹，也不发额外请求。
-                actions.onPrepareCollection(previews, video.bvid, folder.title)
-                actions.onOpenVideo(video)
+                // 先按该夹前 3 条准备队列再打开：传入 folderId 校验，避免同名夹误补全。
+                actions.favorite.onOpenPreviewVideo(folder, previews, video)
             }
         }
         repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }

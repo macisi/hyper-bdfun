@@ -48,11 +48,13 @@ internal class LibraryRuntime(
     fun selectFolder(index: Int) { interaction.selectFolder(); scope.launch { data.loadFolder(index) } }
     /** 收藏夹总览卡片曝光时按需拉取前 3 条预览，失败只记一次、不自动重试。 */
     fun loadFolderPreview(folderId: Long) { scope.launch { data.loadFolderPreview(folderId) } }
-    fun completeFavoritePlaylist(bvid: String, title: String) {
+    fun completeFavoritePlaylist(bvid: String, title: String, folderId: Long? = null) {
         val snapshot = data.state.value.favorites
         val folder = snapshot.folders.getOrNull(snapshot.index)
-        // 收藏夹总览里点开别的收藏夹的预览时，当前加载的视频仍属于另一个夹，不能拿它补全队列。
-        if (folder == null || folder.title != title || snapshot.videos.none { it.bvid == bvid }) return
+        // 收藏夹总览里点开别的收藏夹的预览时，当前加载的视频仍属于另一个夹；优先按 folderId 校验，避免同名夹误补全。
+        if (folder == null || (folderId != null && folder.id != folderId) ||
+            (folderId == null && folder.title != title) || snapshot.videos.none { it.bvid == bvid }
+        ) return
         val queue = dependencies.playbackQueue
         val generation = queue.generation()
         val revision = snapshot.revision

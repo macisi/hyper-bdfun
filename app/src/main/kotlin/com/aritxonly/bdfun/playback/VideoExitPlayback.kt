@@ -150,8 +150,7 @@ internal fun VideoActivity.tryEnterBackgroundPip() {
     if (!BackgroundPlayback.ownsForeground(this) || !session.active ||
         !session.playback.playWhenReady || session.playback.ended) return
     val params = pipHost.latestParams ?: buildFallbackVideoPipParams(this)
-    val api31 = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     // 系统已声明跟手自动进小窗时不再手动请求，否则会打断系统的缩窗动画。
-    if (shouldDeferPipToSystemAutoEnter(api31, api31 && params.isAutoEnterEnabled)) return
+    if (shouldDeferPipToSystemAutoEnter(params.isAutoEnterEnabled)) return
     requestVideoPip(params)
 }

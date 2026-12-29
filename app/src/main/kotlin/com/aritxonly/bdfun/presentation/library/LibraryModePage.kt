@@ -126,7 +126,10 @@ private fun LibraryGridBody(
     )
     val showOverview = layout.mode == 0 && content.detailFolderId == null &&
         content.favoriteTab == FavoriteViewTab.Folders
-    androidx.compose.runtime.CompositionLocalProvider(LocalContentSwitch provides switch) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalContentSwitch provides switch,
+        LocalDisableVideoRowFade provides (layout.mode == 0),
+    ) {
         // 组合期取好：LazyGrid 的 scope 不是 @Composable，不能在里面读 CompositionLocal。
         val switchItem = Modifier.contentSwitchItem(minAlpha = if (layout.mode == 0) 1f else 0f)
         LazyVerticalGrid(

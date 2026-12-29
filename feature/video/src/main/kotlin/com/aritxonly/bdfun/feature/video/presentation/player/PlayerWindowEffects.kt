@@ -12,6 +12,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.aritxonly.bdfun.core.domain.isTabletDevice
+import com.aritxonly.bdfun.design.releaseWindowBrightness
 
 /**
  * 全屏期间由我们这一侧写进窗口的朝向：
@@ -103,16 +104,9 @@ fun BindPlayerSystemBars(
 internal fun BindPlayerWindowBrightness(videoKey: String, cid: Long, pip: Boolean, fullscreen: Boolean) {
     val window = androidx.activity.compose.LocalActivity.current?.window ?: return
     // 全屏退回半屏仍在同一个 Activity，系统不会自动解除窗口覆盖。
-    if (fullscreen) DisposableEffect(window) { onDispose { window.releaseVideoBrightness() } }
+    if (fullscreen) DisposableEffect(window) { onDispose { window.releaseWindowBrightness() } }
     DisposableEffect(window, videoKey, cid, pip) {
-        window.releaseVideoBrightness()
-        onDispose { window.releaseVideoBrightness() }
+        window.releaseWindowBrightness()
+        onDispose { window.releaseWindowBrightness() }
     }
-}
-
-fun android.view.Window.releaseVideoBrightness() {
-    val params = attributes
-    if (params.screenBrightness < 0f) return
-    params.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-    attributes = params
 }

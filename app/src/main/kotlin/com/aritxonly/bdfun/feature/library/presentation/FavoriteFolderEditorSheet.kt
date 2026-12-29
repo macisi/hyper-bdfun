@@ -18,9 +18,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +53,36 @@ private class LastEditorTarget {
     var value: FavoriteEditorTarget? = null
 }
 
+/** 新建/编辑表单草稿 StateHolder：集中持有可恢复状态，避免配置变更丢失输入。 */
+@Stable
+private class FavoriteFolderEditorDraft(
+    initialTitle: String,
+    initialIntro: String,
+    initialPublic: Boolean,
+    initialConfirmDelete: Boolean = false,
+) {
+    var title by mutableStateOf(initialTitle)
+    var intro by mutableStateOf(initialIntro)
+    var isPublic by mutableStateOf(initialPublic)
+    var confirmDelete by mutableStateOf(initialConfirmDelete)
+
+    companion object {
+        val Saver: Saver<FavoriteFolderEditorDraft, List<Any>> = Saver(
+            save = { listOf(it.title, it.intro, it.isPublic, it.confirmDelete) },
+            restore = {
+                FavoriteFolderEditorDraft(
+                    initialTitle = it[0] as String,
+                    initialIntro = it[1] as String,
+                    initialPublic = it[2] as Boolean,
+                    initialConfirmDelete = it[3] as Boolean,
+                )
+            },
+        )
+    }
+}
+
 /**
- * 新建 / 编辑收藏夹的全高表单：名称、简介、公开范围与删除都在同一张 Miuix 分组卡片里。
+ * 新建 / 编辑收藏夹的分组表单：名称、简介、公开范围与删除都在同一张 Miuix 卡片组里。
  * [session] 每次打开递增，用于重置表单，不随忙碌状态变化。
  */
 @Composable
@@ -69,11 +100,10 @@ internal fun FavoriteFolderEditorSheet(
     if (target != null) holder.value = target
     val editor = target ?: holder.value
     val folder = (editor as? FavoriteEditorTarget.Edit)?.folder
-    var title by remember(session) { mutableStateOf(folder?.title ?: "") }
-    var intro by remember(session) { mutableStateOf(folder?.intro ?: "") }
-    var isPublic by remember(session) { mutableStateOf(folder?.isPublic ?: true) }
-    var confirmDelete by remember(session) { mutableStateOf(false) }
-    val canSubmit = !busy && editor != null && title.isNotBlank()
+    val draft = rememberSaveable(session, saver = FavoriteFolderEditorDraft.Saver) {
+        FavoriteFolderEditorDraft(folder?.title ?: "", folder?.intro ?: "", folder?.isPublic ?: true)
+    }
+    val canSubmit = !busy && editor != null && draft.title.isNotBlank()
     val sheetMaxHeight = when {
         editor is FavoriteEditorTarget.Edit && !editor.folder.isDefault -> 504.dp
         editor is FavoriteEditorTarget.Edit -> 464.dp
@@ -94,44 +124,32 @@ internal fun FavoriteFolderEditorSheet(
             }
         },
         endAction = {
-            EditorDoneButton(
-                isEdit = editor is FavoriteEditorTarget.Edit,
-                busy = busy,
-                enabled = canSubmit,
-                onClick = {
-                    when (editor) {
-                        is FavoriteEditorTarget.Edit -> onEdit(editor.folder, title, intro, isPublic)
-                        FavoriteEditorTarget.Create -> onCreate(title, intro, isPublic)
-                        null -> Unit
-                    }
-                },
-            )
+            EditorDoneButton(editor is FavoriteEditorTarget.Edit, busy, canSubmit) {
+                when (editor) {
+                    is FavoriteEditorTarget.Edit -> onEdit(editor.folder, draft.title, draft.intro, draft.isPublic)
+                    FavoriteEditorTarget.Create -> onCreate(draft.title, draft.intro, draft.isPublic)
+                    null -> Unit
+                }
+            }
         },
     ) { padding ->
         if (editor != null) {
             EditorFormBody(
-                editor = editor,
-                title = title,
-                intro = intro,
-                isPublic = isPublic,
-                busy = busy,
-                onTitleChange = { if (it.length <= FavoriteFolderTitlePolicy.MAX_LENGTH) title = it },
-                onIntroChange = { intro = it.take(FavoriteFolderIntroPolicy.MAX_LENGTH) },
-                onPublicChange = { isPublic = it },
-                onRequestDelete = { confirmDelete = true },
+                editor = editor, title = draft.title, intro = draft.intro, isPublic = draft.isPublic, busy = busy,
+                onTitleChange = { if (it.length <= FavoriteFolderTitlePolicy.MAX_LENGTH) draft.title = it },
+                onIntroChange = { draft.intro = it.take(FavoriteFolderIntroPolicy.MAX_LENGTH) },
+                onPublicChange = { draft.isPublic = it },
+                onRequestDelete = { draft.confirmDelete = true },
                 padding = padding,
             )
         }
     }
     FavoriteFolderDeleteDialog(
-        show = confirmDelete && editor is FavoriteEditorTarget.Edit && !editor.folder.isDefault,
+        show = draft.confirmDelete && editor is FavoriteEditorTarget.Edit && !editor.folder.isDefault,
         folder = folder,
         busy = busy,
-        onDismiss = { if (!busy) confirmDelete = false },
-        onConfirm = {
-            confirmDelete = false
-            if (folder != null && !busy) onDelete(folder)
-        },
+        onDismiss = { if (!busy) draft.confirmDelete = false },
+        onConfirm = { draft.confirmDelete = false; if (folder != null && !busy) onDelete(folder) },
     )
 }
 
@@ -288,9 +306,9 @@ private fun EditorDoneButton(isEdit: Boolean, busy: Boolean, enabled: Boolean, o
         insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         colors = ButtonDefaults.textButtonColors(
             color = colors.primary,
-            disabledColor = colors.primary.copy(alpha = 0.22f),
+            disabledColor = colors.surfaceContainerHigh,
             textColor = colors.onPrimary,
-            disabledTextColor = colors.onPrimary.copy(alpha = 0.72f),
+            disabledTextColor = colors.disabledOnSurface,
         ),
     )
 }

@@ -55,7 +55,7 @@ internal fun LibraryTopActions(
 }
 
 @Composable
-fun LibraryMorphMenuContent(
+internal fun LibraryMorphMenuContent(
     mode: Int,
     dismiss: (after: () -> Unit) -> Unit,
     showFolderManage: Boolean = false,

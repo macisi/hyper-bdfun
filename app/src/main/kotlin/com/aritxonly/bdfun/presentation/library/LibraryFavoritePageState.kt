@@ -149,6 +149,16 @@ internal fun libraryFavoriteActions(
     onSelectTab = state::selectTab,
     onOpenFolderDetail = state::openFolderDetail,
     onLoadFolderPreview = runtime::loadFolderPreview,
+    onOpenPreviewVideo = { folder, previews, video ->
+        runtime.dependencies.playbackQueue.set(
+            previews, video.bvid, folder.title, libraryAutoContinue(runtime.context, 0),
+            "收藏夹", com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin.Favorites,
+            com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode.Default,
+        )
+        runtime.dependencies.localCollection.set(video.bvid, previews, folder.title)
+        runtime.completeFavoritePlaylist(video.bvid, folder.title, folder.id)
+        runtime.navigation.onOpenVideo(video)
+    },
     onOpenCreateFolder = { state.openEditor(FavoriteEditorTarget.Create) },
     onOpenEditFolder = { folder -> state.openEditor(FavoriteEditorTarget.Edit(folder)) },
     onRequestDeleteFolder = { folder -> if (!folder.isDefault) state.requestDelete(folder.id) },

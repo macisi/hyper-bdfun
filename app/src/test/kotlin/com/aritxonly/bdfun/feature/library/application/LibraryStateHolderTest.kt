@@ -643,4 +643,34 @@ class LibraryStateHolderTest {
         assertFalse(3L in holder.state.value.favorites.previewLoadingIds)
         assertFalse(3L in holder.state.value.favorites.previewFailedIds)
     }
+
+    @Test fun loadFavoritesDoesNotClearLoadingWhileConcurrentLoadFolderIsInFlight() = runBlocking {
+        val source = Fake()
+        source.folderList = listOf(
+            FavoriteFolder(1, "默认", 2, "", attr = 0),
+            FavoriteFolder(2, "详情夹", 2, "", attr = 22),
+        )
+        val defaultGate = CompletableDeferred<Unit>()
+        val detailGate = CompletableDeferred<Unit>()
+        source.loadingVideo = { id ->
+            if (id == 1L) defaultGate.await() else detailGate.await()
+        }
+        source.folderVideos = { id, _ ->
+            Outcome.Success(listOf(video(if (id == 1L) 10 else 20)) to false)
+        }
+        val holder = LibraryStateHolder(source)
+        val favJob = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadFavorites() }
+        // 等 folders 列表就绪并进入默认夹拉取后，并发触发重建恢复的详情夹拉取。
+        val detailJob = launch(start = CoroutineStart.UNDISPATCHED) { holder.loadFolder(1) }
+        assertTrue(holder.state.value.loading[0] == true)
+        defaultGate.complete(Unit)
+        favJob.join()
+        // 默认夹完成不得把并发中详情夹的 loading[0] 清成 false。
+        assertTrue(holder.state.value.loading[0] == true)
+        assertEquals(1, holder.state.value.favorites.index)
+        detailGate.complete(Unit)
+        detailJob.join()
+        assertFalse(holder.state.value.loading[0] == true)
+        assertEquals(listOf("BV20"), holder.state.value.favorites.videos.map { it.bvid })
+    }
 }

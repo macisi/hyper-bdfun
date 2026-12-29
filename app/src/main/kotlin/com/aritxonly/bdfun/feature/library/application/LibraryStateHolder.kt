@@ -85,6 +85,7 @@ internal class LibraryStateHolder(
 
     suspend fun loadFavorites() {
         if (!isActive || mutable.value.loading[0] == true || mutable.value.busy) return
+        val initialRevision = mutable.value.favorites.revision
         loading(0, true); error(0, null)
         try {
             when (val result = request { repository.folders() }) {
@@ -105,7 +106,7 @@ internal class LibraryStateHolder(
                 }
                 is Outcome.Failure -> error(0, result.error.messageOr("收藏夹加载失败"))
             }
-        } finally { loading(0, false) }
+        } finally { if (mutable.value.favorites.revision == initialRevision) loading(0, false) }
     }
 
     /** 移动/复制/删除只影响收藏夹数量：只换收藏夹列表，不动当前列表与滚动位置。 */

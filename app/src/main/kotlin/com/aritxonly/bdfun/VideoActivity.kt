@@ -15,7 +15,7 @@ import androidx.activity.ComponentActivity
 import com.aritxonly.bdfun.input.setContent
 import androidx.lifecycle.lifecycleScope
 import com.aritxonly.bdfun.ui.LocalVideoPageState
-import com.aritxonly.bdfun.ui.releaseVideoBrightness
+import com.aritxonly.bdfun.design.releaseWindowBrightness
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -109,7 +109,7 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onPause() {
-        window.releaseVideoBrightness()
+        window.releaseWindowBrightness()
         // 在窗口仍可见的 onPause 启动，避免等 onStop 后触发后台启动限制。
         val background = com.aritxonly.bdfun.ui.BackgroundPlayback
         val playback = background.state.value
@@ -136,7 +136,7 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
-        window.releaseVideoBrightness()
+        window.releaseWindowBrightness()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         enteringPip = false
         if (closingPip || isFinishing || isDestroyed) return
@@ -182,7 +182,7 @@ open class VideoActivity : VendorTransitionActivity() {
 
     override fun onStop() {
         // 后台播放可保留播放器组合，窗口不可见时仍需归还亮度。
-        window.releaseVideoBrightness()
+        window.releaseWindowBrightness()
         // 不可见不等于退出视频页；Home、锁屏与隐藏画中画由后台播放设置控制。
         val willPause = !closingPip && com.aritxonly.bdfun.core.domain.shouldPauseForVideoPageExit(
             !AppGraph.settings.continueAfterVideoExit, isFinishing, isChangingConfigurations)

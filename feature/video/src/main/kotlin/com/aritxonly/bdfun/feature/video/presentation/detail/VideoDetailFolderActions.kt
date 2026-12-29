@@ -35,10 +35,11 @@ class VideoDetailFolderActions internal constructor(
                         return@launch
                     }
                     val message = interaction.toggleFolder(folder.id)
+                    val favorited = folder.id in interaction.state.value.folderIds
                     host.showToast(when {
                         message == null -> "已创建「${folder.title}」"
-                        message.contains("失败") -> "已创建「${folder.title}」，但收藏失败"
-                        else -> "已创建「${folder.title}」并收藏"
+                        favorited -> "已创建「${folder.title}」并收藏"
+                        else -> "已创建「${folder.title}」，但收藏失败"
                     })
                 }
             }

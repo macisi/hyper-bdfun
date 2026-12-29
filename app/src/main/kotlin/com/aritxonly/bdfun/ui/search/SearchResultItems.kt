@@ -62,6 +62,8 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchResultSta
 
 }
 
+internal val LocalDisableVideoRowFade = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /**
  * 搜索 / 热门共用的视频结果行。
  *
@@ -97,8 +99,9 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.videoResultRows
     // 既没有补位动画，删除粒子也会把后面的项全部误判成「被删」。
     val stableKeys = precomputedKeys ?: stableVideoKeys(videos, keyPrefix)
     itemsIndexed(items = videos, key = { index, _ -> stableKeys[index] }, contentType = { _, _ -> "video_row" }) { _, video ->
-        // 删除由粒子爆炸承接，只保留剩余项补位动画，关掉淡入淡出避免切换视图时旧行残影或白屏闪烁。
-        val animateRemoval = if (particleState != null) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null) else Modifier
+        // 收藏页切换视图时由 LocalDisableVideoRowFade 关闭淡入淡出，避免旧行残影或白屏闪烁；其余页面保持原样。
+        val disableFade = LocalDisableVideoRowFade.current
+        val animateRemoval = if (particleState == null) Modifier else if (disableFade) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null) else Modifier.animateItem()
         val oneTake = rememberOneTakeAnchor()
         // 页面没显式接线时读取本地形变菜单：搜索、收藏、空间等共用这一行自动获得同一套效果。
         val localMorph = LocalVideoCardMorphMenu.current

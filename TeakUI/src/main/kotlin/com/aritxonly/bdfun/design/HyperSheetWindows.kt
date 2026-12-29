@@ -107,7 +107,7 @@ fun resolveHyperSheetBodyHeight(
  * 纯函数：解析独立 BottomSheet 当前生效的背后模糊半径。
  * 显式关闭时即使处于展示态也归零，避免退出动画或重组期间残留整窗模糊。
  */
-fun resolveHyperSheetBlurBehindDp(
+internal fun resolveHyperSheetBlurBehindDp(
     visible: Boolean,
     blurEnabled: Boolean,
     blurBehindRadiusDp: Dp,

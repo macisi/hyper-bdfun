@@ -125,7 +125,9 @@ internal fun LibraryPagerPage(
                         sourceLabel, origin, PlaybackQueueLaunchMode.Default,
                     )
                     runtime.dependencies.localCollection.set(bvid, items, title)
-                    if (mode == 0) runtime.completeFavoritePlaylist(bvid, title)
+                    if (mode == 0) runtime.completeFavoritePlaylist(
+                        bvid, title, data.favorites.folders.getOrNull(data.favorites.index)?.id,
+                    )
                 },
                 favorite = libraryFavoriteActions(runtime, favoriteState),
             ),
@@ -237,7 +239,9 @@ internal fun LibrarySearchOverlay(
             )
             if (folderTitle.isNotEmpty()) runtime.dependencies.localCollection.set(video.bvid, queue, folderTitle)
             else runtime.dependencies.localCollection.clear()
-            if (mode == 0) runtime.completeFavoritePlaylist(video.bvid, folderTitle)
+            if (mode == 0) runtime.completeFavoritePlaylist(
+                video.bvid, folderTitle, data.favorites.folders.getOrNull(data.favorites.index)?.id,
+            )
             runtime.navigation.onOpenVideo(video)
         },
         windowAlpha = windowAlpha,
