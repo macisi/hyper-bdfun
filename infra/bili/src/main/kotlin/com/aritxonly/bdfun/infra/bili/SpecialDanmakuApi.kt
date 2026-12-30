@@ -135,7 +135,7 @@ internal class IndexedSpecialPlayback(
             return
         }
         if (record.duration == null) record.duration = when (elem.mode) {
-            9 -> runCatching { BasScriptParser.parseDurationMs(elem.content) }.getOrDefault(0)
+            9 -> cancellableCatching { BasScriptParser.parseDurationMs(elem.content) }.getOrDefault(0)
             7 -> DanmakuParser.parseElement(elem).advancedList.singleOrNull()?.durationMs ?: 0
             else -> 0
         }

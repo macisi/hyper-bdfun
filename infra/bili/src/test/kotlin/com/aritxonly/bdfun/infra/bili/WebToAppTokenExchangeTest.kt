@@ -214,6 +214,41 @@ class WebToAppTokenExchangeTest {
         assertEquals(0L, retryAt)
     }
 
+    @Test fun abortsCommitAndCooldownWhenLoggedOutDuringExchange() = runBlocking {
+        var gen = 1L
+        var activeMid = 10086L
+        var hasSession = true
+        var retryAt = 0L
+        var committed = 0
+        val store = object : WebToAppTokenStore {
+            override val mid: Long get() = activeMid
+            override val sessionGeneration: Long get() = gen
+            override val hasWebSession: Boolean get() = hasSession
+            override val csrf: String get() = if (hasSession) "web-csrf" else ""
+            override val accessKey: String get() = ""
+            override fun applyExchangedSession(
+                accessKey: String, refreshToken: String, expiresAtSec: Long, cookies: Map<String, String>,
+            ) { committed++ }
+        }
+        val gateway = FakeWebToAppGateway().apply {
+            onAuthCode = {
+                // 模拟换票途中用户退出登录，mid 变为 0 且代际递增
+                gen = 2L
+                activeMid = 0L
+                hasSession = false
+            }
+        }
+        val exchanger = WebToAppTokenExchanger(
+            store = store,
+            gateway = gateway,
+            readRetryAtMs = { retryAt },
+            writeRetryAtMs = { retryAt = it },
+        )
+        assertFalse(exchanger.ensureAccessKey())
+        assertEquals(0, committed)
+        assertEquals(0L, retryAt)
+    }
+
     private fun validPollResponse(mid: Long = 10086L) = JSONObject(
         """
         {

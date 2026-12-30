@@ -6,16 +6,21 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
-class BiliCookieJar(context: Context) : CookieJar {
-    private val prefs: SharedPreferences = context.getSharedPreferences("bili_session", Context.MODE_PRIVATE)
+class BiliCookieJar internal constructor(private val prefs: SharedPreferences) : CookieJar {
+    constructor(context: Context) : this(context.getSharedPreferences("bili_session", Context.MODE_PRIVATE))
     private val cookies = ConcurrentHashMap<String, Cookie>()
+    private val sessionGenerationCounter = AtomicLong(0L)
     @Volatile
     private var cachedRefreshToken: String = prefs.getString(KEY_OAUTH_REFRESH, null).orEmpty()
     @Volatile
     private var cachedExpiresAtSec: Long = prefs.getLong(KEY_OAUTH_EXPIRES_AT, 0L)
 
+    val sessionGeneration: Long get() = sessionGenerationCounter.get()
+
     init {
+        val now = System.currentTimeMillis()
         prefs.getString(KEY_COOKIES, null)?.lineSequence()?.forEach { line ->
             val parts = line.split('\t')
             if (parts.size >= 5) {
@@ -29,70 +34,117 @@ class BiliCookieJar(context: Context) : CookieJar {
                         builder.expiresAt(parts[4].toLong())
                     }
                     val cookie = builder.build()
-                    cookies[cookie.name] = cookie
+                    if (!cookie.isExpired(now)) {
+                        cookies[cookie.name] = cookie
+                    }
                 }
             }
         }
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        if (!url.host.endsWith("bilibili.com")) return emptyList()
+        if (!isBilibiliHost(url.host)) return emptyList()
         val now = System.currentTimeMillis()
         return cookies.values.filter { cookie ->
-            (cookie.expiresAt == Long.MAX_VALUE || cookie.expiresAt > now) && cookie.matches(url)
+            !cookie.isExpired(now) && cookie.matches(url)
         }
     }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (cookies.isEmpty()) return
-        var changed = false
-        cookies.forEach {
-            if (it.name.isNotBlank()) {
-                // B 站几乎每个响应都下发 Cookie；值没变就别再整份序列化写盘。
-                val previous = this.cookies[it.name]
-                if (previous == null || previous.value != it.value || previous.expiresAt != it.expiresAt) {
-                    this.cookies[it.name] = it
-                    changed = true
+        if (cookies.isEmpty() || !isBilibiliHost(url.host)) return
+        val now = System.currentTimeMillis()
+        synchronized(this) {
+            var changed = false
+            cookies.forEach {
+                if (it.name.isBlank()) return@forEach
+                if (it.isExpired(now) || it.value.isEmpty()) {
+                    if (this.cookies.remove(it.name) != null) changed = true
+                } else {
+                    // B 站几乎每个响应都下发 Cookie；值没变就别再整份序列化写盘。
+                    val previous = this.cookies[it.name]
+                    if (previous == null || previous.value != it.value || previous.expiresAt != it.expiresAt) {
+                        this.cookies[it.name] = it
+                        changed = true
+                    }
                 }
             }
+            if (changed) persist()
         }
-        if (changed) persist()
     }
 
     fun put(name: String, value: String, domain: String = "bilibili.com") {
         if (name.isBlank()) return
-        if (value.isNotBlank() && cookies[name]?.value == value) return
-        cookies[name] = Cookie.Builder()
-            .name(name)
-            .value(value)
-            .domain(domain)
-            .path("/")
-            .build()
-        persist()
+        synchronized(this) {
+            if (value.isNotBlank() && cookies[name]?.value == value) return
+            cookies[name] = Cookie.Builder()
+                .name(name)
+                .value(value)
+                .domain(domain)
+                .path("/")
+                .build()
+            persist()
+        }
     }
 
     internal fun replaceWebSession(values: Map<String, String>, verifiedMid: Long) {
-        val sameAccount = mid == verifiedMid
-        val replacement = (values + ("DedeUserID" to verifiedMid.toString())).mapValues { (name, value) ->
-            Cookie.Builder().name(name).value(value).domain("bilibili.com").path("/").build()
+        synchronized(this) {
+            val sameAccount = mid == verifiedMid
+            val replacement = (values + ("DedeUserID" to verifiedMid.toString())).mapValues { (name, value) ->
+                Cookie.Builder().name(name).value(value).domain("bilibili.com").path("/").build()
+            }
+            val appAccess = cookies["access_key"]?.takeIf { sameAccount && !it.isExpired(System.currentTimeMillis()) }
+            cookies.clear()
+            cookies.putAll(replacement)
+            if (appAccess != null) cookies[appAccess.name] = appAccess
+            if (!sameAccount) {
+                cachedRefreshToken = ""
+                cachedExpiresAtSec = 0L
+            }
+            sessionGenerationCounter.incrementAndGet()
+            prefs.edit()
+                .putString(KEY_COOKIES, encodeCookies())
+                .apply {
+                    if (!sameAccount) {
+                        remove(KEY_OAUTH_REFRESH)
+                        remove(KEY_OAUTH_EXPIRES_AT)
+                    }
+                }
+                .apply()
         }
-        val appAccess = cookies["access_key"]?.takeIf { sameAccount }
-        cookies.clear()
-        cookies.putAll(replacement)
-        if (appAccess != null) cookies[appAccess.name] = appAccess
-        if (!sameAccount) {
-            cachedRefreshToken = ""
-            cachedExpiresAtSec = 0L
-        }
-        prefs.edit()
-            .putString(KEY_COOKIES, encodeCookies())
-            .apply {
-                if (!sameAccount) {
-                    remove(KEY_OAUTH_REFRESH)
-                    remove(KEY_OAUTH_EXPIRES_AT)
+    }
+
+    internal fun replaceTvSession(
+        tvCookies: Map<String, String>,
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+    ) {
+        synchronized(this) {
+            cookies.clear()
+            tvCookies.forEach { (name, value) ->
+                if (name.isNotBlank() && value.isNotBlank()) {
+                    cookies[name] = buildCookie(name, value)
                 }
             }
-            .apply()
+            if (accessKey.isNotBlank()) {
+                cookies["access_key"] = buildCookie("access_key", accessKey)
+            }
+            cachedRefreshToken = refreshToken
+            cachedExpiresAtSec = expiresAtSec
+            sessionGenerationCounter.incrementAndGet()
+            prefs.edit()
+                .putString(KEY_COOKIES, encodeCookies())
+                .apply {
+                    if (refreshToken.isNotBlank()) {
+                        putString(KEY_OAUTH_REFRESH, refreshToken)
+                        putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
+                    } else {
+                        remove(KEY_OAUTH_REFRESH)
+                        remove(KEY_OAUTH_EXPIRES_AT)
+                    }
+                }
+                .apply()
+        }
     }
 
     internal fun oauthRefreshToken(): String = cachedRefreshToken
@@ -100,17 +152,21 @@ class BiliCookieJar(context: Context) : CookieJar {
     internal fun oauthExpiresAtSec(): Long = cachedExpiresAtSec
 
     internal fun saveOAuthTokenMetadata(refreshToken: String, expiresAtSec: Long) {
-        cachedRefreshToken = refreshToken
-        cachedExpiresAtSec = expiresAtSec
-        prefs.edit()
-            .putString(KEY_OAUTH_REFRESH, refreshToken)
-            .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
-            .apply()
+        synchronized(this) {
+            cachedRefreshToken = refreshToken
+            cachedExpiresAtSec = expiresAtSec
+            prefs.edit()
+                .putString(KEY_OAUTH_REFRESH, refreshToken)
+                .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
+                .apply()
+        }
     }
 
     internal fun saveOAuthExpiresAtSec(expiresAtSec: Long) {
-        cachedExpiresAtSec = expiresAtSec
-        prefs.edit().putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec).apply()
+        synchronized(this) {
+            cachedExpiresAtSec = expiresAtSec
+            prefs.edit().putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec).apply()
+        }
     }
 
     internal fun applyRefreshedOAuthSession(
@@ -118,28 +174,69 @@ class BiliCookieJar(context: Context) : CookieJar {
         refreshToken: String,
         expiresAtSec: Long,
         refreshedCookies: Map<String, String>,
-    ) {
-        if (accessKey.isNotBlank()) {
-            cookies["access_key"] = buildCookie("access_key", accessKey)
-        }
-        refreshedCookies.forEach { (name, value) ->
-            if (name.isNotBlank() && value.isNotBlank()) {
-                cookies[name] = buildCookie(name, value)
+        expectedGeneration: Long = sessionGeneration,
+    ): Boolean {
+        synchronized(this) {
+            // 刷新或换票跨网络请求期间若已退出或切换账号，原子拒收避免僵尸重登或跨账号覆盖。
+            if (sessionGenerationCounter.get() != expectedGeneration) return false
+            if (accessKey.isNotBlank()) {
+                cookies["access_key"] = buildCookie("access_key", accessKey)
             }
+            refreshedCookies.forEach { (name, value) ->
+                if (name.isNotBlank() && value.isNotBlank()) {
+                    cookies[name] = buildCookie(name, value)
+                }
+            }
+            cachedRefreshToken = refreshToken
+            cachedExpiresAtSec = expiresAtSec
+            prefs.edit()
+                .putString(KEY_COOKIES, encodeCookies())
+                .putString(KEY_OAUTH_REFRESH, refreshToken)
+                .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
+                .apply()
+            return true
         }
-        cachedRefreshToken = refreshToken
-        cachedExpiresAtSec = expiresAtSec
-        prefs.edit()
-            .putString(KEY_COOKIES, encodeCookies())
-            .putString(KEY_OAUTH_REFRESH, refreshToken)
-            .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtSec)
-            .apply()
     }
 
-    fun value(name: String): String = cookies[name]?.value.orEmpty()
+    internal fun applyExchangedOAuthSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        exchangedCookies: Map<String, String>,
+        expectedGeneration: Long,
+    ): Boolean {
+        synchronized(this) {
+            if (sessionGenerationCounter.get() != expectedGeneration) return false
+            if (refreshToken.isNotBlank()) {
+                return applyRefreshedOAuthSession(
+                    accessKey, refreshToken, expiresAtSec, exchangedCookies, expectedGeneration,
+                )
+            }
+            if (accessKey.isNotBlank()) {
+                cookies["access_key"] = buildCookie("access_key", accessKey)
+            }
+            exchangedCookies.forEach { (name, value) ->
+                if (name.isNotBlank() && value.isNotBlank()) {
+                    cookies[name] = buildCookie(name, value)
+                }
+            }
+            persist()
+            return true
+        }
+    }
+
+    fun value(name: String): String {
+        val cookie = cookies[name] ?: return ""
+        return if (cookie.isExpired(System.currentTimeMillis())) "" else cookie.value
+    }
 
     /** 拼成 Cookie 请求头；播放器直接拉流时也要带，否则部分 CDN 会 403。 */
-    fun header(): String = cookies.values.joinToString("; ") { "${it.name}=${it.value}" }
+    fun header(): String {
+        val now = System.currentTimeMillis()
+        return cookies.values
+            .filterNot { it.isExpired(now) }
+            .joinToString("; ") { "${it.name}=${it.value}" }
+    }
 
     val csrf: String get() = value("bili_jct")
 
@@ -148,15 +245,26 @@ class BiliCookieJar(context: Context) : CookieJar {
     val mid: Long get() = value("DedeUserID").toLongOrNull() ?: 0L
 
     fun clear() {
-        cookies.clear()
-        cachedRefreshToken = ""
-        cachedExpiresAtSec = 0L
-        prefs.edit()
-            .remove(KEY_COOKIES)
-            .remove(KEY_OAUTH_REFRESH)
-            .remove(KEY_OAUTH_EXPIRES_AT)
-            .apply()
+        synchronized(this) {
+            cookies.clear()
+            cachedRefreshToken = ""
+            cachedExpiresAtSec = 0L
+            sessionGenerationCounter.incrementAndGet()
+            prefs.edit()
+                .remove(KEY_COOKIES)
+                .remove(KEY_OAUTH_REFRESH)
+                .remove(KEY_OAUTH_EXPIRES_AT)
+                .apply()
+        }
     }
+
+    private fun isBilibiliHost(host: String): Boolean {
+        val lower = host.lowercase()
+        return lower == "bilibili.com" || lower.endsWith(".bilibili.com")
+    }
+
+    private fun Cookie.isExpired(now: Long): Boolean =
+        expiresAt != Long.MAX_VALUE && expiresAt <= now
 
     private fun buildCookie(name: String, value: String, domain: String = "bilibili.com"): Cookie =
         Cookie.Builder().name(name).value(value).domain(domain).path("/").build()

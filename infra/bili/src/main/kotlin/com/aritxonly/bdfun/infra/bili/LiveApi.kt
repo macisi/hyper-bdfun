@@ -17,7 +17,7 @@ private val liveBase = "https://api.live.bilibili.com"
  */
 internal suspend fun BiliApiContext.liveRoomInfo(roomId: Long): LiveRoomInfo? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
-    val json = runCatching {
+    val json = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v1/index/getH5InfoByRoom",
             mapOf("room_id" to roomId.toString()),
@@ -34,7 +34,7 @@ internal suspend fun BiliApiContext.liveRoomInfo(roomId: Long): LiveRoomInfo? = 
  */
 internal suspend fun BiliApiContext.liveHotRoomId(): Long? = withContext(Dispatchers.IO) {
     for (area in listOf("1", "9", "0")) {
-        val json = runCatching {
+        val json = cancellableCatching {
             rawRequest(
                 "/xlive/web-interface/v1/second/getList",
                 mapOf(
@@ -60,7 +60,7 @@ internal suspend fun BiliApiContext.liveHotRoomId(): Long? = withContext(Dispatc
  */
 internal suspend fun BiliApiContext.livePortraitBackground(roomId: Long): String? = withContext(Dispatchers.IO) {
     val referer = "https://live.bilibili.com/$roomId"
-    val json = runCatching {
+    val json = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v1/index/getInfoByRoom",
             mapOf("room_id" to roomId.toString()),
@@ -87,7 +87,7 @@ internal suspend fun BiliApiContext.liveQualities(roomId: Long): List<Pair<Int, 
         "platform" to "web",
         "ptype" to "8",
     )
-    val json = runCatching {
+    val json = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v2/index/getRoomPlayInfo", params,
             base = liveBase, referer = "https://live.bilibili.com/$roomId",
@@ -103,7 +103,7 @@ internal suspend fun BiliApiContext.liveQualities(roomId: Long): List<Pair<Int, 
  * 否则 [doge] 这类常见表情只会显示成文字。
  */
 internal suspend fun BiliApiContext.liveEmoticons(roomId: Long): Map<String, String> = withContext(Dispatchers.IO) {
-    val json = runCatching {
+    val json = cancellableCatching {
         rawRequest(
             "/xlive/web-ucenter/v2/emoticon/GetEmoticons",
             mapOf("platform" to "pc", "room_id" to roomId.toString()),
@@ -118,7 +118,7 @@ internal suspend fun BiliApiContext.liveEmoticons(roomId: Long): Map<String, Str
  * 弹幕服务器：token + wss 地址列表。
  */
 internal suspend fun BiliApiContext.liveDanmuInfo(roomId: Long): Pair<String, List<String>>? = withContext(Dispatchers.IO) {
-    val realRoomId = runCatching {
+    val realRoomId = cancellableCatching {
         readLiveRoomId(rawRequest(
             "/room/v1/Room/room_init",
             mapOf("id" to roomId.toString()),
@@ -135,7 +135,7 @@ internal suspend fun BiliApiContext.liveDanmuInfo(roomId: Long): Pair<String, Li
     )
 
     // 和 BiliPai 一致：这个接口必须带 WBI 签名（否则 -352），失败就刷新密钥重试一次
-    suspend fun signed(): JSONObject? = runCatching {
+    suspend fun signed(): JSONObject? = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v1/index/getDanmuInfo", params,
             signed = true, base = liveBase, referer = referer,
@@ -177,7 +177,7 @@ internal suspend fun BiliApiContext.livePlayUrl(
     val referer = "https://live.bilibili.com/$roomId"
     val params = buildLivePlayUrlParams(roomId, qn, audioOnly)
     fun pick(json: JSONObject?): LiveStream? = json?.let(::parseLiveStream)
-    val plain = runCatching {
+    val plain = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v2/index/getRoomPlayInfo",
             params,
@@ -186,7 +186,7 @@ internal suspend fun BiliApiContext.livePlayUrl(
         )
     }.getOrNull()
     pick(plain)?.let { return@withContext it }
-    val signed = runCatching {
+    val signed = cancellableCatching {
         rawRequest(
             "/xlive/web-room/v2/index/getRoomPlayInfo",
             params,

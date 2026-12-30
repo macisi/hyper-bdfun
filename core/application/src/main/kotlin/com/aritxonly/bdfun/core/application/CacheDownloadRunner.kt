@@ -16,6 +16,7 @@ internal class CacheDownloadRunner(private val storage: VideoCacheStorage, priva
         publish(entry)
         val destination = request.destination
         var progress: CacheDownloadProgress? = null
+        var committed = false
         try {
             val videoLength = transfer.contentLength(request.videoUrl)
             checkCurrent(current)
@@ -27,6 +28,7 @@ internal class CacheDownloadRunner(private val storage: VideoCacheStorage, priva
             checkCurrent(current)
             downloadTrack(request.audioUrl, request.rawAudioUrl, destination.audioPart, true, activeProgress, current, publish, persist)
             checkCurrent(current)
+            committed = true
             storage.commit(destination.videoPart, destination.videoFile)
             storage.commit(destination.audioPart, destination.audioFile)
             entry = activeProgress.current
@@ -37,10 +39,16 @@ internal class CacheDownloadRunner(private val storage: VideoCacheStorage, priva
                 files = entry.files.copy(videoPath = destination.videoFile, audioPath = destination.audioFile, coverPath = coverPath))
             publish(entry); persist()
         } catch (cancel: CancellationException) {
-            if (cleanupAllowed()) storage.removePartial(destination)
+            if (cleanupAllowed()) {
+                storage.removePartial(destination)
+                if (committed) storage.delete(request.initial.id)
+            }
             throw cancel
         } catch (failure: Exception) {
-            if (cleanupAllowed()) storage.removePartial(destination)
+            if (cleanupAllowed()) {
+                storage.removePartial(destination)
+                if (committed) storage.delete(request.initial.id)
+            }
             if (!current()) return
             entry = progress?.current ?: entry
             entry = entry.copy(transfer = entry.transfer.copy(status = CacheStatus.Failed),

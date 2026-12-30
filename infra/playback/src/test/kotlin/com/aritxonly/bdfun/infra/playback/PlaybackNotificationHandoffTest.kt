@@ -81,6 +81,33 @@ class PlaybackNotificationHandoffTest {
         }
     }
 
+    @Test fun reusedServiceAfterStopReRegistersSessionAndRebindsControls() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = Robolectric.buildService(TestService::class.java).create()
+        service.get().playbackState.value = PlaybackSessionState(active = true, detached = true)
+        try {
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_START), 0, 1)
+            val firstSession = PlaybackNotificationArbiter.session(context)
+            assertTrue(firstSession in service.get().sessions)
+
+            // 模拟后台播放停止但 Service 实例被系统 MediaController 保留未销毁。
+            service.get().stopPlaybackForeground()
+
+            // 下次再次启动后台播放：必须幂等注册新 MediaSession 并重新绑定 transportHandler。
+            service.get().onStartCommand(Intent(PlaybackForegroundService.ACTION_START), 0, 2)
+            val secondSession = PlaybackNotificationArbiter.session(context)
+            val secondPlayer = PlaybackNotificationArbiter.player(context)
+            assertTrue(secondSession in service.get().sessions)
+
+            val before = service.get().toggleCount
+            secondPlayer.pause()
+            assertEquals(before + 1, service.get().toggleCount)
+        } finally {
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            service.destroy()
+        }
+    }
+
     private fun verifyHandoff(startBeforePageRelease: Boolean) {
         ShadowBuild.setManufacturer("Xiaomi")
         val context = RuntimeEnvironment.getApplication()
@@ -290,6 +317,7 @@ class PlaybackNotificationHandoffTest {
     class TestService : PlaybackForegroundService() {
         val playbackState = MutableStateFlow(PlaybackSessionState(active = true))
         var lastSeekTargetMs: Long? = null
+        var toggleCount = 0
         override val playback: BackgroundDiscPlayback = object : BackgroundDiscPlayback {
             override val state = playbackState
             override val video = null
@@ -303,7 +331,7 @@ class PlaybackNotificationHandoffTest {
             override val durationMs get() = Playing.durationMs
             override fun next() = Unit
             override fun previous() = Unit
-            override fun togglePlayPause() = Unit
+            override fun togglePlayPause() { toggleCount++ }
             override fun seekTo(ms: Long) { lastSeekTargetMs = ms }
             override fun exit() = Unit
             override fun boostStart() = Unit

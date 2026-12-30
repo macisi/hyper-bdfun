@@ -29,6 +29,7 @@ private val RetryablePollCodes = setOf(86039, 86090)
 
 internal interface WebToAppTokenStore {
     val mid: Long
+    val sessionGeneration: Long get() = 0L
     val hasWebSession: Boolean
     val csrf: String
     val accessKey: String
@@ -38,6 +39,17 @@ internal interface WebToAppTokenStore {
         expiresAtSec: Long,
         cookies: Map<String, String>,
     )
+    fun applyExchangedSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        cookies: Map<String, String>,
+        expectedGeneration: Long,
+    ): Boolean {
+        if (sessionGeneration != expectedGeneration) return false
+        applyExchangedSession(accessKey, refreshToken, expiresAtSec, cookies)
+        return true
+    }
 }
 
 internal interface WebToAppTokenGateway {
@@ -103,18 +115,23 @@ internal class WebToAppTokenExchanger(
     private val onCommitted: () -> Unit = {},
     private val onLog: (String) -> Unit = {},
 ) {
+    private fun updateRetryAtMs(expectedGen: Long, value: Long) {
+        if (store.sessionGeneration == expectedGen) writeRetryAtMs(value)
+    }
+
     suspend fun ensureAccessKey(force: Boolean = false): Boolean {
         val nowMs = clockMs()
         if (!canAttempt(nowMs, force)) return false
         return mutex.withLock {
             val currentMs = clockMs()
             if (!canAttempt(currentMs, force)) return@withLock false
+            val expectedGen = store.sessionGeneration
             try {
-                executeExchange(currentMs)
+                executeExchange(currentMs, expectedGen)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                writeRetryAtMs(currentMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
+                updateRetryAtMs(expectedGen, currentMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
                 onLog("web-to-app-exchange-error: ${e.message}")
                 false
             }
@@ -122,45 +139,50 @@ internal class WebToAppTokenExchanger(
     }
 
     private fun canAttempt(nowMs: Long, force: Boolean): Boolean {
-        if (!store.hasWebSession || store.csrf.isBlank()) return false
+        if (!store.hasWebSession || store.mid <= 0L || store.csrf.isBlank()) return false
         if (store.accessKey.isNotBlank()) return false
         return force || nowMs >= readRetryAtMs()
     }
 
-    private suspend fun executeExchange(nowMs: Long): Boolean {
+    private suspend fun executeExchange(nowMs: Long, expectedGen: Long): Boolean {
+        val expectedMid = store.mid
+        if (expectedMid <= 0L) return false
         val authCode = parseWebToAppAuthCode(gateway.requestAuthCode()) ?: run {
-            writeRetryAtMs(nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
+            updateRetryAtMs(expectedGen, nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
             onLog("web-to-app-exchange-failed: auth_code")
             return false
         }
         val confirmRoot = gateway.confirmAuthCode(authCode, store.csrf)
         if (confirmRoot.optInt("code", -1) != 0) {
-            writeRetryAtMs(nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
+            updateRetryAtMs(expectedGen, nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
             onLog("web-to-app-exchange-failed: confirm code=${confirmRoot.optInt("code", -1)}")
             return false
         }
-        val parsed = pollForToken(authCode) ?: run {
-            writeRetryAtMs(nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
+        val parsed = pollForToken(authCode, expectedMid) ?: run {
+            updateRetryAtMs(expectedGen, nowMs + WEB_TOKEN_EXCHANGE_COOLDOWN_MS)
             onLog("web-to-app-exchange-failed: poll")
             return false
         }
+        if (store.sessionGeneration != expectedGen || store.mid != expectedMid) return false
         val expiresAtSec = if (parsed.expiresInSec > 0L) (nowMs / 1000L) + parsed.expiresInSec else 0L
-        store.applyExchangedSession(
+        val committed = store.applyExchangedSession(
             accessKey = parsed.accessToken,
             refreshToken = parsed.refreshToken,
             expiresAtSec = expiresAtSec,
             cookies = parsed.cookies,
+            expectedGeneration = expectedGen,
         )
-        writeRetryAtMs(0L)
+        if (!committed) return false
+        updateRetryAtMs(expectedGen, 0L)
         onCommitted()
-        onLog("web-to-app-exchange-committed mid=${store.mid}")
+        onLog("web-to-app-exchange-committed mid=$expectedMid")
         return true
     }
 
-    private suspend fun pollForToken(authCode: String): ParsedWebToAppToken? {
+    private suspend fun pollForToken(authCode: String, expectedMid: Long): ParsedWebToAppToken? {
         for (attempt in 0 until WEB_EXCHANGE_POLL_ATTEMPTS) {
             val pollRoot = gateway.pollAuthCode(authCode)
-            val parsed = parseWebToAppPollPayload(pollRoot, expectedMid = store.mid)
+            val parsed = parseWebToAppPollPayload(pollRoot, expectedMid = expectedMid)
             if (parsed != null) return parsed
             val code = pollRoot.optInt("code", -1)
             if (code !in RetryablePollCodes || attempt >= WEB_EXCHANGE_POLL_ATTEMPTS - 1) return null
@@ -194,6 +216,7 @@ internal fun BiliApiContext.resetWebTokenExchangeCooldown() {
 
 private class BiliCookieWebToAppTokenStore(private val cookieJar: BiliCookieJar) : WebToAppTokenStore {
     override val mid: Long get() = cookieJar.mid
+    override val sessionGeneration: Long get() = cookieJar.sessionGeneration
     override val hasWebSession: Boolean get() = cookieJar.hasSession
     override val csrf: String get() = cookieJar.csrf
     override val accessKey: String get() = cookieJar.value("access_key")
@@ -204,13 +227,18 @@ private class BiliCookieWebToAppTokenStore(private val cookieJar: BiliCookieJar)
         expiresAtSec: Long,
         cookies: Map<String, String>,
     ) {
-        if (refreshToken.isNotBlank()) {
-            cookieJar.applyRefreshedOAuthSession(accessKey, refreshToken, expiresAtSec, cookies)
-        } else {
-            cookieJar.put("access_key", accessKey)
-            cookies.forEach { (name, value) -> cookieJar.put(name, value) }
-        }
+        applyExchangedSession(accessKey, refreshToken, expiresAtSec, cookies, cookieJar.sessionGeneration)
     }
+
+    override fun applyExchangedSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        cookies: Map<String, String>,
+        expectedGeneration: Long,
+    ): Boolean = cookieJar.applyExchangedOAuthSession(
+        accessKey, refreshToken, expiresAtSec, cookies, expectedGeneration,
+    )
 }
 
 private class BiliWebToAppTokenGateway(private val ctx: BiliApiContext) : WebToAppTokenGateway {

@@ -107,9 +107,15 @@ class BiliRequestGateway(
         headers: Map<String, String>,
     ): Request {
         val bodyParams = if (method == "POST") params else emptyMap()
-        val queryParams = if (method == "POST") emptyMap() else params.toMutableMap()
+        val queryParams = if (method == "POST") {
+            // POST 启用 WBI 时仅对无凭据参数（如 web_location）生成查询串签名，csrf 与业务字段严格留在 FormBody。
+            if (signed) params["web_location"]?.let { mutableMapOf("web_location" to it) } ?: mutableMapOf()
+            else emptyMap()
+        } else {
+            params.toMutableMap()
+        }
         var url = "$base$path"
-        if (signed && method != "POST") {
+        if (signed) {
             url = "$url?${signQuery(queryParams.toMutableMap())}"
         } else if (queryParams.isNotEmpty()) {
             val query = queryParams.entries.joinToString("&") { (key, value) ->

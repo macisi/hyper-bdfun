@@ -69,4 +69,16 @@ class BiliVideoCacheTransferTest {
             fail("cancelled")
         } catch (_: CancellationException) { }
     }
+
+    @Test fun emptyOrTruncatedDownloadFailsAndDeletesPartialFile() = runBlocking {
+        val emptyTarget = java.io.File(temp.root, "empty.part")
+        val emptyTransport = BiliVideoCacheTransfer(client { response(it, bytes = byteArrayOf(), length = "0") })
+        assertTrue(emptyTransport.download("https://example.test/empty", emptyTarget.path) {} is Outcome.Failure)
+        assertFalse(emptyTarget.exists())
+
+        val truncatedTarget = java.io.File(temp.root, "truncated.part")
+        val truncatedTransport = BiliVideoCacheTransfer(client { response(it, bytes = byteArrayOf(1, 2, 3), length = "10") })
+        assertTrue(truncatedTransport.download("https://example.test/truncated", truncatedTarget.path) {} is Outcome.Failure)
+        assertFalse(truncatedTarget.exists())
+    }
 }

@@ -19,7 +19,7 @@
 | **播放页退出与悬浮圆盘** | 视频、直播间、本地视频与悬浮圆盘遵循同一套退出/保活策略，禁止在壳层写旁路判断 | `applyPlaybackPageExit`（`app/.../playback/VideoExitPlayback.kt`）、`BackgroundPlaybackPolicy`、`shouldShowBackgroundDisc` | `no_live_disc_policy_bypass`、`BackgroundPlaybackPolicyTest` |
 | **异步分页与取消安全** | 所有分页/列表加载必须在 `try/finally` 中仅由当前代际释放 loading，并校验 owner 有效性；错误文案走统一映射；加载更多触发挂在页面 `scope` 而非自取消哨兵 | `PagedLoadGuard<K>`（`core/application`）、`AppError.messageOr` | `PagedLoadGuardTest`、`PgcFollowStateHolderTest` |
 | **URL 与 HTTPS 归一化** | 禁止在各 Mapper/UI 手写 `//` 或 `http://` 升级逻辑；所有资源与媒体 URL 统一收敛到单一归一化入口 | `normalizeHttpsUrl` / `normalizeStrictHttpsUrl`（`core/common/BiliImageUrl.kt`）、`JSONObject.httpsUrl`（`infra/bili/mapper/JsonAccessors.kt`） | `no_duplicate_https_normalize`、`BiliImageUrlTest` |
-| **B 站接口签名与契约** | 新增播放器元数据/字幕/进度请求必须使用 WBI 签名路径 `/x/player/wbi/v2`，禁止新增未签名 `/x/player/v2` | `infra/bili/` 签名请求封装 | `no_unsigned_player_v2` |
+| **B 站接口签名与契约** | 新增播放器元数据/字幕/进度请求必须使用 WBI 签名路径 `/x/player/wbi/v2`，API 与缓存传输禁止裸 `runCatching` 吞取消 | `infra/bili/` 签名请求封装、`cancellableCatching` | `no_unsigned_player_v2`、`no_bili_api_stdlib_run_catching` |
 | **UI 壳层与弹窗关闭** | 禁止使用空壳 `TeakLoading`；`HyperAlertDialog` / `HyperWindowDialog` 的 `onDismissRequest` 不得被 `busy` 条件吞掉（防预测性返回锁死） | `InfiniteProgressIndicator`（Miuix） | `no_teak_loading_stub`、`no_busy_swallowed_dialog_dismiss` |
 | **设置单一真相** | `settings-index.json` 的 `default` 必须与 `SettingsStateHolder` 初始默认值完全一致 | `indexedSettingBindings`、`JsonSettingsIndexCodec` | `SettingsIndexDefaultConsistencyTest`、`SettingsRoundTripTest` |
 | **日志边界** | 生产代码禁止 `println(` | `LogCollector`（仅 debug 生效） | `no_production_println` |

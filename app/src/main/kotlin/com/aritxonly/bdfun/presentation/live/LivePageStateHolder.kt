@@ -117,10 +117,12 @@ internal class LivePageStateHolder(
                 }
             }
             if (current != token) return
-            if (more.isEmpty()) {
+            val existing = cards.mapTo(HashSet()) { it.roomId }
+            val incoming = more.filter { it.roomId !in existing }.distinctBy { it.roomId }
+            if (incoming.isEmpty()) {
                 hasMore = false
             } else {
-                cards = cards + more
+                cards = cards + incoming
                 page = next
             }
         } finally {
@@ -166,7 +168,7 @@ internal class LivePageStateHolder(
                 if (cards.isEmpty()) error = failure?.readable() ?: "加载失败"
                 return
             }
-            cards = first
+            cards = first.distinctBy { it.roomId }
             page = 1
             // 推荐 tab 用接口的 has_more；分区列表接口没有该字段，按「这一页非空」继续。
             hasMore = if (selectedKey == 0L) home?.hasMore ?: false else first.isNotEmpty()

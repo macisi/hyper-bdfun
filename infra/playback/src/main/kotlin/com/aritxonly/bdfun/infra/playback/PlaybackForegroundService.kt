@@ -55,7 +55,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var sessionObserver: Job? = null
     private var foreground = false
-    private var boundToBackground = false
+    private var boundPlayer: SessionPlayerAdapter? = null
     private var lastContent: NotificationContent? = null
     private var artUrl: String? = null
     private var artCache: CachedArtwork? = null
@@ -128,6 +128,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
             stopPlaybackForeground()
             return START_NOT_STICKY
         }
+        ensureSessionRegistered()
         if (!foreground) {
             ensureForeground(page, allowBackground = true)
         } else if (page == null) {
@@ -182,9 +183,11 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private fun refreshBackgroundNotification(published: PlaybackSnapshot? = null) {
         if (!foreground || !shouldKeepBackgroundNotification()) return
         val previous = lastContent
-        val wasBackground = boundToBackground
+        val player = PlaybackNotificationArbiter.player(this)
+        val wasBackground = boundPlayer === player
         val snapshot = published ?: playback.playbackSnapshot
         val content = notificationContent(snapshot)
+        ensureSessionRegistered()
         bindBackgroundControls()
         PlaybackNotificationArbiter.refreshSessionActivity()
         updateNotificationSession(content, snapshot)
@@ -195,7 +198,7 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     }
 
     internal fun onPageAttached() {
-        boundToBackground = false
+        boundPlayer = null
         lastContent = null
         PlaybackNotificationArbiter.refreshSessionActivity()
     }
@@ -210,10 +213,20 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     private fun removeForeground() {
         sessionObserver?.cancel()
         sessionObserver = null
+        boundPlayer = null
+        lastContent = null
         if (!foreground) return
         foreground = false
         val page = PlaybackNotificationArbiter.pageSession
         stopForeground(if (page != null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun ensureSessionRegistered() {
+        // 系统 MediaController 绑定期间 stopSelf 不会销毁 Service；重启后台播放时须幂等注册新创建的 MediaSession。
+        val currentSession = PlaybackNotificationArbiter.session(this)
+        if (currentSession !in sessions) {
+            addSession(currentSession)
+        }
     }
 
     override fun onDestroy() {
@@ -278,11 +291,11 @@ abstract class PlaybackForegroundService : MediaSessionService() {
     }
 
     private fun bindBackgroundControls() {
-        if (boundToBackground) return
         val player = PlaybackNotificationArbiter.player(this)
+        if (boundPlayer === player) return
         player.setTransportHandler(transportHandler)
         player.updateQueue(playback.queueEntries, playback.queueIndex)
-        boundToBackground = true
+        boundPlayer = player
     }
 
     private fun buildNotification(content: NotificationContent): Notification =

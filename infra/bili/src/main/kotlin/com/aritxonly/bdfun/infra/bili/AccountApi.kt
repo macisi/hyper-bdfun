@@ -114,28 +114,32 @@ internal suspend fun BiliApiContext.qrPoll(key: String): QrPoll = withContext(Di
 }
 
 internal fun BiliApiContext.saveTvLogin(data: JSONObject) {
-    val cookies = data.optJSONObject("cookie_info")
+    val tvCookies = linkedMapOf<String, String>()
+    data.optJSONObject("cookie_info")
         ?.optJSONArray("cookies")
         .objects()
-    cookies.forEach { cookie ->
-        val name = cookie.s("name")
-        val value = cookie.s("value")
-        if (name.isNotBlank() && value.isNotBlank()) cookieJar.put(name, value)
-    }
+        .forEach { cookie ->
+            val name = cookie.s("name")
+            val value = cookie.s("value")
+            if (name.isNotBlank() && value.isNotBlank()) tvCookies[name] = value
+        }
     val tokenInfo = data.optJSONObject("token_info")
     // access_key 也存进同一个 cookie 容器，App 签名和退出登录都走它。
     val accessKey = data.s("access_token")
         .ifBlank { tokenInfo?.s("access_token").orEmpty() }
-    if (accessKey.isNotBlank()) cookieJar.put("access_key", accessKey)
     val refreshToken = data.s("refresh_token")
         .ifBlank { tokenInfo?.s("refresh_token").orEmpty() }
     val expiresInSec = data.optLong("expires_in", 0L).takeIf { it > 0L }
         ?: tokenInfo?.optLong("expires_in", 0L)?.takeIf { it > 0L }
         ?: 0L
-    if (refreshToken.isNotBlank()) {
-        val expiresAtSec = if (expiresInSec > 0L) (System.currentTimeMillis() / 1000L) + expiresInSec else 0L
-        cookieJar.saveOAuthTokenMetadata(refreshToken, expiresAtSec)
+    val expiresAtSec = if (refreshToken.isNotBlank() && expiresInSec > 0L) {
+        (System.currentTimeMillis() / 1000L) + expiresInSec
+    } else {
+        0L
     }
+    cookieJar.replaceTvSession(tvCookies, accessKey, refreshToken, expiresAtSec)
+    wbiSigner.clear()
+    tokenRefreshRetryAtMs = 0L
     webTokenExchangeRetryAtMs = 0L
     appFeedCursor.reset()
 }

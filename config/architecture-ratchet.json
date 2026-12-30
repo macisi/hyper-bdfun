@@ -4,5 +4,6 @@
   "no_busy_swallowed_dialog_dismiss": {},
   "no_duplicate_https_normalize": {},
   "no_live_disc_policy_bypass": {},
-  "no_production_println": {}
+  "no_production_println": {},
+  "no_bili_api_stdlib_run_catching": {}
 }

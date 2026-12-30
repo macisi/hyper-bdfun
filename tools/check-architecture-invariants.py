@@ -24,6 +24,7 @@ RULE_MESSAGES = {
     'no_duplicate_https_normalize': '禁止重复手写 HTTPS 归一化，请复用 core.common.normalizeHttpsUrl / JSONObject.httpsUrl',
     'no_live_disc_policy_bypass': '禁止手写 liveDiscActive || 绕过悬浮圆盘策略，请走 shouldShowBackgroundDisc',
     'no_production_println': '禁止在生产代码中使用 println，请改用 LogCollector',
+    'no_bili_api_stdlib_run_catching': '禁止在 infra/bili API 或传输文件中使用裸 runCatching（会吞掉 CancellationException），请改用 cancellableCatching',
 }
 
 
@@ -135,6 +136,14 @@ def scan_counts(root):
             record('no_duplicate_https_normalize', rel, dup_https)
         record('no_live_disc_policy_bypass', rel, len(re.findall(r'\bliveDiscActive\s*\|\|', code)))
         record('no_production_println', rel, len(re.findall(r'\bprintln\s*\(', code)))
+        if (
+            rel.startswith('infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/')
+            and (
+                ('Api' in path.name and path.name.endswith('.kt'))
+                or path.name == 'BiliVideoCacheTransfer.kt'
+            )
+        ):
+            record('no_bili_api_stdlib_run_catching', rel, len(re.findall(r'\brunCatching\s*\{', code)))
     return counts
 
 

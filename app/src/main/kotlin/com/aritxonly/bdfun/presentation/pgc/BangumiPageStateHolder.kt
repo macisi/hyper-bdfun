@@ -75,9 +75,10 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         try {
             when (val result = repository.recommend(next)) {
                 is Outcome.Success -> if (current == token) {
-                    val more = result.value
-                    if (more.isEmpty()) hasMore = false else {
-                        cards = cards + more
+                    val existing = cards.mapTo(HashSet()) { it.seasonId }
+                    val incoming = result.value.filter { it.seasonId !in existing }.distinctBy { it.seasonId }
+                    if (incoming.isEmpty()) hasMore = false else {
+                        cards = cards + incoming
                         page = next
                     }
                 }
@@ -123,14 +124,14 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                         is Outcome.Success -> result.value
                         is Outcome.Failure -> emptyList()
                     }
-                    if (current == token) following = followed
+                    if (current == token) following = followed.distinctBy { it.seasonId }
                 }
                 launch {
                     val fresh = when (val result = repository.timeline()) {
                         is Outcome.Success -> result.value
                         is Outcome.Failure -> emptyList()
                     }
-                    if (current == token) timeline = fresh
+                    if (current == token) timeline = fresh.distinctBy { it.seasonId }
                 }
                 launch {
                     try {
@@ -144,7 +145,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                             }
                         }
                         if (current != token || list == null) return@launch
-                        cards = list
+                        cards = list.distinctBy { it.seasonId }
                         page = 1
                         hasMore = list.isNotEmpty()
                         error = null

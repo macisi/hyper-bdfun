@@ -23,62 +23,84 @@ class BiliVideoCacheTransfer(private val client: OkHttpClient = defaultCacheTran
                 .header("Referer", "https://www.bilibili.com/")
                 .get()
                 .build()
-            client.newCall(request).execute().use { response ->
+            executeCancellable(request) { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code}")
                 }
                 val body = response.body ?: throw IOException("空响应")
+                val expectedLength = response.header("Content-Length")?.toLongOrNull() ?: body.contentLength()
                 var total = 0L
-                target.outputStream().use { output ->
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(256 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
-                            total += read
-                            onBytes(total)
+                try {
+                    target.outputStream().use { output ->
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(256 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                total += read
+                                onBytes(total)
+                            }
                         }
                     }
+                    if (total <= 0L || (expectedLength > 0L && total != expectedLength)) {
+                        throw IOException("下载不完整 ($total/$expectedLength)")
+                    }
+                    total
+                } catch (error: Throwable) {
+                    target.delete()
+                    throw error
                 }
-                total
             }
         }
     }
 
     override suspend fun contentLength(url: String): Long = withContext(Dispatchers.IO) {
-        runCatching {
+        cancellableCatching {
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", BiliBackend.UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .head()
                 .build()
-            client.newCall(request).execute().use { response ->
+            executeCancellable(request) { response ->
                 response.header("Content-Length")?.toLongOrNull() ?: -1L
             }
         }.getOrDefault(-1L)
     }
 
-    override suspend fun cover(url: String, path: String): String {
-        if (url.isBlank()) return ""
+    override suspend fun cover(url: String, path: String): String = withContext(Dispatchers.IO) {
+        if (url.isBlank()) return@withContext ""
         val target = File(path)
-        return runCatching {
+        cancellableCatching {
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", BiliBackend.UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .get()
                 .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return ""
-                val body = response.body ?: return ""
+            executeCancellable(request) { response ->
+                if (!response.isSuccessful) return@executeCancellable ""
+                val body = response.body ?: return@executeCancellable ""
                 target.outputStream().use { output ->
                     body.byteStream().use { input -> input.copyTo(output) }
                 }
+                if (target.length() > 0) target.absolutePath else ""
             }
-            if (target.length() > 0) target.absolutePath else ""
         }.getOrDefault("")
+    }
+
+    private suspend fun <T> executeCancellable(request: Request, block: suspend (okhttp3.Response) -> T): T {
+        val call = client.newCall(request)
+        val handle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) call.cancel()
+        }
+        return try {
+            call.execute().use { block(it) }
+        } finally {
+            handle?.dispose()
+        }
     }
 
 }

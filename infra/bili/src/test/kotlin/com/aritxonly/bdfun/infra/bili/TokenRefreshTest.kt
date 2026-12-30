@@ -171,4 +171,43 @@ class TokenRefreshTest {
         assertEquals(2, gateway.refreshCalls)
         assertEquals(1, store.committedCount)
     }
+
+    @Test fun abortsCommitAndCooldownWhenSessionChangesInFlight() = runBlocking {
+        var nowMs = 1_700_000_000_000L
+        var gen = 1L
+        var activeMid = 10086L
+        var retryAt = 0L
+        val store = object : OAuthTokenStore {
+            override val mid: Long get() = activeMid
+            override val sessionGeneration: Long get() = gen
+            override var accessKey: String = "old-ak"
+            override var refreshToken: String = "old-rt"
+            override var expiresAtSec: Long = 1_700_000_000L + 2L * 86_400L
+            var committed = 0
+            override fun saveExpiresAtSec(expiresAtSec: Long) { this.expiresAtSec = expiresAtSec }
+            override fun applyRefreshedSession(
+                accessKey: String, refreshToken: String, expiresAtSec: Long, cookies: Map<String, String>,
+            ) { committed++ }
+        }
+        val gateway = object : OAuthTokenGateway {
+            override suspend fun oauthInfo(accessKey: String) = JSONObject("""{"code":0,"data":{"expires_in":1000}}""")
+            override suspend fun refreshToken(accessKey: String, refreshToken: String) = FakeGateway().refreshResponse
+            override suspend fun confirmRefresh(accessKey: String, refreshToken: String, mid: Long, session: String): JSONObject {
+                // 模拟刷新过程中用户切换至账号 B
+                gen = 2L
+                activeMid = 20099L
+                return JSONObject("""{"code":0}""")
+            }
+        }
+        val refresher = OAuthTokenRefresher(
+            store = store,
+            gateway = gateway,
+            clockMs = { nowMs },
+            readRetryAtMs = { retryAt },
+            writeRetryAtMs = { retryAt = it },
+        )
+        assertFalse(refresher.refreshIfNeeded())
+        assertEquals(0, store.committed)
+        assertEquals(0L, retryAt)
+    }
 }

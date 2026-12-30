@@ -113,4 +113,19 @@ class DownloadQueueStateHolderTest {
         assertFalse(queue.enqueue(cacheDetail(), cacheQuality(), 8, "audio", 12))
         assertFalse(queue.items.any { it.status == CacheStatus.Failed })
     }
+
+    @Test fun failureAfterCommitDeletesOrphanedCommittedFiles() = runBlocking {
+        val files = CacheFilesFake()
+        val transfer = object : CacheTransferFake(files) {
+            override suspend fun cover(url: String, target: String): String {
+                throw IllegalStateException("cover boom")
+            }
+        }
+        val queue = cacheQueue(files, transfer)
+        queue.initialize()
+        queue.enqueue(cacheDetail(), cacheQuality(), 7, "audio", 12)
+        assertEquals(CacheStatus.Failed, queue.items.single().status)
+        assertTrue(files.sizes.isEmpty())
+        queue.close()
+    }
 }

@@ -26,6 +26,7 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
     // 选集缓存会一次入队很多集；这里限制同时下载数，避免几十条连接一起跑。
     private val downloadSlots = Semaphore(2)
     private val deletedDuringLoad = ConcurrentHashMap.newKeySet<String>()
+    private val persistLock = Any()
     private var loadJob: Job? = null
     @Volatile private var loaded = false
     @Volatile private var started = false
@@ -39,6 +40,7 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
             val cached = storage.read()
             withContext(uiDispatcher) {
                 if (closed) return@withContext
+                val hadEnqueued = items.isNotEmpty()
                 mutable.update { current ->
                     val ids = current.mapTo(HashSet()) { it.id }
                     current + cached.filter { it.id !in ids && it.id !in deletedDuringLoad }
@@ -46,7 +48,7 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
                 loaded = true
                 val hadDeletions = deletedDuringLoad.isNotEmpty()
                 deletedDuringLoad.clear()
-                if (hadDeletions) persistNow()
+                if (hadDeletions || hadEnqueued) persistNow()
             }
         }
     }
@@ -112,5 +114,10 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
             currentCoroutineContext()[Job]?.let { jobs.remove(id, it) }
         }
     }
-    private fun persistNow() { if (loaded) storage.write(items) }
+    private fun persistNow() {
+        // 串行化落盘并读取锁内最新快照，防止 UI 与多线程 IO 并发写回旧列表导致丢更新。
+        synchronized(persistLock) {
+            if (loaded) storage.write(items)
+        }
+    }
 }

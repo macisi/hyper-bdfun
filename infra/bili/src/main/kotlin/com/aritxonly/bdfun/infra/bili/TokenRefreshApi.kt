@@ -13,6 +13,7 @@ internal const val OAUTH_FAILURE_COOLDOWN_MS = 6L * 3_600_000L
 
 internal interface OAuthTokenStore {
     val mid: Long
+    val sessionGeneration: Long get() = 0L
     val accessKey: String
     val refreshToken: String
     val expiresAtSec: Long
@@ -23,6 +24,17 @@ internal interface OAuthTokenStore {
         expiresAtSec: Long,
         cookies: Map<String, String>,
     )
+    fun applyRefreshedSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        cookies: Map<String, String>,
+        expectedGeneration: Long,
+    ): Boolean {
+        if (sessionGeneration != expectedGeneration) return false
+        applyRefreshedSession(accessKey, refreshToken, expiresAtSec, cookies)
+        return true
+    }
 }
 
 internal interface OAuthTokenGateway {
@@ -44,11 +56,20 @@ internal class OAuthTokenRefresher(
     private val gateway: OAuthTokenGateway,
     private val mutex: Mutex = Mutex(),
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val readRetryAtMs: (() -> Long)? = null,
+    private val writeRetryAtMs: ((Long) -> Unit)? = null,
     private val onCommitted: () -> Unit = {},
     private val onLog: (String) -> Unit = {},
 ) {
     @Volatile
     private var retryAtMs: Long = 0L
+
+    private fun currentRetryAtMs(): Long = readRetryAtMs?.invoke() ?: retryAtMs
+    private fun updateRetryAtMs(expectedGen: Long, value: Long) {
+        // 仅当会话代际未改变时写入退避时间，防止 A 账号失败污染 B 账号冷却。
+        if (store.sessionGeneration != expectedGen) return
+        if (writeRetryAtMs != null) writeRetryAtMs.invoke(value) else retryAtMs = value
+    }
 
     suspend fun refreshIfNeeded(): Boolean {
         val nowMs = clockMs()
@@ -56,12 +77,13 @@ internal class OAuthTokenRefresher(
         return mutex.withLock {
             val currentMs = clockMs()
             if (!canAttempt(currentMs)) return@withLock false
+            val expectedGen = store.sessionGeneration
             try {
-                executeRefresh(currentMs)
+                executeRefresh(currentMs, expectedGen)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                retryAtMs = currentMs + OAUTH_FAILURE_COOLDOWN_MS
+                updateRetryAtMs(expectedGen, currentMs + OAUTH_FAILURE_COOLDOWN_MS)
                 onLog("oauth-refresh-error: ${e.message}")
                 false
             }
@@ -69,19 +91,22 @@ internal class OAuthTokenRefresher(
     }
 
     private fun canAttempt(nowMs: Long): Boolean {
-        if (store.accessKey.isBlank() || store.refreshToken.isBlank()) return false
-        return nowMs >= retryAtMs
+        if (store.mid <= 0L || store.accessKey.isBlank() || store.refreshToken.isBlank()) return false
+        return nowMs >= currentRetryAtMs()
     }
 
-    private suspend fun executeRefresh(nowMs: Long): Boolean {
+    private suspend fun executeRefresh(nowMs: Long, expectedGen: Long): Boolean {
+        val expectedMid = store.mid
+        if (expectedMid <= 0L) return false
         val nowSec = nowMs / 1000L
         var expiresAt = store.expiresAtSec
         if (expiresAt <= 0L) {
             val infoRoot = gateway.oauthInfo(store.accessKey)
             val expiresIn = parseOAuthInfoExpiresIn(infoRoot) ?: run {
-                retryAtMs = nowMs + OAUTH_FAILURE_COOLDOWN_MS
+                updateRetryAtMs(expectedGen, nowMs + OAUTH_FAILURE_COOLDOWN_MS)
                 return false
             }
+            if (store.sessionGeneration != expectedGen || store.mid != expectedMid) return false
             expiresAt = nowSec + expiresIn
             store.saveExpiresAtSec(expiresAt)
         }
@@ -91,27 +116,31 @@ internal class OAuthTokenRefresher(
         val oldRefreshToken = store.refreshToken
         val refreshRoot = gateway.refreshToken(oldAccessKey, oldRefreshToken)
         val parsed = parseOAuthRefreshPayload(refreshRoot) ?: run {
-            retryAtMs = nowMs + OAUTH_FAILURE_COOLDOWN_MS
+            updateRetryAtMs(expectedGen, nowMs + OAUTH_FAILURE_COOLDOWN_MS)
             return false
         }
         val confirmRoot = gateway.confirmRefresh(
             accessKey = oldAccessKey,
             refreshToken = oldRefreshToken,
-            mid = store.mid,
+            mid = expectedMid,
             session = parsed.sessdata,
         )
         if (confirmRoot.optInt("code", -1) != 0) {
-            retryAtMs = nowMs + OAUTH_FAILURE_COOLDOWN_MS
+            updateRetryAtMs(expectedGen, nowMs + OAUTH_FAILURE_COOLDOWN_MS)
             return false
         }
-        store.applyRefreshedSession(
+        if (store.sessionGeneration != expectedGen || store.mid != expectedMid) return false
+        val committed = store.applyRefreshedSession(
             accessKey = parsed.accessToken,
             refreshToken = parsed.refreshToken,
             expiresAtSec = nowSec + parsed.expiresInSec,
             cookies = parsed.cookies,
+            expectedGeneration = expectedGen,
         )
+        if (!committed) return false
+        updateRetryAtMs(expectedGen, 0L)
         onCommitted()
-        onLog("oauth-refresh-committed mid=${store.mid}")
+        onLog("oauth-refresh-committed mid=$expectedMid")
         return true
     }
 }
@@ -155,28 +184,22 @@ internal suspend fun BiliApiContext.refreshOAuthTokenIfNeeded(): Boolean = withC
     if (isLoggedIn && cookieJar.value("access_key").isBlank()) {
         if (ensureAppAccessKeyFromWebSession()) return@withContext true
     }
-    val nowMs = System.currentTimeMillis()
-    if (nowMs < tokenRefreshRetryAtMs) return@withContext false
     val store = BiliCookieOAuthTokenStore(cookieJar)
     val refresher = OAuthTokenRefresher(
         store = store,
         gateway = BiliOAuthTokenGateway(this@refreshOAuthTokenIfNeeded),
         mutex = tokenRefreshMutex,
+        readRetryAtMs = { tokenRefreshRetryAtMs },
+        writeRetryAtMs = { tokenRefreshRetryAtMs = it },
         onCommitted = { wbiSigner.clear() },
         onLog = { msg -> if (debug) log("AUTH", msg) },
     )
-    val refreshed = refresher.refreshIfNeeded()
-    if (!refreshed && store.accessKey.isNotBlank() && store.refreshToken.isNotBlank()) {
-        val expiresAt = store.expiresAtSec
-        if (expiresAt <= 0L || (expiresAt - nowMs / 1000L) < OAUTH_REFRESH_THRESHOLD_SEC) {
-            tokenRefreshRetryAtMs = nowMs + OAUTH_FAILURE_COOLDOWN_MS
-        }
-    }
-    refreshed
+    refresher.refreshIfNeeded()
 }
 
 private class BiliCookieOAuthTokenStore(private val cookieJar: BiliCookieJar) : OAuthTokenStore {
     override val mid: Long get() = cookieJar.mid
+    override val sessionGeneration: Long get() = cookieJar.sessionGeneration
     override val accessKey: String get() = cookieJar.value("access_key")
     override val refreshToken: String get() = cookieJar.oauthRefreshToken()
     override val expiresAtSec: Long get() = cookieJar.oauthExpiresAtSec()
@@ -186,7 +209,18 @@ private class BiliCookieOAuthTokenStore(private val cookieJar: BiliCookieJar) : 
         refreshToken: String,
         expiresAtSec: Long,
         cookies: Map<String, String>,
-    ) = cookieJar.applyRefreshedOAuthSession(accessKey, refreshToken, expiresAtSec, cookies)
+    ) {
+        cookieJar.applyRefreshedOAuthSession(accessKey, refreshToken, expiresAtSec, cookies)
+    }
+    override fun applyRefreshedSession(
+        accessKey: String,
+        refreshToken: String,
+        expiresAtSec: Long,
+        cookies: Map<String, String>,
+        expectedGeneration: Long,
+    ): Boolean = cookieJar.applyRefreshedOAuthSession(
+        accessKey, refreshToken, expiresAtSec, cookies, expectedGeneration,
+    )
 }
 
 private class BiliOAuthTokenGateway(private val ctx: BiliApiContext) : OAuthTokenGateway {

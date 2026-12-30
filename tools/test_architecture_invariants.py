@@ -13,6 +13,7 @@ EMPTY_RATCHET = {
     'no_duplicate_https_normalize': {},
     'no_live_disc_policy_bypass': {},
     'no_production_println': {},
+    'no_bili_api_stdlib_run_catching': {},
 }
 
 
@@ -101,6 +102,15 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
         res_print = self.run_check({rel: 'fun f() { println("hi") }\n'})
         self.assertNotEqual(res_print.returncode, 0)
         self.assertIn('no_production_println', res_print.stdout)
+
+    def test_bili_api_stdlib_run_catching_rejected(self):
+        rel = 'infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/SampleApi.kt'
+        bad = self.run_check({rel: 'suspend fun load() = runCatching { 1 }\n'})
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn('no_bili_api_stdlib_run_catching', bad.stdout)
+
+        ok = self.run_check({rel: 'suspend fun load() = cancellableCatching { 1 }\n'})
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
 
 if __name__ == '__main__':

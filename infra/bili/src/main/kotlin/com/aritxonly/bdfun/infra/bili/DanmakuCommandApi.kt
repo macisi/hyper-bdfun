@@ -83,7 +83,7 @@ internal fun mapDanmakuCommand(source: DanmakuProto.CommandDm): DanmakuCommand? 
         else -> DanmakuCommandKind.Notice
     }
     val raw = listOf(source.extra, source.content).firstNotNullOfOrNull {
-        runCatching { JSONObject(it) }.getOrNull()
+        cancellableCatching { JSONObject(it) }.getOrNull()
     } ?: JSONObject()
     val vote = kind == DanmakuCommandKind.Vote
     val grade = kind == DanmakuCommandKind.Grade
