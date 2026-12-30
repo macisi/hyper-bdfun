@@ -1,14 +1,19 @@
 package com.aritxonly.bdfun
 
-import com.aritxonly.bdfun.navigateToVideo
 import androidx.compose.runtime.Composable
-import com.aritxonly.teakui.AdaptiveDockItem
+import com.aritxonly.bdfun.core.domain.TabClickPolicy
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.rememberTeakHaptics
+import com.aritxonly.teakui.AdaptiveDockItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.MainShellNavigation(settings: SettingsBindings, shell: MainShellState, dark: Boolean) {
+internal fun androidx.compose.foundation.layout.BoxScope.MainShellNavigation(
+    settings: SettingsBindings,
+    shell: MainShellState,
+    dark: Boolean,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val ui = shell.ui
     val homeFeed = shell.feeds.home
@@ -38,22 +43,21 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainShellNavigation(set
         }
     }
     MainBottomNavigation(
-        settings, dark, wideNavigation, ui.showSearch, tabItems, destinations[selected].key,
+        settings, dark, wideNavigation, shell.topSearch.active, tabItems, destinations[selected].key,
         onBarItem = { selectBarItem(it, true) },
         onBarDrag = { selectBarItem(it, false) },
         onSearch = {
             haptics.searchTap()
-            shell.bottom.open()
+            shell.bottomSearch.open()
         },
         onBottomSearch = {
-            if (!shell.bottom.showBottomSearch) {
+            if (!shell.bottomSearch.active || shell.bottomSearch.isClosing) {
                 haptics.searchTap()
-                shell.bottom.open()
+                shell.bottomSearch.open()
             }
         },
         onOpenVideo = { navigateToVideo(context, it) },
     )
-
 }
 
 /** 再次点击当前底栏项：回顶或触发该页刷新；UP 页则静默刷新。 */
@@ -62,36 +66,24 @@ private fun handleMainTabReselect(
     ui: MainShellUiStateHolder,
     shell: MainShellState,
     settings: SettingsBindings,
-    appScope: kotlinx.coroutines.CoroutineScope,
+    appScope: CoroutineScope,
 ) {
     val chrome = when (index) {
-        0 -> when (ui.homeSection) {
-            1 -> shell.chrome.live
-            2 -> shell.chrome.popular
-            3 -> shell.chrome.bangumi
-            4 -> shell.chrome.cinema
-            else -> shell.chrome.home
-        }
+        0 -> shell.channels[ui.homeChannel].chrome
         1 -> shell.chrome.dynamic
         else -> shell.chrome.mine
     }
     val scroll = chrome.scrollableState
-    val refresh = index in 0..1 && com.aritxonly.bdfun.core.domain.TabClickPolicy.shouldRefresh(
-        settings.tabClickRefresh, scroll != null && !scroll.canScrollBackward,
+    val refresh = index in 0..1 && TabClickPolicy.shouldRefresh(
+        settings.tabClickRefresh,
+        scroll != null && !scroll.canScrollBackward,
     )
     if (!refresh) {
         appScope.launch { scrollMainPageToTop(scroll) }
         return
     }
     when (index) {
-        // 首页各段各有刷新入口，别让直播/番剧去刷推荐。
-        0 -> when (ui.homeSection) {
-            1 -> AppGraph.livePageState.requestRefresh()
-            2 -> AppGraph.popularPageState.requestRefresh()
-            3 -> AppGraph.bangumiPageState.requestRefresh()
-            4 -> AppGraph.cinemaPageState.requestRefresh()
-            0 -> shell.feeds.home.requestRefresh()
-        }
+        0 -> shell.channels.requestRefresh(ui.homeChannel)
         1 -> {
             val dynamic = shell.feeds.dynamic
             if (dynamic.filterMid != null) {

@@ -1,7 +1,9 @@
 package com.aritxonly.bdfun.infra.bili.message
 
 import com.aritxonly.bdfun.infra.bili.BiliApiContext
+import com.aritxonly.bdfun.infra.bili.BiliException
 import com.aritxonly.bdfun.infra.bili.HdClientIdentity
+import com.aritxonly.bdfun.infra.bili.apiMessage
 import com.aritxonly.bdfun.infra.bili.ensureBuvid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,23 +20,30 @@ internal val imCodec by lazy {
     ImProtoCodec(JSONObject(text))
 }
 
-internal suspend fun BiliApiContext.imRequest(method: String, requestType: String, replyType: String,
-    value: JSONObject = JSONObject(), legacy: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
-    val prefix = if (legacy) "bilibili.im.interfaces.v1." else "bilibili.app.im.v1."
-    val service = if (legacy) "bilibili.im.interface.v1.ImInterface" else "bilibili.app.im.v1.im"
-    grpcRequest(service, method, prefix + requestType, prefix + replyType, value)
-}
-
-internal suspend fun BiliApiContext.grpcRequest(service: String, method: String, requestType: String, replyType: String,
-    value: JSONObject, allowAnonymous: Boolean = false, codec: ImProtoCodec = imCodec): JSONObject = withContext(Dispatchers.IO) {
+/**
+ * 通用 B 站 protobuf-over-gRPC 请求通道（同时服务 IM、`DM/DmView` 字幕与 `DynRed` 动态红点）。
+ * 所有鉴权缺失、HTTP 状态码与 gRPC status 统一归一化为 [BiliException]，不向上抛出裸 [IllegalStateException]。
+ */
+internal suspend fun BiliApiContext.grpcRequest(
+    service: String,
+    method: String,
+    requestType: String,
+    replyType: String,
+    value: JSONObject,
+    allowAnonymous: Boolean = false,
+    codec: ImProtoCodec = imCodec,
+): JSONObject = withContext(Dispatchers.IO) {
     val access = cookieJar.value("access_key")
-    check(allowAnonymous || access.isNotBlank()) { "消息功能需要 App 登录凭证，请重新扫码登录" }
+    if (!allowAnonymous && access.isBlank()) {
+        throw BiliException(-101, "消息功能需要 App 登录凭证，请重新扫码登录")
+    }
     ensureBuvid()
     val buvid = cookieJar.value("buvid3")
     val metadata = JSONObject().apply { if (access.isNotBlank()) put("access_key", access) }
         .put("mobi_app", HdClientIdentity.mobiApp).put("device", "android")
         .put("build", HdClientIdentity.build).put("channel", "master").put("buvid", buvid).put("platform", "android")
-    val device = JSONObject(metadata.toString()).apply { remove("access_key"); remove("device") }.put("app_id", 5).put("brand", "android").put("model", "android").put("osver", "15").put("version_name", "2.0.1")
+    val device = JSONObject(metadata.toString()).apply { remove("access_key"); remove("device") }
+        .put("app_id", 5).put("brand", "android").put("model", "android").put("osver", "15").put("version_name", "2.0.1")
     val bytes = codec.encode(requestType, value)
     val frame = ByteBuffer.allocate(5 + bytes.size).put(0).putInt(bytes.size).put(bytes).array()
     val request = Request.Builder().url("https://app.bilibili.com/$service/$method")
@@ -47,19 +56,36 @@ internal suspend fun BiliApiContext.grpcRequest(service: String, method: String,
         .header("x-bili-fawkes-req-bin", metadataHeader("bilibili.metadata.fawkes.FawkesReq",
             JSONObject().put("appkey", HdClientIdentity.mobiApp).put("env", "prod").put("session_id", java.util.UUID.randomUUID().toString().take(8))))
         .header("buvid", buvid)
-        .apply { imClientEnvironmentHeaders().forEach { (name, value) -> header(name, value) } }
+        .apply { imClientEnvironmentHeaders().forEach { (name, headerValue) -> header(name, headerValue) } }
         .post(frame.toRequestBody("application/grpc".toMediaType())).build()
     imHttp.await(request).use { response ->
-        check(response.isSuccessful) { "消息服务 HTTP ${response.code}" }
-        val body = checkNotNull(response.body) { "消息服务返回空响应" }.bytes()
+        if (response.code == 412) {
+            throw BiliException(-412, apiMessage(-412, ""))
+        }
+        if (!response.isSuccessful) {
+            val code = if (response.code in 400..599) response.code else -1
+            throw BiliException(code, "消息服务 HTTP ${response.code}")
+        }
+        val responseBody = response.body ?: throw BiliException(-1, "服务器返回为空")
+        val body = responseBody.bytes()
         val trailers = response.trailers()
         val status = response.header("grpc-status") ?: trailers["grpc-status"]
-        check(status == "0") {
+        if (status != "0") {
             if (debug) log("MSG", "grpc method=$method status=$status")
-            imGrpcFailureText(status, response.header("grpc-message") ?: trailers["grpc-message"],
-                response.header("grpc-status-details-bin") ?: trailers["grpc-status-details-bin"])
+            val failure = imGrpcFailure(
+                status = status,
+                message = response.header("grpc-message") ?: trailers["grpc-message"],
+                details = response.header("grpc-status-details-bin") ?: trailers["grpc-status-details-bin"],
+            )
+            throw BiliException(failure.code, failure.message)
         }
-        codec.decode(replyType, decodeImFrame(body))
+        try {
+            codec.decode(replyType, decodeImFrame(body))
+        } catch (_: IllegalArgumentException) {
+            throw BiliException(-1, "数据解析失败")
+        } catch (_: IllegalStateException) {
+            throw BiliException(-1, "数据解析失败")
+        }
     }
 }
 

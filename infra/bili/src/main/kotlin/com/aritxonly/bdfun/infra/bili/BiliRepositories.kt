@@ -75,11 +75,9 @@ internal suspend fun <T> biliOutcome(
     val error = if (policy == BiliErrorPolicy.RawMessage) {
         AppError.Unknown(e.message ?: fallback)
     } else {
-        AppError.Network(e.message.orEmpty())
+        AppError.Network(e.message ?: fallback)
     }
     Outcome.Failure(error)
 } catch (e: Exception) {
-    Outcome.Failure(
-        AppError.Unknown(if (policy == BiliErrorPolicy.RawMessage) (e.message ?: fallback) else e.message.orEmpty()),
-    )
+    Outcome.Failure(AppError.Unknown(e.message ?: fallback))
 }

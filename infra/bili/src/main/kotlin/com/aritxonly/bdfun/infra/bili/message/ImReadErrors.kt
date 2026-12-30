@@ -1,7 +1,9 @@
 package com.aritxonly.bdfun.infra.bili.message
 
+import com.aritxonly.bdfun.infra.bili.BiliException
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLDecoder
 import java.util.Base64
 
@@ -13,6 +15,10 @@ internal suspend fun <T> imChatReadStage(stage: String, block: suspend () -> T):
     block()
 } catch (cancel: CancellationException) {
     throw cancel
+} catch (failure: BiliException) {
+    throw BiliException(failure.code, "${stage}加载失败：${failure.message.ifBlank { "请求失败" }}")
+} catch (failure: IOException) {
+    throw BiliException(-1, "${stage}加载失败：${failure.message ?: "请求失败"}")
 } catch (failure: Exception) {
     throw IllegalStateException("${stage}加载失败：${failure.message ?: "请求失败"}", failure)
 }
@@ -28,29 +34,47 @@ private val errorCodec = ImProtoCodec(JSONObject("""{
     {"1":"value","3":2,"4":1,"5":12}]
 }"""))
 
-internal fun imGrpcFailureText(status: String?, message: String?, details: String?): String {
+internal data class ImGrpcFailure(val code: Int, val message: String)
+
+internal fun imGrpcFailure(status: String?, message: String?, details: String?): ImGrpcFailure {
     val decoded = details?.takeIf { it.length <= 64 * 1024 }?.let { encoded ->
         try { errorCodec.decode("bilibili.rpc.Status", Base64.getDecoder().decode(encoded)) }
         catch (_: Exception) { null }
     }
+    var primaryCode = 0
     val reasons = decoded?.optJSONArray("details").imObjects().mapNotNull { detail ->
         try {
             val error = errorCodec.decode("bilibili.rpc.Status", Base64.getDecoder().decode(detail.optString("value")))
             error.optString("message").takeIf { it.isNotBlank() }?.let { text ->
                 val code = error.optInt("code")
+                if (primaryCode == 0 && code != 0) primaryCode = code
                 imBusinessErrorText(code, text)
             }
         } catch (_: Exception) { null }
     }
-    if (reasons.isNotEmpty()) return reasons.joinToString("；").take(1024)
+    if (reasons.isNotEmpty()) {
+        return ImGrpcFailure(normalizeGrpcErrorCode(primaryCode, status), reasons.joinToString("；").take(1024))
+    }
     if (decoded?.optInt("code") == -663) {
-        return imBusinessErrorText(-663, decoded.optString("message").ifBlank { "鉴权失败" })
+        return ImGrpcFailure(-663, imBusinessErrorText(-663, decoded.optString("message").ifBlank { "鉴权失败" }))
     }
     val text = decoded?.optString("message")?.takeIf { it.isNotBlank() } ?: message?.let {
         try { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }
         catch (_: IllegalArgumentException) { it }
     }
-    return if (text.isNullOrBlank()) "消息服务失败 (${status ?: "未知状态"})" else text.take(1024)
+    val fallbackText = if (text.isNullOrBlank()) "消息服务失败 (${status ?: "未知状态"})" else text.take(1024)
+    val rawCode = decoded?.optInt("code")?.takeIf { it < 0 || it >= 1000 } ?: 0
+    return ImGrpcFailure(normalizeGrpcErrorCode(rawCode, status), fallbackText)
+}
+
+internal fun imGrpcFailureText(status: String?, message: String?, details: String?): String =
+    imGrpcFailure(status, message, details).message
+
+private fun normalizeGrpcErrorCode(businessCode: Int, grpcStatus: String?): Int = when {
+    businessCode != 0 -> if (businessCode in 400..599) -2 else businessCode
+    grpcStatus == "16" -> -101
+    grpcStatus == "4" || grpcStatus == "14" -> -1
+    else -> -2
 }
 
 private fun imBusinessErrorText(code: Int, text: String): String = when (code) {

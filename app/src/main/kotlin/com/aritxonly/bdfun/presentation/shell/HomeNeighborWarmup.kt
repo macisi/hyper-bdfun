@@ -9,7 +9,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.aritxonly.bdfun.core.model.home.HomeChannel
-import com.aritxonly.bdfun.feature.home.presentation.HomeFeedState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -19,13 +18,13 @@ import kotlinx.coroutines.launch
 internal fun WarmHomeNeighbors(
     pager: PagerState,
     channels: List<HomeChannel>,
-    home: HomeFeedState,
+    registry: HomeChannelRegistry,
     active: Boolean,
 ) {
     val context = LocalContext.current
     val window = LocalWindowInfo.current
     val foreground = rememberUpdatedState(active)
-    LaunchedEffect(pager, channels, home, context, window) {
+    LaunchedEffect(pager, channels, registry, context, window) {
         val power = context.getSystemService(PowerManager::class.java)
         val attempted = mutableSetOf<HomeChannel>()
         val host = this
@@ -33,7 +32,7 @@ internal fun WarmHomeNeighbors(
             val index = pager.settledPage
             val current = channels.getOrNull(index)
             if (current != null && foreground.value && window.isWindowFocused &&
-                !pager.isScrollInProgress && !current.busy(home)
+                !pager.isScrollInProgress && !registry.isBusy(current)
             ) index else null
         }.collectLatest { index ->
             if (index == null) return@collectLatest
@@ -44,26 +43,8 @@ internal fun WarmHomeNeighbors(
                 if (power?.isPowerSaveMode == true) return@collectLatest
                 attempted += channel
                 // 开始后由分页宿主持有，用户划到该页时可复用进行中的请求。
-                host.launch { channel.warm(home) }
+                host.launch { registry.warm(channel) }
             }
         }
-    }
-}
-
-private fun HomeChannel.busy(home: HomeFeedState): Boolean = when (this) {
-    HomeChannel.Recommend -> home.gridState.isScrollInProgress || home.loading || home.refreshing || home.loadingMore
-    HomeChannel.Live -> AppGraph.livePageState.run { gridState.isScrollInProgress || loading || refreshing }
-    HomeChannel.Popular -> AppGraph.popularPageState.run { gridState.isScrollInProgress || loading || refreshing }
-    HomeChannel.Bangumi -> AppGraph.bangumiPageState.run { gridState.isScrollInProgress || loading || refreshing }
-    HomeChannel.Cinema -> AppGraph.cinemaPageState.run { gridState.isScrollInProgress || loading || refreshing }
-}
-
-private suspend fun HomeChannel.warm(home: HomeFeedState) {
-    when (this) {
-        HomeChannel.Recommend -> home.ensureLoaded()
-        HomeChannel.Live -> AppGraph.livePageState.ensureLoaded()
-        HomeChannel.Popular -> AppGraph.popularPageState.ensureLoaded()
-        HomeChannel.Bangumi -> AppGraph.bangumiPageState.ensureLoaded()
-        HomeChannel.Cinema -> AppGraph.cinemaPageState.ensureLoaded()
     }
 }

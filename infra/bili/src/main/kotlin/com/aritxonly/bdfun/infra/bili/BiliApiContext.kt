@@ -139,7 +139,11 @@ internal class BiliApiContext(
         )
     }
 
-    internal val webOnlyIm: Boolean get() = useWebIm(isLoggedIn, cookieJar.value("access_key"))
+    internal val imClient by lazy {
+        com.aritxonly.bdfun.infra.bili.message.BiliImClient(
+            com.aritxonly.bdfun.infra.bili.message.OkHttpImTransport(this),
+        )
+    }
     val isLoggedIn: Boolean get() = cookieJar.hasSession
     val mid: Long get() = cookieJar.mid
     val csrf: String get() = cookieJar.csrf
@@ -226,7 +230,9 @@ internal class DanmakuSegmentCache : LinkedHashMap<Pair<Long, Int>, List<Danmaku
 
 internal data class MessageVideoBrief(val cover: String, val ownerMid: Long, val bvid: String = "")
 
-internal fun useWebIm(hasSession: Boolean, accessKey: String) = hasSession && accessKey.isBlank()
+internal fun useWebIm(hasSession: Boolean, accessKey: String): Boolean =
+    com.aritxonly.bdfun.infra.bili.message.ImCredentials(0L, "", hasSession, accessKey).mode ==
+        com.aritxonly.bdfun.infra.bili.message.ImAuthMode.WebOnly
 
 internal suspend fun BiliApiContext.dataRequest(
     path: String,

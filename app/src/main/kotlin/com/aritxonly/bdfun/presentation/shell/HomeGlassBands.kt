@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.model.home.HomeChannel
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.HomeTopBarHeight
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
@@ -38,8 +39,8 @@ internal fun BoxScope.HomeGlassSources(settings: SettingsBindings, shell: MainSh
     val pager = shell.navigation.pager
     if (!compareBands ||
         !settings.blurEnabled || !settings.refractionEnabled || shell.backdrops.wideNavigation ||
-        pager.settledPage != 0 || pager.isScrollInProgress || shell.ui.homeSection != 0 ||
-        shell.ui.showSearch || shell.bottom.showBottomSearch || shell.bottom.bottomTabBarProgress.isRunning
+        pager.settledPage != 0 || pager.isScrollInProgress || shell.ui.homeChannel != HomeChannel.Recommend ||
+        shell.isAnySearchActive || shell.bottomMotion.tabBarProgress.isRunning
     ) return null
 
     val window = LocalWindowInfo.current.containerSize

@@ -25,6 +25,10 @@ object HomeChannelPolicy {
             .filter { it.key in enabled }
     }
 
-    fun selected(current: Int, keys: Set<String>, order: List<String> = defaultOrder): Int =
-        current.takeIf { id -> ordered(keys, order).any { it.ordinal == id } } ?: HomeChannel.Recommend.ordinal
+    fun selected(
+        current: HomeChannel,
+        keys: Set<String>,
+        order: List<String> = defaultOrder,
+    ): HomeChannel =
+        current.takeIf { it in ordered(keys, order) } ?: HomeChannel.Recommend
 }

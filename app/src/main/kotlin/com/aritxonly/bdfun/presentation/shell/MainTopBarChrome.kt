@@ -17,10 +17,7 @@ import com.aritxonly.teakui.material.LocalTeakBackdrop
 import kotlin.math.abs
 
 /**
- * 主壳顶栏的搜索过渡：首页三段（推荐 / 直播 / 番剧）和动态页共用这一份实现。
- *
- * 以前首页和动态页各写一份，参数慢慢就漂了——「推荐修好了、直播/番剧/动态还是撕裂」
- * 这类问题基本都是两份实现不同步造成的。这里只保留一条规则：
+ * 主壳顶栏的搜索过渡：首页各频道与动态页共用这一份实现。
  *
  * 1. 材质层（渐进模糊 + 玻璃）只做**淡出**，不缩放；
  * 2. 缩放 / 横移交给内容层，否则模糊采样矩形跟着缩到 0.9，动画里会切出一条清晰/模糊的硬边；
@@ -30,10 +27,10 @@ import kotlin.math.abs
 @Composable
 internal fun BoxScope.MainTopBarChrome(
     shell: MainShellState,
-    /** 这个顶栏属于 pager 的第几页：首页三段都是 0，动态页是 1。 */
+    /** 这个顶栏属于 pager 的第几页：首页是 0，动态页是 1。 */
     pageIndex: Int,
     pageFloat: () -> Float,
-    /** 该页自己的滚动进度（直播/番剧用各自的 chrome）。 */
+    /** 该页自己的滚动进度（首页各频道经 HomeChannelRegistry 各自提供 chrome）。 */
     surface: TeakPageScrollState,
     /** 本页没有搜索框时（动态页），搜索页盖上来要把顶栏一起淡掉，而不是硬切。 */
     fadesWhenSearchOpens: Boolean = false,
@@ -46,18 +43,18 @@ internal fun BoxScope.MainTopBarChrome(
     materialContentHeightLimit: androidx.compose.ui.unit.Dp? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val ui = shell.ui
-    val bottom = shell.bottom
+    val topSearchActive = shell.topSearch.active
+    val bottomMotion = shell.bottomMotion
     val visible by remember(pageFloat, pageIndex) {
         androidx.compose.runtime.derivedStateOf { 1f - abs(pageFloat() - pageIndex) > 0.01f }
     }
 
-    TeakPageMaterialFrom(shell.backdrops.search.takeIf { ui.showSearch }) {
+    TeakPageMaterialFrom(shell.backdrops.search.takeIf { topSearchActive }) {
         CompositionLocalProvider(
             // 搜索页打开后顶栏改采样搜索页自己的 backdrop，否则边缘会露出底下的首页。
-            LocalTeakBackdrop provides if (ui.showSearch) shell.backdrops.search else LocalTeakBackdrop.current,
+            LocalTeakBackdrop provides if (topSearchActive) shell.backdrops.search else LocalTeakBackdrop.current,
         ) {
-            val scrollProgress = if (ui.showSearch) shell.chrome.search.materialProgress else surface.materialProgress
+            val scrollProgress = if (topSearchActive) shell.chrome.search.materialProgress else surface.materialProgress
             FloatingStatusBarChrome(
                 scrollProgress = scrollProgress,
                 modifier = Modifier
@@ -65,16 +62,16 @@ internal fun BoxScope.MainTopBarChrome(
                     .placeVisibleChrome { visible }
                     .graphicsLayer {
                         val pageAlpha = (1f - abs(pageFloat() - pageIndex)).coerceIn(0f, 1f)
-                        val searchFade = if (fadesWhenSearchOpens && ui.showSearch) {
+                        val searchFade = if (fadesWhenSearchOpens && topSearchActive) {
                             (1f - shell.searchReveal).coerceIn(0f, 1f)
                         } else 1f
-                        alpha = pageAlpha * (1f - bottom.bottomTopBarAlpha.value) * searchFade *
+                        alpha = pageAlpha * (1f - bottomMotion.topBarAlpha.value) * searchFade *
                             extraAlpha().coerceIn(0f, 1f)
                     },
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth().graphicsLayer {
-                        val searchScale = 1f - 0.1f * bottom.bottomSearchProgress.value
+                        val searchScale = 1f - 0.1f * bottomMotion.progress.value
                         scaleX = searchScale
                         scaleY = searchScale
                         translationX = -(pageFloat() - pageIndex) * size.width * 0.92f

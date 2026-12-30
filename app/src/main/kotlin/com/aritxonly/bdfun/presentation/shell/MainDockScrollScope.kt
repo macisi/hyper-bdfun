@@ -24,7 +24,7 @@ internal fun MainDockScrollScope(
     // 只收起宽折叠竖屏；横屏及普通窄竖屏始终保留完整标签和展开高度。
     val window = LocalWindowInfo.current.containerSize
     val enabled = window.height > window.width && isWideFoldTopBar() &&
-        !shell.ui.showSearch && !shell.bottom.showBottomSearch
+        !shell.isAnySearchActive
     val distance = with(LocalDensity.current) { 6.dp.toPx() }
     val state = remember(if (enabled) shell.navigation.pager.currentPage else null, enabled, distance) {
         MainDockScrollStateHolder(distance)
