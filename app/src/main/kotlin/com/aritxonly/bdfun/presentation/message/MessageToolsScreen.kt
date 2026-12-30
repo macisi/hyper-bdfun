@@ -45,8 +45,6 @@ internal fun MessageToolsScreen(route: Route.MessageTools, onBack: () -> Unit) {
     val title = when (tool) { is MessageTool.Likes -> "点赞详情"; is MessageTool.Chat -> "聊天设置"; MessageTool.Keywords -> "消息屏蔽词"; else -> state.title.ifBlank { "消息设置" } }
     val list = rememberLazyListState()
     val context = LocalContext.current
-    val feed = remember(owner) { AppGraph.messageFeedStateHolder(MessageFeedKind.Like) }
-    val feedScope = rememberMessageTaskScope(feed, feed::close)
     LaunchedEffect(controller) { controller.load() }
     MessageResumeEffect(scope) { if (tool is MessageTool.Settings || tool is MessageTool.Chat) controller.load() }
     TeakActivityScaffold(settings = AppGraph.settings, onBack = onBack, options = ActivityPageOptions(title = title, titleAlwaysVisible = true, backRevealed = true, limitContentWidth = LocalMessageNavigation.current == null)) {
@@ -69,7 +67,7 @@ internal fun MessageToolsScreen(route: Route.MessageTools, onBack: () -> Unit) {
                 if (state.title.isNotBlank()) item {
                     Text(state.title, Modifier.fillMaxWidth().clickable {
                         openMessageItem(com.aritxonly.bdfun.core.model.message.MessageItem(route.id, state.title, "", 0, "", "",
-                            navigation = route.navigation), MessageFeedKind.Like, feed, feedScope, context)
+                            navigation = route.navigation), MessageFeedKind.Like, controller::resolveLikeTarget, scope, context)
                     }.padding(16.dp), color = MiuixTheme.colorScheme.primary, fontSize = 15.sp)
                 }
                 items(state.people, key = { it.mid }) { person ->

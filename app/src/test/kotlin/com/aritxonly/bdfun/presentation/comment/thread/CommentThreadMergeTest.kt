@@ -2,6 +2,8 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.bdfun.core.model.comment.CommentExtras
 import com.aritxonly.bdfun.core.model.comment.CommentItem
+import com.aritxonly.bdfun.feature.comment.application.mergeThreadReplies
+import com.aritxonly.bdfun.feature.comment.application.orderThreadReplies
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

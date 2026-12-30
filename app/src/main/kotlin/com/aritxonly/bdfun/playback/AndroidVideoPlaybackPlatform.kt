@@ -3,13 +3,19 @@
 package com.aritxonly.bdfun.playback
 
 import android.content.Context
+import com.aritxonly.bdfun.BuildConfig
 import com.aritxonly.bdfun.core.application.MediaControlsRegistry
 import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.core.domain.PlaybackSettings
+import com.aritxonly.bdfun.data.FreezeWatchdog
+import com.aritxonly.bdfun.data.LogCollector
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import com.aritxonly.bdfun.infra.bili.BILI_UA
+import com.aritxonly.bdfun.infra.playback.BackgroundPlaybackPlatformPorts
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.MediaPlaybackSession
 import com.aritxonly.bdfun.infra.playback.supportsDolbyAudioDecoder
+import com.aritxonly.bdfun.ui.BackgroundPlaybackService
 import com.aritxonly.bdfun.ui.MediaActionReceiver
 
 /** 只在 app 装配平台实现；传输命令仍落到原来的单个控制器。 */
@@ -33,3 +39,8 @@ internal class AndroidVideoPlaybackPlatform(
     ) = MediaPlaybackSession(context, registry, MediaActionReceiver::class.java, this,
         title, artist, artworkUrl, shareUrl, onQueueSelected, onNext, onPrevious)
 }
+
+internal fun backgroundPlaybackPorts(settings: () -> PlaybackSettings) = BackgroundPlaybackPlatformPorts(
+    BackgroundPlaybackService::class.java, BackgroundPlaybackService.ACTION_START, settings, BILI_UA,
+    BuildConfig.DEBUG, LogCollector::record, FreezeWatchdog::log,
+)

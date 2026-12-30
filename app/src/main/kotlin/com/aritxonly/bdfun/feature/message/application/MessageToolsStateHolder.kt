@@ -2,7 +2,9 @@ package com.aritxonly.bdfun.feature.message.application
 
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.MessageManagementRepository
+import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.aritxonly.bdfun.core.model.message.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -24,6 +26,7 @@ internal data class MessageToolsUiState(
 internal class MessageToolsStateHolder(
     private val repository: MessageManagementRepository, val tool: MessageTool,
     private val isCurrentOwner: () -> Boolean = { true },
+    private val loadDynamic: (suspend (String?, String?) -> Outcome<FeedItem?>)? = null,
 ) {
     private val mutable = MutableStateFlow(MessageToolsUiState())
     val state = mutable.asStateFlow()
@@ -99,6 +102,15 @@ internal class MessageToolsStateHolder(
         }
     }
     suspend fun deleteKeyword(value: String): String? = mutate { repository.deleteKeyword(value) }
+
+    suspend fun resolveLikeTarget(item: MessageItem): ResolvedMessageTarget =
+        resolveMessageOpenTarget(item, MessageFeedKind.Like) { id, albumId ->
+            if (!current()) throw CancellationException("消息页面已关闭")
+            val loader = checkNotNull(loadDynamic) { "未配置动态解析能力" }
+            val result = loader(id, albumId)
+            if (!current()) throw CancellationException("消息页面已关闭")
+            result
+        }
 
     private suspend fun mutate(operation: suspend () -> Outcome<Unit>): String? {
         if (!current() || mutable.value.busy || mutable.value.loading) return null

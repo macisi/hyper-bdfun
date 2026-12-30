@@ -1,6 +1,10 @@
 package com.aritxonly.bdfun.feature.message.application
 
 import com.aritxonly.bdfun.core.navigation.Route
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -65,5 +69,29 @@ class MessageCenterStateHolderTest {
         assertEquals(2, holder.entries.value.map { it.id }.distinct().size)
         holder.back()
         assertEquals(mention, holder.entries.value.single().destination)
+    }
+
+    @Test fun inboxReturnsEmitsOnBackAndMasterReplaceForInboxPagesOnly() = runBlocking {
+        val emitted = mutableListOf<Int>()
+        val holder = MessageCenterStateHolder()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            holder.inboxReturns.collect { emitted += it }
+        }
+        val inboxThree = MessageDestination.Page(Route.MessageInbox(3, "未关注"))
+        holder.open(inboxThree, fromMaster = true)
+        holder.open(inboxThree, fromMaster = true) // duplicate no-op must not emit
+        holder.open(MessageDestination.Page(Route.PrivateChat(42)))
+        assertTrue(holder.back()) // pops PrivateChat -> no emit
+        yield()
+        assertTrue(emitted.isEmpty())
+        assertTrue(holder.back()) // pops inbox 3 -> emits 3
+        yield()
+        assertEquals(listOf(3), emitted)
+
+        holder.open(MessageDestination.Page(Route.MessageInbox(4, "通知")), fromMaster = true)
+        holder.open(MessageDestination.Feed(MessageFeedKind.Like), fromMaster = true) // master replace pops inbox 4
+        yield()
+        assertEquals(listOf(3, 4), emitted)
+        collector.cancel()
     }
 }

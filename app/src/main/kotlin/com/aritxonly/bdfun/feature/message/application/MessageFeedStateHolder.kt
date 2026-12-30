@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.update
 
 enum class MessageFeedKind { Reply, Like, Fans, System }
 
+internal fun messageFeedTabKey(page: Int): Int = if (page == 1) 0 else page
+
 internal data class MessageFeedUiState(
     val itemsByTab: Map<Int, List<MessageItem>> = emptyMap(),
     val loadingByTab: Map<Int, Boolean> = emptyMap(),
@@ -34,7 +36,7 @@ internal class MessageFeedStateHolder(private val repository: MessageFeedReposit
     }
 
     suspend fun loadFooter(page: Int) {
-        val key = if (page == 1) 0 else page
+        val key = messageFeedTabKey(page)
         val current = mutable.value
         loadPage(page, if (current.errorByTab[key] != null) current.retryMoreByTab[key] == true
             else current.nextByTab[key] != null && current.itemsByTab.containsKey(key))
@@ -47,7 +49,7 @@ internal class MessageFeedStateHolder(private val repository: MessageFeedReposit
     }
 
     suspend fun loadPage(page: Int, more: Boolean = false) {
-        val key = if (page == 1) 0 else page
+        val key = messageFeedTabKey(page)
         val initial = mutable.value
         if (!ownerIsCurrent() || initial.loadingByTab[key] == true || initial.busy || (more && initial.nextByTab[key] == null)) return
         mutable.update { it.copy(loadingByTab = it.loadingByTab + (key to true),
@@ -102,6 +104,9 @@ internal class MessageFeedStateHolder(private val repository: MessageFeedReposit
         if (!ownerIsCurrent()) throw kotlinx.coroutines.CancellationException("消息页面已关闭")
         return result
     }
+
+    suspend fun resolveItem(item: MessageItem): ResolvedMessageTarget =
+        resolveMessageOpenTarget(item, kind, ::dynamic)
 
     suspend fun mutate(page: Int, item: MessageItem, delete: Boolean): Outcome<Unit>? {
         if (!ownerIsCurrent() || mutable.value.busy || mutable.value.loadingByTab[page] == true) return null

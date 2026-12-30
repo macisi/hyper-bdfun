@@ -9,7 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.aritxonly.bdfun.core.model.comment.CommentItem
-import com.aritxonly.bdfun.feature.comment.application.CommentActionsStateHolder
+import com.aritxonly.bdfun.feature.comment.application.CommentSession
 import com.aritxonly.teakui.navigation.LocalTeakMorphMenu
 import com.aritxonly.teakui.navigation.TeakMorphMenuItem
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
@@ -23,9 +23,11 @@ import kotlinx.coroutines.launch
  * 长按从手指位置展开。这里只保存当前目标与菜单项。
  */
 internal class CommentMenuStateHolder(
-    private val context: Context, private val scope: CoroutineScope,
-    private val actions: CommentActionsStateHolder, private val bvid: String,
-    private val onReply: (CommentItem) -> Unit, private val onDelete: (CommentItem) -> Unit,
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val session: CommentSession,
+    private val bvid: String,
+    private val onReply: (CommentItem) -> Unit,
 ) {
     var particle: com.aritxonly.teakui.motion.TeakParticleBurstState? = null
     var target by mutableStateOf<CommentItem?>(null)
@@ -43,7 +45,7 @@ internal class CommentMenuStateHolder(
         private set
 
     fun open(item: CommentItem, state: TeakMorphMenuState, point: Offset?) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         this.target = item
         morphState = state
         this.point = point
@@ -60,29 +62,29 @@ internal class CommentMenuStateHolder(
 
     fun closeCopySheet() { copySheet = null }
     fun reply(item: CommentItem) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
         onReply(item)
     }
     fun copy(item: CommentItem, withName: Boolean) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
         context.copyToClipboard("评论", if (withName) "${item.uname}：${item.message}" else item.message)
         context.showToast("已复制")
     }
     /** 自由复制：弹层里展示原文，文本可以按住自由拖选。 */
     fun freeCopy(item: CommentItem) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
         copySheet = item
     }
     /** 评论附图整批存相册。 */
     fun savePictures(item: CommentItem) {
-        if (!actions.isActive || item.pictures.isEmpty()) return
+        if (!session.isActive || item.pictures.isEmpty()) return
         hide()
         scope.launch {
             val (saved, total) = ImageSaver.save(context, item.pictures)
-            if (!actions.isActive) return@launch
+            if (!session.isActive) return@launch
             context.showToast(
                 when {
                     saved == total && total > 0 -> "已保存 $saved 张图片"
@@ -93,36 +95,24 @@ internal class CommentMenuStateHolder(
         }
     }
     fun share(item: CommentItem, panel: SharePanel) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
         panel.open("${item.uname}：${item.message}\nhttps://www.bilibili.com/video/$bvid")
     }
     fun report(item: CommentItem) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
-        scope.launch {
-            val ok = actions.report(item.rpid)
-            if (!actions.isActive) return@launch
-            context.showToast(if (ok) "已举报" else "举报失败")
-        }
+        session.report(item)
     }
     fun block(item: CommentItem) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
-        scope.launch {
-            val ok = actions.block(item.mid)
-            if (!actions.isActive) return@launch
-            context.showToast(if (ok) "已加入黑名单" else "操作失败")
-        }
+        session.block(item)
     }
     fun delete(item: CommentItem) {
-        if (!actions.isActive) return
+        if (!session.isActive) return
         hide()
-        scope.launch {
-            val ok = actions.delete(item.rpid)
-            if (!actions.isActive) return@launch
-            if (ok) { particle?.burstRecorded(item.rpid); onDelete(item); context.showToast("已删除") } else context.showToast("删除失败")
-        }
+        session.delete(item)
     }
 }
 

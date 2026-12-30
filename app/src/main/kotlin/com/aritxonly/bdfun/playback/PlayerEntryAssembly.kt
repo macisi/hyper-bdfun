@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.playback.LocalPlayerPageLifecycle
 
@@ -48,4 +49,18 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
             )
         },
     )
+}
+
+@Composable
+private fun rememberPlayerBluetoothLatency(): Int {
+    val settings = LocalVideoPageState.current.settings
+    val connected = rememberBluetoothAudioConnected()
+    return if (settings.bluetoothLatencyEnabled && connected) settings.bluetoothLatencyMs else 0
+}
+
+@Composable
+private fun rememberPlayerDiagnostics(): PlayerDiagnostics {
+    val context = LocalContext.current
+    val log = LocalVideoPageState.current.dependencies.log
+    return remember(context, log) { PlayerDiagnostics(log) { context.showToast(it) } }
 }

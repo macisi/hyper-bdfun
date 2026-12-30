@@ -1,16 +1,27 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import com.aritxonly.bdfun.core.model.comment.CommentItem
+import com.aritxonly.bdfun.feature.comment.application.CommentThreadSessionState
 import com.aritxonly.teakui.chrome.TeakMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun rememberCommentThreadProgress(visible: Boolean, animationsEnabled: Boolean = TeakMotion.enabled): State<Float> =
@@ -25,22 +36,29 @@ internal fun rememberCommentThreadProgress(visible: Boolean, animationsEnabled: 
     )
 
 /** 展开窗口继续跟随播放器底边。 */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CommentThreadSheet(
-    input: CommentThreadInput, viewport: CommentThreadViewport, navigation: CommentThreadNavigation,
+    thread: CommentThreadSessionState,
+    target: CommentItem,
+    viewport: CommentThreadViewport,
+    navigation: CommentThreadNavigation,
     runtime: CommentPageRuntime,
     /** 和主评论区同一套左右留白：视频详情是平铺列表（4dp），其它入口 12dp。 */
     flatList: Boolean = false,
     animationsEnabled: Boolean = true,
     fullscreenProgress: State<Float>? = null,
 ) {
-    val thread = rememberCommentThreadRuntime(input)
-    DisposableEffect(runtime, thread.controller) {
-        runtime.threadController = thread.controller
-        onDispose { if (runtime.threadController === thread.controller) runtime.threadController = null }
+    val transient = remember(runtime.session, target.rpid) { CommentThreadPresentationStateHolder() }
+    val listState = rememberLazyListState()
+    val flash: (Long) -> Unit = { rpid ->
+        transient.flashRpid = rpid
+        transient.flashSeq++
+        runtime.scope.launch {
+            delay(900)
+            if (transient.flashRpid == rpid) transient.flashRpid = 0L
+        }
     }
-    val state by key(thread.controller) { thread.controller.state.collectAsStateWithLifecycle() }
     val page = LocalVideoPageState.current
     val navBottom = rememberNavigationBarBottom()
     // 只有输入法真的占了高度才算「键盘弹起」：部分 ROM/模拟器会报 isImeVisible=true 但 inset 为 0，
@@ -50,10 +68,10 @@ internal fun CommentThreadSheet(
     val overlayHost = LocalCommentThreadOverlayHost.current
     val mount = remember { CommentThreadMountStateHolder() }
     LaunchedEffect(Unit) { mount.mounted = true }
-    val progress = (fullscreenProgress ?: rememberCommentThreadProgress(input.visible && mount.mounted, animationsEnabled)).value
+    val progress = (fullscreenProgress ?: rememberCommentThreadProgress(thread.visible && mount.mounted, animationsEnabled)).value
     // 让玻璃采样层保持到楼中楼完全移出可见区域。
     SideEffect {
-        page.commentThreadVisible = input.visible || progress > 0.005f
+        page.commentThreadVisible = thread.visible || progress > 0.005f
         overlayHost?.backdropProgress = progress
     }
     DisposableEffect(page, overlayHost) {
@@ -62,30 +80,33 @@ internal fun CommentThreadSheet(
             overlayHost?.backdropProgress = 0f
         }
     }
-    if (!input.visible && progress <= 0.005f) return
+    if (!thread.visible && progress <= 0.005f) return
     val connection = rememberCommentThreadCollapseConnection(page)
-    val allReplies = remember(input.replies, input.sortHot, state.extra, state.deleted) {
-        mergeThreadReplies(orderThreadReplies(input.replies, input.sortHot), state.extra, state.deleted)
-    }
-    CommentThreadEffects(thread, input, viewport, allReplies, state.latestLocalRpid, state.localRevision, navigation)
+    CommentThreadEffects(runtime.session, transient, listState, flash, thread, target, navigation)
     // 展开页里的根评论、回复行共用同一个高亮目标；定位失败时也能退化到根评论。
-    androidx.compose.runtime.CompositionLocalProvider(
+    CompositionLocalProvider(
         LocalCommentParticles provides runtime.menu.particle,
-        LocalCommentFlashTarget provides CommentFlashTarget(
-            thread.transient.flashRpid, thread.transient.flashSeq,
-        ),
+        LocalCommentFlashTarget provides CommentFlashTarget(transient.flashRpid, transient.flashSeq),
     ) {
         CommentThreadDialog(
             runtime = runtime,
-            content = ThreadSheetContent(input.comment, allReplies, state.extra.size, input.loading, input.end,
-                input.sortHot),
+            content = ThreadSheetContent(
+                comment = target,
+                allReplies = thread.replies,
+                extraCount = thread.localCount,
+                loading = thread.loading,
+                end = thread.end,
+                sortHot = thread.sortHot,
+            ),
             layout = ThreadSheetLayout(progress, viewport.minTopPx, viewport.playerBottomDp, viewport.paneWidth,
                 imeVisible, navBottom, flatList),
-            transient = thread.transient, listState = thread.listState, playerCollapseConnection = connection,
+            transient = transient,
+            listState = listState,
+            playerCollapseConnection = connection,
             callbacks = ThreadSheetCallbacks({
-                thread.transient.consumedFocusRpid = 0L
+                transient.consumedFocusRpid = 0L
                 navigation.onDismiss()
-            }, navigation.onToggleSort, thread::toggleLike),
+            }, navigation.onToggleSort, runtime.session::toggleLike),
             animationsEnabled = animationsEnabled,
         )
     }

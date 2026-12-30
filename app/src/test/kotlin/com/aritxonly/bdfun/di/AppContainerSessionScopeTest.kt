@@ -19,7 +19,7 @@ class AppContainerSessionScopeTest {
         "commentLikesStore",
         "homeSlot",
         "dynamicFeedSlots",
-        "privateChatDrafts",
+        "messageStore",
         "mineProfileStore",
         "livePageState",
         "bangumiPageState",

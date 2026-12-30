@@ -14,7 +14,6 @@ internal data class MessageSessionsUiState(
     val loading: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
-    val next: Long? = null,
     val retryMore: Boolean = false,
     val revision: Int = 0,
     val inboxCursor: String? = null,
@@ -25,7 +24,8 @@ internal data class MessageSessionsUiState(
 /** 会话写操作和分页共用互斥状态，旧的姓名补全不能覆盖写操作后的数据。 */
 internal class MessageSessionsStateHolder(private val repository: MessageSessionsRepository,
     private val isCurrentOwner: () -> Boolean = { true },
-    private val pageType: Int = 1) {
+    private val pageType: Int = 1,
+    private val readReceipts: MessageReadReceiptBus? = null) {
     private val mutable = MutableStateFlow(MessageSessionsUiState())
     val state = mutable.asStateFlow()
 
@@ -58,7 +58,7 @@ internal class MessageSessionsStateHolder(private val repository: MessageSession
             when (result) {
                 is Outcome.Success -> mutable.update { current -> current.copy(
                     sessions = enrich(((if (more) current.sessions else emptyList()) + result.value.sessions)
-                        .distinctBy { it.id }.sortedByDescending { it.pinned }, names), next = result.value.cursor?.toLongOrNull(), inboxCursor = result.value.cursor,
+                        .distinctBy { it.id }.sortedByDescending { it.pinned }, names), inboxCursor = result.value.cursor,
                     menu = if (more) current.menu else result.value.menu,
                     outside = if (more) current.outside else result.value.outside,
                 ) }
@@ -95,7 +95,26 @@ internal class MessageSessionsStateHolder(private val repository: MessageSession
         }
     }
 
-    /** 返回子收件箱时只同步其服务端角标，保留已经分页加载的其他会话。 */
+    /** 监听私信已读回执总线，去重后原地清掉对应会话的未读角标。 */
+    suspend fun observeReadReceipts(source: MessageReadReceiptBus? = readReceipts) {
+        val bus = source ?: return
+        var applied = 0L
+        bus.latest.collect { receipt ->
+            if (receipt != null && receipt.revision > applied) {
+                applied = receipt.revision
+                markSessionRead(receipt.sessionId, receipt.talkerId, receipt.sessionType)
+            }
+        }
+    }
+
+    /** 聚合入口与仅有红点的通知没有聊天序号，打开时即预标已读。 */
+    fun shouldMarkReadOnOpen(session: MessageSession): Boolean =
+        (session.unread > 0 || session.preferences.unreadDot) &&
+            (session.preferences.pageType != null || session.isSystem ||
+                (session.talkerId > 0L && session.preferences.unreadDot))
+
+    suspend fun markReadOnOpen(session: MessageSession): Outcome<Unit>? =
+        if (shouldMarkReadOnOpen(session)) mutate(session, SessionAction.Read) else null
     suspend fun refreshFoldedUnread(childPageType: Int) {
         val initial = state.first { !it.loading && !it.busy }
         if (!ownerIsCurrent()) return
@@ -148,7 +167,7 @@ internal class MessageSessionsStateHolder(private val repository: MessageSession
             val result = repository.clearInbox(pageType)
             if (!ownerIsCurrent() || mutable.value.revision != revision) return null
             return when (result) {
-                is Outcome.Success -> { mutable.update { it.copy(sessions = emptyList(), inboxCursor = null, next = null) }; "已清空列表" }
+                is Outcome.Success -> { mutable.update { it.copy(sessions = emptyList(), inboxCursor = null) }; "已清空列表" }
                 is Outcome.Failure -> result.error.messageOr("清空失败")
             }
         } finally { mutable.update { if (it.revision == revision) it.copy(busy = false) else it } }

@@ -19,6 +19,7 @@ internal class PrivateChatStateHolder(
     private val isCurrentOwner: () -> Boolean = { true },
     initialDraft: String = "",
     private val onDraftSaved: (String) -> Unit = {},
+    private val onSessionRead: (String, Long, Int) -> Unit = { _, _, _ -> },
 ) {
     private val mutable = MutableStateFlow(PrivateChatUiState(composer = ChatComposerUiState(draft = initialDraft)))
     val state = mutable.asStateFlow()
@@ -190,7 +191,7 @@ internal class PrivateChatStateHolder(
         if (sequence <= 0L) return Outcome.Success(Unit)
         val result = repository.acknowledge(session, sequence)
         ensureCurrent(token)
-        if (result is Outcome.Success) MessageReadReceipts.markRead(session.id, session.talkerId, session.sessionType)
+        if (result is Outcome.Success) onSessionRead(session.id, session.talkerId, session.sessionType)
         return result
     }
 

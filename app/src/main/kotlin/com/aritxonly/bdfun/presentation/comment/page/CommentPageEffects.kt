@@ -1,103 +1,103 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.aritxonly.bdfun.core.model.comment.CommentMention
-import com.aritxonly.bdfun.feature.comment.application.commentPostTarget
-import com.aritxonly.bdfun.feature.comment.application.threadReplyMessage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.feature.comment.application.CommentSessionEffect
+import com.aritxonly.bdfun.feature.comment.application.CommentSubmitRequest
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun CommentPageEffects(runtime: CommentPageRuntime, layout: CommentScreenLayout, commentSectionIndex: Int) {
-    val request = runtime.request
-    LaunchedEffect(runtime.actions, layout.playerFullscreen) {
-        if (layout.playerFullscreen) {
-            runtime.ui.replySheetVisible = false
-            runtime.menu.hide()
-        }
+    LaunchedEffect(runtime.session) { runtime.session.start() }
+    LaunchedEffect(runtime.session, layout.playerFullscreen) {
+        runtime.session.onFullscreenChanged(layout.playerFullscreen)
     }
     val emotes = LocalRichTextDependencies.current.emotes
     LaunchedEffect(Unit) { emotes.ensure() }
-    LaunchedEffect(runtime.list) { runtime.list.reset(request.query()) }
-    LaunchedEffect(runtime.list) {
-        runtime.list.state.map { it.loading }.distinctUntilChanged().collect { loading ->
-            if (loading) runtime.threadController?.clearLocal()
-        }
-    }
     CommentPaginationEffect(runtime)
     val sectionScrollOffset = with(LocalDensity.current) {
         if (layout.immersiveStatusBar) -(TeakChromeDefaults.TopBarHeight - 8.dp).roundToPx() else 0
     }
-    CommentSenderEffect(runtime, commentSectionIndex, sectionScrollOffset)
-    if (!layout.playerFullscreen) CommentFocusEffect(runtime, commentSectionIndex)
+    CommentSessionEffectsCollector(runtime, commentSectionIndex, sectionScrollOffset)
+    CommentSenderEffect(runtime)
+    if (!layout.playerFullscreen) CommentFocusEffect(runtime)
 }
 
 @Composable
-private fun CommentPaginationEffect(runtime: CommentPageRuntime) {
-    val state by key(runtime.list) { runtime.list.state.collectAsStateWithLifecycle() }
-    val listState = runtime.listState
-    // 键里不再带 items.size/end：否则每翻一页都会重启 snapshotFlow，
-    // 首帧还会重复触发一次加载判断；最新页码/结束态由 shouldLoadMore 在读时判断。
-    LaunchedEffect(runtime.list, listState, state.query.sortHot) {
-        snapshotFlow {
-            val info = listState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
-        }.collect { (last, count) ->
-            if (runtime.list.shouldLoadMore(last, count)) runtime.list.loadMore()
+private fun CommentSessionEffectsCollector(
+    runtime: CommentPageRuntime,
+    sectionIndex: Int,
+    sectionScrollOffset: Int,
+) {
+    val latestIndex by rememberUpdatedState(sectionIndex)
+    val latestOffset by rememberUpdatedState(sectionScrollOffset)
+    LaunchedEffect(runtime.session) {
+        runtime.session.effects.collect { effect ->
+            when (effect) {
+                is CommentSessionEffect.ShowToast -> runtime.context.showToast(effect.message)
+                is CommentSessionEffect.BurstParticle -> runtime.menu.particle?.burstRecorded(effect.rpid)
+                CommentSessionEffect.DismissMenu -> runtime.menu.hide()
+                is CommentSessionEffect.FlashMain -> runtime.flashComment(effect.rpid)
+                is CommentSessionEffect.ScrollMainToHeaderAndFlash -> runtime.scope.launch {
+                    runtime.listState.animateScrollToItem(latestIndex, latestOffset)
+                    runtime.flashComment(effect.rpid)
+                }
+                is CommentSessionEffect.ScrollMainToIndexAndFlash -> runtime.scope.launch {
+                    try {
+                        runtime.listState.animateScrollToItem(latestIndex + effect.index + 1)
+                    } finally {
+                        runtime.flashComment(effect.rpid)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CommentSenderEffect(runtime: CommentPageRuntime, sectionIndex: Int, sectionScrollOffset: Int) {
+private fun CommentPaginationEffect(runtime: CommentPageRuntime) {
+    val state by key(runtime.session) { runtime.session.state.collectAsStateWithLifecycle() }
+    val listState = runtime.listState
+    // 键里不再带 items.size/end：否则每翻一页都会重启 snapshotFlow，
+    // 首帧还会重复触发一次加载判断；最新页码/结束态由 shouldLoadMoreMain 在读时判断。
+    LaunchedEffect(runtime.session, listState, state.main.query.sortHot) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+        }.collect { (last, count) ->
+            if (runtime.session.shouldLoadMoreMain(last, count)) runtime.session.loadMoreMain()
+        }
+    }
+}
+
+@Composable
+private fun CommentSenderEffect(runtime: CommentPageRuntime) {
     val request = runtime.request
     val page = runtime.page
-    val ui = runtime.ui
-    DisposableEffect(runtime, sectionIndex, sectionScrollOffset) {
+    DisposableEffect(runtime) {
         if (request.commentType == 1) page.aid = request.aid
-        val sender: suspend (String, String?, Boolean, Map<String, Long>) -> Boolean = sender@ { text, pictures, syncToDynamic, selectedMentions ->
-            val visibleRoot = ui.replySheetTarget?.rpid?.takeIf { ui.replySheetVisible } ?: 0L
-            val (root, parent) = commentPostTarget(page.replyTarget.root, page.replyTarget.parent, visibleRoot)
-            val targetName = page.replyTarget.name
-            val targetMid = page.replyTarget.mid
-            // 回复楼里的某个人而不是楼主时，正文明确写出对象，否则服务端只会显示成回复楼主。
-            val message = threadReplyMessage(text, targetName, parent, root)
-            // 同时登记成真正的提及：对方能收到 @ 通知，正文里的 @ 也能点进主页。
-            val replyMention = if (parent > 0L && parent != root && targetMid > 0L && !targetName.isNullOrBlank()) {
-                mapOf(targetName to targetMid)
-            } else {
-                emptyMap()
-            }
-            val atNameToMid = selectedMentions.filterKeys { "@$it" in text } + replyMention
-            val mentions = atNameToMid.map { (name, mid) -> CommentMention(mid, name) }
-            val result = runtime.actions.post(message, root, parent, pictures, atNameToMid, syncToDynamic)
-                ?: return@sender false
-            currentCoroutineContext().ensureActive()
-            if (!runtime.actions.isActive) return@sender false
-            page.dependencies.sentHistory.record("comment", text, request.bvid, request.title)
-            val local = runtime.localComment(message, result, root, parent, mentions)
-            if (root <= 0L) {
-                runtime.list.prependLocal(local)
-                runtime.scope.launch {
-                    runtime.listState.animateScrollToItem(sectionIndex, sectionScrollOffset)
-                    runtime.flashComment(local.rpid)
-                }
-            } else {
-                val attached = runtime.list.addLocalPreviewReply(root, local)
-                val visibleThread = runtime.threadController?.takeIf {
-                    ui.replySheetVisible && ui.replySheetTarget?.rpid == root && it.isActive
-                }
-                if (visibleThread != null) visibleThread.addLocal(local)
-                else if (attached) runtime.flashComment(local.rpid)
-            }
-            runtime.context.showToast("回复成功")
-            true
+        val sender: suspend (String, String?, Boolean, Map<String, Long>) -> Boolean = { text, pictures, syncToDynamic, selectedMentions ->
+            runtime.session.submitReply(
+                CommentSubmitRequest(
+                    text = text,
+                    pictures = pictures,
+                    syncToDynamic = syncToDynamic,
+                    selectedMentions = selectedMentions,
+                    targetName = page.replyTarget.name,
+                    targetMid = page.replyTarget.mid,
+                    targetRoot = page.replyTarget.root,
+                    targetParent = page.replyTarget.parent,
+                ),
+            )
         }
         page.commentSender = sender
         onDispose { if (page.commentSender === sender) page.commentSender = null }
@@ -105,39 +105,11 @@ private fun CommentSenderEffect(runtime: CommentPageRuntime, sectionIndex: Int, 
 }
 
 @Composable
-private fun CommentFocusEffect(runtime: CommentPageRuntime, sectionIndex: Int) {
+private fun CommentFocusEffect(runtime: CommentPageRuntime) {
     val root = runtime.request.focusRootRpid
     val target = runtime.request.focusTargetRpid
     if (root <= 0L) return
-    LaunchedEffect(runtime.list, runtime.replies, root, target) {
-        val key = "$root:$target"
-        val ui = runtime.ui
-        if (ui.consumedFocusKey == key) return@LaunchedEffect
-        val nested = target > 0L && target != root
-        // 楼中楼接口自带根评论，热评列表没有这层楼也能打开，且不重复拉取第一页。
-        if (nested && runtime.openMessageThread(root, target)) {
-            ui.consumedFocusKey = key
-            return@LaunchedEffect
-        }
-        // 旧响应缺少根评论时保留列表回退。不要让分页更新取消正在执行的定位。
-        while (isActive && !ui.replySheetVisible) {
-            val state = runtime.list.state.first { !it.loading && !it.loadingMore }
-            if (ui.replySheetVisible) return@LaunchedEffect
-            val index = state.items.indexOfFirst { it.rpid == root }
-            if (index >= 0) {
-                if (nested) runtime.openReplySheet(state.items[index], target)
-                ui.consumedFocusKey = key
-                if (!nested) {
-                    try {
-                        runtime.listState.animateScrollToItem(sectionIndex + index + 1)
-                    } finally {
-                        runtime.flashComment(root)
-                    }
-                }
-                return@LaunchedEffect
-            }
-            if (state.end || state.error != null || state.page !in 1..4) return@LaunchedEffect
-            runtime.list.loadMore()
-        }
+    LaunchedEffect(runtime.session, root, target) {
+        runtime.session.focusComment(root, target)
     }
 }

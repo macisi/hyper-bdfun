@@ -12,9 +12,9 @@ internal data class MessageReadReceipt(
 
 /**
  * 私信页把消息上报成已读之后，按会话 id 与 talkerId 广播一次回执，消息列表据此原地清掉这一条的未读。
- * 私信页和消息列表分属两个 Activity，只能进程内共用这一份；版本号保证同一会话读两次也各触发一次。
+ * 由账号级消息工厂持有同一总线实例；版本号保证同一会话读两次也各触发一次。
  */
-internal object MessageReadReceipts {
+internal class MessageReadReceiptBus {
     private var revision = 0L
     private val mutable = MutableStateFlow<MessageReadReceipt?>(null)
     val latest = mutable.asStateFlow()
@@ -25,7 +25,7 @@ internal object MessageReadReceipts {
     }
 
     /** 账号切换或测试清理时清空回执，避免跨号污染。 */
-    internal fun reset() {
+    fun reset() {
         revision = 0L
         mutable.value = null
     }

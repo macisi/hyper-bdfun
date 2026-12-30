@@ -1,10 +1,15 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: State<Float>? = null) {
@@ -23,43 +28,32 @@ internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScree
     }
 }
 
-/** 楼中楼宿主内容；评论页与页面顶层共用同一份，参数派生和原来的实现逐行对应。 */
+/** 楼中楼宿主内容；评论页与页面顶层共用同一份。 */
 @Composable
 internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: State<Float>? = null) {
-    val state by key(runtime.replies) { runtime.replies.state.collectAsStateWithLifecycle() }
-    val request = runtime.request
-    val ui = runtime.ui
+    val sessionState by key(runtime.session) { runtime.session.state.collectAsStateWithLifecycle() }
+    val threadState = sessionState.thread
     val density = LocalDensity.current
     val statusTop = rememberStatusBarTop()
     // 动态没有播放器，面板顶边最多停在返回键下面。
     val threadMinTopPx = if (layout.threadPaneWidth != null && layout.threadPlayerBottom != null) {
         with(density) { layout.threadPlayerBottom.toPx() }
     } else if (layout.bare) with(density) { (statusTop + 56.dp).toPx() } else 0f
-    val sheetTarget = ui.replySheetTarget
+    val sheetTarget = threadState.target
     if (sheetTarget != null && !layout.playerFullscreen) {
         CommentThreadSheet(
-            input = CommentThreadInput(
-                visible = ui.replySheetVisible, comment = sheetTarget, replies = state.items,
-                loading = state.loading || state.loadingMore,
-                end = state.end || (ui.replySheetFocusRpid > 0L && state.error != null),
-                commentOid = request.commentOid, commentType = request.commentType,
-                bvid = request.bvid, videoTitle = request.title, sortHot = state.query.sortHot,
-            ),
+            thread = threadState,
+            target = sheetTarget,
             viewport = CommentThreadViewport(
-                focusRpid = ui.replySheetFocusRpid,
-                minTopPx = threadMinTopPx, playerBottomDp = layout.threadPlayerBottom, paneWidth = layout.threadPaneWidth,
+                focusRpid = threadState.focusRpid,
+                minTopPx = threadMinTopPx,
+                playerBottomDp = layout.threadPlayerBottom,
+                paneWidth = layout.threadPaneWidth,
             ),
             navigation = CommentThreadNavigation(
-                onToggleSort = { runtime.scope.launch {
-                    runtime.threadController?.clearLocal()
-                    runtime.replies.reset(request.query(sheetTarget.rpid, !state.query.sortHot))
-                } },
-                onLoadMore = { runtime.loadReplySheetPage(sheetTarget, state.page + 1, state.query.sortHot) },
-                onDismiss = {
-                    // 保留 target，等待原面板退场弹簧结束。
-                    ui.replySheetVisible = false
-                    ui.replySheetFocusRpid = 0L
-                },
+                onToggleSort = runtime.session::toggleThreadSort,
+                onLoadMore = runtime.session::loadMoreThread,
+                onDismiss = runtime.session::dismissThread,
             ),
             runtime = runtime,
             flatList = layout.flatList,

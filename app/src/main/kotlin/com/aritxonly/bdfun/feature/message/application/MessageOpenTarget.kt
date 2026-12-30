@@ -1,7 +1,11 @@
 package com.aritxonly.bdfun.feature.message.application
 
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.common.messageOr
+import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.aritxonly.bdfun.core.model.message.MessageItem
 import java.net.URLDecoder
+import kotlinx.coroutines.CancellationException
 
 internal sealed interface MessageOpenTarget {
     data class Feed(
@@ -9,6 +13,56 @@ internal sealed interface MessageOpenTarget {
     ) : MessageOpenTarget
     data object MissingVideo : MessageOpenTarget
     data class Video(val rootRpid: Long, val targetRpid: Long) : MessageOpenTarget
+}
+
+internal sealed interface ResolvedMessageTarget {
+    data class Feed(val item: FeedItem, val rootRpid: Long, val targetRpid: Long) : ResolvedMessageTarget
+    data class Video(
+        val aid: Long,
+        val bvid: String,
+        val title: String,
+        val rootRpid: Long,
+        val targetRpid: Long,
+        val seekMs: Long,
+    ) : ResolvedMessageTarget
+    data class Unavailable(val message: String) : ResolvedMessageTarget
+}
+
+internal suspend fun resolveMessageOpenTarget(
+    item: MessageItem,
+    kind: MessageFeedKind,
+    loadDynamic: suspend (String?, String?) -> Outcome<FeedItem?>,
+): ResolvedMessageTarget {
+    val resolved = normalizeMessageLink(item)
+    return when (val target = messageOpenTarget(resolved, kind)) {
+        is MessageOpenTarget.Feed -> {
+            if (target.id == null && target.albumId == null) {
+                ResolvedMessageTarget.Unavailable("这条消息未提供可打开的动态链接")
+            } else {
+                try {
+                    when (val result = loadDynamic(target.id, target.albumId)) {
+                        is Outcome.Success -> result.value?.let {
+                            ResolvedMessageTarget.Feed(it, target.rootRpid, target.targetRpid)
+                        } ?: ResolvedMessageTarget.Unavailable("动态已删除或暂不可用")
+                        is Outcome.Failure -> ResolvedMessageTarget.Unavailable(result.error.messageOr("动态加载失败"))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ResolvedMessageTarget.Unavailable(e.message ?: "动态加载失败")
+                }
+            }
+        }
+        MessageOpenTarget.MissingVideo -> ResolvedMessageTarget.Unavailable("这条消息没有可打开的视频")
+        is MessageOpenTarget.Video -> ResolvedMessageTarget.Video(
+            aid = resolved.aid,
+            bvid = resolved.bvid,
+            title = item.title,
+            rootRpid = target.rootRpid,
+            targetRpid = target.targetRpid,
+            seekMs = item.seekMs,
+        )
+    }
 }
 
 internal fun messageOpenTarget(item: MessageItem, kind: MessageFeedKind): MessageOpenTarget {

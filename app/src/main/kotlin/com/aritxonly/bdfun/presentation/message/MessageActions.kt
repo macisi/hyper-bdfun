@@ -22,9 +22,7 @@ internal class MessageSessionActions(
     fun readAll() { scope.launch { controller.clearUnread()?.let { context.showToast(it) }; menu.confirmRead = false } }
     fun clearList() { scope.launch { controller.clearList()?.let { context.showToast(it) }; menu.confirmClear = false } }
     fun readOnOpen(session: com.aritxonly.bdfun.core.model.message.MessageSession) {
-        if (session.unread > 0 || session.preferences.unreadDot) {
-            scope.launch { controller.mutate(session, SessionAction.Read) }
-        }
+        scope.launch { controller.markReadOnOpen(session) }
     }
     fun mutate(action: SessionAction) {
         val target = menu.selected ?: return
@@ -49,7 +47,7 @@ internal class MessageFeedActions(
     fun loadFooter(tab: Int) { scope.launch { controller.loadFooter(tab) } }
     fun open(item: MessageItem) {
         // 收到的喜欢：和回复页一样直接回到视频并定位到被赞的评论。
-        openMessageItem(item, controller.kind, controller, scope, context)
+        openMessageItem(item, controller.kind, controller::resolveItem, scope, context)
     }
     fun toggleFollow(item: MessageItem) {
         scope.launch { controller.toggleFollow(item)?.let { context.showToast(it) } }

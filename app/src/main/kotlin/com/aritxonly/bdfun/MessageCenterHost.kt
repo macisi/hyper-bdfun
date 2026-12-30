@@ -34,18 +34,7 @@ internal fun MessageCenterHost(onBack: () -> Unit) {
         val navigation = rememberSaveable(saver = messageCenterSaver()) { MessageCenterStateHolder() }
         val entries by navigation.entries.collectAsStateWithLifecycle()
         val currentBack by rememberUpdatedState(onBack)
-        val inboxReturns = remember { kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 16) }
-        LaunchedEffect(navigation) {
-            var previous = emptyList<MessageCenterEntry>()
-            navigation.entries.collect { current ->
-                val currentIds = current.map { it.id }.toSet()
-                previous.filter { it.id !in currentIds }.forEach { entry ->
-                    val route = (entry.destination as? MessageDestination.Page)?.route as? Route.MessageInbox
-                    if (route != null) inboxReturns.emit(route.pageType)
-                }
-                previous = current
-            }
-        }
+        val inboxReturns = navigation.inboxReturns
         val back = { if (!navigation.back()) currentBack() }
         val master = remember(navigation) {
             movableContentOf { MessageCenterMaster(navigation, entries, currentBack, inboxReturns) }

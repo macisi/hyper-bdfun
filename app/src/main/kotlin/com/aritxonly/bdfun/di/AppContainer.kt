@@ -232,7 +232,18 @@ internal class AppContainer(
     }
     fun dynamicDetailStateHolder(initial: com.aritxonly.bdfun.data.FeedItem) =
         com.aritxonly.bdfun.feature.feed.application.FeedDetailStateHolder(bili.feedDetail, initial)
-    private val privateChatDrafts = mutableMapOf<Triple<Long?, Long, Int>, String>()
+    val messageStore by sessionResets.lazy({
+        com.aritxonly.bdfun.feature.message.application.MessageStateFactory(
+            privateChat = bili.privateChat,
+            sessions = bili.messageSessions,
+            management = bili.messageManagement,
+            badge = bili.messageBadge,
+            feed = bili.messageFeed,
+            currentIdentity = { sessionController.identity },
+            isClosed = { closed },
+        )
+    }, { it.reset() })
+
     fun friendShareSender(): suspend (Long, String, Long, Long) -> Boolean {
         val owner = sessionController.identity
         return send@ { mid, text, aid, epId ->
@@ -242,38 +253,12 @@ internal class AppContainer(
         }
     }
 
-    fun privateChatStateHolder(session: MessageSession): com.aritxonly.bdfun.feature.message.application.PrivateChatStateHolder {
-        val identity = sessionController.identity
-        val key = Triple(identity.mid, session.talkerId, session.sessionType)
-        return com.aritxonly.bdfun.feature.message.application.PrivateChatStateHolder(bili.privateChat, session,
-            isCurrentOwner = { !closed && sessionController.identity == identity },
-            initialDraft = privateChatDrafts[key].orEmpty(),
-            onDraftSaved = { draft -> if (draft.isEmpty()) privateChatDrafts.remove(key) else privateChatDrafts[key] = draft })
-    }
+    fun privateChatStateHolder(session: MessageSession) = messageStore.privateChat(session)
     fun searchStateHolder() = com.aritxonly.bdfun.feature.search.application.SearchStateHolder(bili.search)
-    fun messageSessionsStateHolder(pageType: Int = 1): com.aritxonly.bdfun.feature.message.application.MessageSessionsStateHolder {
-        val identity = sessionController.identity
-        return com.aritxonly.bdfun.feature.message.application.MessageSessionsStateHolder(
-            bili.messageSessions,
-            { !closed && sessionController.identity == identity }, pageType)
-    }
-    fun messageToolsStateHolder(tool: com.aritxonly.bdfun.feature.message.application.MessageTool):
-        com.aritxonly.bdfun.feature.message.application.MessageToolsStateHolder {
-        val identity = sessionController.identity
-        return com.aritxonly.bdfun.feature.message.application.MessageToolsStateHolder(
-            bili.messageManagement, tool,
-            { !closed && sessionController.identity == identity })
-    }
-    fun messageBadgeStateHolder(owner: Long?) = com.aritxonly.bdfun.feature.message.application.MessageBadgeStateHolder(
-        bili.messageBadge, owner,
-    )
-    fun messageFeedStateHolder(kind: com.aritxonly.bdfun.feature.message.application.MessageFeedKind):
-        com.aritxonly.bdfun.feature.message.application.MessageFeedStateHolder {
-        val identity = sessionController.identity
-        return com.aritxonly.bdfun.feature.message.application.MessageFeedStateHolder(
-            bili.messageFeed, kind,
-            { !closed && sessionController.identity == identity })
-    }
+    fun messageSessionsStateHolder(pageType: Int = 1) = messageStore.sessions(pageType)
+    fun messageToolsStateHolder(tool: com.aritxonly.bdfun.feature.message.application.MessageTool) = messageStore.tools(tool)
+    fun messageBadgeStateHolder(owner: Long?) = messageStore.badge(owner)
+    fun messageFeedStateHolder(kind: com.aritxonly.bdfun.feature.message.application.MessageFeedKind) = messageStore.feed(kind)
     val automaticCdn get() = bili.automaticCdn
     val dynamicBadgeRepository: DynamicBadgeRepository get() = bili.dynamicBadge
     val liveDiscoverRepository: LiveDiscoverRepository get() = bili.liveDiscover
@@ -353,7 +338,6 @@ internal class AppContainer(
     )
     val sentHistory: SentHistoryStore? by sessionResets.lazy({ context?.let { SentHistoryStore(it.applicationContext, accountId = ::effectiveAccountMid) } }, { it?.onAccountChanged() })
     init {
-        sessionResets.register { com.aritxonly.bdfun.feature.message.application.MessageReadReceipts.reset() }
         if (bili.isLoggedIn) presentationScope.launch { sessionController.refresh() }
         if (bili.isLoggedIn) presentationScope.launch { bili.refreshOAuthTokenIfNeeded() }
         liveUpdateNotifier?.let { n -> presentationScope.launch { playbackSession.state.collect(n::onPlaybackSessionChanged) } }

@@ -1,8 +1,14 @@
 package com.aritxonly.bdfun.feature.message.application
 
+import com.aritxonly.bdfun.core.common.AppError
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.model.feed.FeedCounts
+import com.aritxonly.bdfun.core.model.feed.FeedItem
+import com.aritxonly.bdfun.core.model.feed.FeedItemAuthor
 import com.aritxonly.bdfun.core.model.message.MessageNavigation
 
 import com.aritxonly.bdfun.core.model.message.MessageItem
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -187,5 +193,56 @@ class MessageOpenTargetTest {
                 sourceRpid = 33,
             ),
         ), MessageFeedKind.Like))
+    }
+
+    @Test fun resolveMessageOpenTargetHandlesFeedVideoAndUnavailableStates() = runBlocking {
+        val sampleDynamic = FeedItem(
+            id = "999",
+            author = FeedItemAuthor("作者", "", 1L),
+            time = "今天",
+            text = "动态正文",
+            images = emptyList(),
+            video = null,
+            counts = FeedCounts(1, 2, 3),
+        )
+        val missingFeed = item.copy(navigation = MessageNavigation(aid = 0L, businessId = 2))
+        assertEquals(
+            ResolvedMessageTarget.Unavailable("这条消息未提供可打开的动态链接"),
+            resolveMessageOpenTarget(missingFeed, MessageFeedKind.Like) { _, _ -> error("不应请求动态") },
+        )
+
+        val validFeed = item.copy(navigation = MessageNavigation(aid = 999L, businessId = 17, rootRpid = 11L, targetRpid = 22L))
+        assertEquals(
+            ResolvedMessageTarget.Feed(sampleDynamic, 11L, 22L),
+            resolveMessageOpenTarget(validFeed, MessageFeedKind.Reply) { id, _ ->
+                assertEquals("999", id)
+                Outcome.Success(sampleDynamic)
+            },
+        )
+        assertEquals(
+            ResolvedMessageTarget.Unavailable("动态已删除或暂不可用"),
+            resolveMessageOpenTarget(validFeed, MessageFeedKind.Reply) { _, _ -> Outcome.Success(null) },
+        )
+        assertEquals(
+            ResolvedMessageTarget.Unavailable("network down"),
+            resolveMessageOpenTarget(validFeed, MessageFeedKind.Reply) { _, _ -> Outcome.Failure(AppError.Network("network down")) },
+        )
+
+        val videoItem = item.copy(
+            navigation = item.navigation.copy(
+                nativeUri = "bilibili://video/BV1bY4y1v7Mb?comment_root_id=10&comment_secondary_id=20",
+                seekMs = 1500L,
+            ),
+        )
+        assertEquals(
+            ResolvedMessageTarget.Video(1L, "BV1bY4y1v7Mb", "标题", 10L, 20L, 1500L),
+            resolveMessageOpenTarget(videoItem, MessageFeedKind.Reply) { _, _ -> error("视频不应请求动态") },
+        )
+
+        val missingVideo = item.copy(navigation = MessageNavigation(aid = 0L, bvid = "", businessId = 1))
+        assertEquals(
+            ResolvedMessageTarget.Unavailable("这条消息没有可打开的视频"),
+            resolveMessageOpenTarget(missingVideo, MessageFeedKind.Reply) { _, _ -> error("不应请求动态") },
+        )
     }
 }

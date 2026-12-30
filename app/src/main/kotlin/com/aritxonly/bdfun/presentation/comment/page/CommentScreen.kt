@@ -1,13 +1,23 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.common.messageOr
+import com.aritxonly.bdfun.feature.comment.application.CommentSessionState
 import com.aritxonly.teakui.chrome.TrackTeakPageScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -20,6 +30,7 @@ internal fun CommentScreen(
     commentSectionIndex: Int = 0, scrollToSectionRequest: Int = 0,
 ) {
     val runtime = rememberCommentPageRuntime(request)
+    val sessionState by key(runtime.session) { runtime.session.state.collectAsStateWithLifecycle() }
     CommentPageEffects(runtime, layout, commentSectionIndex)
     val sectionOffset = with(androidx.compose.ui.platform.LocalDensity.current) {
         if (layout.immersiveStatusBar) -(com.aritxonly.teakui.chrome.TeakChromeDefaults.TopBarHeight - 8.dp).roundToPx() else 0
@@ -30,36 +41,40 @@ internal fun CommentScreen(
     if (layout.scrollTop) RegisterScrollTop(runtime.listState, "comment")
     if (layout.trackBackProgress) TrackTeakPageScroll(runtime.listState)
     val fullscreenProgress = if (LocalFullscreenCommentPanel.current) {
-        rememberCommentThreadProgress(runtime.ui.replySheetVisible && !layout.playerFullscreen)
+        rememberCommentThreadProgress(sessionState.thread.visible && !layout.playerFullscreen)
     } else null
     val particles = com.aritxonly.teakui.motion.rememberTeakParticleBurstState()
     SideEffect { runtime.menu.particle = particles }
     DisposableEffect(runtime.menu, particles) { onDispose { if (runtime.menu.particle === particles) runtime.menu.particle = null } }
     CompositionLocalProvider(LocalCommentParticles provides particles) {
-    Box(Modifier.fillMaxSize()) {
-        if (fullscreenProgress == null) {
-            CommentPageList(runtime, layout, header, showCommentCount)
-        } else if (fullscreenProgress.value < 0.55f) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                val progress = fullscreenProgress.value
-                alpha = (1f - progress / 0.52f).coerceIn(0f, 1f)
-                translationY = -6.dp.toPx() * progress
-            }) { CommentPageList(runtime, layout, header, showCommentCount) }
+        Box(Modifier.fillMaxSize()) {
+            if (fullscreenProgress == null) {
+                CommentPageList(runtime, sessionState, layout, header, showCommentCount)
+            } else if (fullscreenProgress.value < 0.55f) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val progress = fullscreenProgress.value
+                    alpha = (1f - progress / 0.52f).coerceIn(0f, 1f)
+                    translationY = -6.dp.toPx() * progress
+                }) { CommentPageList(runtime, sessionState, layout, header, showCommentCount) }
+            }
+            CommentMenu(runtime.menu, LocalVideoPageState.current.dependencies.comments.session.value?.mid ?: 0L)
+            CommentPageThread(runtime, layout, fullscreenProgress)
+            if (!LocalVideoPageState.current.commentThreadVisible) {
+                com.aritxonly.teakui.motion.TeakParticleBurstLayer(particles)
+            }
         }
-        CommentMenu(runtime.menu, LocalVideoPageState.current.dependencies.comments.session.value?.mid ?: 0L)
-        CommentPageThread(runtime, layout, fullscreenProgress)
-        if (!LocalVideoPageState.current.commentThreadVisible) {
-            com.aritxonly.teakui.motion.TeakParticleBurstLayer(particles)
-        }
-    }
     }
 }
 
 @Composable
 private fun CommentPageList(
-    runtime: CommentPageRuntime, layout: CommentScreenLayout, header: CommentScreenHeader?, showCommentCount: Boolean,
+    runtime: CommentPageRuntime,
+    sessionState: CommentSessionState,
+    layout: CommentScreenLayout,
+    header: CommentScreenHeader?,
+    showCommentCount: Boolean,
 ) {
-    val state by key(runtime.list) { runtime.list.state.collectAsStateWithLifecycle() }
+    val state = sessionState.main
     val ui = runtime.ui
     var showRefresh by remember { mutableStateOf(false) }
     // 播放器页面才提供 seek 端口；动态详情等没有播放器时不标时间点。
@@ -72,22 +87,22 @@ private fun CommentPageList(
             layout.bottomPadding, layout.showLoading, header, layout.flatList, layout.compactHeaderSpacing,
             layout.immersiveStatusBar, showCommentCount = showCommentCount),
         actions = CommentListViewActions(
-            onSort = { runtime.scope.launch { runtime.list.reset(state.query.copy(sortHot = !state.query.sortHot)) } },
+            onSort = runtime.session::toggleMainSort,
             onLike = runtime::toggleLike,
             onDislike = runtime::toggleDislike,
             onReply = runtime::startReply,
             onMenu = { item, state, point -> runtime.menu.open(item, state, point) },
             onOpenReplies = runtime::openReplySheet,
             onSeek = seek?.let { action -> { seconds: Int -> action(seconds * 1000L) } },
-            repliesCollapsed = ui::allRepliesCollapsed,
-            onToggleAllReplies = ui::toggleAllReplies,
+            repliesCollapsed = { sessionState.repliesCollapsed },
+            onToggleAllReplies = runtime.session::toggleAllRepliesCollapsed,
             pullRefreshEnabled = !layout.playerFullscreen,
             refreshing = showRefresh,
             onRefresh = {
                 runtime.scope.launch {
                     showRefresh = true
                     try {
-                        runtime.list.reload()
+                        runtime.session.refresh()
                         delay(450)
                     } finally {
                         showRefresh = false

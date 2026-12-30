@@ -117,9 +117,7 @@ private fun openMessageSession(
     onOpenInbox: (Int) -> Unit,
     openRoute: (com.aritxonly.bdfun.core.navigation.Route) -> Unit,
 ) {
-    // 聚合入口与只有红点的系统通知不一定有可确认的聊天消息序号。
-    if (session.preferences.pageType != null || session.isSystem ||
-        (session.talkerId > 0L && session.preferences.unreadDot)) readOnOpen(session)
+    readOnOpen(session)
     when {
         session.preferences.pageType != null -> {
             onOpenInbox(session.preferences.pageType!!)

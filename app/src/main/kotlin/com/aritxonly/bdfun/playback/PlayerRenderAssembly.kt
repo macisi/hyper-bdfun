@@ -7,9 +7,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.cast.CastDialog
@@ -182,3 +185,38 @@ private fun playerFeedbackSlots(
     },
     chapterThumbnailFrame = chapterThumbnailFrame,
 )
+
+private fun inlinePlayerAppearance() = InlinePlayerAppearance(
+    TeakIcon.PlayerPlay, BrandPink, TeakIcon.PlayerNext,
+)
+
+@Composable
+private fun InlinePlayerCover(cover: String, modifier: Modifier) {
+    AsyncImage(model = rememberImageRequest(cover, size = PLAYER_COVER_CACHE_SIZE), contentDescription = null,
+        contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+@Composable
+private fun rememberPlayerSurfaceSlots(hdrDanmakuAlphaScale: Float = 1f): PlayerSurfaceSlots {
+    val clampedScale = hdrDanmakuAlphaScale.coerceIn(0.15f, 1f)
+    return remember(clampedScale) {
+        PlayerSurfaceSlots { items, position, playing, speed, modifier, fullscreen, hotPresentation, hit, ownedCid ->
+            val layerModifier = if (clampedScale < 0.999f) {
+                modifier.graphicsLayer { alpha = clampedScale }
+            } else {
+                modifier
+            }
+            DanmakuLayer(
+                items = items,
+                positionMs = position,
+                playing = playing,
+                playbackSpeed = speed,
+                modifier = layerModifier,
+                fullscreen = fullscreen,
+                hotPresentation = hotPresentation,
+                hit = hit,
+                ownedCid = ownedCid,
+            )
+        }
+    }
+}

@@ -5,6 +5,7 @@ import com.aritxonly.teakui.theme.TeakUiStyle
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.aritxonly.bdfun.core.model.message.MessageItem
 import com.aritxonly.bdfun.feature.message.application.MessageFeedUiState
+import com.aritxonly.bdfun.feature.message.application.messageFeedTabKey
 import com.aritxonly.bdfun.presentation.common.pullrefresh.HomePullRefreshBox
 import com.aritxonly.teakui.teakPinnedTitleBarHeight
 import androidx.compose.foundation.layout.Box
@@ -42,7 +43,7 @@ internal fun MessageFeedList(
     val errorByTab = snapshot.errorByTab
     val nextByTab = snapshot.nextByTab
     val tabs = messageFeedTabs(kind)
-    val key = if (ui.tab == 1) 0 else ui.tab
+    val key = messageFeedTabKey(ui.tab)
     val allItems = itemsByTab[key].orEmpty()
     // 过滤只在列表或 tab 变化时重算，避免每次组合都重新分配一份列表。
     val pageItems = remember(allItems, ui.tab) {

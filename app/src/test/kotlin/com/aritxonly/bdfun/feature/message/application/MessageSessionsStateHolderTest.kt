@@ -55,7 +55,7 @@ class MessageSessionsStateHolderTest {
         assertEquals(42L, source.cursor)
         assertEquals(listOf("two", "one"), holder.state.value.sessions.map { it.id })
         assertEquals(3, holder.state.value.unread["reply"])
-        assertNull(holder.state.value.next)
+        assertNull(holder.state.value.inboxCursor)
     }
 
     @Test fun staleNameEnrichmentCannotUndoMutation() = runBlocking {
@@ -169,12 +169,13 @@ class MessageSessionsStateHolderTest {
     }
 
     @Test fun receiptsKeepIncreasingRevisionPerRead() {
-        MessageReadReceipts.reset()
-        MessageReadReceipts.markRead("one"); MessageReadReceipts.markRead("one"); MessageReadReceipts.markRead("")
-        val latest = MessageReadReceipts.latest.value!!
+        val bus = MessageReadReceiptBus()
+        bus.markRead("one"); bus.markRead("one"); bus.markRead("")
+        val latest = bus.latest.value!!
         assertEquals("one", latest.sessionId)
         assertEquals(2L, latest.revision)
-        MessageReadReceipts.reset()
+        bus.reset()
+        assertNull(bus.latest.value)
     }
 
     @Test fun readReceiptMatchesGrpcSessionIdByTalkerIdAndType() = runBlocking {
@@ -202,5 +203,54 @@ class MessageSessionsStateHolderTest {
         holder.markRepliesRead()
         assertEquals(0, holder.state.value.unread["reply"])
         assertEquals(0, holder.state.value.unread["at"])
+    }
+
+    @Test fun observeReadReceiptsAppliesMonotonicallyAndStopsOnCancel() = runBlocking {
+        val bus = MessageReadReceiptBus()
+        val first = item("one").copy(talkerId = 1L, sessionType = 1, unread = 2)
+        val second = item("two").copy(talkerId = 2L, sessionType = 1, unread = 4)
+        val source = Fake().apply { page = MessageSessionPage(listOf(first, second), null) }
+        val holder = MessageSessionsStateHolder(source, readReceipts = bus)
+        holder.load()
+        bus.markRead("one", talkerId = 1L, sessionType = 1)
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { holder.observeReadReceipts() }
+        assertEquals(0, holder.state.value.sessions.single { it.id == "one" }.unread)
+        assertEquals(4, holder.state.value.sessions.single { it.id == "two" }.unread)
+        bus.markRead("two", talkerId = 2L, sessionType = 1)
+        yield()
+        assertEquals(0, holder.state.value.sessions.single { it.id == "two" }.unread)
+        job.cancelAndJoin()
+        val third = item("three").copy(talkerId = 3L, sessionType = 1, unread = 5)
+        source.page = MessageSessionPage(listOf(third), null)
+        holder.load()
+        bus.markRead("three", talkerId = 3L, sessionType = 1)
+        yield()
+        assertEquals(5, holder.state.value.sessions.single { it.id == "three" }.unread)
+    }
+
+    @Test fun markReadOnOpenRespectsFoldedInboxSystemAndDotRules() = runBlocking {
+        val mutated = mutableListOf<String>()
+        val source = object : MessageSessionsRepository by Fake() {
+            override suspend fun sessions(cursor: Long, onEnriched: (List<MessageSession>) -> Unit) =
+                Outcome.Success(MessageSessionPage(emptyList(), null))
+            override suspend fun unread() = Outcome.Success(emptyMap<String, Int>())
+            override suspend fun clearUnread(sessions: List<MessageSession>) = Outcome.Success(true)
+            override suspend fun mutate(session: MessageSession, action: SessionAction): Outcome<Unit> {
+                if (action == SessionAction.Read) mutated += session.id
+                return Outcome.Success(Unit)
+            }
+        }
+        val folded = item("folder").copy(preferences = MessageSessionPreferences(pageType = 3))
+        val sys = item("sys").copy(isSystem = true, unread = 1)
+        val dotTalker = item("dot").copy(unread = 0, preferences = MessageSessionPreferences(unreadDot = true))
+        val numericTalker = item("chat").copy(talkerId = 99L, unread = 3)
+        val readAlready = item("done").copy(unread = 0, preferences = MessageSessionPreferences(pageType = 3, unreadDot = false))
+        val holder = MessageSessionsStateHolder(source)
+        holder.markReadOnOpen(folded)
+        holder.markReadOnOpen(sys)
+        holder.markReadOnOpen(dotTalker)
+        holder.markReadOnOpen(numericTalker)
+        holder.markReadOnOpen(readAlready)
+        assertEquals(listOf("folder", "sys", "dot"), mutated)
     }
 }
