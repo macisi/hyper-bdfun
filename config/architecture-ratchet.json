@@ -5,5 +5,10 @@
   "no_duplicate_https_normalize": {},
   "no_live_disc_policy_bypass": {},
   "no_production_println": {},
-  "no_bili_api_stdlib_run_catching": {}
+  "no_bili_api_stdlib_run_catching": {},
+  "no_static_window_weak_map": {},
+  "main_activity_single_task": {},
+  "no_platform_media_session": {},
+  "no_surface_view_graphics_layer_record": {},
+  "no_header_unaware_cards_paging": {}
 }

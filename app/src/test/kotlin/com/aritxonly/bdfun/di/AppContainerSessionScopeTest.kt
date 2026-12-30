@@ -24,6 +24,10 @@ class AppContainerSessionScopeTest {
         "livePageState",
         "bangumiPageState",
         "cinemaPageState",
+        "playbackProgress",
+        "bufferHistory",
+        "danmakuSegmentFeed",
+        "sentHistory",
     )
 
     private val processAccountIndependent = setOf(
@@ -48,6 +52,9 @@ class AppContainerSessionScopeTest {
         "Slots",
         "Queue",
         "Drafts",
+        "Feed",
+        "History",
+        "Progress",
     )
     private val stateTypeKeywords = listOf(
         "StateHolder",

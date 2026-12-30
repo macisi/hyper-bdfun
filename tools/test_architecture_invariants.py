@@ -14,6 +14,11 @@ EMPTY_RATCHET = {
     'no_live_disc_policy_bypass': {},
     'no_production_println': {},
     'no_bili_api_stdlib_run_catching': {},
+    'no_static_window_weak_map': {},
+    'main_activity_single_task': {},
+    'no_platform_media_session': {},
+    'no_surface_view_graphics_layer_record': {},
+    'no_header_unaware_cards_paging': {},
 }
 
 
@@ -110,6 +115,53 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
         self.assertIn('no_bili_api_stdlib_run_catching', bad.stdout)
 
         ok = self.run_check({rel: 'suspend fun load() = cancellableCatching { 1 }\n'})
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+    def test_static_window_weak_map_and_platform_media_session_rejected(self):
+        rel = 'app/src/main/kotlin/Sample.kt'
+        bad_map = self.run_check({rel: 'val leases = WeakHashMap<Window, String>()\n'})
+        self.assertNotEqual(bad_map.returncode, 0)
+        self.assertIn('no_static_window_weak_map', bad_map.stdout)
+
+        bad_activity_map = self.run_check({rel: 'val m = WeakHashMap<Activity, Int>()\n'})
+        self.assertNotEqual(bad_activity_map.returncode, 0)
+        self.assertIn('no_static_window_weak_map', bad_activity_map.stdout)
+
+        bad_session = self.run_check({rel: 'import android.media.session.MediaSession\n'})
+        self.assertNotEqual(bad_session.returncode, 0)
+        self.assertIn('no_platform_media_session', bad_session.stdout)
+
+        ok_comment = self.run_check({rel: '// android.media.session.MediaSession\nval m = WeakHashMap<String, Int>()\n'})
+        self.assertEqual(ok_comment.returncode, 0, ok_comment.stdout + ok_comment.stderr)
+
+    def test_surface_view_graphics_layer_and_cards_paging_rejected(self):
+        video_rel = 'feature/video/src/main/kotlin/Slot.kt'
+        bad_layer = self.run_check({video_rel: '@Composable fun A() { val l = rememberGraphicsLayer() }\n'})
+        self.assertNotEqual(bad_layer.returncode, 0)
+        self.assertIn('no_surface_view_graphics_layer_record', bad_layer.stdout)
+
+        other_rel = 'app/src/main/kotlin/Card.kt'
+        ok_other = self.run_check({other_rel: '@Composable fun A() { val l = rememberGraphicsLayer() }\n'})
+        self.assertEqual(ok_other.returncode, 0, ok_other.stdout + ok_other.stderr)
+
+        bad_paging = self.run_check({other_rel: 'val more = last >= state.cards.size - 2\n'})
+        self.assertNotEqual(bad_paging.returncode, 0)
+        self.assertIn('no_header_unaware_cards_paging', bad_paging.stdout)
+
+        ok_paging = self.run_check({other_rel: 'val more = last >= total - 3\n'})
+        self.assertEqual(ok_paging.returncode, 0, ok_paging.stdout + ok_paging.stderr)
+
+    def test_main_activity_single_task_enforced(self):
+        manifest = 'app/src/main/AndroidManifest.xml'
+        bad = self.run_check({
+            manifest: '<manifest><application><activity android:name=".MainActivity" android:exported="true" /></application></manifest>\n',
+        })
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn('main_activity_single_task', bad.stdout)
+
+        ok = self.run_check({
+            manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTask" /></application></manifest>\n',
+        })
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
 

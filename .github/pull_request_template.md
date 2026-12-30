@@ -1,6 +1,7 @@
 ## 变更自检
 
-- [ ] **账号与状态作用域**：新增进程级/页面级状态持有者已接入 `SessionResourceSlot` / `SessionResetRegistry`，或已在 `AppContainerSessionScopeTest` 中显式登记为账号无关
-- [ ] **唯一原语与安全边界**：URL 归一化走 `normalizeHttpsUrl`/`httpsUrl`、分页加载走 `PagedLoadGuard`、播放器接口走 WBI 签名、弹窗 `onDismissRequest` 不被 `busy` 吞掉
-- [ ] **契约与样本测试**：接口/Mapper/设置改动附对应单测，若改动 `settings-index.json` 已同步 `docs/settings-organizer/catalog.js`
-- [ ] **本地门禁通过**：已运行 `bash tools/local-check.sh --fast` 或 `--ci`（涉及设置/发版脚本改动已同步跑通对应测试）
+- [ ] **作用域先于状态**：新增缓存/持久化/全局状态已明确 `AccountScoped(mid)` / `ActivityScoped` / `ProcessScoped`，账号级已按 `mid` 分桶或接入 `SessionResetRegistry`（并更新 `AppContainerSessionScopeTest`）
+- [ ] **异步写顺序或代次契约**：跨协程/线程/`delay`/Binder 的落盘与回写具备单队列串行、`generation` 校验或不可变目标快照；`infra/bili` API/传输禁裸 `runCatching`
+- [ ] **升级即删旧路（单一真相）**：底层替换已同步删旧入口（零拷贝 `SurfaceView`、Media3 通知、gRPC 会话 ID、统一 URL/WBI/弹窗关闭原语）
+- [ ] **列表四态齐备**：涉及列表/分页已验证首屏空、首屏错、多页去重与 `totalItemsCount` 触底、非空翻页失败可点击重试
+- [ ] **契约测试与本地门禁**：附对应单测，若改动 `settings-index.json` 已同步 `docs/settings-organizer/catalog.js`；已通过 `bash tools/local-check.sh --fast` 或 `--ci`

@@ -25,6 +25,11 @@ RULE_MESSAGES = {
     'no_live_disc_policy_bypass': '禁止手写 liveDiscActive || 绕过悬浮圆盘策略，请走 shouldShowBackgroundDisc',
     'no_production_println': '禁止在生产代码中使用 println，请改用 LogCollector',
     'no_bili_api_stdlib_run_catching': '禁止在 infra/bili API 或传输文件中使用裸 runCatching（会吞掉 CancellationException），请改用 cancellableCatching',
+    'no_static_window_weak_map': '禁止在全局/静态 WeakHashMap 中以 Window/Activity 为键（value 强引 key 会永久泄漏），请改用 decorView.setTag + WeakReference',
+    'main_activity_single_task': 'MainActivity 必须声明 android:launchMode="singleTask"，避免多实例冲突进程单例滚动状态',
+    'no_platform_media_session': '禁止在生产代码中使用旧平台 android.media.session.MediaSession，请统一走 Media3 PlaybackNotificationArbiter',
+    'no_surface_view_graphics_layer_record': '禁止在视频播放层对零拷贝 SurfaceView 使用 rememberGraphicsLayer 录制，请直接驱动宿主布局尺寸',
+    'no_header_unaware_cards_paging': '禁止用 last >= state.cards.size 判断带 Header 列表触底，请改用 layoutInfo.totalItemsCount',
 }
 
 
@@ -136,6 +141,11 @@ def scan_counts(root):
             record('no_duplicate_https_normalize', rel, dup_https)
         record('no_live_disc_policy_bypass', rel, len(re.findall(r'\bliveDiscActive\s*\|\|', code)))
         record('no_production_println', rel, len(re.findall(r'\bprintln\s*\(', code)))
+        record('no_static_window_weak_map', rel, len(re.findall(r'\bWeakHashMap\s*<\s*(?:Window|Activity)\b', code)))
+        record('no_platform_media_session', rel, len(re.findall(r'\bandroid\.media\.session\.MediaSession\b', no_comments)))
+        if rel.startswith('feature/video/src/main/'):
+            record('no_surface_view_graphics_layer_record', rel, len(re.findall(r'\brememberGraphicsLayer\s*\(', code)))
+        record('no_header_unaware_cards_paging', rel, len(re.findall(r'\blast\s*>=\s*state\.cards\.size\b', code)))
         if (
             rel.startswith('infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/')
             and (
@@ -144,6 +154,13 @@ def scan_counts(root):
             )
         ):
             record('no_bili_api_stdlib_run_catching', rel, len(re.findall(r'\brunCatching\s*\{', code)))
+
+    manifest = root / 'app/src/main/AndroidManifest.xml'
+    if manifest.is_file():
+        xml = re.sub(r'<!--.*?-->', '', manifest.read_text(encoding='utf-8'), flags=re.S)
+        main_tag = re.search(r'<activity\b[^>]*\bandroid:name\s*=\s*"\.MainActivity"[^>]*>', xml)
+        if main_tag and not re.search(r'\bandroid:launchMode\s*=\s*"singleTask"', main_tag.group(0)):
+            record('main_activity_single_task', 'app/src/main/AndroidManifest.xml', 1)
     return counts
 
 
