@@ -2,9 +2,6 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.bdfun.navigateToSpace
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,11 +47,10 @@ internal fun GridVideoContent(
 ) {
     val colors = MiuixTheme.colorScheme
     val gridStyle = LocalGridCardStyle.current
-    val undoAlpha = animateFloatAsState(
-        targetValue = if (undoOnly) 1f else 0f,
-        animationSpec = tween(240, easing = FastOutSlowInEasing),
-        label = "grid_undo_fade",
-    )
+    val undoAlpha = rememberLazyCardFade(undoOnly, 240)
+    val showUndo by remember(undoOnly, undoAlpha) {
+        derivedStateOf { undoOnly || undoAlpha.value > 0f }
+    }
 
     val density = LocalDensity.current
     val ownerHeight = with(density) { maxOf(18.dp, 16.sp.toDp()) }
@@ -92,8 +89,8 @@ internal fun GridVideoContent(
                     GridVideoOwnerRow(video, onMoreClick, moreMorphState, onMoreMorphTrigger, ownerHeight)
                 }
             }
-            // 撤销层始终保留并在 0/1 之间淡入淡出；只有撤销态才接管点击。
-            Box(
+            // 淡出结束前保留撤销层；只有撤销态才接管点击。
+            if (showUndo) Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = undoAlpha.value }

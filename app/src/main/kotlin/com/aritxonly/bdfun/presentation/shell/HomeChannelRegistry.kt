@@ -46,6 +46,8 @@ internal data class HomeChannelSlot(
     val scrollState: LazyGridState,
     val chrome: TeakPageScrollState,
     val isBusy: () -> Boolean,
+    val isIdleForNeighborWarmup: () -> Boolean = { !isBusy() },
+    val hasFirstScreenContent: () -> Boolean = { true },
     val ensureLoaded: suspend () -> Unit,
     val requestRefresh: () -> Unit,
     val render: @Composable (HomeChannelRenderContext) -> Unit = {},
@@ -126,6 +128,10 @@ private fun recommendChannelSlot(home: HomeFeedState, chrome: TeakPageScrollStat
     scrollState = home.gridState,
     chrome = chrome,
     isBusy = { home.gridState.isScrollInProgress || home.loading || home.refreshing || home.loadingMore },
+    isIdleForNeighborWarmup = { !home.gridState.isScrollInProgress && !home.refreshing && !home.loadingMore },
+    hasFirstScreenContent = {
+        home.gridState.layoutInfo.visibleItemsInfo.isNotEmpty() || (!home.loading && home.videos.isEmpty())
+    },
     ensureLoaded = { home.ensureLoaded() },
     requestRefresh = { home.requestRefresh() },
     render = { ctx ->

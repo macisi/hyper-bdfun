@@ -2,6 +2,7 @@ package com.aritxonly.bdfun
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,12 +10,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import com.aritxonly.bdfun.core.model.home.HomeChannel
 import com.aritxonly.bdfun.core.model.user.UserProfile
 import com.aritxonly.bdfun.feature.home.presentation.HomeLargeCardAutoPlay
@@ -168,10 +174,11 @@ private fun HomeSectionPager(
         }.collect { latestOnPositionChange(it) }
     }
     WarmHomeNeighbors(sectionPager, orderedChannels, registry, interactive)
+    val neighbors = homeNeighborCount(sectionPager, orderedChannels, registry, interactive)
     HorizontalPager(
         state = sectionPager,
         modifier = Modifier.fillMaxSize(),
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = neighbors,
         overscrollEffect = null,
     ) { page ->
         val channel = orderedChannels[page]
@@ -187,6 +194,42 @@ private fun HomeSectionPager(
             ),
         )
     }
+}
+
+/** 推荐首屏先独占布局，横滑或点选时让 Pager 立即准备目标页。 */
+@Composable
+private fun homeNeighborCount(
+    pager: PagerState,
+    channels: List<HomeChannel>,
+    registry: HomeChannelRegistry,
+    interactive: Boolean,
+): Int {
+    if (LocalConfiguration.current.screenWidthDp < 600 ||
+        channels.getOrNull(pager.settledPage) != HomeChannel.Recommend
+    ) return 1
+    val recommend = registry[HomeChannel.Recommend]
+    val ready by produceState(false, recommend, pager, interactive) {
+        if (!interactive || value) return@produceState
+        while (!value) {
+            snapshotFlow {
+                recommend.isIdleForNeighborWarmup() && recommend.hasFirstScreenContent()
+            }.first { it }
+            withFrameNanos { }
+            awaitHomeIdle()
+            value = recommend.isIdleForNeighborWarmup()
+        }
+    }
+    return if (ready || pager.isScrollInProgress || pager.targetPage != pager.settledPage) 1 else 0
+}
+
+private suspend fun awaitHomeIdle() = suspendCancellableCoroutine { continuation ->
+    val queue = android.os.Looper.myQueue()
+    val handler = android.os.MessageQueue.IdleHandler {
+        continuation.resume(Unit)
+        false
+    }
+    queue.addIdleHandler(handler)
+    continuation.invokeOnCancellation { queue.removeIdleHandler(handler) }
 }
 
 @Composable

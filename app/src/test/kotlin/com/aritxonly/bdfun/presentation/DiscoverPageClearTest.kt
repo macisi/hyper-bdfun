@@ -81,14 +81,15 @@ class DiscoverPageClearTest {
         assertTrue(holder.timeline.isEmpty())
     }
 
-    @Test fun livePageDeduplicatesInitialAndLoadMoreAndStopsOnAllDuplicatePage() = runBlocking {
+    @Test fun livePageDeduplicatesInitialAndLoadMoreAndStopsOnEmptyPageAfterDuplicateRetry() = runBlocking {
         val pageResponses = mapOf(
-            1 to LiveHome(cards = listOf(LiveCard(1L, "a", "u", "", "g"), LiveCard(1L, "dup", "u", "", "g"))),
-            2 to LiveHome(cards = listOf(LiveCard(1L, "dup", "u", "", "g"), LiveCard(2L, "b", "u", "", "g"))),
-            3 to LiveHome(cards = listOf(LiveCard(1L, "dup", "u", "", "g"), LiveCard(2L, "dup", "u", "", "g"))),
+            1 to LiveHome(cards = listOf(LiveCard(1L, "a", "u", "", "g"), LiveCard(1L, "dup", "u", "", "g")), hasMore = true),
+            2 to LiveHome(cards = listOf(LiveCard(1L, "dup", "u", "", "g"), LiveCard(2L, "b", "u", "", "g")), hasMore = true),
+            3 to LiveHome(cards = listOf(LiveCard(1L, "dup", "u", "", "g"), LiveCard(2L, "dup", "u", "", "g")), hasMore = true),
+            4 to LiveHome(cards = emptyList(), hasMore = true),
         )
         val repo = object : LiveDiscoverRepository {
-            override suspend fun home(page: Int) = Outcome.Success(pageResponses.getValue(page).copy(hasMore = true))
+            override suspend fun home(page: Int) = Outcome.Success(pageResponses.getValue(page))
             override suspend fun list(page: Int, parentAreaId: Long, areaId: Long) = Outcome.Success(emptyList<LiveCard>())
             override suspend fun followers() = Outcome.Success(emptyList<LiveFollower>())
         }

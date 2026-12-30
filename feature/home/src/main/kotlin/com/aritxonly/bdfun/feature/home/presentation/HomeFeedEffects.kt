@@ -6,9 +6,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
-import kotlinx.coroutines.flow.drop
 
 private const val TOP_PREFETCH_COUNT = 8
 private const val PREFETCH_DEDUPE_CAP = 64
@@ -27,22 +27,50 @@ internal fun HomeFeedEffects(state: HomeFeedState, largeCards: Boolean = false) 
         refresh = { state.refresh() },
     )
 
-    // 滚到接近底部就预取下一页
     LaunchedEffect(state) {
-        snapshotFlow { state.gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            // 进入页面/从视频页返回时首次布局会重发一次当前索引，不能把它当成用户滑到底。
-            .drop(1)
-            .collect { last ->
-                val boundaryOffset = if (state.refreshBoundary == null) 0 else 1
-                val lead = if (state.optimizationEnabled) {
-                    maxOf(2, state.gridState.layoutInfo.visibleItemsInfo.size * 2)
-                } else {
-                    2
-                }
-                if (state.videos.isNotEmpty() && last >= state.videos.size + boundaryOffset - lead) {
-                    state.loadMore()
-                }
-            }
+        val grid = state.gridState
+        var previous: HomePageWindow? = null
+        snapshotFlow {
+            val info = grid.layoutInfo
+            val total = state.videos.size
+            val boundary = state.refreshBoundary?.let { it in 1 until total } == true
+            HomePageWindow(
+                total, boundary, info.totalItemsCount,
+                info.visibleItemsInfo.lastOrNull()?.index ?: -1, info.visibleItemsInfo.size,
+                grid.canScrollBackward, grid.canScrollForward, state.optimizationEnabled, info.viewportSize,
+                busy = state.loading || state.refreshing || state.loadingMore,
+            )
+        }.collect { window ->
+            // 请求结束后等新数据和布局一致再判断。忙碌状态切换本身不能反复触发失败重试。
+            if (!window.isReady) return@collect
+            val load = window.shouldLoadMore(previous)
+            previous = window
+            if (load) state.loadMore()
+        }
+    }
+}
+
+internal data class HomePageWindow(
+    val total: Int, val boundary: Boolean, val layoutCount: Int,
+    val last: Int, val visibleCount: Int, val canScrollBackward: Boolean,
+    val canScrollForward: Boolean, val optimized: Boolean, val viewport: IntSize, val busy: Boolean,
+) {
+    private val contentCount get() = total + if (boundary) 1 else 0
+    // 网格还有一个页脚。旧布局或预取缓存都不能代替实际数据末尾。
+    val isReady get() = !busy && total > 0 && last >= 0 && layoutCount == contentCount + 1
+
+    fun shouldLoadMore(previous: HomePageWindow?): Boolean {
+        if (!isReady) return false
+        if (!canScrollBackward) {
+            if (canScrollForward) return false
+            // 首批内容不够一屏时主动补页，连续重复的布局只补一次。
+            return previous == null || previous.total != total || previous.canScrollForward ||
+                previous.canScrollBackward
+        }
+        // 返回、旋转和分屏会改变可见行数，单纯重新布局不算滚到了末尾。
+        if (previous == null || previous.viewport != viewport || previous.last == last) return false
+        val threshold = if (optimized) maxOf(2, visibleCount * 2) else 2
+        return last >= contentCount - threshold
     }
 }
 

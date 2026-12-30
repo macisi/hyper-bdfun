@@ -22,6 +22,8 @@ internal fun HomeRefreshBoundary(onRefresh: () -> Unit) {
     val color = MiuixTheme.colorScheme.primary
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(
+            interactionSource = null,
+            indication = null,
             role = Role.Button,
             onClick = onRefresh,
         ),

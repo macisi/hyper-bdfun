@@ -323,4 +323,24 @@ class CommentSessionTest {
         collectJob.cancel()
         session.close()
     }
+
+    @Test
+    fun submitReplyProjectsUploadedPicturesIntoLocalComment() = runBlocking {
+        val env = CommentSessionTestEnv().apply {
+            repo.pageHandler = { _, page -> Outcome.Success(CommentPage(emptyList(), page, true, 0)) }
+            repo.postHandler = { Outcome.Success(88L) }
+        }
+        val session = env.createSession(this)
+        session.start()
+        drainCoroutines()
+
+        val payload = """[{"img_src":"https://i0.hdslb.com/bfs/new_dyn/post.jpg","img_width":100,"img_height":80}]"""
+        val posted = session.submitReply(CommentSubmitRequest(text = "附图评论", pictures = payload))
+        assertTrue(posted)
+        drainCoroutines()
+
+        val local = session.state.value.main.items.first { it.rpid == 88L }
+        assertEquals(listOf("https://i0.hdslb.com/bfs/new_dyn/post.jpg"), local.pictures)
+        session.close()
+    }
 }

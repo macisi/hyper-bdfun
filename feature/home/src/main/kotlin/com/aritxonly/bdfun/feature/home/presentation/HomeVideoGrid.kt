@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.feature.home.presentation
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeVideoGrid(
     state: HomeFeedState, largeCards: Boolean, autoPlay: HomeLargeCardAutoPlay,
@@ -66,6 +68,7 @@ internal fun HomeVideoGrid(
     LazyVerticalGrid(
         columns = columns,
         state = state.gridState,
+        cacheWindow = rememberHomeGridCacheWindow(state, width, largeCards),
         // 在网格的 post-fling 回调处理剩余速度，不等待外层分页或刷新结束。
         modifier = Modifier.fillMaxSize().overScrollVertical(),
         overscrollEffect = null,
@@ -84,7 +87,7 @@ internal fun HomeVideoGrid(
             }
             homeVideoItems(state, largeCards, autoPlay, ui, onOpenVideo, host, videos.subList(boundary, videos.size))
         }
-        if (state.videos.isNotEmpty()) {
+        if (videos.isNotEmpty()) {
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "home_footer") { HomeFeedFooter(state, scope) }
         }
     }

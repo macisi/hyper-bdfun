@@ -214,6 +214,7 @@ internal class CommentSession(
             parent = parent,
             nowMs = deps.clock(),
             mentions = mentions,
+            picturesPayload = input.pictures,
         )
         applySubmittedProjection(root, local)
         emitToast("回复成功")

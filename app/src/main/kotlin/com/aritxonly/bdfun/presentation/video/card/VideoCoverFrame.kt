@@ -1,8 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,17 +54,14 @@ internal fun VideoCoverFrame(
     metrics: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val blurProgress by animateFloatAsState(
-        targetValue = if (blurred) 1f else 0f,
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
-        label = "video_cover_blur",
-    )
+    val blurProgressState = rememberLazyCardFade(blurred, 280)
+    val blurProgress by blurProgressState
     // 撤销成功后 undoMessage 会立刻变 null；保留上一份文案，让提示跟着模糊一起淡出。
     var lastNotice by remember { mutableStateOf<String?>(null) }
     if (undoMessage != null && undoMessage != lastNotice) SideEffect { lastNotice = undoMessage }
-    val blurVisible by remember { derivedStateOf { blurProgress > 0.01f } }
-    val fading by remember { derivedStateOf { blurProgress > 0f } }
-    val metricsVisible by remember { derivedStateOf { blurProgress < 0.99f } }
+    val blurVisible by remember(blurProgressState) { derivedStateOf { blurProgressState.value > 0.01f } }
+    val fading by remember(blurProgressState) { derivedStateOf { blurProgressState.value > 0f } }
+    val metricsVisible by remember(blurProgressState) { derivedStateOf { blurProgressState.value < 0.99f } }
     val notice = undoMessage ?: lastNotice
     val isDark = colors.background.luminance() < 0.5f
     val hairline = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
