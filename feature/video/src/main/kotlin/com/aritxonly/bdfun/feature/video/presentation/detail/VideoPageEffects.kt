@@ -71,16 +71,9 @@ fun BindVideoActivityQueue(
 }
 
 @Composable
-fun BindVideoActivityWindow(
-    immersiveStatus: Boolean, ui: VideoActivityPageStateHolder, host: VideoActivityHostActions,
-) {
+fun BindVideoActivityWindow(ui: VideoActivityPageStateHolder) {
     var comments by ui.comments
     var danmakuInputOpen by ui.danmakuInputOpen
-    LaunchedEffect(immersiveStatus) {
-        if (!host.hasWindow()) return@LaunchedEffect
-        runCatching { host.applyStatusBarStyle(immersiveStatus) }
-        runCatching { host.resyncSystemBars() }
-    }
     LaunchedEffect(comments) {
         if (comments == null) ui.commentBackProgress.floatValue = 0f
     }

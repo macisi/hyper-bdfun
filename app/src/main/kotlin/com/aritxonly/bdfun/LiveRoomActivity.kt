@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import com.aritxonly.bdfun.core.application.ExitReason
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner
@@ -13,25 +12,23 @@ import com.aritxonly.bdfun.design.releaseWindowBrightness
 import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.playback.LivePipHost
 import com.aritxonly.bdfun.playback.createLivePageLifecycle
+import com.aritxonly.bdfun.playback.createLiveWindowCoordinator
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 
 class LiveRoomActivity : BdFunActivity() {
-    override val managesOrientationOnConfigurationChange = true
+    override val usesPlaybackWindow = true
     override val managesEdgeToEdge = true
+    override val playbackWindow by lazy { createLiveWindowCoordinator(playbackWindowAdapter) }
     internal val pipHost = LivePipHost()
     internal val foregroundOwnerToken by lazy { ForegroundPlaybackOwner(this) }
     internal val pageLifecycle by lazy { createLivePageLifecycle() }
     internal var latestPipParams: PictureInPictureParams? = null
-    private var portraitLocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pipHost.attach(this)
         applyHyperEdgeToEdge(darkStatusBar = true, darkNavigationBar = true)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        playbackWindow.onCreate()
         val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
         val background = BackgroundPlayback.state.value
         val fromCapsule = intent.getBooleanExtra(
@@ -46,7 +43,9 @@ class LiveRoomActivity : BdFunActivity() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() = exitLivePage()
+                override fun handleOnBackPressed() {
+                    if (!playbackWindow.handleBack()) exitLivePage()
+                }
             },
         )
         setContent {
@@ -120,18 +119,6 @@ class LiveRoomActivity : BdFunActivity() {
     override fun onDestroy() {
         super.onDestroy()
         pageLifecycle.onPageDestroyed()
-    }
-
-    /** 竖屏直播流锁竖屏；普通横屏流回到系统默认方向策略。 */
-    internal fun syncStreamOrientation(portrait: Boolean) {
-        if (pageLifecycle.state.value.inPip || isFinishing) return
-        if (portrait) {
-            val upright = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            if (requestedOrientation != upright) requestedOrientation = upright
-        } else if (portraitLocked) {
-            applyIdleOrientation()
-        }
-        portraitLocked = portrait
     }
 
     companion object {

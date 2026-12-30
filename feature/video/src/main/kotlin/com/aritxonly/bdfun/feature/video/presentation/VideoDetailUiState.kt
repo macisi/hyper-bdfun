@@ -13,16 +13,13 @@ class VideoPlayerStatsBridge {
     val failedSwitchPage: MutableState<com.aritxonly.bdfun.core.model.video.VideoPage?> = mutableStateOf(null)
 }
 
-/** 页面瞬时控制；真实播放、请求和互动状态仍由各应用层容器发布。 */
+/** 页面瞬时控制；真实全屏、播放、请求和互动状态由外部坐标器与各应用层容器发布。 */
 class VideoDetailUiStateHolder(
-    publishFullscreen: (Boolean) -> Unit = {},
     initialFullscreen: Boolean = false,
+    fullscreenState: MutableState<Boolean>? = null,
 ) {
-    /**
-     * 全屏状态变化必须同步写给 Activity 页面状态。以前靠 LaunchedEffect 晚一帧发布，
-     * 详情渐变和 Tab 会在全屏首帧先闪出来；这里与竖屏模式一样在点击当帧就隐藏。
-     */
-    val fullscreen: MutableState<Boolean> = PublishedMutableState(initialFullscreen, publishFullscreen)
+    /** 全屏状态优先直连 PlaybackWindowCoordinator 的单一真源；无宿主场景时回退本地状态。 */
+    val fullscreen: MutableState<Boolean> = fullscreenState ?: mutableStateOf(initialFullscreen)
     val playing = mutableStateOf(false)
     val metaReady = mutableStateOf(false)
     val coinSheet = mutableStateOf(false)
@@ -30,20 +27,4 @@ class VideoDetailUiStateHolder(
     val aiSummarySheet = mutableStateOf(false)
     val halfMoreOpen = mutableStateOf(false)
     val statsBridge = VideoPlayerStatsBridge()
-}
-
-private class PublishedMutableState<T>(
-    initial: T,
-    private val publish: (T) -> Unit,
-) : MutableState<T> {
-    private val delegate = mutableStateOf(initial)
-    override var value: T
-        get() = delegate.value
-        set(newValue) {
-            if (delegate.value == newValue) return
-            delegate.value = newValue
-            publish(newValue)
-        }
-    override fun component1(): T = value
-    override fun component2(): (T) -> Unit = { value = it }
 }

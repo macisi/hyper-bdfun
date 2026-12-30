@@ -31,7 +31,6 @@ data class VideoScreenPresentation(
     val fullscreen: Boolean = false,
     val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
     val observedPortraitVideo: Boolean = false,
-    val sensorFullscreenRequest: Int = 0,
 )
 
 class VideoScreenEvents(

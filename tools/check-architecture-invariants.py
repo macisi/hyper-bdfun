@@ -23,6 +23,20 @@ HAND_OFF_OWNERS = {
     'infra/playback/src/main/kotlin/com/aritxonly/bdfun/infra/playback/AndroidBackgroundPlayback.kt',
     'app/src/main/kotlin/com/aritxonly/bdfun/playback/PlayerPageLifecycleAdapters.kt',
 }
+ORIENTATION_WRITE_OWNERS = {
+    'app/src/main/kotlin/com/aritxonly/bdfun/BdFunActivity.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/playback/PlaybackWindowAdapters.kt',
+}
+PLAYBACK_INSETS_FILES = {
+    'app/src/main/kotlin/com/aritxonly/bdfun/VideoActivity.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/PortraitFeedActivity.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/LiveRoomActivity.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/LiveRoomEffects.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/LiveRoomRoute.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/LocalVideoActivity.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/presentation/live/LiveRoomScreen.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/presentation/localvideo/LocalVideoScreen.kt',
+}
 
 RULE_MESSAGES = {
     'no_teak_loading_stub': '禁止新增空壳 TeakLoading 调用，请使用 Miuix InfiniteProgressIndicator',
@@ -39,6 +53,8 @@ RULE_MESSAGES = {
     'no_header_unaware_cards_paging': '禁止用 last >= state.cards.size 判断带 Header 列表触底，请改用 layoutInfo.totalItemsCount',
     'no_scattered_request_hand_off': '禁止在 PlayerPageLifecycle 之外散落调用 .requestHandOff()，请统一走 PlayerPageLifecycle.requestExit()',
     'no_bili_http_path_in_domain': '禁止在 core:domain 中硬编码 B 站 HTTP 路径（/x/、/pgc/、/xlive/）',
+    'no_scattered_requested_orientation': '禁止在 PlaybackWindowAdapters / BdFunActivity 之外直接写入 requestedOrientation，请统一走 PlaybackWindowCoordinator',
+    'no_scattered_playback_insets_write': '禁止在播放页与 feature/video 中直接调用 getInsetsController()，请统一走 PlaybackWindowPort.applySystemBars',
 }
 
 
@@ -159,6 +175,14 @@ def scan_counts(root):
             record('no_bili_http_path_in_domain', rel, len(re.findall(r'"(?:/x/|/pgc/|/xlive/)', no_comments)))
         if rel not in HAND_OFF_OWNERS:
             record('no_scattered_request_hand_off', rel, len(re.findall(r'(?<!fun\s)(?:\brequestHandOff\s*\(|::\s*requestHandOff\b)', code)))
+        if rel not in ORIENTATION_WRITE_OWNERS:
+            record('no_scattered_requested_orientation', rel, len(re.findall(r'\brequestedOrientation\s*=(?!=)', code)))
+        if (
+            rel.startswith('feature/video/src/main/')
+            or rel.startswith('app/src/main/kotlin/com/aritxonly/bdfun/ui/video/')
+            or rel in PLAYBACK_INSETS_FILES
+        ):
+            record('no_scattered_playback_insets_write', rel, len(re.findall(r'\bgetInsetsController\s*\(', code)))
         if (
             rel.startswith('infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/')
             and (

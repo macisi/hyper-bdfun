@@ -1,14 +1,12 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import android.graphics.Rect
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.core.application.WindowScene
 import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
@@ -50,11 +48,13 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     val liveActivity = activity as? LiveRoomActivity
     val lifecycleState = liveActivity?.pageLifecycle?.state?.collectAsStateWithLifecycle()?.value
     val inPip = lifecycleState?.inPip == true
-    val portrait = LivePortraitOrientationEffect(playback, controller, liveActivity, inPip)
-    var liked by remember(controller) { mutableStateOf(false) }
-    var confirmed by remember(controller) { mutableStateOf(false) }
-    var pendingLikes by remember(controller) { mutableIntStateOf(0) }
-    var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val portrait = LivePortraitOrientationEffect(playback, controller)
+    LaunchedEffect(liveActivity, portrait, settings.autoRotate) {
+        liveActivity?.playbackWindow?.updateScene(
+            WindowScene.Live(portraitStream = portrait, autoRotate = settings.autoRotate),
+        )
+    }
+    val (liked, onLikeTriggered) = rememberLiveRoomLikeTrigger(controller, scope, context)
     var playerBounds by remember { mutableStateOf<Rect?>(null) }
     LiveRoomBackgroundBridge(
         activity = activity, context = context, requestedRoomId = requestedRoomId,
@@ -80,39 +80,56 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
         activity = activity, liveActivity = liveActivity, context = context, scope = scope,
         controller = controller, playerBoundsProvider = { playerBounds },
         onPlayerBoundsChanged = { playerBounds = it },
-        onLikeTriggered = {
-            liked = true
-            pendingLikes++
-            if (likeJob?.isActive != true) likeJob = scope.launch {
-                while (pendingLikes > 0) {
-                    delay(800)
-                    val count = pendingLikes
-                    pendingLikes = 0
-                    val result = controller.likeRoom(count) { confirmed = true }
-                    liked = confirmed || pendingLikes > 0
-                    result?.let(context::showToast)
-                }
-            }
-        },
+        onLikeTriggered = onLikeTriggered,
     )
-    LiveRoomScreen(
-        portraitStream = portrait,
-        content = LiveRoomContent(
-            controller.displayRoom, state.messages, state.playback.error,
-            state.content.qualities, state.playback.quality, state.content.emotes,
-            state.playback.playing, state.playback.danmakuEnabled,
-            audience = state.audience,
-            liked = liked,
-            local = LiveRoomLocalState(
-                audioOnly = state.playback.audioOnly,
-                audioOnlyFallbackActive = state.playback.audioOnlyFallbackActive,
-                roomOffline = state.playback.roomOffline,
-                inPipMode = inPip,
+    CompositionLocalProvider(LocalPlaybackWindowCoordinator provides liveActivity?.playbackWindow) {
+        LiveRoomScreen(
+            portraitStream = portrait,
+            content = LiveRoomContent(
+                controller.displayRoom, state.messages, state.playback.error,
+                state.content.qualities, state.playback.quality, state.content.emotes,
+                state.playback.playing, state.playback.danmakuEnabled,
+                audience = state.audience,
+                liked = liked,
+                local = LiveRoomLocalState(
+                    audioOnly = state.playback.audioOnly,
+                    audioOnlyFallbackActive = state.playback.audioOnlyFallbackActive,
+                    roomOffline = state.playback.roomOffline,
+                    inPipMode = inPip,
+                ),
             ),
-        ),
-        actions = actions,
-        player = if (state.playback.url != null) playback else null,
-    )
+            actions = actions,
+            player = if (state.playback.url != null) playback else null,
+        )
+    }
+}
+
+@Composable
+private fun rememberLiveRoomLikeTrigger(
+    controller: LiveRoomStateHolder,
+    scope: CoroutineScope,
+    context: Context,
+): Pair<Boolean, () -> Unit> {
+    var liked by remember(controller) { mutableStateOf(false) }
+    var confirmed by remember(controller) { mutableStateOf(false) }
+    var pendingLikes by remember(controller) { mutableIntStateOf(0) }
+    var likeJob by remember(controller) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val onLike = {
+        liked = true
+        pendingLikes++
+        if (likeJob?.isActive != true) likeJob = scope.launch {
+            while (pendingLikes > 0) {
+                delay(800)
+                val count = pendingLikes
+                pendingLikes = 0
+                val result = controller.likeRoom(count) { confirmed = true }
+                liked = confirmed || pendingLikes > 0
+                result?.let(context::showToast)
+            }
+        }
+        Unit
+    }
+    return liked to onLike
 }
 
 private fun buildLiveRoomActions(
@@ -131,7 +148,7 @@ private fun buildLiveRoomActions(
     onSelectQuality = { qn -> if (qn != controller.state.value.playback.quality) controller.reload(qn) },
     onTogglePlay = controller::togglePlaying,
     onToggleDanmaku = controller::toggleDanmaku,
-    onToggleFullscreen = { toggleLiveFullscreen(activity) },
+    onToggleFullscreen = { liveActivity?.playbackWindow?.toggleOrientation() },
     onReload = { controller.reload(controller.state.value.playback.quality) },
     onFollow = { scope.launch { controller.toggleFollow()?.let(context::showToast) } },
     panels = LiveRoomPanelActions(
@@ -163,14 +180,6 @@ private fun buildLiveRoomActions(
         onPlayerBoundsChanged = onPlayerBoundsChanged,
     ),
 )
-
-private fun toggleLiveFullscreen(activity: ComponentActivity) {
-    activity.requestedOrientation = if (activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    } else if (AppGraph.settings.autoRotate) {
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    } else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-}
 
 internal fun isPortraitStream(decodedRatio: Float, portraitHint: Boolean): Boolean =
     if (decodedRatio.isFinite() && decodedRatio > 0f) decodedRatio < 1f else portraitHint

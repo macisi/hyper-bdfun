@@ -14,11 +14,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.application.WindowScene
 import com.aritxonly.bdfun.core.domain.isCompactFreeformWindow
 import com.aritxonly.bdfun.core.domain.resolveVideoWindowDisplayMode
+import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.aritxonly.bdfun.design.HyperCornerShape
+
+@Composable
+internal fun BindVideoWindowScene(
+    portraitVideo: Boolean,
+    storyMode: Boolean,
+    settings: SettingsBindings,
+    splitPanes: Boolean,
+) {
+    val coordinator = LocalPlaybackWindowCoordinator.current
+    LaunchedEffect(
+        coordinator, portraitVideo, storyMode, settings.autoRotate,
+        settings.autoFullscreen, settings.portraitVideoFullscreenPortrait,
+        settings.videoImmersiveStatusBar, splitPanes,
+    ) {
+        coordinator?.updateScene(
+            WindowScene.Video(
+                portraitVideo = portraitVideo,
+                storyMode = storyMode,
+                autoRotate = settings.autoRotate,
+                autoFullscreen = settings.autoFullscreen,
+                portraitVideoFullscreenPortrait = settings.portraitVideoFullscreenPortrait,
+                immersiveStatusBar = storyMode || settings.videoImmersiveStatusBar,
+                splitPanes = splitPanes,
+            ),
+        )
+    }
+}
 
 @Composable
 internal fun rememberFreeformWindowState(

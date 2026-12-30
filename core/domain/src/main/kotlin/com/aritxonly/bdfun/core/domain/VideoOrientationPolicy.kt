@@ -18,9 +18,6 @@ fun shouldUsePortraitFullscreen(
     storyMode: Boolean = false,
 ): Boolean = storyMode || (portraitVideo && portraitVideoFullscreenPortrait)
 
-/** 传感器姿态稳定后要请求的朝向；null 表示不干预。 */
-enum class VideoRotationTarget { Landscape, Portrait }
-
 /** 传感器姿态稳定后在视频页触发的动作；竖屏视频横置时直接进竖屏全屏，避免先转横屏再弹回。 */
 enum class VideoPoseAction { RequestLandscape, RequestPortrait, EnterPortraitFullscreen }
 
@@ -41,34 +38,4 @@ fun poseActionForVideo(
     }
     if (portraitFullscreen) return null
     return if (landscape) VideoPoseAction.RequestLandscape else VideoPoseAction.RequestPortrait
-}
-
-/**
- * 视频页姿态监听要请求的朝向。
- *
- * - 关闭自动旋转 / 已锁定方向：不干预；
- * - 已经全屏：姿态翻转就跟着转（横屏 ↔ 竖屏）；
- * - 还没全屏：只有紧凑手机转到横屏才请求横屏，交给 [fullscreenAfterVideoRotation]
- *   把页面带进横屏全屏。平板横屏本来就是分栏，不能在这里抢系统旋转。
- * - 半屏时的竖屏姿态不做事：页面本来就是锁竖屏的，再请求一次只会和 idle 锁打架。
- */
-fun rotationTargetForPose(
-    landscape: Boolean,
-    fullscreen: Boolean,
-    smallestWidthDp: Int,
-    autoRotate: Boolean,
-    orientationLocked: Boolean,
-): VideoRotationTarget? = when (
-    poseActionForVideo(
-        landscape = landscape,
-        fullscreen = fullscreen,
-        smallestWidthDp = smallestWidthDp,
-        autoRotate = autoRotate,
-        orientationLocked = orientationLocked,
-        portraitVideo = false,
-    )
-) {
-    VideoPoseAction.RequestLandscape -> VideoRotationTarget.Landscape
-    VideoPoseAction.RequestPortrait -> VideoRotationTarget.Portrait
-    VideoPoseAction.EnterPortraitFullscreen, null -> null
 }

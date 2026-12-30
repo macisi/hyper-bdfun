@@ -21,7 +21,6 @@ interface VideoDetailDanmakuHost {
 class VideoDetailEffectPorts(
     val danmaku: VideoDetailDanmakuHost,
     val sentHistory: () -> SentHistoryRepository,
-    val publishFullscreen: (Boolean) -> Unit,
     val updateBackground: (VideoItem, VideoDetail?, Long, Int) -> Unit,
     val ownsBackgroundPlayback: () -> Boolean = { false },
 )

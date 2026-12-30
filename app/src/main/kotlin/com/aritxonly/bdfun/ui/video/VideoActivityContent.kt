@@ -148,9 +148,10 @@ private fun VideoBrowsingScene(
     onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit,
 ) {
     val page = LocalVideoPageState.current
+    val windowState = LocalPlaybackWindowCoordinator.current?.state?.collectAsStateWithLifecycle()?.value
     // 竖屏首帧早于详情页发布全屏状态，不能让详情的渐变和标签栏先画出来再淡出。
     val portrait = LocalPortraitMode.current?.active == true
-    val fullscreen = portrait || page.playerUi.fullscreen || pipMode
+    val fullscreen = portrait || windowState?.fullscreen == true || pipMode
     val transitionAlpha = rememberManualProgress(if (fullscreen) 0f else 1f, 200f)
     // 进入全屏时详情渐变和 Tab 必须立刻消失，不能跟着过渡在播放器上闪一下；
     // 只有退出全屏才播放 200ms 淡入。
@@ -165,7 +166,7 @@ private fun VideoBrowsingScene(
     BindBrowsingPageChange(scene.video, session.visits.size > 1, defaultDetailPage, ui, pager)
     val statusBarDp = rememberStatusBarTop()
     val immersive = portrait || settings.videoImmersiveStatusBar
-    BindVideoActivityWindow(immersive, ui, host)
+    BindVideoActivityWindow(ui)
     val chrome = VideoBrowsingSceneChrome(
         fullscreen = fullscreen,
         portrait = portrait,
@@ -234,7 +235,7 @@ private fun VideoBrowsingStage(
         val theaterControl = if (canUseTheater) {
             VideoTheaterPaneControl(active = theaterMode) { theaterMode = !theaterMode }
         } else null
-        androidx.compose.runtime.SideEffect { host.syncSystemBars(layout.splitPanes) }
+        BindVideoWindowScene(LocalVideoPageState.current.portraitVideo, chrome.portrait, settings, layout.splitPanes)
         CompositionLocalProvider(
             LocalCommentThreadOverlayHost provides commentThreadOverlayHost,
             LocalRelatedVideoTransition provides navigation.playRelatedTransition,

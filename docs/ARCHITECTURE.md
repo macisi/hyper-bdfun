@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | **账号与状态作用域** | `AppContainer` 全部状态显式归类并接入 `SessionResourceSlot` / `SessionResetRegistry`（含冷启动 `effectiveAccountMid`）；Window 租约用 `decorView` tag + `WeakReference`；`MainActivity` 固定 `singleTask` | `AppContainerSessionScopeTest`、`no_static_window_weak_map`、`main_activity_single_task` |
 | **播放退出与媒体** | 在线播放页统一走 `PlayerPageLifecycle`（`requestHandOff()` 单一收口），本地视频页小窗复用 `PipWindowLifecycle`，悬浮圆盘走 `shouldShowBackgroundDisc`；统一 Media3 `PlaybackNotificationArbiter`；视频层保持零拷贝 `SurfaceView` 布局排布 | `no_scattered_request_hand_off`、`no_live_disc_policy_bypass`、`no_platform_media_session`、`no_surface_view_graphics_layer_record` |
+| **播放窗口与旋转** | 点播 / 直播 / 本地统一由 `PlaybackWindowCoordinator` 单点裁决全屏、方向锁、重力感应与系统栏（经 `PlaybackWindowPort` 唯一适配器写 `requestedOrientation` 与 Insets） | `PlaybackWindowCoordinatorTest`、`no_scattered_requested_orientation`、`no_scattered_playback_insets_write` |
 | **异步分页与取消安全** | 分页走 `PagedLoadGuard` / `try/finally` + 代次校验；带 Header 网格按 `totalItemsCount` 触底；API/传输禁用裸 `runCatching` | `PagedLoadGuardTest`、`no_header_unaware_cards_paging`、`no_bili_api_stdlib_run_catching` |
 | **URL / 签名 / UI / 日志** | URL 走 `normalizeHttpsUrl`/`httpsUrl`；播放器走 `/x/player/wbi/v2`；禁空壳 `TeakLoading`、禁 `busy` 吞弹窗关闭、禁 `println` | `no_duplicate_https_normalize`、`no_unsigned_player_v2`、`no_teak_loading_stub`、`no_busy_swallowed_dialog_dismiss`、`no_production_println`、`no_bili_http_path_in_domain` |
 | **设置单一真相** | `settings-index.json` 的 `default` 必须与 `SettingsStateHolder` 初始默认值完全一致 | `SettingsIndexDefaultConsistencyTest`、`SettingsRoundTripTest` |

@@ -9,7 +9,7 @@ class VideoPageStateHolderTest {
         val second = VideoPageStateHolder()
         first.update { it.copy(
             player = it.player.copy(
-                fullscreen = true,
+                controlsVisible = true,
                 danmakuProgressMs = 9000,
             ),
             reply = it.reply.copy(
@@ -17,7 +17,7 @@ class VideoPageStateHolderTest {
                 replyName = "UP",
             ),
         ) }
-        assertFalse(second.state.value.fullscreen)
+        assertFalse(second.state.value.controlsVisible)
         assertNull(second.state.value.replyName)
         assertEquals(0L, second.state.value.danmakuProgressMs)
     }

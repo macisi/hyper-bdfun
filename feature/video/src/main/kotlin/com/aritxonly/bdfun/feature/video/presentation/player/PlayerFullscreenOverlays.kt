@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
@@ -216,6 +217,12 @@ internal fun BoxScope.PlayerLockOverlay(ui: VideoPlayerUiStateHolder, fullscreen
     val PlayerUiState = page
     var fsLocked by ui.fsLocked
     var fsLockHint by ui.fsLockHint
+    LaunchedEffect(fsLockHint) {
+        if (fsLockHint) {
+            kotlinx.coroutines.delay(3_000L)
+            fsLockHint = false
+        }
+    }
     var controlsVisible by ui.controlsVisible
     var fsPanel by ui.fsPanel
     var fsInputOpen by ui.fsInputOpen

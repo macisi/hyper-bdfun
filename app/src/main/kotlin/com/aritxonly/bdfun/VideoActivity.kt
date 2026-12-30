@@ -4,12 +4,12 @@ import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.navigation.finishForMissingRoute
 import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.playback.createVideoPageLifecycle
+import com.aritxonly.bdfun.playback.createVideoWindowCoordinator
 import com.aritxonly.bdfun.playback.handleVideoNewIntent
 import com.aritxonly.bdfun.playback.isReturningToVideoPage
 import com.aritxonly.bdfun.playback.logVideoExitState
 import com.aritxonly.bdfun.playback.registerVideoExitBackFallback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.aritxonly.bdfun.input.setContent
@@ -24,68 +24,27 @@ import androidx.compose.runtime.setValue
 
 /** 视频详情：独立 Activity；评论页留在本 Activity 内，避免播放器被销毁。 */
 open class VideoActivity : VendorTransitionActivity() {
-    override val managesOrientationOnConfigurationChange = true
+    override val usesPlaybackWindow = true
     override val managesEdgeToEdge = true
+    override val playbackWindow by lazy { createVideoWindowCoordinator(playbackWindowAdapter) }
     internal val browsing by viewModels<com.aritxonly.bdfun.ui.VideoBrowsingViewModel>()
     internal val pipHost = com.aritxonly.bdfun.playback.VideoPipHost()
     internal val pageLifecycle by lazy { createVideoPageLifecycle() }
     private val pageState by lazy { AppGraph.videoPageState(lifecycleScope) }
     private val VideoPageBus get() = pageState
-    private val PlayerUiState get() = pageState.playerUi
-    private val VideoOrientationLock get() = pageState.orientation
 
-    // ---- 自己监听传感器决定横竖屏 ----
-    private var splitSystemBars = false
     private val windowState = com.aritxonly.bdfun.ui.VideoActivityWindowStateHolder()
     private var multiWindowMode by windowState.multiWindowMode
-
-    private fun syncVideoSystemBars(split: Boolean = splitSystemBars) {
-        splitSystemBars = split
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = split && !usesDarkPageTheme()
-    }
-
-    private val orientationTracker by lazy {
-        com.aritxonly.bdfun.playback.VideoOrientationTracker(
-            activity = this,
-            isFullscreen = { PlayerUiState.fullscreen },
-            isOrientationLocked = { VideoOrientationLock.locked },
-            isPortraitVideo = { PlayerUiState.portraitVideo },
-            portraitVideoFullscreenPortrait = { AppGraph.settings.portraitVideoFullscreenPortrait },
-            autoRotateAllowed = ::autoRotateAllowed,
-            onEnterPortraitFullscreen = { PlayerUiState.requestSensorFullscreen() },
-        )
-    }
-
-    private fun autoRotateAllowed(): Boolean =
-        AppGraph.settings.autoRotate && !orientationTracker.isSystemRotationLocked()
-
-    /** 是不是我们刚为了「转屏进全屏」写下的横屏朝向：Compose 置上 fullscreen 之前不要被 idle 锁回去。 */
-    private fun autoLandscapePending(): Boolean =
-        !PlayerUiState.fullscreen &&
-            (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
-                requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
-
-    private fun startOrientationTracking() = orientationTracker.start()
-
-    private fun stopOrientationTracking() = orientationTracker.stop()
 
     override fun onResume() {
         super.onResume()
         pageLifecycle.onResume()
-        // Split panes use the page theme under system bars; stacked/fullscreen video uses light icons.
-        runCatching { syncVideoSystemBars() }
-        // 回前台重新读一次系统方向锁（用户可能刚在快捷开关里改过）；之后交给 ContentObserver。
-        orientationTracker.refreshSystemRotationLock()
-        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation()
-        if (autoRotateAllowed()) startOrientationTracking() else stopOrientationTracking()
     }
 
     override fun onPause() {
         window.releaseWindowBrightness()
         pageLifecycle.onPause()
         super.onPause()
-        stopOrientationTracking()
     }
 
     /** 退出视频：由 PlayerPageLifecycle 统一裁决画中画 / 后台唱片交棒 / 暂停与关闭。 */
@@ -171,20 +130,8 @@ open class VideoActivity : VendorTransitionActivity() {
         handleVideoNewIntent(intent, prev)
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) runCatching { syncVideoSystemBars() }
-    }
-
-    override fun onFoldPostureChanged() {
-        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation()
-    }
-
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        // 刚为「转屏进全屏」请求的横屏：Compose 侧会在这一帧把 fullscreen 置上，
-        // 不能在这里又用 idle 竖屏把它锁回去（否则转过去立刻弹回，看起来就是"转不动"）。
-        if (!PlayerUiState.fullscreen && !autoLandscapePending() && !isInMultiWindowMode) applyIdleOrientation(newConfig)
         if (BuildConfig.DEBUG) {
             android.util.Log.d(
                 "ROTDBG",
@@ -224,6 +171,7 @@ open class VideoActivity : VendorTransitionActivity() {
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
         pageLifecycle.onPageCreated()
         applyVideoEdgeToEdge()
+        playbackWindow.onCreate()
         ensureNotificationPermission()
         val isLoggedIn = AppGraph.loginStatus::isLoggedIn
         val settings = AppGraph.settings
@@ -241,6 +189,7 @@ open class VideoActivity : VendorTransitionActivity() {
             // 处理器必须在 LocalTeakMorphMenu 提供之后创建，否则读不到宿主、省略号不会出现。
             androidx.compose.runtime.CompositionLocalProvider(LocalVideoPageState provides pageState,
                 com.aritxonly.bdfun.playback.LocalPlayerPageLifecycle provides pageLifecycle,
+                com.aritxonly.bdfun.ui.LocalPlaybackWindowCoordinator provides playbackWindow,
                 com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
                 com.aritxonly.teakui.navigation.LocalTeakMorphMenu provides morphMenu,
                 com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
@@ -256,12 +205,8 @@ open class VideoActivity : VendorTransitionActivity() {
                 com.aritxonly.bdfun.ui.VideoActivityHostActions(
                     onBack = ::exitVideoPage,
                     finish = ::finish,
-                    applyStatusBarStyle = { applyVideoEdgeToEdge() },
-                    resyncSystemBars = { syncVideoSystemBars() },
-                    syncSystemBars = { syncVideoSystemBars(it) },
                     openVideo = { navigateToVideo(this@VideoActivity, it) },
                     openedFromVideoPage = { isReturningToVideoPage() },
-                    hasWindow = { window != null },
                     isCellular = { AppGraph.networkSource.isCellular() },
                 ), browsing.stateHolder, multiWindowMode = multiWindowMode)
             }

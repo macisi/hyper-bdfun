@@ -19,7 +19,7 @@ fun VideoDetailEntry(
     isLoggedIn: () -> Boolean, request: VideoScreenRequest, presentation: VideoScreenPresentation, events: VideoScreenEvents,
     pager: PagerState, ports: VideoDetailScreenPorts,
 ) {
-    val holders = rememberVideoScreenStateHolders(request, ports.state, ports.effects.publishFullscreen)
+    val holders = rememberVideoScreenStateHolders(request, ports.state)
     // 稍后再看入口：按当前 bvid 取本地合集，塞进详情后选集/连播都走合集系统。
     val localCollection = ports.localCollectionFor(request.video.bvid)
     androidx.compose.runtime.LaunchedEffect(request.video.bvid, localCollection.first) {

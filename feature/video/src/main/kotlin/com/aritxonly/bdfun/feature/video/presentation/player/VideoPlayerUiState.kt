@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import android.content.pm.ActivityInfo
 import com.aritxonly.bdfun.core.application.ForegroundMediaSession
 import com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo
 import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
@@ -93,7 +92,6 @@ class VideoPlayerUiStateHolder(
     val mediaSession = mutableStateOf<ForegroundMediaSession?>(null)
     val lastFullscreenForControls = mutableStateOf(initialFullscreen)
     val hotDanmaku = mutableStateOf(com.aritxonly.bdfun.core.domain.HotDanmakuWindow())
-    val inlineOrientation = mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
     val audioTrackInfo = mutableStateOf(PlaybackAudioTrackInfo())
     var defaultAudioPreference = initialAudioPreference
     val audioPreference = mutableStateOf(initialAudioPreference)

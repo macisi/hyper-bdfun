@@ -35,9 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.domain.formatLocalDurationMs
 import com.aritxonly.bdfun.feature.localvideo.application.LocalPlayerPanel
@@ -188,17 +185,8 @@ private fun BoxScope.LocalResumePill(resumedFromMs: Long?, onRestart: () -> Unit
 @Composable
 private fun BindLocalPlayerWindow(activity: Activity?, playing: Boolean) {
     DisposableEffect(activity) {
-        activity?.window?.let { window ->
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
         onDispose {
-            activity?.window?.let { window ->
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
-            }
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
     LaunchedEffect(activity, playing) {

@@ -12,7 +12,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.aritxonly.bdfun.core.application.PlaybackWindowCoordinator
 import com.aritxonly.bdfun.core.domain.isTabletDevice
+import com.aritxonly.bdfun.playback.AndroidPlaybackWindowAdapter
 import kotlinx.coroutines.launch
 
 /**
@@ -21,20 +23,23 @@ import kotlinx.coroutines.launch
  * 紧凑窗口默认锁竖屏。折叠内屏半展开或完全展开时交由系统管理朝向；
  * 系统没有提供折叠姿态时，沿用最小宽度的平板判定。
  *
- * 视频页在全屏时由播放器自己写横屏朝向，全屏退出后再回到这里定义的 idle 朝向，
- * 所以基类只负责“非全屏”的默认值。
+ * 使用 [PlaybackWindowCoordinator] 的播放宿主由基类统一转发生命周期与窗口变化，
+ * 非播放宿主仅使用此处的空闲朝向默认值。
  */
 abstract class BdFunActivity : ComponentActivity() {
-    protected open val managesOrientationOnConfigurationChange: Boolean = false
+    protected open val usesPlaybackWindow: Boolean get() = false
+    internal open val playbackWindow: PlaybackWindowCoordinator? get() = null
     protected open val managesEdgeToEdge: Boolean = false
     private var foldPosture: FoldingFeature.State? = null
+    internal val hasFoldPosture: Boolean get() = foldPosture != null
+    internal val playbackWindowAdapter by lazy { AndroidPlaybackWindowAdapter(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 所有应用内 Activity 的依赖初始化只在这里发生；系统服务/组件仍各自 ensure。
         AppGraph.ensure(applicationContext)
         if (!managesEdgeToEdge) applyHyperEdgeToEdge()
-        applyIdleOrientation()
+        if (!usesPlaybackWindow) applyIdleOrientation()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WindowInfoTracker.getOrCreate(this@BdFunActivity)
@@ -49,10 +54,45 @@ abstract class BdFunActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        playbackWindow?.onResume()
+    }
+
+    override fun onPause() {
+        playbackWindow?.onPause()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        playbackWindow?.onWindowFocusChanged(hasFocus)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!managesEdgeToEdge) applyHyperEdgeToEdge(config = newConfig)
-        if (!managesOrientationOnConfigurationChange) applyIdleOrientation(newConfig)
+        playbackWindow?.onEnvironmentChanged(playbackWindowAdapter.readEnvironment(newConfig))
+            ?: if (!usesPlaybackWindow) applyIdleOrientation(newConfig) else Unit
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        playbackWindow?.onEnvironmentChanged(
+            playbackWindowAdapter.readEnvironment(newConfig, inMultiWindow = isInMultiWindowMode),
+        )
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        playbackWindow?.onEnvironmentChanged(
+            playbackWindowAdapter.readEnvironment(newConfig, inPip = isInPictureInPictureMode),
+        )
+    }
+
+    override fun onDestroy() {
+        playbackWindow?.onDestroy()
+        super.onDestroy()
     }
 
     internal fun usesAppDarkTheme(config: Configuration = resources.configuration): Boolean {
@@ -90,7 +130,8 @@ abstract class BdFunActivity : ComponentActivity() {
     }
 
     protected open fun onFoldPostureChanged() {
-        if (!managesOrientationOnConfigurationChange) applyIdleOrientation()
+        playbackWindow?.onEnvironmentChanged(playbackWindowAdapter.readEnvironment())
+            ?: if (!usesPlaybackWindow) applyIdleOrientation() else Unit
     }
 
     protected fun applyIdleOrientation(config: Configuration = resources.configuration) {

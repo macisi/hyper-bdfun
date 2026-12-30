@@ -53,15 +53,7 @@ fun BindVideoDetailEffects(
         autoSelectSubtitles = load.settings.subtitlesEnabled,
     )
     RegisterVideoDanmakuSender(detail, currentCid, holders.metadata, controllers.detail, ports)
-    BindVideoFullscreenState(
-        ui = ui,
-        autoRotate = presentation.autoRotate,
-        autoFullscreen = presentation.autoFullscreen,
-        portraitFullscreen = com.aritxonly.bdfun.core.domain.shouldUsePortraitFullscreen(
-            portraitVideo, presentation.portraitVideoFullscreenPortrait,
-        ),
-        sensorFullscreenRequest = presentation.sensorFullscreenRequest,
-    )
+    BindVideoFullscreenState(ui = ui)
     BindBackgroundVideoMetadata(request.video, detail, currentCid, content.selection.quality, ports)
     ReconcileVideoPager(pager)
 }

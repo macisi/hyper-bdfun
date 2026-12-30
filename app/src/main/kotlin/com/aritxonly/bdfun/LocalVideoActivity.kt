@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
@@ -15,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.cast.CastDevice
 import com.aritxonly.bdfun.cast.CastDialog
@@ -25,12 +23,12 @@ import com.aritxonly.bdfun.cast.LocalCastHttpServer
 import com.aritxonly.bdfun.core.application.PipCloseReason
 import com.aritxonly.bdfun.core.application.PipWindowHostPort
 import com.aritxonly.bdfun.core.application.PipWindowLifecycle
-import com.aritxonly.bdfun.core.domain.isTabletDevice
+import com.aritxonly.bdfun.core.application.WindowScene
 import com.aritxonly.bdfun.core.domain.resolveLocalVideoAspectRatio
-import com.aritxonly.bdfun.core.domain.shouldAutoLandscape
 import com.aritxonly.bdfun.design.releaseWindowBrightness
 import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.playback.LocalVideoPlayerController
+import com.aritxonly.bdfun.playback.createLocalWindowCoordinator
 import com.aritxonly.bdfun.presentation.localvideo.LocalVideoScreen
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 import com.aritxonly.bdfun.ui.showToast
@@ -47,13 +45,13 @@ private data class LocalVideoSessionState(
 )
 
 class LocalVideoActivity : BdFunActivity() {
-    override val managesOrientationOnConfigurationChange = true
+    override val usesPlaybackWindow = true
     override val managesEdgeToEdge = true
+    override val playbackWindow by lazy { createLocalWindowCoordinator(playbackWindowAdapter) }
 
     private lateinit var controller: LocalVideoPlayerController
     private lateinit var castServer: LocalCastHttpServer
     private val sessionState = MutableStateFlow(LocalVideoSessionState())
-    private var orientedMediaKey = ""
     private val pipWindow by lazy {
         PipWindowLifecycle(
             owner = this,
@@ -83,10 +81,7 @@ class LocalVideoActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyHyperEdgeToEdge(darkStatusBar = true, darkNavigationBar = true)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        playbackWindow.onCreate()
         BackgroundPlayback.stopDetached()
         pipWindow.onPageCreated()
         controller = LocalVideoPlayerController(this)
@@ -105,7 +100,9 @@ class LocalVideoActivity : BdFunActivity() {
                 if (uri != null) controller.attachExternalSubtitle(uri, queryFileMeta(uri).first)
             }
             LaunchedEffect(state.mediaKey, state.videoWidth, state.videoHeight) {
-                applyAutoOrientationIfNeeded(state.mediaKey, state.videoWidth, state.videoHeight)
+                playbackWindow.updateScene(
+                    WindowScene.Local(state.mediaKey, state.videoWidth, state.videoHeight),
+                )
             }
             LiveRoomTheme(settings) {
                 LocalVideoScreen(
@@ -119,7 +116,7 @@ class LocalVideoActivity : BdFunActivity() {
                     },
                     onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
                     onPickSubtitle = { subtitlePicker.launch(arrayOf("*/*")) },
-                    onToggleOrientation = ::toggleOrientation,
+                    onToggleOrientation = playbackWindow::toggleOrientation,
                     onEnterPip = ::tryEnterLocalPip,
                     onOpenCast = ::openCastDialog,
                     onStopCast = { stopCasting(resumeLocal = true) },
@@ -192,13 +189,6 @@ class LocalVideoActivity : BdFunActivity() {
         return true
     }
 
-    private fun applyAutoOrientationIfNeeded(mediaKey: String, width: Int, height: Int) {
-        if (mediaKey.isBlank() || mediaKey == orientedMediaKey) return
-        val autoLandscape = shouldAutoLandscape(width, height, isTabletDevice(resources.configuration.smallestScreenWidthDp)) ?: return
-        orientedMediaKey = mediaKey
-        requestedOrientation = if (autoLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    }
-
     private fun openCastDialog() {
         val uri = controller.currentMediaUri() ?: run { showToast("当前没有可投屏的视频"); return }
         val url = castServer.currentUrlFor(uri) ?: castServer.start(uri, controller.state.value.title)
@@ -252,11 +242,6 @@ class LocalVideoActivity : BdFunActivity() {
         null to -1L
     } catch (_: IllegalArgumentException) {
         null to -1L
-    }
-
-    private fun toggleOrientation() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
     private fun tryEnterLocalPip() {

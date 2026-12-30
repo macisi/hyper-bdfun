@@ -21,6 +21,8 @@ EMPTY_RATCHET = {
     'no_header_unaware_cards_paging': {},
     'no_scattered_request_hand_off': {},
     'no_bili_http_path_in_domain': {},
+    'no_scattered_requested_orientation': {},
+    'no_scattered_playback_insets_write': {},
 }
 
 
@@ -193,6 +195,37 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
         infra_rel = 'infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/SampleApi.kt'
         ok_infra = self.run_check({infra_rel: 'const val PATH = "/x/web-interface/view"\n'})
         self.assertEqual(ok_infra.returncode, 0, ok_infra.stdout + ok_infra.stderr)
+
+    def test_scattered_requested_orientation_and_playback_insets_rejected(self):
+        bad_ori_rel = 'feature/video/src/main/kotlin/BadOri.kt'
+        bad_ori = self.run_check({bad_ori_rel: 'fun lock() { activity.requestedOrientation = 1 }\n'})
+        self.assertNotEqual(bad_ori.returncode, 0)
+        self.assertIn('no_scattered_requested_orientation', bad_ori.stdout)
+
+        ok_read = self.run_check({bad_ori_rel: 'fun same() = activity.requestedOrientation == 1\n'})
+        self.assertEqual(ok_read.returncode, 0, ok_read.stdout + ok_read.stderr)
+
+        owner_ori = 'app/src/main/kotlin/com/aritxonly/bdfun/playback/PlaybackWindowAdapters.kt'
+        self.assertEqual(
+            self.run_check({owner_ori: 'fun apply() { activity.requestedOrientation = 1 }\n'}).returncode,
+            0,
+        )
+
+        bad_insets_rel = 'app/src/main/kotlin/com/aritxonly/bdfun/LiveRoomActivity.kt'
+        bad_insets = self.run_check({bad_insets_rel: 'fun bars() { WindowCompat.getInsetsController(w, v) }\n'})
+        self.assertNotEqual(bad_insets.returncode, 0)
+        self.assertIn('no_scattered_playback_insets_write', bad_insets.stdout)
+
+        feature_insets_rel = 'feature/video/src/main/kotlin/BadBars.kt'
+        bad_feature_insets = self.run_check({feature_insets_rel: 'fun bars() { WindowCompat.getInsetsController(w, v) }\n'})
+        self.assertNotEqual(bad_feature_insets.returncode, 0)
+        self.assertIn('no_scattered_playback_insets_write', bad_feature_insets.stdout)
+
+        non_playback_insets = 'app/src/main/kotlin/com/aritxonly/bdfun/SpaceActivity.kt'
+        self.assertEqual(
+            self.run_check({non_playback_insets: 'fun bars() { WindowCompat.getInsetsController(w, v) }\n'}).returncode,
+            0,
+        )
 
 
 if __name__ == '__main__':

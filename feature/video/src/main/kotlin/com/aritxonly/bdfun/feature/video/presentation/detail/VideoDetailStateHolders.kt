@@ -1,9 +1,13 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder
 import com.aritxonly.bdfun.feature.video.application.VideoPlaybackSelectionStateHolder
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class VideoScreenStateHolders(
     val controllers: VideoDetailControllers,
@@ -15,12 +19,25 @@ class VideoScreenStateHolders(
 @Composable
 fun rememberVideoScreenStateHolders(
     request: VideoScreenRequest, ports: VideoDetailStatePorts,
-    publishFullscreen: (Boolean) -> Unit = {},
 ): VideoScreenStateHolders {
     val settings = ports.settings
     val readCache = ports.readCache
     val video = request.video
     val portrait = LocalPortraitMode.current
+    val coordinator = LocalPlaybackWindowCoordinator.current
+    val fullscreenProxy = if (coordinator != null) {
+        val fullscreenFlow = remember(coordinator) { coordinator.state.map { it.fullscreen }.distinctUntilChanged() }
+        val fullscreenValue = fullscreenFlow.collectAsState(initial = coordinator.state.value.fullscreen)
+        remember(coordinator) {
+            object : MutableState<Boolean> {
+                override var value: Boolean
+                    get() = fullscreenValue.value
+                    set(value) { coordinator.setFullscreen(value) }
+                override fun component1(): Boolean = value
+                override fun component2(): (Boolean) -> Unit = { value = it }
+            }
+        }
+    } else null
     val prepared = remember(video.bvid) {
         portrait?.selected?.takeIf {
             it.item.bvid == video.bvid && it.item.cid == video.cid && it.preferredQuality == request.defaultQuality
@@ -43,10 +60,10 @@ fun rememberVideoScreenStateHolders(
             if (prepared != null) it.restoreCid(prepared.cid, video.cid)
         }
     }
-    val ui = remember {
+    val ui = remember(fullscreenProxy) {
         VideoDetailUiStateHolder(
-            publishFullscreen = publishFullscreen,
             initialFullscreen = portrait?.active == true,
+            fullscreenState = fullscreenProxy,
         ).apply { metaReady.value = prepared != null }
     }
     val interaction = remember(video.bvid) { prepared?.interaction ?: ports.controllers.interaction() }

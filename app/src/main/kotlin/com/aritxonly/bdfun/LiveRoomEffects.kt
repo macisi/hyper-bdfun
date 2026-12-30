@@ -1,12 +1,9 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +19,6 @@ import com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner
 import com.aritxonly.bdfun.core.application.PlaybackAttachment
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackDisposeOutcome
-import com.aritxonly.bdfun.core.domain.isTabletDevice
 import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
 import com.aritxonly.bdfun.feature.live.presentation.LivePlaybackRuntime
@@ -192,25 +188,13 @@ internal fun LiveRoomWindowEffects(activity: ComponentActivity, playing: Boolean
         if (playing) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
         onDispose { activity.window.clearFlags(flag) }
     }
-    val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTablet = isTabletDevice(config.smallestScreenWidthDp)
-    BackHandler(enabled = isLandscape && !isTablet) {
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-    }
 }
 
 @Composable
 internal fun LivePortraitOrientationEffect(
     playback: LivePlaybackRuntime,
     controller: LiveRoomStateHolder,
-    activity: LiveRoomActivity?,
-    inPip: Boolean,
 ): Boolean {
     val ratio by playback.aspectRatio.collectAsState()
-    val portrait = isPortraitStream(ratio, controller.displayRoom.portrait)
-    LaunchedEffect(portrait, inPip) {
-        if (!inPip) activity?.syncStreamOrientation(portrait)
-    }
-    return portrait
+    return isPortraitStream(ratio, controller.displayRoom.portrait)
 }

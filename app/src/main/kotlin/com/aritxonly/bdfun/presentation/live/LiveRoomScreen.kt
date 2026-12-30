@@ -15,16 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.core.domain.isTabletDevice
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.navigation.TeakMorphMenuHost
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
@@ -43,38 +40,19 @@ internal fun LiveRoomScreen(
     modifier: Modifier = Modifier,
 ) {
     val room = content.room
-    val context = LocalContext.current
-    val view = LocalView.current
     val configuration = LocalConfiguration.current
     val landscape = !portraitStream && configuration.screenWidthDp > configuration.screenHeightDp
+    val windowCoordinator = LocalPlaybackWindowCoordinator.current
+    val windowState = windowCoordinator?.state?.collectAsStateWithLifecycle()?.value
     // 平板/展开折叠屏才进左右分屏；手机横屏仍保持原来的全屏直播，竖屏布局不动。
-    val wideSplit = configuration.smallestScreenWidthDp >= 600 && landscape
+    val wideSplit = windowState?.wideSplit ?: (isTabletDevice(configuration.smallestScreenWidthDp) && landscape)
+    val wideFullscreen = windowState?.wideFullscreen == true
     val ui = remember { LiveRoomUiStateHolder() }
-    val wideFullscreen = ui.wideFullscreen
     val menuState = remember { TeakMorphMenuState() }
     val render = LiveRoomRender(content, actions, player, menuState, ui)
     // 直播间不在 TeakPageScaffold 下：自带一个页面滚动状态，聊天列表绑定它，
     // 状态栏点击就能回到聊天顶部。点击区只铺状态栏一条，不盖播放器控件。
     val pageChrome = rememberTeakPageScrollState()
-
-    // 分屏时保留系统栏（和视频详情左右分栏一致）；只有真正全屏才隐藏。画中画模式下由系统管理窗口，不改系统栏。
-    val hideSystemBars = !content.local.inPipMode && ((landscape && !wideSplit) || (wideSplit && wideFullscreen))
-    LaunchedEffect(hideSystemBars, content.local.inPipMode) {
-        if (content.local.inPipMode) return@LaunchedEffect
-        val window = context.findLiveActivity()?.window ?: return@LaunchedEffect
-        val controller = WindowCompat.getInsetsController(window, view)
-        if (hideSystemBars) {
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-    // 分屏里的全屏不换方向，返回键先退回分屏。
-    androidx.activity.compose.BackHandler(enabled = !content.local.inPipMode && wideSplit && wideFullscreen) {
-        ui.wideFullscreen = false
-    }
 
     TeakRootLayerPage(modifier = modifier.fillMaxSize().background(Color.Black), backdrop = null) {
         if (content.local.inPipMode) {
@@ -86,8 +64,8 @@ internal fun LiveRoomScreen(
             LocalRoomSeed provides rememberRoomSeed(room.cover),
         ) {
             when {
-                wideSplit && wideFullscreen -> render.LandscapeLiveLayout { ui.wideFullscreen = false }
-                wideSplit -> render.WideLiveLayout { ui.wideFullscreen = true }
+                wideSplit && wideFullscreen -> render.LandscapeLiveLayout { windowCoordinator?.setFullscreen(false) }
+                wideSplit -> render.WideLiveLayout { windowCoordinator?.setFullscreen(true) }
                 landscape -> render.LandscapeLiveLayout()
                 else -> render.PortraitLiveLayout()
             }

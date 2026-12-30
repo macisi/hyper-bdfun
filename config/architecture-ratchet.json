@@ -12,5 +12,7 @@
   "no_surface_view_graphics_layer_record": {},
   "no_header_unaware_cards_paging": {},
   "no_scattered_request_hand_off": {},
-  "no_bili_http_path_in_domain": {}
+  "no_bili_http_path_in_domain": {},
+  "no_scattered_requested_orientation": {},
+  "no_scattered_playback_insets_write": {}
 }

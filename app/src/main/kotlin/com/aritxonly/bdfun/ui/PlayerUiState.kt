@@ -137,25 +137,11 @@ internal class VideoPagePresentationState(
                 commentThreadVisible = value,
             ),
         ) }
-    var fullscreen: Boolean
-        get() = snapshot.fullscreen
-        set(value) = update { it.copy(
-            player = it.player.copy(
-                fullscreen = value,
-            ),
-        ) }
     override var controlsVisible: Boolean
         get() = snapshot.controlsVisible
         set(value) = update { it.copy(
             player = it.player.copy(
                 controlsVisible = value,
-            ),
-        ) }
-    override var orientationLocked: Boolean
-        get() = snapshot.orientationLocked
-        set(value) = update { it.copy(
-            player = it.player.copy(
-                orientationLocked = value,
             ),
         ) }
     override var portraitVideo: Boolean
@@ -165,14 +151,6 @@ internal class VideoPagePresentationState(
                 portraitVideo = value,
             ),
         ) }
-    var sensorFullscreenRequest: Int
-        get() = snapshot.sensorFullscreenRequest
-        set(value) = update { it.copy(
-            requests = it.requests.copy(
-                sensorFullscreenRequest = value,
-            ),
-        ) }
-    fun requestSensorFullscreen() { sensorFullscreenRequest++ }
     /** 当前播放器注册的 seek；评论时间点等页面级控件只读这个端口。 */
     override var seekAction: ((Long) -> Unit)? by mutableStateOf(null)
     var replyName: String?
@@ -216,7 +194,6 @@ internal class VideoPagePresentationState(
     var assistSnapshot: com.aritxonly.bdfun.assist.VideoAssistSnapshot? = null
     var playerCollapseScroll: ((Float) -> Float)? = null
     val playerUi get() = this
-    val orientation get() = Orientation(this)
     val replyTarget get() = Reply(this)
     private var pendingAutoNextTarget: AutoNextTarget? = null
     override fun requestAutoNext() {
@@ -231,11 +208,6 @@ internal class VideoPagePresentationState(
         pendingAutoNextTarget.also { pendingAutoNextTarget = null }
     fun pauseAll(allowResume: Boolean = true) = pauses.pauseAll(allowResume)
 
-    class Orientation(private val page: VideoPagePresentationState) {
-        var locked: Boolean
-            get() = page.orientationLocked
-            set(value) { page.orientationLocked = value }
-    }
     class Reply(private val page: VideoPagePresentationState) {
         var name: String?
             get() = page.replyName

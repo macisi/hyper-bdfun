@@ -63,8 +63,6 @@ internal class LiveRoomUiStateHolder {
     var danmakuSettingsOpen by mutableStateOf(false)
     /** 高能榜 / 贡献榜 / 礼物 / 更多直播面板。 */
     var panel by mutableStateOf<LivePanel?>(null)
-    /** 宽屏分屏里点全屏：不转屏，只把右侧栏收起。 */
-    var wideFullscreen by mutableStateOf(false)
     val sessionMute = LiveSessionMuteStateHolder()
 }
 internal enum class LivePanel(val title: String) {

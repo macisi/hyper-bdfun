@@ -14,7 +14,6 @@ internal fun videoDetailEffectPorts(): VideoDetailEffectPorts {
         background.updateAudioOnlyMode(page.audioOnly)
     }
     return VideoDetailEffectPorts(page, { page.dependencies.sentHistory },
-        publishFullscreen = { page.playerUi.fullscreen = it },
         updateBackground = { item, detail, cid, quality ->
             background.updateInfo(video = item, title = item.title, author = item.ownerName, cover = item.cover)
             background.updateSession(video = item, detail = detail, currentCid = cid, qualityId = quality)

@@ -35,10 +35,7 @@ fun VideoPlayerEntry(
     val story = LocalPortraitMode.current?.active == true
     val metadataPortrait = isPortraitAspectRatio(resolveVideoAspectRatio(media.quality, media.detail, null))
     val effectivePortraitVideo = observed.portraitVideo.value || metadataPortrait
-    val portraitFullscreen = com.aritxonly.bdfun.core.domain.shouldUsePortraitFullscreen(
-        effectivePortraitVideo, presentation.portraitVideoFullscreenPortrait, storyMode = story,
-    )
-    BindPlayerPresentationSetup(media, presentation, ui, ports.engine, portraitFullscreen)
+    BindPlayerPresentationSetup(media, presentation, ui, ports.engine)
     val latencyMs = ports.bluetoothLatency()
     val continuing = !story && BindPlayerContinuation(
         playback = playback,
@@ -66,7 +63,6 @@ fun VideoPlayerEntry(
     val playing by observed.playing
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
-    BindPlayerSystemBars(presentation.fullscreen, presentation.immersiveStatusBar, ui, portraitFullscreen, presentation.autoRotate)
     BindPlayerWindowBrightness(media.bvid, media.danmakuCid, presentation.pictureInPicture, presentation.fullscreen)
     val autoPlayEnabled = ports.engine.settings.autoPlay()
     val confirmedQualityId = rememberConfirmedVideoQuality(playback, media.bvid, presentation.fullscreenInfo.currentCid)

@@ -20,7 +20,6 @@ interface PlayerPageHost {
     }
     fun consumeAutoNextTarget(): AutoNextTarget? = null
     var controlsVisible: Boolean
-    var orientationLocked: Boolean
     var portraitVideo: Boolean
         get() = false
         set(_) {}
