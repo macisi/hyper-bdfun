@@ -22,8 +22,10 @@ class PrivateChatActivity : BdFunActivity() {
             "CHAT",
             "open talker=$talkerId type=$sessionType name=$name",
         )
+        val sessionId = (route?.sessionId ?: intent?.getStringExtra("session_id")).orEmpty()
+            .ifBlank { "${sessionType}_${talkerId}" }
         val session = MessageSession(
-            id = "1_$talkerId",
+            id = sessionId,
             talkerId = talkerId,
             sessionType = sessionType,
             name = name,

@@ -163,6 +163,14 @@ internal fun LazyGridScope.livePageStateItems(
             }
         }
     }
+    state.loadMoreError?.let { message ->
+        if (state.cards.isEmpty() || state.loading) return@let
+        item(key = "live-load-more-error", span = { GridItemSpan(maxLineSpan) }, contentType = "live_error") {
+            DiscoverErrorState("$message · 点击重试") {
+                scope.launch { state.loadMore() }
+            }
+        }
+    }
     if (!loggedIn && state.followers.isEmpty()) {
         item(key = "live-login", span = { GridItemSpan(maxLineSpan) }, contentType = "live_login") {
             val context = LocalContext.current

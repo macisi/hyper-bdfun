@@ -169,10 +169,15 @@ private fun BangumiPageEffects(state: BangumiPageStateHolder) {
     // 不能当成用户滑到底，所以 drop(1)；比较对象是卡片数而不是 totalItemsCount
     // （后者把小标题、榜单分节、加载/错误项也算进去，触发点会漂）。
     LaunchedEffect(state) {
-        snapshotFlow { state.gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+        snapshotFlow {
+            val info = state.gridState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+        }
             .drop(1)
-            .collect { last ->
-                if (state.cards.isNotEmpty() && last >= state.cards.size - 2) state.loadMore()
+            .collect { (last, total) ->
+                if (state.cards.isNotEmpty() && state.loadMoreError == null && total > 0 && last >= total - 3) {
+                    state.loadMore()
+                }
             }
     }
 }

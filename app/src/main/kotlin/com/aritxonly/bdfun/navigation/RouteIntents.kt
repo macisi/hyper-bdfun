@@ -31,6 +31,7 @@ internal fun createRouteIntent(context: Context, route: Route): Intent {
             putExtra("talker_id", route.talkerId); putExtra("session_type", route.sessionType)
             putExtra("name", route.name); putExtra("avatar", route.avatar)
             putExtra("unread", route.unread); putExtra("max_seqno", route.maxSeqno)
+            putExtra("session_id", route.sessionId)
         }
     }
 }

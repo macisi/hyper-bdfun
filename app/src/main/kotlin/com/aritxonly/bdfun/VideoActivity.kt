@@ -214,6 +214,14 @@ open class VideoActivity : VendorTransitionActivity() {
             outContent, pageState.assistSnapshot?.copy(positionMs = VideoPageBus.danmakuProgressMs.coerceAtLeast(0L)))
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        val currentBvid = VideoPageBus.currentBvid.ifBlank { browsing.stateHolder.state.value.current?.video?.bvid.orEmpty() }
+        val currentAid = VideoPageBus.aid.takeIf { it > 0L } ?: browsing.stateHolder.state.value.current?.video?.aid ?: 0L
+        if (currentBvid.isNotBlank()) outState.putString(KEY_SAVED_BVID, currentBvid)
+        if (currentAid > 0L) outState.putLong(KEY_SAVED_AID, currentAid)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
         if (isFinishing) discardTransitionParents()
         AppGraph.pictureInPicturePages.exit(this)
@@ -275,9 +283,8 @@ open class VideoActivity : VendorTransitionActivity() {
             finish()
             return
         }
-        val route = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
-        val requestedBvid = route?.bvid?.takeIf { it.isNotBlank() } ?: intent?.getStringExtra("bvid")
-        val requestedAid = route?.aid ?: intent?.getLongExtra("aid", 0L) ?: 0L
+        val rawRoute = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
+        val (route, requestedBvid, requestedAid) = resolveInitialVideoTarget(rawRoute, savedInstanceState)
         // 同一视频从后台唱片点回时保留存活播放器交由 VideoPlayerEntry 无损回收；其它视频仍先停旧声。
         if (!com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(requestedBvid.orEmpty())) com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
@@ -333,5 +340,38 @@ open class VideoActivity : VendorTransitionActivity() {
             }
             }
         }
+    }
+
+    private fun resolveInitialVideoTarget(
+        rawRoute: com.aritxonly.bdfun.core.navigation.Route.Video?,
+        savedInstanceState: Bundle?,
+    ): Triple<com.aritxonly.bdfun.core.navigation.Route.Video?, String?, Long> {
+        val handoffVideo = browsing.stateHolder.state.value.current?.video
+        val savedBvid = savedInstanceState?.getString(KEY_SAVED_BVID)?.takeIf { it.isNotBlank() }
+        val savedAid = savedInstanceState?.getLong(KEY_SAVED_AID, 0L) ?: 0L
+        val requestedBvid = handoffVideo?.bvid?.takeIf { it.isNotBlank() }
+            ?: savedBvid
+            ?: rawRoute?.bvid?.takeIf { it.isNotBlank() }
+            ?: intent?.getStringExtra("bvid")
+        val requestedAid = handoffVideo?.aid?.takeIf { it > 0L }
+            ?: savedAid.takeIf { it > 0L }
+            ?: rawRoute?.aid
+            ?: intent?.getLongExtra("aid", 0L)
+            ?: 0L
+        val route = if (handoffVideo == null && savedBvid != null && savedBvid != rawRoute?.bvid) {
+            com.aritxonly.bdfun.core.navigation.Route.Video(
+                bvid = savedBvid,
+                aid = requestedAid,
+                fromVideoPage = rawRoute?.fromVideoPage == true,
+            )
+        } else {
+            rawRoute
+        }
+        return Triple(route, requestedBvid, requestedAid)
+    }
+
+    private companion object {
+        const val KEY_SAVED_BVID = "saved_video_bvid"
+        const val KEY_SAVED_AID = "saved_video_aid"
     }
 }

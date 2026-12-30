@@ -96,10 +96,15 @@ private fun LivePageEffects(state: LivePageStateHolder) {
     )
     // 滚到底部预取下一页：与推荐页同一套（drop(1) 忽略首次布局，按卡片数比较）
     LaunchedEffect(state) {
-        snapshotFlow { state.gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+        snapshotFlow {
+            val info = state.gridState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+        }
             .drop(1)
-            .collect { last ->
-                if (state.cards.isNotEmpty() && last >= state.cards.size - 2) state.loadMore()
+            .collect { (last, total) ->
+                if (state.cards.isNotEmpty() && state.loadMoreError == null && total > 0 && last >= total - 3) {
+                    state.loadMore()
+                }
             }
     }
 }

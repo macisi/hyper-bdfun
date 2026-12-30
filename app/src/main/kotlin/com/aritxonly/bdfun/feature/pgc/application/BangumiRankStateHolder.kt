@@ -5,9 +5,11 @@ import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.PgcRankRepository
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankEntry
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankTab
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +58,7 @@ internal class BangumiRankStateHolder(
     private val mergedTitle: String = "热门动画榜",
     /** 影视：按策划好的大类挑榜，避免细分榜过多或过少；番剧保持原有逐榜展开。 */
     private val sectionSpecs: List<BangumiRankSectionSpec> = emptyList(),
+    sectionDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
 
     private val mutableState = MutableStateFlow(BangumiRankUiState())
@@ -69,7 +72,7 @@ internal class BangumiRankStateHolder(
      * 之前是挂在每个 item 的 `LaunchedEffect` 上：item 一滑出屏幕协程就被取消，
      * `loading` 停在 true 或者反复「取消-重启」，表现就是榜单一直空白。
      */
-    private val sectionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val sectionScope = CoroutineScope(SupervisorJob() + sectionDispatcher)
 
     /** 需要大会员的 season_id；榜单接口没有，靠网页榜单对照补。 */
     private var vipSeasons: Set<Long> = emptySet()
@@ -81,6 +84,11 @@ internal class BangumiRankStateHolder(
     suspend fun refresh() {
         if (mutableState.value.loading) return
         load(force = true)
+    }
+
+    fun close() {
+        token++
+        sectionScope.cancel()
     }
 
     /** 滚到哪一节就取哪一节；重复调用会被 loaded/loading 挡掉。 */
@@ -136,8 +144,10 @@ internal class BangumiRankStateHolder(
         val current = token
         mutableState.update { it.copy(loading = true, error = null) }
         try {
-            val results = kotlinx.coroutines.coroutineScope {
-                indexIds.map { async { repository.tabs(it) } }.awaitAll()
+            val (results, fetchedVip) = kotlinx.coroutines.coroutineScope {
+                val tabDeferreds = indexIds.map { async { repository.tabs(it) } }
+                val vipDeferred = async { loadVipSeasons() }
+                tabDeferreds.awaitAll() to vipDeferred.await()
             }
             if (current != token) return
 
@@ -153,13 +163,13 @@ internal class BangumiRankStateHolder(
                 }
                 return
             }
+            // 先写入大会员对照表再发布 sections，确保首屏节请求也能拿到最新 VIP 标记且旧请求不回写。
+            vipSeasons = fetchedVip
             mutableState.update { it.copy(sections = buildSections(tabLists)) }
         } finally {
             if (current == token) mutableState.update { it.copy(loading = false) }
         }
 
-        // 大会员对照表：每个 season_type 各一次；拿不到就当没有会员内容，不影响榜单。
-        vipSeasons = loadVipSeasons()
         if (current != token) return
 
         // 首屏三节；后面的由列表滚到再取。

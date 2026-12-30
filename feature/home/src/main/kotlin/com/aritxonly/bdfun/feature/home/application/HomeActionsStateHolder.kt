@@ -58,10 +58,15 @@ internal class HomeActionsStateHolder(
         }
     }
 
-    suspend fun perform(action: HomeVideoAction): Outcome<String>? {
+    suspend fun perform(action: HomeVideoAction, explicitTarget: VideoItem? = null): Outcome<String>? {
         val current = mutable.value
-        val target = current.video ?: return null
+        val target = explicitTarget ?: current.video ?: return null
         if (closed || current.busy) return null
+        val sameVideo = current.video?.bvid == target.bvid
+        val category = if (sameVideo) current.category else target.categoryName
+        val categoryReason = if (sameVideo) current.categoryReason else {
+            target.dislikeReasons.firstOrNull { category.isNotBlank() && it.name.contains(category) }
+        }
         mutable.update { it.copy(busy = true) }
         return try {
             val result = when (action) {
@@ -71,7 +76,7 @@ internal class HomeActionsStateHolder(
                 }
                 HomeVideoAction.HideVideo -> hide(target, creator = false)
                 HomeVideoAction.HideCreator -> hide(target, creator = true)
-                HomeVideoAction.HideCategory -> hideCategory(target, current.category, current.categoryReason)
+                HomeVideoAction.HideCategory -> hideCategory(target, category, categoryReason)
                 HomeVideoAction.BlockCreator -> blockCreator(target)
             }
             if (closed) null else result

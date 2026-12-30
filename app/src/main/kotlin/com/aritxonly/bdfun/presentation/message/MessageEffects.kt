@@ -32,7 +32,7 @@ internal fun MessageSessionsEffects(
             // 私信页读完会把服务端标已读；这里只同步列表本地角标，不重新拉整页。
             if (receipt != null && receipt.revision > applied) {
                 applied = receipt.revision
-                controller.markSessionRead(receipt.sessionId)
+                controller.markSessionRead(receipt.sessionId, receipt.talkerId, receipt.sessionType)
             }
         }
     }

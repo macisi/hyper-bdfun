@@ -177,6 +177,24 @@ class MessageSessionsStateHolderTest {
         MessageReadReceipts.reset()
     }
 
+    @Test fun readReceiptMatchesGrpcSessionIdByTalkerIdAndType() = runBlocking {
+        val grpcSession = MessageSession(
+            id = """{"private_id":{"talker_uid":42}}""",
+            talkerId = 42L,
+            sessionType = 1,
+            name = "GRPC",
+            avatar = "",
+            preview = "hi",
+            time = 10L,
+            unread = 3,
+            isSystem = false,
+        )
+        val source = Fake().apply { page = MessageSessionPage(listOf(grpcSession), null) }
+        val holder = MessageSessionsStateHolder(source); holder.load()
+        holder.markSessionRead("1_42", talkerId = 42L, sessionType = 1)
+        assertEquals(0, holder.state.value.sessions.single().unread)
+    }
+
     @Test fun shortcutReadClearsCategoryCountsLocally() = runBlocking {
         val source = Fake(); source.page = MessageSessionPage(listOf(item()), null)
         val holder = MessageSessionsStateHolder(source); holder.load()

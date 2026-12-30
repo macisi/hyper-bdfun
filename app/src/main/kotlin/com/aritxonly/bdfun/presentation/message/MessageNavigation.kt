@@ -16,7 +16,7 @@ internal data class MessageNavigation(
 internal val LocalMessageNavigation = staticCompositionLocalOf<MessageNavigation?> { null }
 
 internal fun MessageSession.chatRoute() = Route.PrivateChat(
-    talkerId, sessionType, name, avatar, unread, maxSeqno,
+    talkerId, sessionType, name, avatar, unread, maxSeqno, id,
 )
 
 @androidx.compose.runtime.Composable

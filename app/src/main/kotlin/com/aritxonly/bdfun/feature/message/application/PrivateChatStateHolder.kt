@@ -190,7 +190,7 @@ internal class PrivateChatStateHolder(
         if (sequence <= 0L) return Outcome.Success(Unit)
         val result = repository.acknowledge(session, sequence)
         ensureCurrent(token)
-        if (result is Outcome.Success) MessageReadReceipts.markRead(session.id)
+        if (result is Outcome.Success) MessageReadReceipts.markRead(session.id, session.talkerId, session.sessionType)
         return result
     }
 

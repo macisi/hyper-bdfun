@@ -90,7 +90,7 @@ private fun LazyGridScope.libraryCollectedOverviewItems(
     itemsIndexed(state.items, key = { _, item -> "collected-${item.type}-${item.id}" }) { _, item ->
         CollectedFavoriteCard(item, switchItem) { actions.onOpenDetail(item) }
     }
-    if (state.hasMore) {
+    if (state.hasMore && state.error == null) {
         item(key = "collected-load-more", span = { GridItemSpan(maxLineSpan) }) {
             LaunchedEffect(state.items.size) { actions.onLoadMore() }
             Spacer(Modifier.height(8.dp))
@@ -139,10 +139,15 @@ private fun LazyGridScope.libraryCollectedDetailItems(
         enableOneTake = true,
         itemModifier = switchItem,
     )
-    if (detail.hasMore) {
+    if (detail.hasMore && detail.error == null) {
         item(key = "collected-detail-more", span = { GridItemSpan(maxLineSpan) }) {
             LaunchedEffect(detail.videos.size) { actions.onLoadMoreDetail() }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+    if (detail.error != null) {
+        item(key = "collected-detail-error", span = { GridItemSpan(maxLineSpan) }) {
+            CollectedStatusMessage(detail.error, "重试", actions.onLoadMoreDetail)
         }
     }
 }

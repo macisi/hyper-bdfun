@@ -106,6 +106,14 @@ internal fun LazyGridScope.bangumiPageStateItems(
             }
         }
     }
+    state.loadMoreError?.let { message ->
+        if (state.cards.isEmpty() || state.loading) return@let
+        item(key = "pgc-load-more-error", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_error") {
+            DiscoverErrorState("$message · 点击重试") {
+                scope.launch { state.loadMore() }
+            }
+        }
+    }
 }
 
 /** 番剧卡片：3:4 长封面，「xx万追番」在封面左下，UP 主位置换成「全xx话」。 */

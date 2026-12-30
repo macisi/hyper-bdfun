@@ -109,6 +109,15 @@ internal fun PopularPage(
                         }
                     }
                     videoResultFooter(loadingMore = loadingMore, end = end, colors = colors)
+                    error?.let { message ->
+                        if (videos.isNotEmpty() && !loadingMore) {
+                            item(key = "popular-load-more-error", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_error") {
+                                PopularStatus("$message · 点击重试", colors.onBackgroundVariant) {
+                                    scope.launch { state.retry() }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -142,7 +151,7 @@ private fun PopularPageEffects(state: PopularPageStateHolder) {
     )
     // 滑到底部预取下一页；用 rememberUpdatedState 读最新数量，避免 effect 停在首屏。
     val size by rememberUpdatedState(state.videos.size)
-    val canLoadMore by rememberUpdatedState(!state.end && !state.loadingMore && !state.loading)
+    val canLoadMore by rememberUpdatedState(!state.end && !state.loadingMore && !state.loading && state.error == null)
     LaunchedEffect(state.gridState) {
         snapshotFlow { state.gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .drop(1)

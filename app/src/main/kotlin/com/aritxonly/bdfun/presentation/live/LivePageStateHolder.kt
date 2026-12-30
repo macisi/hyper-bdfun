@@ -46,6 +46,8 @@ internal class LivePageStateHolder(
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    var loadMoreError by mutableStateOf<String?>(null)
+        private set
     /** 外部刷新请求（再次点击底栏当前页）：页面据此先回顶、再拉刷新，与推荐页同一时序。 */
     var refreshRequest by mutableIntStateOf(0)
         private set
@@ -68,6 +70,7 @@ internal class LivePageStateHolder(
         loading = false
         refreshing = false
         error = null
+        loadMoreError = null
         onLiveFollowersUpdated(emptyList())
     }
     private var selectedParent = 0L
@@ -96,6 +99,7 @@ internal class LivePageStateHolder(
         cards = emptyList()
         page = 1
         hasMore = true
+        loadMoreError = null
         load()
     }
 
@@ -104,16 +108,23 @@ internal class LivePageStateHolder(
         val next = page + 1
         val current = token
         loading = true
+        loadMoreError = null
         try {
             val more = if (selectedKey == 0L) {
                 when (val result = repository.home(next)) {
                     is Outcome.Success -> result.value.cards
-                    is Outcome.Failure -> return
+                    is Outcome.Failure -> {
+                        if (current == token) loadMoreError = result.error.readable()
+                        return
+                    }
                 }
             } else {
                 when (val result = repository.list(next, selectedParent, selectedSub)) {
                     is Outcome.Success -> result.value
-                    is Outcome.Failure -> return
+                    is Outcome.Failure -> {
+                        if (current == token) loadMoreError = result.error.readable()
+                        return
+                    }
                 }
             }
             if (current != token) return
@@ -130,7 +141,10 @@ internal class LivePageStateHolder(
         }
     }
 
-    fun retry() { error = null }
+    fun retry() {
+        error = null
+        loadMoreError = null
+    }
 
     private suspend fun load() {
         token++
@@ -173,6 +187,7 @@ internal class LivePageStateHolder(
             // 推荐 tab 用接口的 has_more；分区列表接口没有该字段，按「这一页非空」继续。
             hasMore = if (selectedKey == 0L) home?.hasMore ?: false else first.isNotEmpty()
             error = null
+            loadMoreError = null
         } finally {
             if (current == token) loading = false
         }

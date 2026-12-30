@@ -374,11 +374,9 @@ class SpaceStateHolderTest {
     @Test fun articleAndOriginalFourthTabRequestsKeepSeparateEndStates() = runBlocking {
         val holder = SpaceStateHolder(1, Fake())
         assertEquals(SpacePageRequest.Articles(2), holder.nextPage(2, 1))
-        assertEquals(SpacePageRequest.Bangumi(2), holder.nextPage(3, 0))
+        assertNull(holder.nextPage(3, 0))
         holder.loadArticles(2)
         assertNull(holder.nextPage(2, 1))
-        assertEquals(SpacePageRequest.Bangumi(2), holder.nextPage(3, 0))
-        holder.loadBangumi(2)
         assertNull(holder.nextPage(3, 0))
     }
 

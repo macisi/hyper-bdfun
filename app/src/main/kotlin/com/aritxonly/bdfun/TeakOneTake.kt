@@ -90,8 +90,13 @@ object TeakOneTake {
                 "VIDEO_EXIT",
                 "openBrowsingVideo bvid=${snapshot.current?.video?.bvid} backStackSize=${snapshot.backStack.size} useNativeReturn=$useNativeReturn hasAnchor=${snapshot.current?.returnAnchor != null} rootFromVideo=$rootFromVideo",
             )
-            Intent(source, VideoActivity::class.java).apply {
-                source.intent?.extras?.let { putExtras(it) }
+            val currentVideo = snapshot.current?.video
+            val baseIntent = if (currentVideo != null) {
+                createRouteIntent(source, videoRoute(currentVideo.withKnownVideoDimension(), fromVideoPage = true))
+            } else {
+                Intent(source, VideoActivity::class.java)
+            }
+            baseIntent.apply {
                 putExtra("rootFromVideoPage", rootFromVideo)
                 putExtra("fromVideoPage", true)
                 VideoBrowsingHandoff.attach(this, snapshot)

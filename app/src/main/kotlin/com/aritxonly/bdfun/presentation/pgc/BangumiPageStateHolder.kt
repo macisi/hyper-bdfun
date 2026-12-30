@@ -32,6 +32,8 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    var loadMoreError by mutableStateOf<String?>(null)
+        private set
     /** 外部刷新请求（再次点击底栏当前页）：页面据此先回顶、再拉刷新。 */
     var refreshRequest by mutableIntStateOf(0)
         private set
@@ -51,6 +53,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         loading = false
         refreshing = false
         error = null
+        loadMoreError = null
     }
     private var page = 1
     private var hasMore = true
@@ -72,6 +75,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         val next = page + 1
         val current = token
         loading = true
+        loadMoreError = null
         try {
             when (val result = repository.recommend(next)) {
                 is Outcome.Success -> if (current == token) {
@@ -82,14 +86,19 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                         page = next
                     }
                 }
-                is Outcome.Failure -> Unit
+                is Outcome.Failure -> if (current == token) {
+                    loadMoreError = result.error.readable()
+                }
             }
         } finally {
             if (current == token) loading = false
         }
     }
 
-    fun retry() { error = null }
+    fun retry() {
+        error = null
+        loadMoreError = null
+    }
 
     /**
      * 头图简介后补：时间表先带标题/封面出图，简介拉到一个补一个。
@@ -149,6 +158,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                         page = 1
                         hasMore = list.isNotEmpty()
                         error = null
+                        loadMoreError = null
                     } finally {
                         if (current == token) loading = false
                     }

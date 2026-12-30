@@ -76,8 +76,6 @@ internal class SpaceStateHolder(
                 SpacePageRequest.Videos(current.videos.page + 1)
             tab == 2 && submissionMode == 1 && !current.articles.loading && !current.articles.end ->
                 SpacePageRequest.Articles(current.articles.page + 1)
-            tab == 3 && !current.bangumi.loading && !current.bangumi.end ->
-                SpacePageRequest.Bangumi(current.bangumi.page + 1)
             else -> null
         }
     }

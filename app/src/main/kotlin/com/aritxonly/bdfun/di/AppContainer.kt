@@ -198,9 +198,10 @@ internal class AppContainer(
         com.aritxonly.bdfun.presentation.popular.PopularPageStateHolder(
             com.aritxonly.bdfun.infra.bili.BiliPopularRepository(api))
     }
+    private val closeables = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     val bangumiRankState by lazy {
         com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(
-            com.aritxonly.bdfun.infra.bili.BiliPgcRankRepository(api))
+            com.aritxonly.bdfun.infra.bili.BiliPgcRankRepository(api)).also { closeables += it::close }
     }
     // 首页「影视」段：界面与番剧页完全同构，只是数据换成电影/电视剧/纪录片/综艺。
     val cinemaPageState by sessionResets.lazy({
@@ -222,7 +223,7 @@ internal class AppContainer(
                 com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("纪录片榜", 3),
                 com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("综艺榜", 7),
             ),
-        )
+        ).also { closeables += it::close }
     }
     /** 单榜全量页用：每次进页面建一个，退出即丢，不占进程缓存。 */
     fun bangumiRankBoardState(rankId: Long, oid: String, title: String) = com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder(
@@ -364,7 +365,7 @@ internal class AppContainer(
                 { oid, type -> (commentRepository.comments(oid, type, 1) as? com.aritxonly.bdfun.core.common.Outcome.Success)?.value?.items.orEmpty() }),
             danmakuSegmentFeed, com.aritxonly.bdfun.ui.VideoListenHooks({ listenMusic.clearListenListSelection() }, { listenMusic.requestNextEntryAudioOnly() }))
     }
-    fun close() { closed = true; homeSlot.close(); dynamicFeedSlots.close(); videoReadCache.close(); settings.close(); presentationScope.cancel() }
+    fun close() { closed = true; closeables.forEach { it() }; closeables.clear(); homeSlot.close(); dynamicFeedSlots.close(); videoReadCache.close(); settings.close(); presentationScope.cancel() }
     fun refreshRemoteSettings() { presentationScope.launch { remoteSettings.refresh() } }
     /** 评论屏蔽设置每次拉取时现读，用户改完下一次刷新/翻页就生效。 */
     private fun commentAiBlockConfig() = com.aritxonly.bdfun.core.domain.CommentAiBlockConfig(
@@ -374,6 +375,7 @@ internal class AppContainer(
     )
     val sentHistory: SentHistoryStore? by sessionResets.lazy({ context?.let { SentHistoryStore(it.applicationContext, accountId = ::effectiveAccountMid) } }, { it?.onAccountChanged() })
     init {
+        sessionResets.register { com.aritxonly.bdfun.feature.message.application.MessageReadReceipts.reset() }
         if (api.isLoggedIn) presentationScope.launch { sessionController.refresh() }
         if (api.isLoggedIn) presentationScope.launch { api.refreshOAuthTokenIfNeeded() }
         liveUpdateNotifier?.let { n -> presentationScope.launch { playbackSession.state.collect(n::onPlaybackSessionChanged) } }

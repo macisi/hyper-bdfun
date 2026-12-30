@@ -22,6 +22,6 @@ sealed interface Route {
     ) : Route
     data class PrivateChat(
         val talkerId: Long, val sessionType: Int = 1, val name: String = "", val avatar: String = "",
-        val unread: Int = 0, val maxSeqno: Long = 0,
+        val unread: Int = 0, val maxSeqno: Long = 0, val sessionId: String = "",
     ) : Route
 }

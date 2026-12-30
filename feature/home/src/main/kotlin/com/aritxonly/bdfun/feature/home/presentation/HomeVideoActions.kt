@@ -66,21 +66,25 @@ fun HomeVideoMorphHost(
         state.menuVideo = null
         state.menuState = null
     }
-    // 点任意一项都先把面板关掉，再在后台执行动作；动作结束后彻底卸载宿主。
+    // 点任意一项都先把面板关掉，再在后台执行动作；只清理本次关闭的菜单实例避免误清刚打开的新菜单。
     val closeThen: (suspend () -> Unit) -> Unit = { after ->
-        menuState.close()
+        val closingMenu = menuState
+        closingMenu.close()
         scope.launch {
             kotlinx.coroutines.delay(240)
-            try { after() } finally { clearMenu() }
+            try { after() } finally {
+                if (state.menuState === closingMenu) clearMenu()
+            }
         }
     }
     val perform: (HomeVideoAction) -> Unit = { action ->
+        val targetVideo = video
         closeThen {
-            when (val result = actions.perform(action)) {
+            when (val result = actions.perform(action, explicitTarget = targetVideo)) {
                 is Outcome.Success -> {
                     // “不感兴趣”不再弹 toast：提示直接显示在模糊封面上，和撤销入口在同一张卡里。
                     if (action == HomeVideoAction.HideVideo) {
-                        video?.let { state.markUndo(it, result.value) }
+                        targetVideo?.let { state.markUndo(it, result.value) }
                     } else {
                         onMessage(result.value)
                     }

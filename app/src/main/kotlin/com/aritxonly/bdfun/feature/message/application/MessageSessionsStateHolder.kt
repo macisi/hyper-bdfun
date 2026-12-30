@@ -81,12 +81,15 @@ internal class MessageSessionsStateHolder(private val repository: MessageSession
 
     fun markRepliesRead() = markShortcutRead("reply", "at")
 
-    /** 私信页确认已读后清掉这一条会话；服务端已由 acknowledge 上报，这里不重复请求。 */
-    fun markSessionRead(sessionId: String) {
+    /** 私信页确认已读后清掉这一条会话；同时兼容 gRPC JSON id 与 <type>_<talker> id。 */
+    fun markSessionRead(sessionId: String, talkerId: Long = 0L, sessionType: Int = 0) {
         if (!ownerIsCurrent()) return
         mutable.update { current ->
             current.copy(sessions = current.sessions.map {
-                if (it.id != sessionId || it.unread == 0 && !it.preferences.unreadDot) it
+                val matched = it.id == sessionId || (
+                    talkerId > 0L && it.talkerId == talkerId && (sessionType <= 0 || it.sessionType == sessionType)
+                )
+                if (!matched || (it.unread == 0 && !it.preferences.unreadDot)) it
                 else it.copy(unread = 0, preferences = it.preferences.copy(unreadDot = false))
             })
         }

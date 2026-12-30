@@ -121,4 +121,47 @@ class DiscoverPageClearTest {
         holder.loadMore()
         assertEquals(listOf(10L, 20L), holder.cards.map { it.seasonId })
     }
+
+    @Test fun liveAndBangumiExposeLoadMoreErrorAndClearOnRetrySuccess() = runBlocking {
+        var failLive = false
+        val liveRepo = object : LiveDiscoverRepository {
+            override suspend fun home(page: Int) = if (page > 1 && failLive) {
+                Outcome.Failure(com.aritxonly.bdfun.core.common.AppError.Network("boom"))
+            } else {
+                Outcome.Success(LiveHome(cards = listOf(LiveCard(page.toLong(), "r$page", "u", "", "g")), hasMore = true))
+            }
+            override suspend fun list(page: Int, parentAreaId: Long, areaId: Long) = Outcome.Success(emptyList<LiveCard>())
+            override suspend fun followers() = Outcome.Success(emptyList<LiveFollower>())
+        }
+        val live = LivePageStateHolder(liveRepo)
+        live.ensureLoaded()
+        failLive = true
+        live.loadMore()
+        assertEquals("boom", live.loadMoreError)
+        failLive = false
+        live.loadMore()
+        assertEquals(null, live.loadMoreError)
+        assertEquals(listOf(1L, 2L), live.cards.map { it.roomId })
+
+        var failBangumi = false
+        val pgcRepo = object : PgcDiscoverRepository {
+            override suspend fun following(page: Int) = Outcome.Success(emptyList<BangumiCard>())
+            override suspend fun recommend(page: Int) = if (page > 1 && failBangumi) {
+                Outcome.Failure(com.aritxonly.bdfun.core.common.AppError.Network("pgc-boom"))
+            } else {
+                Outcome.Success(listOf(BangumiCard(page.toLong(), "b$page", "")))
+            }
+            override suspend fun timeline() = Outcome.Success(emptyList<BangumiCard>())
+            override suspend fun seasonIntro(seasonId: Long) = Outcome.Success("")
+        }
+        val pgc = BangumiPageStateHolder(pgcRepo)
+        pgc.ensureLoaded()
+        failBangumi = true
+        pgc.loadMore()
+        assertEquals("pgc-boom", pgc.loadMoreError)
+        failBangumi = false
+        pgc.loadMore()
+        assertEquals(null, pgc.loadMoreError)
+        assertEquals(listOf(1L, 2L), pgc.cards.map { it.seasonId })
+    }
 }

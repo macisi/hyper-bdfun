@@ -30,6 +30,7 @@ class RouteJsonCodec {
             is Route.PrivateChat -> {
                 put("type", "private-chat"); put("talkerId", route.talkerId); put("sessionType", route.sessionType)
                 put("name", route.name); put("avatar", route.avatar); put("unread", route.unread); put("maxSeqno", route.maxSeqno)
+                put("sessionId", route.sessionId)
             }
             is Route.Video -> {
                 put("type", "video"); put("bvid", route.bvid); put("aid", route.aid)
@@ -53,7 +54,8 @@ class RouteJsonCodec {
                 value.optInt("count"), readMessageNavigation(value.getJSONObject("navigation")))
             "space" -> Route.Space(value.getLong("mid"), value.optBoolean("submissions", false))
             "private-chat" -> Route.PrivateChat(value.getLong("talkerId"), value.optInt("sessionType", 1),
-                value.optString("name"), value.optString("avatar"), value.optInt("unread"), value.optLong("maxSeqno"))
+                value.optString("name"), value.optString("avatar"), value.optInt("unread"), value.optLong("maxSeqno"),
+                value.optString("sessionId"))
             "video" -> Route.Video(value.optString("bvid"), value.optLong("aid"),
                 value.optJSONObject("snapshot")?.let(::readVideo), value.optBoolean("fromVideoPage"),
                 value.optLong("commentRoot"), value.optLong("commentTarget"), value.optLong("seekMs"),

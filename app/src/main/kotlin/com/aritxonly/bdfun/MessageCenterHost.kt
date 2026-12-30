@@ -167,7 +167,7 @@ private fun MessageCenterPage(destination: MessageDestination, onBack: () -> Uni
                     pageType = route.pageType, title = route.title)
             }
             is Route.PrivateChat -> PrivateChatRoot(MessageSession(
-                "${route.sessionType}_${route.talkerId}", route.talkerId, route.sessionType,
+                route.sessionId.ifBlank { "${route.sessionType}_${route.talkerId}" }, route.talkerId, route.sessionType,
                 route.name, route.avatar, "", 0, route.unread, false, maxSeqno = route.maxSeqno,
             ), onBack)
             else -> Unit

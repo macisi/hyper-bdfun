@@ -238,4 +238,22 @@ class HomeActionsStateHolderTest {
         try { request.await(); fail("closed action must cancel") } catch (_: CancellationException) { }
         assertEquals(listOf(video), feed.state.value.videos); assertFalse(state.state.value.busy)
     }
+
+    @Test fun explicitTargetOverridesSubsequentSelectChange() = runBlocking {
+        val videoB = video.copy(bvid = "two", aid = 99, title = "two")
+        val addedAids = mutableListOf<Long>()
+        val actions = object : RecommendationActionsRepository {
+            override suspend fun addWatchLater(aid: Long): Outcome<Boolean> {
+                addedAids += aid
+                return Outcome.Success(true)
+            }
+            override suspend fun dislike(video: VideoItem, reason: RecommendationReason) = Outcome.Success(Unit)
+            override suspend fun cancelDislike(video: VideoItem, reason: RecommendationReason) = Outcome.Success(Unit)
+        }
+        val state = HomeActionsStateHolder(videos, actions, feed(video, videoB))
+        state.select(video)
+        state.select(videoB)
+        assertEquals(Outcome.Success("已添加至稍后再看"), state.perform(HomeVideoAction.WatchLater, explicitTarget = video))
+        assertEquals(listOf(42L), addedAids)
+    }
 }
