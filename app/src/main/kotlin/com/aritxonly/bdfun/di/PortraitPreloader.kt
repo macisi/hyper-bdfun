@@ -3,12 +3,17 @@ package com.aritxonly.bdfun.di
 import android.content.Context
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.buildPlaybackPreloadDashSource
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector
+import com.aritxonly.bdfun.core.domain.PortraitFeedRepository
+import com.aritxonly.bdfun.core.domain.VideoPlaybackRepository
+import com.aritxonly.bdfun.core.domain.VideoRepository
 import com.aritxonly.bdfun.core.domain.VideoStreamRequest
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.domain.selectManualVideoQuality
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.VideoDetail
-import com.aritxonly.bdfun.infra.bili.BiliBackend
+import com.aritxonly.bdfun.infra.bili.BILI_UA
 import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.playback.supportsDolbyAudioDecoder
 import kotlinx.coroutines.CancellationException
@@ -21,26 +26,40 @@ import kotlinx.coroutines.withContext
 
 /** 仅保留下两条的短期结果。正式播放一次性取走，重试仍走正常请求。 */
 internal class PortraitPreloader(
-    private val context: Context?, private val api: BiliBackend,
-    private val automatic: com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector,
+    private val context: Context?,
+    val feed: PortraitFeedRepository,
+    private val upstreamVideo: VideoRepository,
+    private val upstreamPlayback: VideoPlaybackRepository,
+    private val loadFallback: suspend (VideoStreamRequest) -> String?,
+    private val automatic: AutomaticVideoQualitySelector,
     private val audioOnlyDefault: () -> Boolean = { false },
 ) {
     init {
         context?.let(HyperMediaPreloadManager::init)
     }
 
-    val feed = com.aritxonly.bdfun.infra.bili.BiliPortraitFeedRepository(api)
+    fun repository(): VideoRepository = object : VideoRepository {
+        override suspend fun videoDetail(bvid: String) =
+            takeDetail(bvid)?.let { Outcome.Success(it) } ?: upstreamVideo.videoDetail(bvid)
 
-    fun repository() = com.aritxonly.bdfun.infra.bili.BiliVideoRepository(
-        { takeDetail(it) ?: api.view(it) }, api::related, api::pgcVideoDetail,
-    )
+        override suspend fun related(bvid: String) = upstreamVideo.related(bvid)
 
-    suspend fun play(request: VideoStreamRequest) = takePlay(request) ?: api.playInfo(
-        request.detail, request.quality, request.cid, request.durationSec, request.codecPreference, request.cdnService,
-    )
+        override suspend fun pgcEpisode(epId: Long, seasonId: Long) =
+            upstreamVideo.pgcEpisode(epId, seasonId)
+    }
 
-    suspend fun fallback(request: VideoStreamRequest): String? =
-        api.playbackFallback(request.detail, request.cid, request.quality)
+    fun playbackRepository(): VideoPlaybackRepository = object : VideoPlaybackRepository {
+        override suspend fun playInfo(request: VideoStreamRequest) =
+            takePlay(request)?.let { Outcome.Success(it) } ?: upstreamPlayback.playInfo(request)
+
+        override suspend fun danmaku(cid: Long, durationSec: Int) =
+            upstreamPlayback.danmaku(cid, durationSec)
+
+        override suspend fun resumePosition(detail: VideoDetail) =
+            upstreamPlayback.resumePosition(detail)
+    }
+
+    suspend fun fallback(request: VideoStreamRequest): String? = loadFallback(request)
 
     private class Entry(val request: VideoStreamRequest, val info: PlayInfo) {
         val created = System.nanoTime()
@@ -82,7 +101,7 @@ internal class PortraitPreloader(
                 (cid <= 0L || saved.cid == cid) && saved.quality == quality &&
                     saved.codecPreference == codec && saved.cdnService == cdn
             } ?: run {
-                val detail = api.view(id)
+                val detail = (upstreamVideo.videoDetail(id) as? Outcome.Success)?.value ?: return@withLock
                 currentCoroutineContext().ensureActive()
                 mutablePreviews.value = (mutablePreviews.value - id).toList().takeLast(2).toMap() + (id to detail)
                 val page = detail.pages.firstOrNull { it.cid == cid } ?: detail.pages.firstOrNull { it.cid == detail.cid }
@@ -90,7 +109,7 @@ internal class PortraitPreloader(
                     detail, quality, page?.cid ?: detail.cid,
                     page?.duration?.takeIf { it > 0 } ?: detail.duration, codec, cdn,
                 )
-                val info = api.playInfo(detail, quality, request.cid, request.durationSec, codec, cdn)
+                val info = (upstreamPlayback.playInfo(request) as? Outcome.Success)?.value ?: return@withLock
                 currentCoroutineContext().ensureActive()
                 val result = Entry(request, info)
                 synchronized(this) {
@@ -138,7 +157,7 @@ internal class PortraitPreloader(
                 audioUrl = urls.audioUrl,
                 mediaKey = mediaKey,
                 headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
-                userAgent = BiliBackend.UA,
+                userAgent = BILI_UA,
                 autoPlay = false,
                 dash = buildPlaybackPreloadDashSource(info, selected, audioOnly),
                 audioOnly = audioOnly,

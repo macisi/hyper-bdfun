@@ -5,8 +5,8 @@ import com.aritxonly.bdfun.core.model.settings.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-class JsonSettingsIndexCodec : SettingsIndexCodec {
-    override fun decode(json: String): SettingsIndexImport = try {
+class JsonSettingsIndexCodec {
+    fun decode(json: String): SettingsIndexImport = try {
         require(json.length <= 1_048_576) { "索引超过 1MiB" }
         val categories = JSONArray(json).objects().map { category ->
             SettingsCategory(category.requiredText("name"), category.requiredText("route"),

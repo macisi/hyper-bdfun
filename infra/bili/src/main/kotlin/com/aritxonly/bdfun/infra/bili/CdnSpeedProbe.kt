@@ -27,7 +27,7 @@ internal class CdnSpeedProbe {
         val request = runCatching {
             Request.Builder()
                 .url(url)
-                .header("User-Agent", BiliBackend.UA)
+                .header("User-Agent", BILI_UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .header("Range", "bytes=0-${ROUND_BYTES - 1}")
                 .get()

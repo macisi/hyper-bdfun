@@ -49,25 +49,38 @@ val verifyReleaseApk16KbAlignment by tasks.registering(Exec::class) {
     )
 }
 
-val moduleGraphReport = layout.buildDirectory.file("reports/architecture/module-graph.tsv")
-val exportModuleGraph by tasks.registering {
-    group = "verification"
-    // 配置完成后读取 Gradle 的 ProjectDependency，不通过正则猜测脚本里的依赖。
-    doLast {
-        val rows = allprojects.sortedBy { it.path }.flatMap { module ->
-            listOf("project\t${module.path}") + module.configurations
-                .filterNot { it.name.contains("test", ignoreCase = true) }
-                .flatMap { configuration ->
-                    configuration.dependencies
-                        .withType(org.gradle.api.artifacts.ProjectDependency::class.java)
-                        .map { "edge\t${module.path}\t${configuration.name}\t${it.path}" }
-                }.distinct().sorted()
-        }
-        moduleGraphReport.get().asFile.apply {
-            parentFile.mkdirs()
-            writeText(rows.joinToString("\n", postfix = "\n"))
-        }
+abstract class ExportModuleGraphTask : DefaultTask() {
+    @get:Input
+    abstract val rows: ListProperty<String>
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun writeGraph() {
+        val target = outputFile.get().asFile
+        target.parentFile.mkdirs()
+        target.writeText(rows.get().joinToString("\n", postfix = "\n"))
     }
+}
+
+val moduleGraphReport = layout.buildDirectory.file("reports/architecture/module-graph.tsv")
+val exportModuleGraph by tasks.registering(ExportModuleGraphTask::class) {
+    group = "verification"
+    outputFile.set(moduleGraphReport)
+}
+gradle.projectsEvaluated {
+    // 配置完成后一次性快照依赖图，避免在 Task execution 阶段持有 Gradle Project 引用（兼容 Configuration Cache）。
+    val snapshot = allprojects.sortedBy { it.path }.flatMap { module ->
+        listOf("project\t${module.path}") + module.configurations
+            .filterNot { it.name.contains("test", ignoreCase = true) }
+            .flatMap { configuration ->
+                configuration.dependencies
+                    .withType(org.gradle.api.artifacts.ProjectDependency::class.java)
+                    .map { "edge\t${module.path}\t${configuration.name}\t${it.path}" }
+            }.distinct().sorted()
+    }
+    exportModuleGraph.configure { rows.set(snapshot) }
 }
 
 val checkModuleGraph by tasks.registering(Exec::class) {

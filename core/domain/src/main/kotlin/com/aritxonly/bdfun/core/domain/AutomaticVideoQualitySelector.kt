@@ -5,9 +5,6 @@ import com.aritxonly.bdfun.core.model.video.Quality
 /** 平台读取失败或没有活动网络时返回 0，单位为 Kbps。 */
 fun interface NetworkBandwidthSource { fun downstreamKbps(): Int }
 
-/** 当前是否使用蜂窝网络。 */
-fun interface CellularNetworkSource { fun isCellular(): Boolean }
-
 data class SessionAutoQualityLock(
     val mediaKey: String = "",
     val qualityId: Int? = null,

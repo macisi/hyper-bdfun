@@ -23,7 +23,7 @@ internal class AdaptiveShellRegression(private val test: Instrumentation, privat
         val failure = runCatching {
             require(mode in listOf("device", "hyper"))
             test.runOnMainSync { AppGraph.ensure(test.targetContext.applicationContext) }
-            if (!settingsMaterial) check(!AppGraph.api.isLoggedIn) { "请使用游客测试实例" }
+            if (!settingsMaterial) check(!AppGraph.loginStatus.isLoggedIn()) { "请使用游客测试实例" }
             when {
                 settingsMaterial -> verifySettingsMaterial()
                 interactions -> verifyInteractions()
@@ -238,7 +238,7 @@ internal class AdaptiveShellRegression(private val test: Instrumentation, privat
         val blur = settings.blurEnabled
         val refraction = settings.refractionEnabled
         val failure = runCatching {
-            check(!AppGraph.api.isLoggedIn)
+            check(!AppGraph.loginStatus.isLoggedIn())
             test.runOnMainSync {
                 settings.darkMode = 1
                 settings.blurEnabled = true

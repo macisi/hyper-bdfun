@@ -1,8 +1,6 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
-import com.aritxonly.bdfun.data.BiliApi
-import com.aritxonly.bdfun.data.SentHistoryStore
 import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.data.UserProfile
 import com.aritxonly.bdfun.data.VideoItem
@@ -22,8 +20,23 @@ object AppGraph {
     internal fun liveRoomState(id: Long, scope: kotlinx.coroutines.CoroutineScope,
         connection: com.aritxonly.bdfun.core.domain.LiveDanmakuConnection, playback: com.aritxonly.bdfun.core.domain.LivePlayback) =
         checkNotNull(container).liveRoomState(id, scope, connection, playback)
-    val api: BiliApi get() = checkNotNull(container) { "AppGraph 尚未初始化" }.api
     val settings: SettingsStore get() = checkNotNull(container) { "AppGraph 尚未初始化" }.settings
+    internal fun cachedVideoDimension(bvid: String) =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.cachedVideoDimension(bvid)
+    internal suspend fun completeWebLogin(header: String) =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.completeWebLogin(header)
+    internal val dynamicBadgeRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.dynamicBadgeRepository
+    internal val liveDiscoverRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.liveDiscoverRepository
+    internal val libraryRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.libraryRepository
+    internal val spaceRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.spaceRepository
+    internal val relationRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.relationRepository
+    internal val searchRepository get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.searchRepository
     val sentHistory: com.aritxonly.bdfun.core.domain.SentHistoryRepository
         get() = checkNotNull(container?.sentHistory) { "AppGraph 尚未使用 Context 初始化" }
 
@@ -59,7 +72,6 @@ object AppGraph {
     internal fun pgcFollowStateHolder(initialType: com.aritxonly.bdfun.core.model.pgc.PgcFollowType) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.pgcFollowStateHolder(initialType)
     internal fun spacePageResources(mid: Long) = checkNotNull(container) { "AppGraph 尚未初始化" }.spacePageResources(mid)
-    internal fun currentAutomaticCdn() = checkNotNull(container) { "AppGraph 尚未初始化" }.automaticCdn.currentService()
     internal val networkSource get() = checkNotNull(container) { "AppGraph 尚未初始化" }.networkBandwidthSource
     internal suspend fun refreshAutomaticCdn() = checkNotNull(container) { "AppGraph 尚未初始化" }.automaticCdn.refreshSelection()
     internal fun relationFeedStateHolder(mid: Long, fans: Boolean, frequent: Boolean) =
@@ -82,6 +94,7 @@ object AppGraph {
     internal val backgroundPlayback get() = checkNotNull(container) { "AppGraph 尚未初始化" }.backgroundPlayback
     internal val listenMusic get() = checkNotNull(container) { "AppGraph 尚未初始化" }.listenMusic
     internal val pictureInPicturePages get() = checkNotNull(container) { "AppGraph 尚未初始化" }.pictureInPicturePages
+    internal val playbackPauses get() = checkNotNull(container) { "AppGraph 尚未初始化" }.playbackPauses
     internal fun videoPageState(scope: kotlinx.coroutines.CoroutineScope) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.let {
             com.aritxonly.bdfun.ui.VideoPagePresentationState(scope, it.playbackPauses,

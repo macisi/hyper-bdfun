@@ -19,6 +19,8 @@ EMPTY_RATCHET = {
     'no_platform_media_session': {},
     'no_surface_view_graphics_layer_record': {},
     'no_header_unaware_cards_paging': {},
+    'no_scattered_request_hand_off': {},
+    'no_bili_http_path_in_domain': {},
 }
 
 
@@ -163,6 +165,34 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
             manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTask" /></application></manifest>\n',
         })
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+    def test_scattered_request_hand_off_rejected(self):
+        bad_rel = 'feature/video/src/main/kotlin/Leave.kt'
+        for expr in ('host.requestHandOff()', 'requestHandOff()', 'val ref = host::requestHandOff'):
+            bad = self.run_check({bad_rel: f'fun leave() {{ {expr} }}\n'})
+            self.assertNotEqual(bad.returncode, 0, expr)
+            self.assertIn('no_scattered_request_hand_off', bad.stdout)
+
+        ok_comment = self.run_check({bad_rel: '// host.requestHandOff()\nfun leave() {}\n'})
+        self.assertEqual(ok_comment.returncode, 0, ok_comment.stdout + ok_comment.stderr)
+
+        owner_rel = 'core/application/src/main/kotlin/com/aritxonly/bdfun/core/application/PlayerPageLifecycle.kt'
+        ok_owner = self.run_check({owner_rel: 'fun exit() { background.requestHandOff() }\n'})
+        self.assertEqual(ok_owner.returncode, 0, ok_owner.stdout + ok_owner.stderr)
+
+    def test_bili_http_path_in_domain_rejected(self):
+        domain_rel = 'core/domain/src/main/kotlin/com/aritxonly/bdfun/core/domain/Sample.kt'
+        for path_literal in ('"/x/web-interface/view"', '"/pgc/player/web/playurl"', '"/xlive/room/v1/init"'):
+            bad = self.run_check({domain_rel: f'const val PATH = {path_literal}\n'})
+            self.assertNotEqual(bad.returncode, 0, path_literal)
+            self.assertIn('no_bili_http_path_in_domain', bad.stdout)
+
+        ok_comment = self.run_check({domain_rel: '// "/x/web-interface/view"\ninterface SampleRepo\n'})
+        self.assertEqual(ok_comment.returncode, 0, ok_comment.stdout + ok_comment.stderr)
+
+        infra_rel = 'infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/SampleApi.kt'
+        ok_infra = self.run_check({infra_rel: 'const val PATH = "/x/web-interface/view"\n'})
+        self.assertEqual(ok_infra.returncode, 0, ok_infra.stdout + ok_infra.stderr)
 
 
 if __name__ == '__main__':

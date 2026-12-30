@@ -77,6 +77,8 @@ include(":infra:storage")
 
 include(":infra:playback")
 
+include(":infra:testing")
+
 include(":feature:home")
 include(":tools:kotlin-audit")
 

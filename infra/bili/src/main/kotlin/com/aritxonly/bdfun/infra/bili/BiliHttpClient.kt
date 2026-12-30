@@ -65,7 +65,7 @@ class BiliHttpClient(
             "fail path=${request.url.encodedPath} status=${(error as? BiliException)?.code} " +
                 "message=${error.message}",
         )
-        if (debug) android.util.Log.w("BiliApi", "network error ${request.url.encodedPath}", error)
+        if (debug) log("API", "network error ${request.url.encodedPath}: ${error.message}")
         throw error
     }
 
@@ -131,10 +131,7 @@ class BiliHttpClient(
             throw BiliException(-1, "数据解析失败")
         }
         if (debug) {
-            android.util.Log.d(
-                "BiliApi",
-                "response ${request.url} http=${response.code} code=${json.optInt("code", 0)}",
-            )
+            log("API", "response ${request.url} http=${response.code} code=${json.optInt("code", 0)}")
         }
         json
     }

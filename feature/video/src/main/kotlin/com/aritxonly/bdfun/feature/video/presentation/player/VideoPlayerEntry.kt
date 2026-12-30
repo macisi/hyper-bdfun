@@ -138,7 +138,7 @@ private fun rememberVideoPlayerUiState(
     statsBridge: VideoPlayerStatsBridge,
 ): Pair<VideoPlayerUiStateHolder, com.aritxonly.bdfun.core.application.ReclaimedPlayback?> {
     val reclaimed = remember(slot) {
-        if (slot == null) ports.engine.exit.reclaim(media.bvid) else null
+        if (slot == null) ports.engine.reclaim(media.bvid) else null
     }
     val saved = reclaimed?.state ?: slot?.handedOffState
     val ui = remember(halfMoreOpen, statsBridge) {

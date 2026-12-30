@@ -9,16 +9,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MessagePagingTest {
-    @Test fun continuationUsesBothCursorFieldsAndNoPageNumber() {
-        val cursor = MessageCursor(123, 456)
-        for ((type, field) in listOf("reply_time", "at_time", "like_time").withIndex()) {
-            val params = messageFeedParams(type, cursor)
-            assertEquals("123", params["id"])
-            assertEquals("456", params[field])
-            assertFalse(params.containsKey("pn"))
-            assertFalse(messageFeedParams(type, null).containsKey("id"))
-        }
-    }
     @Test fun serverEndAndUnchangedCursorStopButEmptyFilteredPagesCanContinue() {
         val cursor = MessageCursor(99, 500)
         assertNull(messageContinuation(cursor, 99, 500, false))
@@ -29,13 +19,6 @@ class MessagePagingTest {
         assertNull(sessionContinuation(500, 500, true))
         assertNull(sessionContinuation(500, 600, true))
         assertNull(sessionContinuation(500, 400, false))
-    }
-    @Test fun notificationDeleteAndPinUseServiceEnumsNotScreenIndexes() {
-        assertEquals(1, messageDeleteType(0))
-        assertEquals(2, messageDeleteType(1))
-        assertEquals(0, messageDeleteType(2))
-        assertEquals("0", sessionPinOperation(true))
-        assertEquals("1", sessionPinOperation(false))
     }
     private fun session(id: String, unread: Int = 2, seq: Long = 10) =
         MessageSession(id, 1, 1, "", "", "", 0, unread, false, maxSeqno = seq)

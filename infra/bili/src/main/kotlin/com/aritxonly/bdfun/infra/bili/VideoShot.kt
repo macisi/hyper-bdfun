@@ -9,11 +9,13 @@ import org.json.JSONObject
 data class VideoShot(val columns: Int, val rows: Int, val width: Int, val height: Int,
     val images: List<String>, val times: List<Int>)
 
-private val shotCache = android.util.LruCache<String, VideoShot>(12)
+private val shotCache = object : LinkedHashMap<String, VideoShot>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VideoShot>?): Boolean = size > 12
+}
 
 suspend fun loadVideoShot(bvid: String, cid: Long): VideoShot? = withContext(Dispatchers.IO) {
     val key = "$bvid:$cid"
-    shotCache.get(key)?.let { return@withContext it }
+    synchronized(shotCache) { shotCache[key] }?.let { return@withContext it }
     val result =
     try {
         val url = "https://api.bilibili.com/x/player/videoshot?bvid=$bvid&cid=$cid&index=1"
@@ -33,7 +35,7 @@ suspend fun loadVideoShot(bvid: String, cid: Long): VideoShot? = withContext(Dis
                 (1 until index.length()).map { index.getInt(it) })
         }
     } catch (e: java.io.IOException) { null } catch (e: org.json.JSONException) { null }
-    result?.let { shotCache.put(key, it) }
+    result?.let { synchronized(shotCache) { shotCache[key] = it } }
     result
 }
 

@@ -13,7 +13,6 @@ import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.playback.buildLivePipParams
-import com.aritxonly.bdfun.playback.tryEnterLivePip
 import com.aritxonly.bdfun.ui.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -49,7 +48,9 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     val controller = remember { AppGraph.liveRoomState(requestedRoomId, scope, connection, playback) }
     val state by controller.state.collectAsStateWithLifecycle()
     val liveActivity = activity as? LiveRoomActivity
-    val portrait = LivePortraitOrientationEffect(playback, controller, liveActivity)
+    val lifecycleState = liveActivity?.pageLifecycle?.state?.collectAsStateWithLifecycle()?.value
+    val inPip = lifecycleState?.inPip == true
+    val portrait = LivePortraitOrientationEffect(playback, controller, liveActivity, inPip)
     var liked by remember(controller) { mutableStateOf(false) }
     var confirmed by remember(controller) { mutableStateOf(false) }
     var pendingLikes by remember(controller) { mutableIntStateOf(0) }
@@ -57,8 +58,8 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     var playerBounds by remember { mutableStateOf<Rect?>(null) }
     LiveRoomBackgroundBridge(
         activity = activity, context = context, requestedRoomId = requestedRoomId,
-        settings = settings, controller = controller, playback = playback,
-        liveController = liveController, audioOnly = state.playback.audioOnly,
+        controller = controller, playback = playback, liveController = liveController,
+        playing = state.playback.playing, audioOnly = state.playback.audioOnly,
         roomOffline = state.playback.roomOffline,
     )
     LiveRoomPipEffects(
@@ -75,11 +76,6 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     LaunchedEffect(state.content.roomId, state.playback.reloadTick) { controller.receiveDanmaku() }
     LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlaybackIfNotPrepared) }
     LiveRoomWindowEffects(activity, state.playback.playing)
-    LiveRoomLifecycleEffects(
-        activity = activity, controller = controller, playback = playback, liveController = liveController,
-        audioOnlyProvider = { controller.state.value.playback.audioOnly },
-        backgroundPlayProvider = { settings.backgroundPlay },
-    )
     val actions = buildLiveRoomActions(
         activity = activity, liveActivity = liveActivity, context = context, scope = scope,
         controller = controller, playerBoundsProvider = { playerBounds },
@@ -111,7 +107,7 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
                 audioOnly = state.playback.audioOnly,
                 audioOnlyFallbackActive = state.playback.audioOnlyFallbackActive,
                 roomOffline = state.playback.roomOffline,
-                inPipMode = liveActivity?.pipMode == true,
+                inPipMode = inPip,
             ),
         ),
         actions = actions,
@@ -155,7 +151,11 @@ private fun buildLiveRoomActions(
                     autoEnter = false,
                     sourceRect = playerBoundsProvider(),
                 )
-                if (liveActivity?.tryEnterLivePip(params) != true) {
+                val entered = liveActivity?.let {
+                    it.latestPipParams = params
+                    it.pageLifecycle.requestPictureInPicture()
+                } == true
+                if (!entered) {
                     context.showToast("当前设备暂不支持画中画")
                 }
             }

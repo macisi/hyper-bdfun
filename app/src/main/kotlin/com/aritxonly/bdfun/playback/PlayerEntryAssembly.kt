@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.playback.LocalPlayerPageLifecycle
 
 @Composable
 internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts {
@@ -9,13 +10,26 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
     val page = LocalVideoPageState.current
     val settings = page.settings
     val dependencies = page.dependencies
-    val engine = PlayerEnginePorts(page, dependencies.background, dependencies.progress,
-        rememberPlayerExitHooks(), rememberPlayerDiagnostics(),
-        PlayerEngineSettings({ settings.backgroundPlay }, { settings.continueAfterVideoExit },
+    val pageLifecycle = LocalPlayerPageLifecycle.current
+    val engine = PlayerEnginePorts(
+        page = page,
+        background = dependencies.background,
+        progress = dependencies.progress,
+        pageLifecycle = pageLifecycle,
+        adoptToBackground = { playback, state ->
+            playback.setBackgroundAudioOnly(true)
+            dependencies.background.adopt(playback, context, state)
+        },
+        diagnostics = rememberPlayerDiagnostics(),
+        settings = PlayerEngineSettings(
+            { settings.backgroundPlay }, { settings.continueAfterVideoExit },
             { settings.boostDefaultSpeed }, { forceAutoPlay || settings.autoPlay }, { settings.resumePlayback },
             { settings.autoPlayNext = it }, { settings.loopMode = it },
-            { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) }),
-        listen = com.aritxonly.bdfun.AppGraph.listenMusic.createPlayerListenPorts { context.showToast(it) })
+            { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) },
+        ),
+        listen = com.aritxonly.bdfun.AppGraph.listenMusic.createPlayerListenPorts { context.showToast(it) },
+        reclaim = dependencies.background::reclaim,
+    )
     return PlayerEntryPorts(
         createPlayback = { dependencies.createPlayback(context, runCatching { settings.decoderMode }.getOrDefault(0)) },
         tracking = { dependencies.controllers.tracking() },

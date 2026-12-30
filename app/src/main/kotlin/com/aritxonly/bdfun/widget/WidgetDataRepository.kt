@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.widget
 
 import android.content.Context
 import com.aritxonly.bdfun.AppGraph
+import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.user.FollowedUser
 import com.aritxonly.bdfun.core.model.user.SearchUser
 import kotlinx.coroutines.Dispatchers
@@ -16,8 +17,9 @@ internal object WidgetDataRepository {
     suspend fun refreshLiveFollowers(context: Context): Boolean = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         AppGraph.ensure(appContext)
+        val followers = (AppGraph.liveDiscoverRepository.followers() as? Outcome.Success)?.value
+            ?: return@withContext false
         runCatching {
-            val followers = AppGraph.api.liveFollowers()
             WidgetSnapshotSync.onLiveFollowersUpdated(appContext, followers)
         }.isSuccess
     }
@@ -26,15 +28,17 @@ internal object WidgetDataRepository {
         val appContext = context.applicationContext
         AppGraph.ensure(appContext)
         var updated = false
-        runCatching {
-            val watchLater = AppGraph.api.watchLater()
-            WidgetSnapshotSync.onWatchLaterLoaded(appContext, watchLater)
-            updated = true
+        (AppGraph.libraryRepository.watchLater() as? Outcome.Success)?.let { result ->
+            runCatching {
+                WidgetSnapshotSync.onWatchLaterLoaded(appContext, result.value)
+                updated = true
+            }
         }
-        runCatching {
-            val history = AppGraph.api.history()
-            WidgetSnapshotSync.onHistoryLoaded(appContext, history)
-            updated = true
+        (AppGraph.libraryRepository.history(0L, 0L, "") as? Outcome.Success)?.let { result ->
+            runCatching {
+                WidgetSnapshotSync.onHistoryLoaded(appContext, result.value.items)
+                updated = true
+            }
         }
         updated
     }
@@ -47,10 +51,11 @@ internal object WidgetDataRepository {
         if (mid <= 0L) return@withContext null
         val appContext = context.applicationContext
         AppGraph.ensure(appContext)
+        val info = (AppGraph.spaceRepository.profile(mid) as? Outcome.Success)?.value
+            ?: return@withContext null
         runCatching {
-            val info = AppGraph.api.space(mid)
             val videos = info.videos.ifEmpty {
-                runCatching { AppGraph.api.spaceVideos(mid, 1) }.getOrDefault(emptyList())
+                (AppGraph.spaceRepository.videos(mid, 1) as? Outcome.Success)?.value.orEmpty()
             }
             val latest = videos.firstOrNull()
             val liveMatch = WidgetSnapshotStore.readLiveFollowers(appContext).first
@@ -81,7 +86,7 @@ internal object WidgetDataRepository {
     suspend fun loadFollowings(context: Context): List<FollowedUser> = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         AppGraph.ensure(appContext)
-        runCatching { AppGraph.api.followings() }.getOrDefault(emptyList())
+        (AppGraph.relationRepository.followings() as? Outcome.Success)?.value.orEmpty()
     }
 
     suspend fun searchUsers(context: Context, keyword: String): List<SearchUser> = withContext(Dispatchers.IO) {
@@ -89,6 +94,6 @@ internal object WidgetDataRepository {
         if (q.isBlank()) return@withContext emptyList()
         val appContext = context.applicationContext
         AppGraph.ensure(appContext)
-        runCatching { AppGraph.api.searchUsers(q, 1) }.getOrDefault(emptyList())
+        (AppGraph.searchRepository.users(q, 1) as? Outcome.Success)?.value.orEmpty()
     }
 }

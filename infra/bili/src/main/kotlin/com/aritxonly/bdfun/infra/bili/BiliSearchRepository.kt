@@ -1,27 +1,24 @@
 package com.aritxonly.bdfun.infra.bili
 
-import com.aritxonly.bdfun.core.common.AppError
-import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.SearchRepository
 import com.aritxonly.bdfun.core.domain.SearchRequest
-import kotlinx.coroutines.CancellationException
 import com.aritxonly.bdfun.core.model.user.SearchUser
 
-class BiliSearchRepository(private val backend: BiliBackend) : SearchRepository {
-    override suspend fun hotKeywords() = searchOutcome { backend.hotKeywords() }
-    override suspend fun discoveryKeywords() = searchOutcome { backend.searchDiscovery() }
-    override suspend fun suggestions(query: String) = searchOutcome { backend.searchSuggest(query) }
-    suspend fun mentionUsers(keyword: String) = searchOutcome { backend.mentionUsers(keyword) }
-    override suspend fun users(keyword: String, page: Int) = searchOutcome {
-        val users = backend.searchUsers(keyword, page)
-        if (!backend.isLoggedIn || users.isEmpty()) users else withRelations(users)
+internal class BiliSearchRepository(private val api: BiliApiContext) : SearchRepository {
+    override suspend fun hotKeywords() = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") { api.hotKeywords() }
+    override suspend fun discoveryKeywords() = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") { api.searchDiscovery() }
+    override suspend fun suggestions(query: String) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") { api.searchSuggest(query) }
+    override suspend fun mentionUsers(keyword: String) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") { api.mentionUsers(keyword) }
+    override suspend fun users(keyword: String, page: Int) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") {
+        val users = api.searchUsers(keyword, page)
+        if (!api.isLoggedIn || users.isEmpty()) users else withRelations(users)
     }
 
     private suspend fun withRelations(users: List<SearchUser>): List<SearchUser> {
         val ids = users.map { it.mid }.distinct().joinToString(",")
         val data = kotlinx.coroutines.withTimeoutOrNull(1200) {
             cancellableCatching {
-                backend.api.dataRequest("/x/relation/relations", mapOf("fids" to ids))
+                api.dataRequest("/x/relation/relations", mapOf("fids" to ids))
             }.getOrNull()
         } ?: return users
         return users.map { user ->
@@ -29,12 +26,12 @@ class BiliSearchRepository(private val backend: BiliBackend) : SearchRepository 
             if (attr == null) user else user.copy(followed = attr == 2 || attr == 6)
         }
     }
-    override suspend fun popularUsers(keyword: String) = searchOutcome {
-        val users = backend.searchPopularUsers(keyword).distinctBy { it.mid }.take(3)
-        if (!backend.isLoggedIn || users.isEmpty()) users else withRelations(users)
+    override suspend fun popularUsers(keyword: String) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") {
+        val users = api.searchPopularUsers(keyword).distinctBy { it.mid }.take(3)
+        if (!api.isLoggedIn || users.isEmpty()) users else withRelations(users)
     }
-    override suspend fun liveRooms(keyword: String, page: Int) = searchOutcome {
-        val data = backend.api.dataRequest("/x/web-interface/wbi/search/type", mapOf(
+    override suspend fun liveRooms(keyword: String, page: Int) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") {
+        val data = api.dataRequest("/x/web-interface/wbi/search/type", mapOf(
             "search_type" to "live_room", "keyword" to keyword, "page" to page.toString(),
             "page_size" to "20", "platform" to "pc", "web_location" to "1430654",
         ), signed = true)
@@ -54,19 +51,10 @@ class BiliSearchRepository(private val backend: BiliBackend) : SearchRepository 
             }
         }.distinctBy { it.roomId }
     }
-    override suspend fun videos(request: SearchRequest) = searchOutcome {
-        backend.search(request.keyword, page = request.page, order = request.order, duration = request.duration,
+    override suspend fun videos(request: SearchRequest) = biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") {
+        api.search(request.keyword, page = request.page, order = request.order, duration = request.duration,
             pubtimeBegin = request.pubtimeBegin, pubtimeEnd = request.pubtimeEnd)
     }
     override suspend fun pgc(keyword: String, bangumi: Boolean, page: Int) =
-        searchOutcome { backend.searchPgc(keyword, bangumi, page) }
-}
-
-/** 搜索页原样展示异常 message；领域化后仍保留服务器原文和缺失时的原兜底。 */
-internal suspend fun <T> searchOutcome(block: suspend () -> T): Outcome<T> = try {
-    Outcome.Success(block())
-} catch (cancel: CancellationException) {
-    throw cancel
-} catch (failure: Throwable) {
-    Outcome.Failure(AppError.Unknown(failure.message ?: "搜索失败"))
+        biliOutcome(BiliErrorPolicy.RawMessage, "搜索失败") { api.searchPgc(keyword, bangumi, page) }
 }

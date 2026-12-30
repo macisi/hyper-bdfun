@@ -47,7 +47,7 @@ class PrivateChatLaunchRegression : Instrumentation() {
         var error: Throwable? = null
         try {
             runOnMainSync { AppGraph.ensure(targetContext.applicationContext) }
-            check(!AppGraph.api.isLoggedIn) { "请在游客测试实例运行，避免真实账号的已读回执" }
+            check(!AppGraph.loginStatus.isLoggedIn()) { "请在游客测试实例运行，避免真实账号的已读回执" }
             val intent = createRouteIntent(targetContext, Route.PrivateChat(1, name = "私信启动回归"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity = startActivitySync(intent)

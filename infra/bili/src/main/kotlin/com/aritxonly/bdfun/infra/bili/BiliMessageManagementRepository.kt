@@ -7,56 +7,56 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-class BiliMessageManagementRepository(private val backend: BiliBackend) : MessageManagementRepository {
+internal class BiliMessageManagementRepository(private val api: BiliApiContext) : MessageManagementRepository {
     override suspend fun contacts(group: Int, query: String, page: Int) = biliOutcome {
-        val mid = backend.mid
-        if (!backend.isLoggedIn || mid <= 0L) throw BiliException(-101, "请先登录")
-        val result = if (group < 2 && query.isBlank()) backend.relationUsers(mid, group == 1, page)
+        val mid = api.mid
+        if (!api.isLoggedIn || mid <= 0L) throw BiliException(-101, "请先登录")
+        val result = if (group < 2 && query.isBlank()) api.relationUsers(mid, group == 1, page)
         else {
-            val data = backend.api.dataRequest(if (group == 2) "/x/relation/blacks" else "/x/relation/followings/search",
+            val data = api.dataRequest(if (group == 2) "/x/relation/blacks" else "/x/relation/followings/search",
                 mapOf("vmid" to mid.toString(), "pn" to page.toString(), "ps" to "20", "name" to query,
                     "order" to "desc", "order_type" to "attention", "gaia_source" to "main_web", "web_location" to "333.999"), signed = true)
             com.aritxonly.bdfun.infra.bili.mapper.mapRelationPage(data, null, { true }, page)
         }
         MessageContactsPage(result.items.map { MessageLikePerson(it.mid, it.name, it.face, 0) }, result.nextPage != null)
     }
-    override suspend fun chatPreferences(mid: Long) = biliOutcome { backend.api.imChatPreferences(mid) }
+    override suspend fun chatPreferences(mid: Long) = biliOutcome { api.imChatPreferences(mid) }
     override suspend fun setChatPreference(mid: Long, action: com.aritxonly.bdfun.core.domain.ChatPreferenceAction, enabled: Boolean) = biliOutcome {
-        backend.api.imSetChatPreference(mid, action, enabled); Unit
+        api.imSetChatPreference(mid, action, enabled); Unit
     }
     override suspend fun likes(id: String, page: Int, lastMid: Long) = biliOutcome {
         withContext(Dispatchers.IO) {
-            val data = backend.api.dataRequest("/x/msgfeed/like_detail", mapOf("card_id" to id, "pn" to page.toString(),
+            val data = api.dataRequest("/x/msgfeed/like_detail", mapOf("card_id" to id, "pn" to page.toString(),
                 "last_mid" to lastMid.toString(), "platform" to "web", "build" to "0", "mobi_app" to "web", "web_location" to "333.40164"))
             mapLikeDetail(data)
         }
     }
     private fun requireAppIm() {
-        if (backend.api.webOnlyIm) {
+        if (api.webOnlyIm) {
             throw BiliException(-101, "消息设置与屏蔽词需要 App 登录凭证，请重新扫码登录")
         }
     }
     override suspend fun settings(type: Int) = biliOutcome {
         requireAppIm()
-        mapImSettings(backend.api.imRequest("GetImSettings", "GetImSettingsReq", "GetImSettingsReply", JSONObject().put("type", type)))
+        mapImSettings(api.imRequest("GetImSettings", "GetImSettingsReq", "GetImSettingsReply", JSONObject().put("type", type)))
     }
     override suspend fun setSetting(setting: ImSetting, enabled: Boolean?, choice: Int?) = biliOutcome {
         requireAppIm()
-        backend.api.imRequest("SetImSettings", "SetImSettingsReq", "SetImSettingsReply", settingUpdate(setting, enabled, choice)); Unit
+        api.imRequest("SetImSettings", "SetImSettingsReq", "SetImSettingsReply", settingUpdate(setting, enabled, choice)); Unit
     }
     override suspend fun keywords() = biliOutcome {
         requireAppIm()
-        val data = backend.api.imRequest("KeywordBlockingList", "KeywordBlockingListReq", "KeywordBlockingListReply")
+        val data = api.imRequest("KeywordBlockingList", "KeywordBlockingListReq", "KeywordBlockingListReply")
         MessageKeywordList(data.optJSONArray("items").imObjects().map { it.optString("keyword") },
             data.optInt("list_limit"), data.optInt("char_limit"), data.optString("list_limit_text"))
     }
     override suspend fun addKeyword(keyword: String) = biliOutcome {
         requireAppIm()
-        backend.api.imRequest("KeywordBlockingAdd", "KeywordBlockingAddReq", "KeywordBlockingAddReply", JSONObject().put("keyword", keyword)); Unit
+        api.imRequest("KeywordBlockingAdd", "KeywordBlockingAddReq", "KeywordBlockingAddReply", JSONObject().put("keyword", keyword)); Unit
     }
     override suspend fun deleteKeyword(keyword: String) = biliOutcome {
         requireAppIm()
-        backend.api.imRequest("KeywordBlockingDelete", "KeywordBlockingDeleteReq", "KeywordBlockingDeleteReply", JSONObject().put("keyword", keyword)); Unit
+        api.imRequest("KeywordBlockingDelete", "KeywordBlockingDeleteReq", "KeywordBlockingDeleteReply", JSONObject().put("keyword", keyword)); Unit
     }
 }
 

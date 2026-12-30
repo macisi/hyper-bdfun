@@ -173,6 +173,8 @@ dependencies {
     implementation(project(":core:common"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(testFixtures(project(":core:common")))
+    testImplementation(project(":infra:testing"))
     implementation(project(":core:model"))
     implementation(project(":TeakUI"))
     implementation(libs.adaptive.teakui)

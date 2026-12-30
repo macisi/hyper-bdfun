@@ -16,6 +16,13 @@ SCAN_ROOTS = ('app/src/main', 'feature', 'infra', 'core')
 SKIP_PARTS = {'build', 'test', 'androidTest'}
 HTTPS_OWNER = 'core/common/src/main/kotlin/com/aritxonly/bdfun/core/common/BiliImageUrl.kt'
 TEAK_LOADING_DEF = 'app/src/main/kotlin/com/aritxonly/bdfun/ui/TeakLoading.kt'
+HAND_OFF_OWNERS = {
+    'core/application/src/main/kotlin/com/aritxonly/bdfun/core/application/PlayerPageLifecycle.kt',
+    'core/application/src/main/kotlin/com/aritxonly/bdfun/core/application/PlayerPageLifecyclePorts.kt',
+    'core/application/src/main/kotlin/com/aritxonly/bdfun/core/application/PlaybackSessionStateHolder.kt',
+    'infra/playback/src/main/kotlin/com/aritxonly/bdfun/infra/playback/AndroidBackgroundPlayback.kt',
+    'app/src/main/kotlin/com/aritxonly/bdfun/playback/PlayerPageLifecycleAdapters.kt',
+}
 
 RULE_MESSAGES = {
     'no_teak_loading_stub': '禁止新增空壳 TeakLoading 调用，请使用 Miuix InfiniteProgressIndicator',
@@ -30,6 +37,8 @@ RULE_MESSAGES = {
     'no_platform_media_session': '禁止在生产代码中使用旧平台 android.media.session.MediaSession，请统一走 Media3 PlaybackNotificationArbiter',
     'no_surface_view_graphics_layer_record': '禁止在视频播放层对零拷贝 SurfaceView 使用 rememberGraphicsLayer 录制，请直接驱动宿主布局尺寸',
     'no_header_unaware_cards_paging': '禁止用 last >= state.cards.size 判断带 Header 列表触底，请改用 layoutInfo.totalItemsCount',
+    'no_scattered_request_hand_off': '禁止在 PlayerPageLifecycle 之外散落调用 .requestHandOff()，请统一走 PlayerPageLifecycle.requestExit()',
+    'no_bili_http_path_in_domain': '禁止在 core:domain 中硬编码 B 站 HTTP 路径（/x/、/pgc/、/xlive/）',
 }
 
 
@@ -146,6 +155,10 @@ def scan_counts(root):
         if rel.startswith('feature/video/src/main/'):
             record('no_surface_view_graphics_layer_record', rel, len(re.findall(r'\brememberGraphicsLayer\s*\(', code)))
         record('no_header_unaware_cards_paging', rel, len(re.findall(r'\blast\s*>=\s*state\.cards\.size\b', code)))
+        if rel.startswith('core/domain/src/main/'):
+            record('no_bili_http_path_in_domain', rel, len(re.findall(r'"(?:/x/|/pgc/|/xlive/)', no_comments)))
+        if rel not in HAND_OFF_OWNERS:
+            record('no_scattered_request_hand_off', rel, len(re.findall(r'(?<!fun\s)(?:\brequestHandOff\s*\(|::\s*requestHandOff\b)', code)))
         if (
             rel.startswith('infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/')
             and (

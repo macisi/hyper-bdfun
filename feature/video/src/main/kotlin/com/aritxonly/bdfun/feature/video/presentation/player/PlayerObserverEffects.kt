@@ -4,13 +4,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.snapshotFlow
+import com.aritxonly.bdfun.core.application.AttachedPlayback
+import com.aritxonly.bdfun.core.application.AttachedPlaybackState
 import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
+import com.aritxonly.bdfun.core.application.PlaybackAttachment
 import com.aritxonly.bdfun.core.application.PlaybackController
-import com.aritxonly.bdfun.core.application.PlaybackPhase
+import com.aritxonly.bdfun.core.application.PlaybackDisposeOutcome
 import com.aritxonly.bdfun.core.application.PlaybackFailure
+import com.aritxonly.bdfun.core.application.PlaybackPhase
+import com.aritxonly.bdfun.core.application.PlayerPageLifecycle
+import com.aritxonly.bdfun.core.application.canResumeAfterInterruption
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackRecoveryAction
 import com.aritxonly.bdfun.core.domain.selectPlaybackRecovery
@@ -20,21 +28,25 @@ fun BindPlayerObserver(
     playback: PlaybackController,
     media: VideoMediaInput,
     actions: VideoPlayerActions,
-    ui: VideoPlayerUiStateHolder, page: PlayerPageHost,
+    ui: VideoPlayerUiStateHolder,
+    page: PlayerPageHost,
     progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository,
-    exit: PlayerExitHooks, diagnostics: PlayerDiagnostics,
+    pageLifecycle: PlayerPageLifecycle,
+    resumePlayback: () -> Boolean,
+    adoptToBackground: (PlaybackController, HandedOffPlaybackState) -> Unit,
+    diagnostics: PlayerDiagnostics,
 ) {
-    val bvid = media.bvid
-    val info = media.info
-    val quality = media.quality
-    val latestBvid by rememberUpdatedState(bvid)
+    val latestBvid by rememberUpdatedState(media.bvid)
+    val latestInfo by rememberUpdatedState(media.info)
+    val latestQuality by rememberUpdatedState(media.quality)
+    val latestResumePlayback by rememberUpdatedState(resumePlayback)
+    val latestAdoptToBackground by rememberUpdatedState(adoptToBackground)
     val onPlayStateChanged = actions.transport.onPlayStateChanged
     var controlsVisible by ui.controlsVisible
-    val latestInfo by rememberUpdatedState(info)
-    val latestQuality by rememberUpdatedState(quality)
     val slot = LocalPortraitSlot.current
     val portraitMode = LocalPortraitMode.current
-    val activity = LocalContext.current as? android.app.Activity
+    var currentAttachment by remember { mutableStateOf<PlaybackAttachment?>(null) }
+
     LaunchedEffect(playback) {
         var wasFallback = ui.initialAudioFallbackActive || playback.audioFallbackActive.value
         playback.audioFallbackActive.collect { nowFallback ->
@@ -49,68 +61,167 @@ fun BindPlayerObserver(
             wasFallback = nowFallback
         }
     }
-    DisposableEffect(playback) {
+
+    LaunchedEffect(currentAttachment) {
+        val attachment = currentAttachment ?: return@LaunchedEffect
+        snapshotFlow { ui.fsAudioOnly.value }.collect { attachment.onAudioOnlyChanged(it) }
+    }
+
+    DisposableEffect(playback, pageLifecycle) {
         slot?.attach()
-        val listener = object : PlaybackController.Listener {
-            override fun onRenderedFirstFrame() {
-                ui.renderedMediaKey.value = ui.preparedMediaKey.value
-                diagnostics.log(
-                    "PLAYER",
-                    "first-frame bvid=$bvid q=${latestQuality?.id}",
-                )
-            }
-
-            override fun onPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying && activity != null) page.pauseOtherPages(activity)
-                onPlayStateChanged(isPlaying)
-                if (isPlaying && portraitMode?.active == true) {
-                    portraitMode.consecutiveFailures = 0
-                    portraitMode.failedVideo = null
-                }
-            }
-
-            override fun onPhaseChanged(state: PlaybackPhase) {
-                if (state == PlaybackPhase.Buffering || state == PlaybackPhase.Ready) {
-                    diagnostics.log(
-                        "PLAYER",
-                        "state=${if (state == PlaybackPhase.Buffering) "buffering" else "ready"} " +
-                            "bvid=$bvid q=${latestQuality?.id}",
-                    )
-                }
-                if (state == PlaybackPhase.Ready) {
-                    playback.acknowledgeEnd()
-                }
-                if (state == PlaybackPhase.Ended) {
-                    page.setPendingResume(null)
-                    controlsVisible = true
-                    page.controlsVisible = true
-                }
-            }
-
-            override fun onError(error: PlaybackFailure) {
-                val terminal = handlePlayerError(diagnostics.toast, error, latestQuality, latestInfo, ui, diagnostics.log)
-                if (terminal && portraitMode?.active == true) portraitMode.failedVideo = latestBvid
-            }
-        }
+        lateinit var attachment: PlaybackAttachment
+        val listener = createPlayerObserverListener(
+            playback = playback,
+            ui = ui,
+            page = page,
+            portraitMode = portraitMode,
+            diagnostics = diagnostics,
+            readBvid = { latestBvid },
+            readInfo = { latestInfo },
+            readQuality = { latestQuality },
+            onPlayStateChanged = onPlayStateChanged,
+            onPlaybackStarted = { attachment.onPlaybackStarted() },
+            onPlaybackEnded = {
+                attachment.onPlaybackEnded()
+                controlsVisible = true
+            },
+        )
         playback.addListener(listener)
+        attachment = pageLifecycle.attachPlayback(
+            buildAttachedVideoPlayback(
+                playback = playback,
+                ui = ui,
+                readBvid = { latestBvid },
+                readResumePlayback = { latestResumePlayback() },
+                progress = progress,
+                adoptToBackground = { ctrl, state -> latestAdoptToBackground(ctrl, state) },
+                diagnostics = diagnostics,
+                slot = slot,
+            ),
+        )
+        currentAttachment = attachment
         onDispose {
-            disposeObservedPlayback(playback, listener, latestBvid, ui, progress, exit, diagnostics, slot)
+            currentAttachment = null
+            playback.removeListener(listener)
+            attachment.close()
+        }
+    }
+}
+
+private fun createPlayerObserverListener(
+    playback: PlaybackController,
+    ui: VideoPlayerUiStateHolder,
+    page: PlayerPageHost,
+    portraitMode: PortraitMode?,
+    diagnostics: PlayerDiagnostics,
+    readBvid: () -> String,
+    readInfo: () -> com.aritxonly.bdfun.core.model.video.PlayInfo?,
+    readQuality: () -> com.aritxonly.bdfun.core.model.video.Quality?,
+    onPlayStateChanged: (Boolean) -> Unit,
+    onPlaybackStarted: () -> Unit,
+    onPlaybackEnded: () -> Unit,
+): PlaybackController.Listener = object : PlaybackController.Listener {
+    override fun onRenderedFirstFrame() {
+        ui.renderedMediaKey.value = ui.preparedMediaKey.value
+        diagnostics.log("PLAYER", "first-frame bvid=${readBvid()} q=${readQuality()?.id}")
+    }
+
+    override fun onPlayingChanged(playing: Boolean) {
+        if (playing) onPlaybackStarted()
+        onPlayStateChanged(playing)
+        if (playing && portraitMode?.active == true) {
+            portraitMode.consecutiveFailures = 0
+            portraitMode.failedVideo = null
         }
     }
 
+    override fun onPhaseChanged(phase: PlaybackPhase) {
+        if (phase == PlaybackPhase.Buffering || phase == PlaybackPhase.Ready) {
+            diagnostics.log(
+                "PLAYER",
+                "state=${if (phase == PlaybackPhase.Buffering) "buffering" else "ready"} " +
+                    "bvid=${readBvid()} q=${readQuality()?.id}",
+            )
+        }
+        if (phase == PlaybackPhase.Ready) playback.acknowledgeEnd()
+        if (phase == PlaybackPhase.Ended) {
+            onPlaybackEnded()
+            page.controlsVisible = true
+        }
+    }
+
+    override fun onError(error: PlaybackFailure) {
+        val terminal = handlePlayerError(
+            diagnostics.toast, error, readQuality(), readInfo(), ui, diagnostics.log,
+        )
+        if (terminal && portraitMode?.active == true) portraitMode.failedVideo = readBvid()
+    }
+}
+
+private fun buildAttachedVideoPlayback(
+    playback: PlaybackController,
+    ui: VideoPlayerUiStateHolder,
+    readBvid: () -> String,
+    readResumePlayback: () -> Boolean,
+    progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository,
+    adoptToBackground: (PlaybackController, HandedOffPlaybackState) -> Unit,
+    diagnostics: PlayerDiagnostics,
+    slot: PortraitPlaybackSlot?,
+): AttachedPlayback = object : AttachedPlayback {
+    override val controller: PlaybackController get() = playback
+
+    override fun readState(): AttachedPlaybackState {
+        val tick = playback.refresh()
+        return AttachedPlaybackState(
+            playWhenReady = tick.playWhenReady,
+            ended = tick.ended,
+            idle = tick.phase == PlaybackPhase.Idle,
+            unavailable = false,
+            audioOnly = ui.fsAudioOnly.value,
+            allowPip = !ui.fsAudioOnly.value,
+            eligibleToContinueOnExit = tick.phase != PlaybackPhase.Idle,
+        )
+    }
+
+    override fun pause() {
+        playback.pause()
+    }
+
+    override fun resume() {
+        if (playback.refresh().canResumeAfterInterruption()) playback.play()
+    }
+
+    override fun applyAudioMode(userAudioOnly: Boolean, appInBackground: Boolean, inPip: Boolean) {
+        playback.setAudioModeState(userAudioOnly, appInBackground, inPip)
+    }
+
+    override fun onDispose(outcome: PlaybackDisposeOutcome) {
+        disposeObservedPlayback(
+            outcome = outcome,
+            playback = playback,
+            bvid = readBvid(),
+            ui = ui,
+            resumePlayback = readResumePlayback(),
+            progress = progress,
+            adoptToBackground = adoptToBackground,
+            diagnostics = diagnostics,
+            slot = slot,
+        )
+    }
 }
 
 private fun disposeObservedPlayback(
+    outcome: PlaybackDisposeOutcome,
     playback: PlaybackController,
-    listener: PlaybackController.Listener,
     bvid: String,
     ui: VideoPlayerUiStateHolder,
+    resumePlayback: Boolean,
     progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository,
-    exit: PlayerExitHooks,
+    adoptToBackground: (PlaybackController, HandedOffPlaybackState) -> Unit,
     diagnostics: PlayerDiagnostics,
     slot: PortraitPlaybackSlot?,
 ) {
-    if (exit.resumePlayback()) {
+    if (resumePlayback) {
         runCatching {
             val tick = playback.refresh()
             ui.preparedMediaKey.value?.split(":")?.let { key ->
@@ -118,20 +229,14 @@ private fun disposeObservedPlayback(
             }
         }
     }
-    playback.removeListener(listener)
-    val continueOnExit = exit.continueAfterVideoExit()
-    val shouldHandOff = exit.shouldHandOff(playback)
-    val phase = playback.refresh().phase
-    val handOff = continueOnExit && shouldHandOff && phase != PlaybackPhase.Idle
+    val handOff = outcome == PlaybackDisposeOutcome.Adopt
     diagnostics.log(
         "VIDEO_EXIT",
-        "onDispose bvid=$bvid continueOnExit=$continueOnExit shouldHandOff=$shouldHandOff " +
-            "phase=$phase handOff=$handOff hasSlot=${slot != null}",
+        "onDispose bvid=$bvid outcome=$outcome phase=${playback.refresh().phase} hasSlot=${slot != null}",
     )
     if (handOff) {
-        // 页面正常关闭，但播放器继续活着：系统一镜到底退出动画照常播。
         diagnostics.log("VIDEO_EXIT", "onDispose->adopt bvid=$bvid audioOnly=${ui.fsAudioOnly.value}")
-        exit.adoptWithState(
+        adoptToBackground(
             playback,
             HandedOffPlaybackState(
                 bvid = bvid,
@@ -150,7 +255,6 @@ private fun disposeObservedPlayback(
         )
     } else {
         diagnostics.log("VIDEO_EXIT", "onDispose->release bvid=$bvid release=${slot == null}")
-        exit.cancelHandOff(playback)
         if (slot == null) playback.release()
     }
     slot?.detach(handOff)
@@ -176,7 +280,6 @@ private fun handlePlayerError(
         toast("网络连接中断，请检查网络后重试")
         return true
     }
-    // 原始音视频地址与当前地址相同时，重复 prepare 会被去重，直接进入兼容流恢复。
     val sameSource = com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls(
         latestQuality, latestInfo, true, false,
     ) == com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls(latestQuality, latestInfo, false, false)

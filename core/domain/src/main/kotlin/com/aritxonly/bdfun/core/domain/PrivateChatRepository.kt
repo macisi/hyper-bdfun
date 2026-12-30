@@ -16,5 +16,7 @@ interface PrivateChatRepository {
     suspend fun myAvatar(): Outcome<String>
     suspend fun uploadImage(reference: String): Outcome<ChatUploadedImage>
     suspend fun sendImage(session: MessageSession, image: ChatUploadedImage): Outcome<Boolean>
+    suspend fun shareToFriend(mid: Long, text: String, aid: Long, epId: Long): Outcome<Boolean> =
+        Outcome.Failure(com.aritxonly.bdfun.core.common.AppError.Unknown("当前服务不支持分享"))
     suspend fun sendText(session: MessageSession, text: String): Outcome<Boolean>
 }

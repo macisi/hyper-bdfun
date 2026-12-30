@@ -9,9 +9,6 @@ import com.aritxonly.bdfun.core.domain.playbackCodecMatches
 import com.aritxonly.bdfun.core.domain.choosePlaybackVideo
 import com.aritxonly.bdfun.core.domain.choosePlaybackAudio
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -188,28 +185,6 @@ internal fun BiliApiContext.parseSpaceVideo(item: JSONObject): VideoItem? = mapS
 
 internal fun BiliApiContext.parseVideoDetail(data: JSONObject): VideoDetail =
     mapVideoDetail(readVideoDetail(data), ::cleanHtml)
-
-/** 网络类型、VPN、系统代理：用来判断是不是代理/VPN 把 playurl 换成了空内容。 */
-
-internal fun BiliApiContext.netInfo(): String {
-    val cm = appContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
-        as? android.net.ConnectivityManager
-    val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-    val transports = buildList {
-        if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) add("wifi")
-        if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("cell")
-        if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("ethernet")
-        if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true) add("vpn")
-    }.joinToString("+").ifBlank { "none" }
-    val proxy = cancellableCatching {
-        java.net.ProxySelector.getDefault()
-            ?.select(java.net.URI("https://api.bilibili.com"))
-            ?.firstOrNull()
-            ?.toString()
-    }.getOrNull()
-    return "net=$transports vpn=${caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)} " +
-        "proxy=$proxy"
-}
 
 internal fun BiliApiContext.parsePlayInfo(
     data: JSONObject, preferred: Int, detail: VideoDetail, durationSec: Int = detail.duration,

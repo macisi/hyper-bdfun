@@ -48,4 +48,6 @@
 
 - **简洁习惯**：注释用中文且解释“为什么”；模块内优先 `internal`；简体中文文案直接写在 Kotlin（暂不迁 `strings.xml`）；引入第三方依赖前先向用户说明收益与体积影响。
 - **日志边界**：调试日志统一走 `LogCollector`（仅 debug 生效，不开启 release 写盘或 `FreezeWatchdog`）；输出前脱敏 URL/token/Cookie。
+- **默认可注入**：新建或重构 `StateHolder` / `Repository` / `Store` 时，对时钟（`clock: () -> Long`）、调度器（`dispatcher: CoroutineDispatcher`）、执行器（`executor: Executor`）与 `SharedPreferences` 提供带默认值的可注入参数或 `internal` 构造，支持毫秒级纯 JVM 单测。
+- **复用共享夹具**：纯 JVM 工具（`FakeClock`、`ManualExecutor`）统一来自 `testFixtures(project(":core:common"))`，`MemorySharedPreferences` 来自 `testImplementation(project(":infra:testing"))`；仅在强依赖 `Window` / `MediaSession` / `NotificationManager` 的边界测试使用 Robolectric。
 - **测试要求**：`core:domain` 与纯逻辑变更附纯 JVM 单测；B 站接口与 Mapper 变更附基于真实返回样本的 JSON 单测；不为了变绿修改原本正确的断言。

@@ -31,4 +31,6 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coil.compose)
     testImplementation(libs.junit)
+    testImplementation(testFixtures(project(":core:common")))
+    testImplementation(project(":infra:testing"))
 }

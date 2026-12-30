@@ -3,6 +3,9 @@ package com.aritxonly.bdfun.di
 import com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder
 import com.aritxonly.bdfun.core.application.MineLayoutStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
+import com.aritxonly.bdfun.core.domain.LibraryRepository
+import com.aritxonly.bdfun.core.domain.MineRepository
+import com.aritxonly.bdfun.core.domain.PgcFollowRepository
 import com.aritxonly.bdfun.core.model.pgc.PgcFollowType
 import com.aritxonly.bdfun.core.model.user.SentRecord
 import com.aritxonly.bdfun.core.model.user.UserProfile
@@ -13,10 +16,6 @@ import com.aritxonly.bdfun.feature.mine.application.MinePreviewStateHolder
 import com.aritxonly.bdfun.feature.mine.application.MineProfileStore
 import com.aritxonly.bdfun.feature.mine.application.MineStateHolder
 import com.aritxonly.bdfun.feature.pgc.application.PgcFollowStateHolder
-import com.aritxonly.bdfun.infra.bili.BiliBackend
-import com.aritxonly.bdfun.infra.bili.BiliLibraryRepository
-import com.aritxonly.bdfun.infra.bili.BiliMineRepository
-import com.aritxonly.bdfun.infra.bili.BiliPgcFollowRepository
 import com.aritxonly.bdfun.ui.LibraryDependencies
 import com.aritxonly.bdfun.ui.MineDependencies
 import kotlinx.coroutines.CoroutineScope
@@ -25,8 +24,9 @@ import kotlinx.coroutines.flow.map
 
 /** 媒体库、「我的」与追番追剧装配辅助，避免主容器突破 400 行红线。 */
 internal fun createMineDependencies(
-    api: BiliBackend,
-    mineRepository: BiliMineRepository,
+    mineRepository: MineRepository,
+    libraryRepository: LibraryRepository,
+    pgcFollowRepository: PgcFollowRepository,
     mineProfileStore: MineProfileStore,
     recent: StateFlow<List<SentRecord>>,
     mineLayout: MineLayoutStateHolder,
@@ -45,16 +45,16 @@ internal fun createMineDependencies(
     createPreview = { profile ->
         val identity = currentIdentity()
         MinePreviewStateHolder(
-            repository = BiliLibraryRepository(api),
+            repository = libraryRepository,
             currentOwner = { isActive() && currentIdentity() == identity && identity.mid == profile?.mid },
-            pgcFollowRepository = BiliPgcFollowRepository(api),
+            pgcFollowRepository = pgcFollowRepository,
         )
     },
     playbackQueue = playbackQueue,
 )
 
 internal fun createLibraryDependencies(
-    api: BiliBackend,
+    libraryRepository: LibraryRepository,
     settings: com.aritxonly.bdfun.data.SettingsStore,
     playbackQueue: PlaybackQueueStateHolder,
     localVideoCollection: LocalVideoCollectionStateHolder,
@@ -62,7 +62,7 @@ internal fun createLibraryDependencies(
 ): LibraryDependencies = LibraryDependencies(
     createData = {
         val identity = currentIdentity()
-        LibraryStateHolder(BiliLibraryRepository(api)) { currentIdentity() == identity }
+        LibraryStateHolder(libraryRepository) { currentIdentity() == identity }
     },
     createInteraction = { scope: CoroutineScope, historyScope: String ->
         LibraryInteractionStateHolder(
@@ -76,18 +76,18 @@ internal fun createLibraryDependencies(
     localCollection = localVideoCollection,
     createCollected = {
         val identity = currentIdentity()
-        LibraryCollectedStateHolder(BiliLibraryRepository(api)) { currentIdentity() == identity }
+        LibraryCollectedStateHolder(libraryRepository) { currentIdentity() == identity }
     },
 )
 
 internal fun createPgcFollowStateHolder(
-    api: BiliBackend,
+    pgcFollowRepository: PgcFollowRepository,
     initialType: PgcFollowType,
     currentIdentity: () -> Any?,
 ): PgcFollowStateHolder {
     val identity = currentIdentity()
     return PgcFollowStateHolder(
-        repository = BiliPgcFollowRepository(api),
+        repository = pgcFollowRepository,
         currentOwner = { currentIdentity() == identity },
         initialType = initialType,
     )

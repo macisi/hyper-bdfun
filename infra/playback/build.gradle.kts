@@ -20,6 +20,8 @@ kotlin { jvmToolchain(21) }
 dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(testFixtures(project(":core:common")))
+    testImplementation(project(":infra:testing"))
     implementation(project(":core:application"))
     implementation(project(":core:domain"))
     implementation(project(":core:model"))

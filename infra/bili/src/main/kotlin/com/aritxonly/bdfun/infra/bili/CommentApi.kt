@@ -1,8 +1,5 @@
 package com.aritxonly.bdfun.infra.bili
 
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -162,23 +159,15 @@ internal suspend fun BiliApiContext.addCommentByOid(
 
 /** 上传评论图片，返回可直接塞进 `pictures` 的 JSON；失败返回 null。 */
 
-internal suspend fun BiliApiContext.uploadCommentImage(uri: android.net.Uri): String? = withContext(Dispatchers.IO) {
+internal suspend fun BiliApiContext.uploadCommentImage(reference: String): String? = withContext(Dispatchers.IO) {
     cancellableCatching {
-        val resolver = appContext.contentResolver
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@cancellableCatching null
-        val mime = resolver.getType(uri) ?: "image/jpeg"
-        val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
-        // 只读图片头拿宽高：整张解码一张几十兆的照片只为两个数字，很容易 OOM。
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        val width = bounds.outWidth.coerceAtLeast(0)
-        val height = bounds.outHeight.coerceAtLeast(0)
+        val image = host.readImage(reference) ?: return@cancellableCatching null
         val body = okhttp3.MultipartBody.Builder()
             .setType(okhttp3.MultipartBody.FORM)
             .addFormDataPart(
                 "file_up",
-                "image.$extension",
-                bytes.toRequestBody(mime.toMediaTypeOrNull()),
+                "image.${image.extension}",
+                image.bytes.toRequestBody(image.mimeType.toMediaTypeOrNull()),
             )
             .addFormDataPart("csrf", csrf)
             .addFormDataPart("category", "daily")
@@ -202,9 +191,9 @@ internal suspend fun BiliApiContext.uploadCommentImage(uri: android.net.Uri): St
         if (url.isBlank()) return@cancellableCatching null
         org.json.JSONArray().put(JSONObject().apply {
             put("img_src", url)
-            put("img_width", data.optInt("image_width", width))
-            put("img_height", data.optInt("image_height", height))
-            put("img_size", data.optDouble("img_size", bytes.size / 1024.0))
+            put("img_width", data.optInt("image_width", image.width))
+            put("img_height", data.optInt("image_height", image.height))
+            put("img_size", data.optDouble("img_size", image.bytes.size / 1024.0))
         }).toString()
     }.getOrNull()
 }

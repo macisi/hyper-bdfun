@@ -5,14 +5,14 @@ import com.aritxonly.bdfun.core.model.pgc.PgcFollowPage
 import com.aritxonly.bdfun.core.model.pgc.PgcFollowStatus
 import com.aritxonly.bdfun.core.model.pgc.PgcFollowType
 
-class BiliPgcFollowRepository(private val backend: BiliBackend) : PgcFollowRepository {
+internal class BiliPgcFollowRepository(private val api: BiliApiContext) : PgcFollowRepository {
     override suspend fun followingPage(
         type: PgcFollowType,
         status: PgcFollowStatus,
         page: Int,
         pageSize: Int,
     ) = biliOutcome<PgcFollowPage> {
-        backend.pgcFollowingPage(
+        api.pgcFollowingPage(
             page = page,
             pageSize = pageSize,
             type = type.apiValue,

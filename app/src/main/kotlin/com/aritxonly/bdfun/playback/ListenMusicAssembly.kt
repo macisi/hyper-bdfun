@@ -12,6 +12,7 @@ import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackSource
 import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.domain.LibraryRepository
 import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
 import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
@@ -21,9 +22,8 @@ import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.VideoRepository
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.data.BiliApi
 import com.aritxonly.bdfun.data.SettingsStore
-import com.aritxonly.bdfun.infra.bili.BiliLibraryRepository
+import com.aritxonly.bdfun.infra.bili.BILI_UA
 import com.aritxonly.bdfun.infra.playback.HyperMediaPreloadManager
 import com.aritxonly.bdfun.infra.storage.AndroidSettingsPreferences
 import com.aritxonly.bdfun.ui.AudioCoverStyle
@@ -83,7 +83,7 @@ internal class ListenMusicRuntime(
     private val queue: PlaybackQueueStateHolder,
     private val localCollection: LocalVideoCollectionStateHolder,
     private val queueLoader: BackgroundQueueLoader,
-    private val library: BiliLibraryRepository,
+    private val library: LibraryRepository,
     private val prefs: ListenMusicPreferences,
 ) {
     init {
@@ -209,7 +209,7 @@ internal class ListenMusicRuntime(
             audioUrl = nextTrack.audioUrl,
             mediaKey = mediaKey,
             headers = mapOf("Referer" to "https://www.bilibili.com/video/${nextTrack.detail.bvid}/"),
-            userAgent = BiliApi.UA,
+            userAgent = BILI_UA,
             dash = dash,
             audioOnly = true,
         )
@@ -259,7 +259,7 @@ private class SleepTimerStateFlowAdapter(
 
 internal fun createListenMusicRuntime(
     context: Context?,
-    api: BiliApi,
+    library: LibraryRepository,
     settings: SettingsStore,
     videos: VideoRepository,
     session: PlaybackSessionStateHolder,
@@ -274,6 +274,6 @@ internal fun createListenMusicRuntime(
     queue = queue,
     localCollection = localCollection,
     queueLoader = queueLoader,
-    library = BiliLibraryRepository(api),
+    library = library,
     prefs = ListenMusicPreferences(context?.let(::AndroidSettingsPreferences)),
 )

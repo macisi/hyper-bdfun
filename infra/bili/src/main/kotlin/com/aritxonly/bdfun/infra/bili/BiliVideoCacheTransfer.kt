@@ -19,7 +19,7 @@ class BiliVideoCacheTransfer(private val client: OkHttpClient = defaultCacheTran
         transferResult {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", BiliBackend.UA)
+                .header("User-Agent", BILI_UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .get()
                 .build()
@@ -60,7 +60,7 @@ class BiliVideoCacheTransfer(private val client: OkHttpClient = defaultCacheTran
         cancellableCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", BiliBackend.UA)
+                .header("User-Agent", BILI_UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .head()
                 .build()
@@ -76,7 +76,7 @@ class BiliVideoCacheTransfer(private val client: OkHttpClient = defaultCacheTran
         cancellableCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", BiliBackend.UA)
+                .header("User-Agent", BILI_UA)
                 .header("Referer", "https://www.bilibili.com/")
                 .get()
                 .build()

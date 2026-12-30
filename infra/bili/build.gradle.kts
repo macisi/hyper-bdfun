@@ -26,6 +26,8 @@ dependencies {
     implementation(project(":danmaku-engine"))
     testImplementation(libs.junit)
     testImplementation(libs.json.jvm)
+    testImplementation(testFixtures(project(":core:common")))
+    testImplementation(project(":infra:testing"))
     implementation(libs.okhttp)
     implementation(libs.brotli.dec)
     implementation(libs.coroutines.android)

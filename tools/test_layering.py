@@ -142,5 +142,16 @@ val raw = """org.json.JSONObject"""
             False,
         )
 
+    def test_infra_bili_core_cannot_depend_on_android(self):
+        self.check_source('infra/bili/src/main/kotlin/SampleApi.kt', 'import android.net.Uri', True)
+        self.check_source('infra/bili/src/main/kotlin/SampleApi.kt', 'val m = android.os.Build.MODEL', True)
+        self.check_source(
+            'infra/bili/src/main/kotlin/SampleApi.kt',
+            'import com.android.purebilibili.danmaku.DanmakuItem',
+            False,
+        )
+        self.check_source('infra/bili/src/main/kotlin/BiliHost.kt', 'import android.content.Context', False)
+        self.check_source('infra/bili/src/main/kotlin/BiliCookieJar.kt', 'import android.content.SharedPreferences', False)
+
 
 if __name__ == '__main__': unittest.main()

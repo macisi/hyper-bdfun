@@ -22,6 +22,9 @@ import com.aritxonly.bdfun.cast.CastDialog
 import com.aritxonly.bdfun.cast.DlnaCaster
 import com.aritxonly.bdfun.cast.LocalCastForegroundService
 import com.aritxonly.bdfun.cast.LocalCastHttpServer
+import com.aritxonly.bdfun.core.application.PipCloseReason
+import com.aritxonly.bdfun.core.application.PipWindowHostPort
+import com.aritxonly.bdfun.core.application.PipWindowLifecycle
 import com.aritxonly.bdfun.core.domain.isTabletDevice
 import com.aritxonly.bdfun.core.domain.resolveLocalVideoAspectRatio
 import com.aritxonly.bdfun.core.domain.shouldAutoLandscape
@@ -38,7 +41,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private data class LocalVideoSessionState(
-    val pipMode: Boolean = false,
     val castDialogVisible: Boolean = false,
     val castHttpUrl: String? = null,
     val castingDevice: CastDevice? = null,
@@ -52,6 +54,25 @@ class LocalVideoActivity : BdFunActivity() {
     private lateinit var castServer: LocalCastHttpServer
     private val sessionState = MutableStateFlow(LocalVideoSessionState())
     private var orientedMediaKey = ""
+    private val pipWindow by lazy {
+        PipWindowLifecycle(
+            owner = this,
+            registry = AppGraph.pictureInPicturePages,
+            host = object : PipWindowHostPort {
+                override val isAlive: Boolean get() = !isFinishing && !isDestroyed
+                override fun onPrepareClose(reason: PipCloseReason) {
+                    stopCasting(resumeLocal = false)
+                    if (::controller.isInitialized) {
+                        controller.persistProgress()
+                        controller.pause()
+                    }
+                }
+                override fun onFinishForClose(reason: PipCloseReason) {
+                    if (reason.removeTask) finishAndRemoveTask() else finish()
+                }
+            },
+        )
+    }
 
     private val castStopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -67,7 +88,7 @@ class LocalVideoActivity : BdFunActivity() {
             isAppearanceLightNavigationBars = false
         }
         BackgroundPlayback.stopDetached()
-        AppGraph.pictureInPicturePages.closeOthers(this)
+        pipWindow.onPageCreated()
         controller = LocalVideoPlayerController(this)
         castServer = LocalCastHttpServer(this)
         registerReceiver(castStopReceiver, IntentFilter(LocalCastForegroundService.ACTION_CAST_STOPPED), RECEIVER_NOT_EXPORTED)
@@ -76,6 +97,7 @@ class LocalVideoActivity : BdFunActivity() {
         setContent {
             val state by controller.state.collectAsStateWithLifecycle()
             val session by sessionState.collectAsStateWithLifecycle()
+            val pipState by pipWindow.state.collectAsStateWithLifecycle()
             val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) openPickedVideo(uri)
             }
@@ -88,7 +110,7 @@ class LocalVideoActivity : BdFunActivity() {
             LiveRoomTheme(settings) {
                 LocalVideoScreen(
                     controller = controller,
-                    pipMode = session.pipMode,
+                    pipMode = pipState.inPip,
                     castingDeviceName = session.castingDevice?.friendlyName,
                     smartRefreshEnabled = settings.smartRefresh,
                     onBack = {
@@ -120,27 +142,11 @@ class LocalVideoActivity : BdFunActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        sessionState.update { it.copy(pipMode = isInPictureInPictureMode) }
-        val pages = AppGraph.pictureInPicturePages
-        if (isInPictureInPictureMode) {
-            window.releaseWindowBrightness()
-            pages.enter(this) { closeLocalPipPage(removeTask = false) }
-            return
-        }
-        pages.exit(this)
-        if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
-            closeLocalPipPage(removeTask = true)
-        }
-    }
-
-    private fun closeLocalPipPage(removeTask: Boolean) {
-        if (isFinishing || isDestroyed) return
-        stopCasting(resumeLocal = false)
-        if (::controller.isInitialized) {
-            controller.persistProgress()
-            controller.pause()
-        }
-        if (removeTask) finishAndRemoveTask() else finish()
+        if (isInPictureInPictureMode) window.releaseWindowBrightness()
+        pipWindow.onModeChanged(
+            inPictureInPicture = isInPictureInPictureMode,
+            isActivityStopped = lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED,
+        )
     }
 
     override fun onStop() {
@@ -148,13 +154,13 @@ class LocalVideoActivity : BdFunActivity() {
         if (::controller.isInitialized) {
             controller.persistProgress()
             val casting = sessionState.value.castingDevice != null
-            if (!isInPictureInPictureMode && !isChangingConfigurations && !casting) controller.pause()
+            if (!pipWindow.state.value.inPip && !isChangingConfigurations && !casting) controller.pause()
         }
         super.onStop()
     }
 
     override fun onDestroy() {
-        AppGraph.pictureInPicturePages.exit(this)
+        pipWindow.onPageDestroyed()
         try { unregisterReceiver(castStopReceiver) } catch (_: IllegalArgumentException) {}
         val activeDevice = sessionState.value.castingDevice
         if (activeDevice != null) {
@@ -256,9 +262,13 @@ class LocalVideoActivity : BdFunActivity() {
     private fun tryEnterLocalPip() {
         val current = controller.state.value
         val (w, h) = resolveLocalVideoAspectRatio(current.videoWidth, current.videoHeight)
-        try {
-            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(w, h)).build())
-        } catch (_: IllegalStateException) {
+        pipWindow.requestEnter {
+            try {
+                enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(w, h)).build())
+                true
+            } catch (_: IllegalStateException) {
+                false
+            }
         }
     }
 

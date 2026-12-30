@@ -1,19 +1,19 @@
 package com.aritxonly.bdfun.infra.bili
 
-import android.net.Uri
 import com.aritxonly.bdfun.core.domain.CdnPolicy
 import com.aritxonly.bdfun.core.domain.CdnUrlParts
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 typealias CdnService = com.aritxonly.bdfun.core.model.playback.CdnService
 
 private val cdnPolicy = CdnPolicy(
-    inspect = { url -> runCatching {
-        val uri = Uri.parse(url)
-        CdnUrlParts(uri.host.orEmpty(), uri.path.orEmpty())
-    }.getOrNull() },
+    inspect = { url ->
+        url.toHttpUrlOrNull()?.let { parsed -> CdnUrlParts(parsed.host, parsed.encodedPath) }
+    },
     replaceHost = { url, host ->
-        val uri = Uri.parse(url)
-        if (uri.host.isNullOrBlank()) url else uri.buildUpon().authority(host).build().toString()
+        val parsed = url.toHttpUrlOrNull() ?: return@CdnPolicy url
+        val target = "${parsed.scheme}://$host".toHttpUrlOrNull() ?: return@CdnPolicy url
+        parsed.newBuilder().host(target.host).port(target.port).build().toString()
     },
 )
 

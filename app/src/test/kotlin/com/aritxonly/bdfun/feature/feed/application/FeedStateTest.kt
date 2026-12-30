@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.feature.feed.application
 
-import com.aritxonly.bdfun.core.domain.dynamicFeedParams
 import com.aritxonly.bdfun.core.model.feed.FeedItemAuthor
 import com.aritxonly.bdfun.core.model.feed.FeedCounts
 import com.aritxonly.bdfun.core.model.feed.FeedAuthor
@@ -86,18 +85,6 @@ class FeedStateTest {
             assertEquals(1, source.requests.size)
         } finally {
             slots.close()
-        }
-    }
-
-    @Test fun upRequestUsesHostMidAndNoCategoryOrFixedPage() {
-        val params = dynamicFeedParams("up", "next", 42)
-        assertEquals("42", params["host_mid"])
-        assertEquals("next", params["offset"])
-        assertFalse(params.containsKey("type"))
-        assertFalse(params.containsKey("page"))
-        assertTrue(params.getValue("features").contains("opusBigCover"))
-        for (type in listOf("all", "video", "pgc", "article")) {
-            assertEquals(type, dynamicFeedParams(type, "", null)["type"])
         }
     }
 

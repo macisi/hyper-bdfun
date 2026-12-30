@@ -1,8 +1,5 @@
 package com.aritxonly.bdfun.infra.bili
 
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -177,7 +174,7 @@ internal suspend fun BiliApiContext.ensureBuvid() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (debug) android.util.Log.w("BiliApi", "buvid fetch failed", e)
+            if (debug) log("API", "buvid fetch failed: ${e.message}")
             false
         }
         if (ok) {

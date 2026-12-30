@@ -95,7 +95,7 @@ fun navigateToFeed(
 /** 列表项没带画面尺寸时，用后台预取缓存补上，详情页首帧就能按真实横竖屏排布。 */
 internal fun VideoItem.withKnownVideoDimension(): VideoItem {
     if (videoWidth > 0 && videoHeight > 0) return this
-    val dimension = runCatching { AppGraph.api.cachedVideoDimension(bvid) }.getOrNull() ?: return this
+    val dimension = runCatching { AppGraph.cachedVideoDimension(bvid) }.getOrNull() ?: return this
     return copy(extras = extras.copy(videoDimension = VideoDimension(dimension.width, dimension.height)))
 }
 
@@ -128,7 +128,7 @@ fun navigateToVideoAtComment(
     val resolvedBvid = when {
         bvid.isNotBlank() -> bvid
         aid in 1L..Int.MAX_VALUE.toLong() ->
-            com.aritxonly.bdfun.data.BiliApi.aidToBvid(aid)
+            com.aritxonly.bdfun.core.common.biliAidToBvid(aid)
         else -> ""
     }
     com.aritxonly.bdfun.data.LogCollector.record(
@@ -153,7 +153,7 @@ fun navigateToVideoAtComment(
         pubdate = 0L,
         extras = VideoItemExtras(
             startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(seekMs),
-            videoDimension = runCatching { AppGraph.api.cachedVideoDimension(resolvedBvid) }.getOrNull()
+            videoDimension = runCatching { AppGraph.cachedVideoDimension(resolvedBvid) }.getOrNull()
                 ?.let { VideoDimension(it.width, it.height) } ?: VideoDimension(),
         ),
     ) else null

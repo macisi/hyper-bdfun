@@ -1,26 +1,21 @@
 package com.aritxonly.bdfun.infra.storage
 
-import java.util.concurrent.Executor
+import com.aritxonly.bdfun.core.testing.FakeClock
+import com.aritxonly.bdfun.core.testing.ManualExecutor
+import com.aritxonly.bdfun.infra.testing.MemorySharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AndroidPlaybackProgressRepositoryTest {
-    private class ManualExecutor : Executor {
-        private val queue = ArrayDeque<Runnable>()
-        override fun execute(command: Runnable) { queue.addLast(command) }
-        fun drain() {
-            while (queue.isNotEmpty()) queue.removeFirst().run()
-        }
-    }
-
     @Test fun partitionsProgressByAccountAndSerializesClearAfterSave() {
         val prefs = MemorySharedPreferences()
         val writer = ManualExecutor()
+        val clock = FakeClock(1_000L)
         var currentMid = 101L
         val repo = AndroidPlaybackProgressRepository(
             prefs = prefs,
             accountId = { currentMid },
-            clock = { 1000L },
+            clock = clock,
             writer = writer,
         )
 
@@ -30,6 +25,7 @@ class AndroidPlaybackProgressRepositoryTest {
 
         currentMid = 202L
         assertEquals(0L, repo.resumeFor("BV1"))
+        clock.advanceBy(1_000L)
         repo.save("BV1", positionMs = 50_000L, durationMs = 120_000L)
         writer.drain()
         assertEquals(50_000L, repo.resumeFor("BV1"))

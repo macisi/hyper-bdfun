@@ -9,10 +9,22 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /** 进程容器持有两份各 12 项的缓存；保留原 BV 键与淘汰方式，不合并并发请求。 */
-class BiliInlineVideoRepository(
+internal class BiliInlineVideoRepository(
     private val loadDetail: suspend (String) -> VideoDetail,
     private val loadPlayInfo: suspend (VideoDetail, InlineVideoPreferences) -> PlayInfo,
 ) : InlineVideoRepository {
+    internal constructor(api: BiliApiContext) : this(
+        api::view,
+        { detail, preferences ->
+            api.resolvePlayInfo(
+                detail,
+                preferences.quality,
+                codecPreference = preferences.codecPreference,
+                cdnService = preferences.cdnService,
+                requireFallback = false,
+            )
+        },
+    )
     private val details = ConcurrentHashMap<String, VideoDetail>()
     private val playInfos = ConcurrentHashMap<String, PlayInfo>()
 

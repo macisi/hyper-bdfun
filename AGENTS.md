@@ -18,10 +18,11 @@
 ## 3. 常用校验命令
 
 ```bash
-bash tools/local-check.sh --fast    # ~3s：checkKotlinSizes + checkLayering + tools 单测
-bash tools/local-check.sh --quick   # 核心模块单测（core/playback/video/app）
-bash tools/local-check.sh --ci      # 对齐 Android CI：全量 JVM 单测 + :app:lintDebug + 脚本测试
-bash tools/local-check.sh --apk     # --quick + :app:assembleDebug
+bash tools/local-check.sh --fast           # ~3s：checkKotlinSizes + checkLayering + tools 单测
+bash tools/local-check.sh --changed [ref]  # 增量：先快速门禁，再仅跑受变更影响的单测
+bash tools/local-check.sh --quick          # 核心模块单测（core/playback/video/app）
+bash tools/local-check.sh --ci             # 对齐 Android CI：全量 JVM 单测 + :app:lintDebug + 脚本测试
+bash tools/local-check.sh --apk            # --quick + :app:assembleDebug
 ```
 
 > 任务名差异：`core:*`、`adaptive-teakui:segment-compiler` 为纯 JVM 模块（`:test`）；其余 Android 模块为 `:testDebugUnitTest`。推送后同步跟踪 `Android CI` 与 `Android 发布` 工作流。

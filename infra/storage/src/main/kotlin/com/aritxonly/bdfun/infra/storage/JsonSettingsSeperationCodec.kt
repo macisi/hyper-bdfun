@@ -6,8 +6,8 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class JsonSettingsSeperationCodec : SettingsSeperationCodec {
-    override fun decode(json: String, index: SettingsIndex): SettingsSeperationImport = try {
+class JsonSettingsSeperationCodec {
+    fun decode(json: String, index: SettingsIndex): SettingsSeperationImport = try {
         require(json.length <= 1_048_576) { "索引超过1MiB" }
         val array = JSONArray(json)
         val groups = (0 until array.length()).map { at ->

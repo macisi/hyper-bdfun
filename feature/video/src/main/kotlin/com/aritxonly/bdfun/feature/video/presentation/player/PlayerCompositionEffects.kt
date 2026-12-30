@@ -25,14 +25,6 @@ fun BindPlayerInitialEffects(
     val quality = media.quality
     var usingFallback by ui.usingFallback
     var usingOriginal by ui.usingOriginal
-    BindPlayerLifecycle(
-        playback = playback,
-        page = ports.page,
-        backgroundPlay = ports.settings.backgroundPlay,
-        continueAfterVideoExit = ports.settings.continueAfterVideoExit,
-        audioOnly = { ui.fsAudioOnly.value },
-        setVideoEnabled = playback::setVideoEnabled,
-    )
     BindPlayerBuffering(playback, ui)
     val manualQualityId = if (media.autoQuality) null else quality?.id
     LaunchedEffect(bvid, info, manualQualityId) {
@@ -122,7 +114,18 @@ fun BindPlayerEngineEffects(
         onPreloadNextAudio = ports.listen.visuals.preloadNextAudio,
     )
     BindPlayerControlVisibility(playback, presentation.fullscreen, playing, ui, ports.page)
-    BindPlayerObserver(playback, media, actions, ui, ports.page, ports.progress, ports.exit, ports.diagnostics)
+    BindPlayerObserver(
+        playback = playback,
+        media = media,
+        actions = actions,
+        ui = ui,
+        page = ports.page,
+        progress = ports.progress,
+        pageLifecycle = ports.pageLifecycle,
+        resumePlayback = ports.settings.resumePlayback,
+        adoptToBackground = ports.adoptToBackground,
+        diagnostics = ports.diagnostics,
+    )
     BindPlayerSource(
         playback, media, presentation, ui, ports.diagnostics, ports.settings.autoPlay,
         ports.progress, ports.settings.resumePlayback, actions.transport.onRefreshPlayInfo,

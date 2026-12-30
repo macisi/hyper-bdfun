@@ -17,6 +17,7 @@ class BiliRequestGateway(
     private val apiBase: String,
     private val passportBase: String,
     private val defaultUserAgent: String,
+    private val log: (String, String) -> Unit = { _, _ -> },
 ) {
     suspend fun dataRequest(
         path: String,
@@ -71,7 +72,7 @@ class BiliRequestGateway(
         val request = buildBiliRequest(
             path, params, signed, base, method, referer, userAgent, headers,
         )
-        if (debug) android.util.Log.d("BiliApi", "request ${request.url.encodedPath}")
+        if (debug) log("API", "request ${request.url.encodedPath}")
 
         return http.execute(request, method, tolerateEmptyBody)
     }

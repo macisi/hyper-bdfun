@@ -14,17 +14,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.core.application.AttachedPlayback
+import com.aritxonly.bdfun.core.application.AttachedPlaybackState
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackAttachment
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner
+import com.aritxonly.bdfun.core.application.PlaybackAttachment
 import com.aritxonly.bdfun.core.application.PlaybackController
-import com.aritxonly.bdfun.core.domain.LivePlayback
+import com.aritxonly.bdfun.core.application.PlaybackDisposeOutcome
 import com.aritxonly.bdfun.core.domain.isTabletDevice
 import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
-import com.aritxonly.bdfun.core.domain.resolveStopLifecycleDecision
-import com.aritxonly.bdfun.core.domain.shouldHandOffOnPlayerPageDispose
 import com.aritxonly.bdfun.feature.live.application.LiveRoomStateHolder
 import com.aritxonly.bdfun.feature.live.presentation.LivePlaybackRuntime
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
@@ -50,16 +49,11 @@ internal fun LiveRoomPipEffects(
         runCatching { liveActivity.setPictureInPictureParams(params) }
     }
     DisposableEffect(liveActivity, controller) {
-        liveActivity.onPipTogglePlay = controller::togglePlaying
-        liveActivity.onPipAudioOnly = { controller.toggleAudioOnly(!controller.state.value.playback.audioOnly) }
-        liveActivity.onPipStopAndClose = {
-            if (controller.state.value.playback.playing) controller.togglePlaying()
-            controller.close(releasePlayback = true)
-        }
+        liveActivity.pipHost.onTogglePlay = controller::togglePlaying
+        liveActivity.pipHost.onAudioOnly = { controller.toggleAudioOnly(!controller.state.value.playback.audioOnly) }
         onDispose {
-            liveActivity.onPipTogglePlay = null
-            liveActivity.onPipAudioOnly = null
-            liveActivity.onPipStopAndClose = null
+            liveActivity.pipHost.onTogglePlay = null
+            liveActivity.pipHost.onAudioOnly = null
         }
     }
 }
@@ -69,16 +63,20 @@ internal fun LiveRoomBackgroundBridge(
     activity: ComponentActivity,
     context: Context,
     requestedRoomId: Long,
-    settings: SettingsBindings,
     controller: LiveRoomStateHolder,
     playback: LivePlaybackRuntime,
     liveController: PlaybackController,
+    playing: Boolean,
     audioOnly: Boolean,
     roomOffline: Boolean,
 ) {
-    val ownerToken = remember(activity) { ForegroundPlaybackOwner(activity) }
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val liveActivity = activity as? LiveRoomActivity
+    val ownerToken = remember(liveActivity, activity) {
+        liveActivity?.foregroundOwnerToken ?: ForegroundPlaybackOwner(activity)
+    }
     val room = controller.displayRoom
+    var currentAttachment by remember { mutableStateOf<PlaybackAttachment?>(null) }
+
     LaunchedEffect(room.roomId, room.title, room.uname, room.cover, room.face) {
         val roomId = room.roomId.takeIf { it > 0L } ?: requestedRoomId
         val title = room.title.ifBlank { "直播中" }
@@ -87,29 +85,16 @@ internal fun LiveRoomBackgroundBridge(
         playback.updateMediaMetadata(title, author, cover)
         AppGraph.backgroundPlayback.updateLiveInfo(roomId, title, author, cover)
     }
-    LaunchedEffect(audioOnly) {
-        (activity as? LiveRoomActivity)?.liveAudioOnlyActive = audioOnly
-        AppGraph.backgroundPlayback.updateAudioOnlyMode(audioOnly)
-        liveController.setBackgroundAudioOnly(audioOnly)
+    LaunchedEffect(audioOnly, currentAttachment) {
+        currentAttachment?.onAudioOnlyChanged(audioOnly)
     }
-    LaunchedEffect(roomOffline) {
-        (activity as? LiveRoomActivity)?.liveRoomOffline = roomOffline
-        if (!roomOffline) return@LaunchedEffect
-        (activity as? LiveRoomActivity)?.liveAudioOnlyActive = false
-        AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
-        liveController.setBackgroundAudioOnly(false)
-        AppGraph.backgroundPlayback.stopKeepAlive()
-        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            AppGraph.backgroundPlayback.stopDetached()
-            AppGraph.backgroundPlayback.detach(ownerToken)
-        }
+    LaunchedEffect(roomOffline, currentAttachment) {
+        currentAttachment?.onUnavailableChanged(roomOffline)
     }
-    DisposableEffect(controller, playback) {
-        val liveActivity = activity as? LiveRoomActivity
-        liveActivity?.isLivePlaying = { controller.state.value.playback.playing }
-        liveActivity?.onPauseForExit = {
-            if (controller.state.value.playback.playing) controller.togglePlaying()
-        }
+    LaunchedEffect(playing, currentAttachment) {
+        if (playing) currentAttachment?.onPlaybackStarted()
+    }
+    DisposableEffect(controller, playback, liveActivity) {
         val attachmentActions = object : ForegroundPlaybackAttachment.Actions {
             override fun next() {}
             override fun previous() {}
@@ -123,117 +108,80 @@ internal fun LiveRoomBackgroundBridge(
             }
         }
         AppGraph.backgroundPlayback.attach(ownerToken, liveController, attachmentActions)
-        playback.setPlaybackCommandListener { playing -> controller.syncPlaying(playing) }
+        playback.setPlaybackCommandListener { nextPlaying -> controller.syncPlaying(nextPlaying) }
         playback.setMediaControlsEnabled(false)
+        val attached = buildAttachedLivePlayback(
+            context, requestedRoomId, controller, playback, liveController, ownerToken,
+        )
+        val lifecycle = liveActivity?.pageLifecycle
+        val attachment = lifecycle?.attachPlayback(attached)
+        currentAttachment = attachment
         onDispose {
-            disposeLiveBackgroundBridge(
-                activity, context, requestedRoomId, settings, controller, playback, liveController, ownerToken,
-            )
+            currentAttachment = null
+            if (attachment != null) attachment.close()
+            else attached.onDispose(PlaybackDisposeOutcome.Release)
         }
     }
 }
 
-private fun disposeLiveBackgroundBridge(
-    activity: ComponentActivity,
+private fun buildAttachedLivePlayback(
     context: Context,
     requestedRoomId: Long,
-    settings: SettingsBindings,
     controller: LiveRoomStateHolder,
     playback: LivePlaybackRuntime,
     liveController: PlaybackController,
     ownerToken: ForegroundPlaybackOwner,
-) {
-    val liveActivity = activity as? LiveRoomActivity
-    liveActivity?.onPauseForExit = null
-    liveActivity?.isLivePlaying = { false }
-    playback.setPlaybackCommandListener(null)
-    liveActivity?.liveAudioOnlyActive = false
-    AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
-    val snapshot = controller.state.value.playback
-    val returningToLive = activity.intent?.getBooleanExtra(LiveRoomActivity.EXTRA_FROM_LIVE_PAGE, false) == true
-    val shouldHandOff = !returningToLive &&
-        shouldHandOffOnPlayerPageDispose(
-            finishing = activity.isFinishing,
-            changingConfiguration = activity.isChangingConfigurations,
-            continueAfterVideoExit = settings.continueAfterVideoExit,
-            handOffRequested = BackgroundPlayback.shouldHandOff(),
-            playing = snapshot.playing,
-            unavailable = snapshot.roomOffline,
-        )
-    if (shouldHandOff) {
-        val currentRoom = controller.displayRoom
-        val handOffRoomId = currentRoom.roomId.takeIf { it > 0L } ?: requestedRoomId
-        BackgroundPlayback.cancelHandOff()
-        controller.close(releasePlayback = false)
-        playback.setVideoEnabled(false)
-        BackgroundPlayback.adoptLive(
-            exo = liveController,
-            roomId = handOffRoomId,
-            title = currentRoom.title.ifBlank { "直播中" },
-            author = currentRoom.uname.ifBlank { "HyperBili 直播" },
-            cover = currentRoom.cover.ifBlank { currentRoom.face },
-            context = context,
-            audioOnly = snapshot.audioOnly,
-        )
-    } else {
-        BackgroundPlayback.cancelHandOff()
-        BackgroundPlayback.detach(ownerToken)
-        controller.close(releasePlayback = true)
-    }
-}
+): AttachedPlayback = object : AttachedPlayback {
+    override val controller: PlaybackController get() = liveController
 
-@Composable
-internal fun LiveRoomLifecycleEffects(
-    activity: ComponentActivity,
-    controller: LiveRoomStateHolder,
-    playback: LivePlayback,
-    liveController: PlaybackController,
-    audioOnlyProvider: () -> Boolean,
-    backgroundPlayProvider: () -> Boolean,
-) {
-    val owner = LocalLifecycleOwner.current
-    val pendingResume = remember { mutableStateOf(false) }
-    DisposableEffect(owner, activity, controller, playback, liveController) {
-        val observer = LifecycleEventObserver { _, event ->
-            val audioOnly = audioOnlyProvider()
-            val inPip = activity.isInPictureInPictureMode
-            when (event) {
-                Lifecycle.Event.ON_STOP -> {
-                    val decision = resolveStopLifecycleDecision(
-                        backgroundPlay = backgroundPlayProvider(),
-                        inPip = inPip,
-                        leavingPage = activity.isFinishing && !activity.isChangingConfigurations,
-                        fromVideoPage = activity.intent?.getBooleanExtra(LiveRoomActivity.EXTRA_FROM_LIVE_PAGE, false) == true,
-                        continueAfterVideoExit = AppGraph.settings.continueAfterVideoExit,
-                        ended = controller.state.value.playback.roomOffline,
-                        playWhenReady = controller.state.value.playback.playing,
-                    )
-                    if (decision.clearPendingResume) pendingResume.value = false
-                    if (decision.pausePlayback) {
-                        if (decision.recordPendingResume) pendingResume.value = true
-                        if (controller.state.value.playback.playing) controller.togglePlaying()
-                    } else if (decision.enterBackgroundAudioOnly) {
-                        playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = true, inPip = inPip))
-                        if (!inPip) liveController.setBackgroundAudioOnly(true)
-                    } else if (inPip) {
-                        playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = true, inPip = true))
-                    }
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    liveController.setBackgroundAudioOnly(audioOnly)
-                    playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly, inBackground = false, inPip = inPip))
-                    if (pendingResume.value) {
-                        pendingResume.value = false
-                        if (!controller.state.value.playback.playing && !controller.state.value.playback.roomOffline) {
-                            controller.togglePlaying()
-                        }
-                    }
-                }
-                else -> Unit
-            }
+    override fun readState(): AttachedPlaybackState {
+        val st = controller.state.value.playback
+        return AttachedPlaybackState(
+            playWhenReady = st.playing,
+            ended = st.roomOffline,
+            idle = false,
+            unavailable = st.roomOffline,
+            audioOnly = st.audioOnly,
+            allowPip = !st.audioOnly && !st.roomOffline,
+            eligibleToContinueOnExit = st.playing && !st.roomOffline,
+        )
+    }
+
+    override fun pause() {
+        if (controller.state.value.playback.playing) controller.togglePlaying()
+    }
+
+    override fun resume() {
+        val st = controller.state.value.playback
+        if (!st.playing && !st.roomOffline) controller.togglePlaying()
+    }
+
+    override fun applyAudioMode(userAudioOnly: Boolean, appInBackground: Boolean, inPip: Boolean) {
+        playback.setVideoEnabled(resolveEffectiveVideoTrackEnabled(userAudioOnly, inBackground = appInBackground, inPip = inPip))
+        liveController.setBackgroundAudioOnly(userAudioOnly || (appInBackground && !inPip))
+    }
+
+    override fun onDispose(outcome: PlaybackDisposeOutcome) {
+        playback.setPlaybackCommandListener(null)
+        AppGraph.backgroundPlayback.updateAudioOnlyMode(false)
+        if (outcome == PlaybackDisposeOutcome.Adopt) {
+            val currentRoom = controller.displayRoom
+            val handOffRoomId = currentRoom.roomId.takeIf { it > 0L } ?: requestedRoomId
+            controller.close(releasePlayback = false)
+            playback.setVideoEnabled(false)
+            BackgroundPlayback.adoptLive(
+                exo = liveController,
+                roomId = handOffRoomId,
+                title = currentRoom.title.ifBlank { "直播中" },
+                author = currentRoom.uname.ifBlank { "HyperBili 直播" },
+                cover = currentRoom.cover.ifBlank { currentRoom.face },
+                context = context,
+                audioOnly = controller.state.value.playback.audioOnly,
+            )
+        } else {
+            BackgroundPlayback.detach(ownerToken)
+            controller.close(releasePlayback = true)
         }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
     }
 }
 
@@ -257,11 +205,12 @@ internal fun LivePortraitOrientationEffect(
     playback: LivePlaybackRuntime,
     controller: LiveRoomStateHolder,
     activity: LiveRoomActivity?,
+    inPip: Boolean,
 ): Boolean {
     val ratio by playback.aspectRatio.collectAsState()
     val portrait = isPortraitStream(ratio, controller.displayRoom.portrait)
-    LaunchedEffect(portrait, activity?.pipMode) {
-        if (activity?.pipMode != true) activity?.syncStreamOrientation(portrait)
+    LaunchedEffect(portrait, inPip) {
+        if (!inPip) activity?.syncStreamOrientation(portrait)
     }
     return portrait
 }

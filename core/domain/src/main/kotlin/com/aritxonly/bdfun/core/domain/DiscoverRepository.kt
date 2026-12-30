@@ -35,11 +35,3 @@ interface PgcDiscoverRepository {
     /** 首页番剧/影视运营头图；默认返回空列表以兼容旧实现与测试桩。 */
     suspend fun banners(): Outcome<List<com.aritxonly.bdfun.core.model.home.HomeBanner>> = Outcome.Success(emptyList())
 }
-
-/**
- * 首页「影视」段的读取接口：与番剧页同构，但数据覆盖电影/电视剧/纪录片/综艺。
- *
- * 实现放在 infra:bili；聚合策略（推荐按 season_type 交错、时间表合并）
- * 由实现决定，页面状态与番剧页共用同一套。
- */
-interface CinemaDiscoverRepository : PgcDiscoverRepository

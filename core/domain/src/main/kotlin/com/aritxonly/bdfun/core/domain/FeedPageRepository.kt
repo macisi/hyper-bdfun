@@ -3,6 +3,8 @@ package com.aritxonly.bdfun.core.domain
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.feed.*
 
+val dynamicFeedTypes = listOf("all", "video", "pgc", "article", "up")
+
 interface FeedPageRepository {
     suspend fun dynamicPage(type: String, offset: String, hostMid: Long?): Outcome<FeedPage>
     suspend fun dynamicPortal(): Outcome<FeedPortal>

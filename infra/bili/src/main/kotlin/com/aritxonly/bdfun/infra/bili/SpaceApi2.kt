@@ -1,8 +1,5 @@
 package com.aritxonly.bdfun.infra.bili
 
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -170,7 +167,7 @@ internal suspend fun BiliApiContext.spaceShop(mid: Long): List<SpaceShopItem> = 
         )
         signAppParams(extras)
         val query = extras.entries.joinToString("&") { (key, value) ->
-            "${android.net.Uri.encode(key)}=${android.net.Uri.encode(value)}"
+            "${encode(key)}=${encode(value)}"
         }
         val body = JSONObject()
             .put("from", "cps_productTab_$mid")

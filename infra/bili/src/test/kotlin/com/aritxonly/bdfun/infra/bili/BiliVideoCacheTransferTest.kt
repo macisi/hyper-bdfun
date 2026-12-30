@@ -27,7 +27,7 @@ class BiliVideoCacheTransferTest {
     @Test fun downloadWritesExactBytesWithOriginalHeadersAnd256KiBChunks() = runBlocking {
         val bytes = ByteArray(600_000) { (it % 251).toByte() }
         val transport = BiliVideoCacheTransfer(client { request ->
-            assertEquals("GET", request.method); assertEquals(BiliBackend.UA, request.header("User-Agent"))
+            assertEquals("GET", request.method); assertEquals(BILI_UA, request.header("User-Agent"))
             assertEquals("https://www.bilibili.com/", request.header("Referer")); response(request, bytes = bytes)
         })
         val target = temp.newFile("video.part"); val samples = mutableListOf<Long>()

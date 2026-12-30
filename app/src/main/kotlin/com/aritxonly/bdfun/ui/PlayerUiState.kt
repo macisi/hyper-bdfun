@@ -229,18 +229,7 @@ internal class VideoPagePresentationState(
     }
     override fun consumeAutoNextTarget(): AutoNextTarget? =
         pendingAutoNextTarget.also { pendingAutoNextTarget = null }
-    override fun registerPause(owner: Any?, hook: (Boolean) -> Unit) = pauses.register(owner, hook)
-    override fun unregisterPause(hook: (Boolean) -> Unit) = pauses.unregister(hook)
-    fun pauseFor(owner: Any) = pauses.pauseFor(owner)
     fun pauseAll(allowResume: Boolean = true) = pauses.pauseAll(allowResume)
-    override fun pauseOtherPages(owner: Any) = pauses.pauseOthers(owner)
-    private var pendingResume: (() -> Unit)? = null
-    override fun setPendingResume(action: (() -> Unit)?) { pendingResume = action }
-    override fun resumeIfPending() {
-        val action = pendingResume ?: return
-        pendingResume = null
-        runCatching { action() }
-    }
 
     class Orientation(private val page: VideoPagePresentationState) {
         var locked: Boolean

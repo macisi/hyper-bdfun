@@ -341,10 +341,13 @@ class VideoDetailViewActions(
         interactionController.recordShare()
     }
 
-    /** 退出播放器：开启后台播放时先交棒，再正常关闭页面，保留一镜到底退出动画。 */
+    /** 退出播放器：由宿主 PlayerPageLifecycle 统一裁决交棒/画中画/暂停与收尾。 */
     fun leaveVideo() {
-        logLeave("uiLeaveVideo")
-        handOffIfNeeded()
+        log?.invoke(
+            "VIDEO_EXIT",
+            "uiLeaveVideo bvid=${video.bvid} openedFromVideoPage=$openedFromVideoPage " +
+                "continueOnExit=${settings.continueAfterVideoExit}",
+        )
         onBack()
     }
 
@@ -355,26 +358,6 @@ class VideoDetailViewActions(
             "uiOpenHome bvid=${video.bvid} continueOnExit=${settings.continueAfterVideoExit}",
         )
         host.openHome()
-    }
-
-    private fun logLeave(trigger: String) {
-        val willHandOff = com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit(
-            settings.continueAfterVideoExit,
-            openedFromVideoPage,
-        )
-        log?.invoke(
-            "VIDEO_EXIT",
-            "$trigger bvid=${video.bvid} openedFromVideoPage=$openedFromVideoPage " +
-                "continueOnExit=${settings.continueAfterVideoExit} willHandOff=$willHandOff",
-        )
-    }
-
-    private fun handOffIfNeeded() {
-        // 从相关推荐进来、返回是回到上一个视频页时，不交棒给后台：
-        // 上一页会自己续播，交棒只会造成两路声音。
-        if (com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit(settings.continueAfterVideoExit, openedFromVideoPage)) {
-            host.requestHandOff()
-        }
     }
 
 }

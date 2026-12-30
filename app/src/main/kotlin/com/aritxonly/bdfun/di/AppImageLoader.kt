@@ -21,7 +21,7 @@ import coil3.request.crossfade
 import coil3.size.Size
 import com.aritxonly.bdfun.BuildConfig
 import com.aritxonly.bdfun.data.LogCollector
-import com.aritxonly.bdfun.infra.bili.BiliBackend
+import com.aritxonly.bdfun.infra.bili.BILI_UA
 import com.aritxonly.bdfun.infra.bili.HttpClients
 import com.aritxonly.bdfun.ui.FeedGridThumbnail
 import com.aritxonly.bdfun.ui.PhotoThumbCache
@@ -49,7 +49,7 @@ internal fun installAppImageLoader(context: Context) {
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .header("Referer", "https://www.bilibili.com/")
-                .header("User-Agent", BiliBackend.UA)
+                .header("User-Agent", BILI_UA)
                 .build()
             chain.proceed(request)
         }

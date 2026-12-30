@@ -22,7 +22,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 internal fun ComponentActivity.setSessionContent(content: @Composable () -> Unit) {
     setContent {
         val session = AppGraph.session
-        if (!AppGraph.api.isLoggedIn || session.resolved) {
+        if (!AppGraph.loginStatus.isLoggedIn() || session.resolved) {
             content()
         } else {
             val scope = rememberCoroutineScope()

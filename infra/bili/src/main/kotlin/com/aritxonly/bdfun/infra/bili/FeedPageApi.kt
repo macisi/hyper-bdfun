@@ -1,14 +1,5 @@
 package com.aritxonly.bdfun.infra.bili
 
-import com.aritxonly.bdfun.core.domain.dynamicUpListParams
-import com.aritxonly.bdfun.core.domain.dynamicPortalParams
-import com.aritxonly.bdfun.core.domain.dynamicFeedParams
-import com.aritxonly.bdfun.core.domain.DYNAMIC_UP_LIST_PATH
-import com.aritxonly.bdfun.core.domain.DYNAMIC_PORTAL_PATH
-import com.aritxonly.bdfun.core.domain.DYNAMIC_FEED_PATH
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -188,7 +179,7 @@ internal suspend fun BiliApiContext.likeFeed(id: String, like: Boolean): Boolean
         true
     }.onFailure {
         if (debug) {
-            android.util.Log.w("BiliApi", "likeFeed failed id=$id like=$like", it)
+            log("API", "likeFeed failed id=$id like=$like: ${it.message}")
         }
     }.getOrDefault(false)
 }

@@ -10,8 +10,6 @@ import com.aritxonly.bdfun.infra.bili.live.LIVE_PROTOCOL_OP_HEARTBEAT_REPLY
 import com.aritxonly.bdfun.infra.bili.live.LIVE_PROTOCOL_OP_HEARTBEAT
 import com.aritxonly.bdfun.infra.bili.live.LIVE_PROTOCOL_OP_AUTH_REPLY
 import com.aritxonly.bdfun.infra.bili.live.LIVE_PROTOCOL_OP_AUTH
-import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -40,9 +38,10 @@ internal val LIVE_DANMAKU_AUTH_PROTOCOL_VERSION = LIVE_PROTOCOL_PROTO_VER_BROTLI
 /** Bilibili live danmaku socket with authentication, heartbeats and bounded message decoding. */
 class LiveDanmakuClient(
     private val scope: CoroutineScope,
-    private val clockMs: () -> Long = { SystemClock.elapsedRealtime() },
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val webSocketFactory: WebSocket.Factory = com.aritxonly.bdfun.infra.bili.HttpClients.base,
-    private val workerDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val workerDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val log: (String, String) -> Unit = { _, _ -> },
 ) {
     private val TAG = "LiveDanmakuClient"
     // OkHttp callbacks, decoder and UI calls can run on different threads. All lifecycle
@@ -139,7 +138,7 @@ class LiveDanmakuClient(
                 connection.socket = webSocket
                 _isConnected.set(true)
                 connectionHealth = markLiveDanmakuConnected(connectionHealth, clockMs())
-                Log.d(TAG, "WebSocket opened: $currentHostUrl")
+                log(TAG, "WebSocket opened: $currentHostUrl")
                 sendPacket(connection, LiveProtocolPacket(
                     version = LIVE_PROTOCOL_PROTO_VER_HEARTBEAT,
                     operation = LIVE_PROTOCOL_OP_AUTH,
@@ -178,7 +177,7 @@ class LiveDanmakuClient(
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             synchronized(connectionLock) {
                 if (activeConnection !== connection) return
-                Log.w(TAG, "WebSocket failed: ${t.message}")
+                log(TAG, "WebSocket failed: ${t.message}")
                 closeCurrentConnection()
                 scheduleReconnect()
             }
@@ -290,7 +289,7 @@ class LiveDanmakuClient(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    Log.w(TAG, "Message handling failed: ${e.message}")
+                    log(TAG, "Message handling failed: ${e.message}")
                 }
             }
         }
@@ -316,7 +315,7 @@ class LiveDanmakuClient(
                         startHeartbeat(connection)
                     }
                 } else {
-                    Log.w(TAG, "Auth failed: code=$authCode")
+                    log(TAG, "Auth failed: code=$authCode")
                     reconnectAllowed = false
                     closeCurrentConnection(4001, "Auth Failed")
                 }

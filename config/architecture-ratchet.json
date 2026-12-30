@@ -10,5 +10,7 @@
   "main_activity_single_task": {},
   "no_platform_media_session": {},
   "no_surface_view_graphics_layer_record": {},
-  "no_header_unaware_cards_paging": {}
+  "no_header_unaware_cards_paging": {},
+  "no_scattered_request_hand_off": {},
+  "no_bili_http_path_in_domain": {}
 }

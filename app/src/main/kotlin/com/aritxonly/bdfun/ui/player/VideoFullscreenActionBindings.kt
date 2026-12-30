@@ -216,7 +216,7 @@ internal class VideoFullscreenActionBindings(
         ui.fsPanelTransitionVisible.value = false
         ui.halfMoreOpen.value = false
         val host = activity as? com.aritxonly.bdfun.VideoActivity ?: return@pip
-        host.window.decorView.postOnAnimation { host.requestVideoPip() }
+        host.window.decorView.postOnAnimation { host.pageLifecycle.requestPictureInPicture() }
     }
 
     private val onAudioOnlyChanged: (Boolean) -> Unit = { enabled ->

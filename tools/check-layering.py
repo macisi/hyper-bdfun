@@ -87,6 +87,12 @@ def violations(root):
     for layer in ('model', 'domain', 'common', 'application', 'navigation'):
         for path in (root / 'core' / layer).rglob('*.kt'):
             check(path, PLATFORM + '|' + IMPLEMENTATION, '核心层依赖平台或实现')
+    bili_main = root / 'infra/bili/src/main'
+    if bili_main.exists():
+        for path in bili_main.rglob('*.kt'):
+            if path.name in ('BiliHost.kt', 'BiliCookieJar.kt'):
+                continue
+            check(path, r'(?<![.\w])android\.', 'infra:bili 核心不得依赖 android.*，请收敛至 BiliHost.kt / BiliCookieJar.kt')
     for feature_root in (root / 'feature', root / APP_PACKAGE / 'feature'):
         for path in feature_root.rglob('*.kt'):
             parts = path.relative_to(feature_root).parts

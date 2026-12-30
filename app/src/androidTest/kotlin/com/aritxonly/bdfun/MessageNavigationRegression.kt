@@ -17,7 +17,7 @@ internal class MessageNavigationRegression(private val test: Instrumentation) {
         var failure: Throwable? = null
         try {
             test.runOnMainSync { AppGraph.ensure(test.targetContext.applicationContext) }
-            check(!AppGraph.api.isLoggedIn) { "仅允许游客测试环境" }
+            check(!AppGraph.loginStatus.isLoggedIn()) { "仅允许游客测试环境" }
             activity = test.startActivitySync(Intent(test.targetContext, MessageActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             awaitText("联系人")

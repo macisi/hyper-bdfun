@@ -10,9 +10,9 @@ import okhttp3.CookieJar
 import okhttp3.Request
 
 /** 验证独立网页登录会话，成功前不修改应用当前登录凭证。 */
-class BiliWebLoginRepository(private val backend: BiliBackend) {
+internal class BiliWebLoginRepository(private val api: BiliApiContext) {
     private val verifier = BiliHttpClient(
-        backend.api.client.newBuilder()
+        api.client.newBuilder()
             .cookieJar(CookieJar.NO_COOKIES)
             .followRedirects(false)
             .build(),
@@ -37,9 +37,9 @@ class BiliWebLoginRepository(private val backend: BiliBackend) {
                 response.optJSONObject("data")?.let(::mapAccountProfile)?.takeIf { it.mid > 0 }
                     ?: throw BiliException(-101, "网页尚未登录")
             }
-            backend.cookieJar.replaceWebSession(cookies, profile.mid)
-            backend.api.resetAccountScopedRuntimeState()
-            backend.api.ensureAppAccessKeyFromWebSession(force = true)
+            api.cookieJar.replaceWebSession(cookies, profile.mid)
+            api.resetAccountScopedRuntimeState()
+            api.ensureAppAccessKeyFromWebSession(force = true)
             profile
         }
     }

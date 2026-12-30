@@ -30,6 +30,7 @@ interface SearchRepository {
     suspend fun discoveryKeywords(): Outcome<List<String>>
     suspend fun suggestions(query: String): Outcome<List<String>>
     suspend fun users(keyword: String, page: Int = 1): Outcome<List<SearchUser>>
+    suspend fun mentionUsers(keyword: String): Outcome<List<SearchUser>> = Outcome.Success(emptyList())
     suspend fun popularUsers(keyword: String): Outcome<List<SearchUser>> = Outcome.Success(emptyList())
     suspend fun videos(request: SearchRequest): Outcome<List<VideoItem>>
     /** 番剧/影视搜索；[bangumi] 为 true 用 media_bangumi，否则 media_ft。 */

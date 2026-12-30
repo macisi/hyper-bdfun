@@ -20,9 +20,6 @@ class SettingsSeperationIndex(val groups: List<SettingsSeperation>, index: Setti
     companion object { val Icons = setOf("Background", "Play", "Messages", "Home", "ContactsCircle", "Info", "Settings") }
 }
 
-interface SettingsSeperationCodec {
-    fun decode(json: String, index: SettingsIndex): SettingsSeperationImport
-}
 sealed interface SettingsSeperationImport {
     data class Success(val index: SettingsSeperationIndex) : SettingsSeperationImport
     data class Invalid(val reason: String) : SettingsSeperationImport

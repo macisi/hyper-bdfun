@@ -10,5 +10,6 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(project(":core:common"))
     testImplementation(libs.junit)
+    testImplementation(testFixtures(project(":core:common")))
     implementation(project(":core:domain"))
 }

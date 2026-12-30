@@ -1,68 +1,10 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.bdfun.core.domain.shouldContinueOnVideoExit
-import com.aritxonly.bdfun.playback.VideoExitAction
 import com.aritxonly.bdfun.playback.resolveReturningToVideoPage
-import com.aritxonly.bdfun.playback.resolveVideoExitAction
 import org.junit.Assert.*
 import org.junit.Test
 
 class VideoExitOwnershipTest {
-    @Test fun relatedVideoCannotContinueOnReturnToThePreviousVideo() {
-        assertFalse(shouldContinueOnVideoExit(enabled = true, returningToVideo = true))
-        assertFalse(shouldContinueOnVideoExit(enabled = false, returningToVideo = true))
-        assertTrue(shouldContinueOnVideoExit(enabled = true, returningToVideo = false))
-        assertFalse(shouldContinueOnVideoExit(enabled = false, returningToVideo = false))
-    }
-
-    @Test fun exitActionHandsOffOnBackgroundControlAndOnlyWhenPipIsNotEntered() {
-        assertEquals(
-            VideoExitAction.HandOffAndFinish,
-            resolveVideoExitAction(
-                continueAfterVideoExit = true,
-                returningToVideo = false,
-                exitVideoControl = 1,
-                pipEntered = { error("PiP should not be attempted when exitVideoControl != 0") },
-            ),
-        )
-        assertEquals(
-            VideoExitAction.EnterPip,
-            resolveVideoExitAction(
-                continueAfterVideoExit = true,
-                returningToVideo = false,
-                exitVideoControl = 0,
-                pipEntered = { true },
-            ),
-        )
-        assertEquals(
-            VideoExitAction.HandOffAndFinish,
-            resolveVideoExitAction(
-                continueAfterVideoExit = true,
-                returningToVideo = false,
-                exitVideoControl = 0,
-                pipEntered = { false },
-            ),
-        )
-        assertEquals(
-            VideoExitAction.PauseAndFinish,
-            resolveVideoExitAction(
-                continueAfterVideoExit = true,
-                returningToVideo = true,
-                exitVideoControl = 1,
-                pipEntered = { true },
-            ),
-        )
-        assertEquals(
-            VideoExitAction.PauseAndFinish,
-            resolveVideoExitAction(
-                continueAfterVideoExit = false,
-                returningToVideo = false,
-                exitVideoControl = 0,
-                pipEntered = { true },
-            ),
-        )
-    }
-
     @Test fun returningToRootClearsStaleFromVideoPageUnlessRootWasOpenedFromVideo() {
         assertFalse(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = false))
         assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = true))

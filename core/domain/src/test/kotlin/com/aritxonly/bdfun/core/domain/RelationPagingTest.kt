@@ -6,12 +6,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RelationPagingTest {
-    @Test fun requestMatchesHyperPiliForEachListAndOrder() {
-        val recent = relationListParams(42, false, 2, false)
-        assertEquals(mapOf("vmid" to "42", "pn" to "2", "ps" to "20", "order" to "desc", "order_type" to ""), recent)
-        assertEquals("attention", relationListParams(42, false, 1, true)["order_type"])
-        assertFalse(relationListParams(42, true, 1, true).containsKey("order_type"))
-    }
     @Test fun fullLastPageAndPrivatePartialPagesDoNotLoop() {
         assertNull(relationNextPage(2, 20, 40))
         assertNull(relationNextPage(1, 3, 999))

@@ -2,10 +2,6 @@ package com.aritxonly.bdfun.core.domain
 
 import com.aritxonly.bdfun.core.model.settings.*
 
-interface SettingsIndexCodec {
-    /** 非法索引整体拒绝，不能部分导入后改变用户配置。 */
-    fun decode(json: String): SettingsIndexImport
-}
 sealed interface SettingsIndexImport {
     data class Success(val categories: List<SettingsCategory>) : SettingsIndexImport
     data class Invalid(val reason: String) : SettingsIndexImport

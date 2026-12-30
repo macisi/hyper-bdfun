@@ -4,9 +4,6 @@ import com.aritxonly.bdfun.core.model.message.MessagePresentation
 import com.aritxonly.bdfun.core.model.message.MessageNotice
 import com.aritxonly.bdfun.core.model.message.MessageActor
 import com.aritxonly.bdfun.core.model.message.MessageSessionPreferences
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

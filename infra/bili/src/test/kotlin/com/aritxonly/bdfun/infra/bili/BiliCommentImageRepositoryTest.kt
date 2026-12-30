@@ -3,25 +3,61 @@ package com.aritxonly.bdfun.infra.bili
 import com.aritxonly.bdfun.core.common.Outcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
 
 class BiliCommentImageRepositoryTest {
-    @Test fun uploadForwardsReferenceAndKeepsEncodedBodyUnchanged() = runBlocking {
+    private class FakeBiliHost(
+        private val read: (String) -> EncodedImage?,
+    ) : BiliHost {
+        override fun readImage(reference: String): EncodedImage? = read(reference)
+        override fun deviceInfo(): String = "device=test"
+        override fun networkSummary(): String = "net=test"
+    }
+
+    @Test fun uploadReadsHostImageAndFormatsPicturesPayload() = runBlocking {
         var received = ""
-        val raw = "  encoded-pictures  "
-        val repository = BiliCommentImageRepository { reference -> received = reference; raw }
-        assertEquals(Outcome.Success(raw), repository.upload("content://picker/图片%20a"))
+        val host = FakeBiliHost { reference ->
+            received = reference
+            EncodedImage(byteArrayOf(1, 2, 3, 4), "image/png", "png", 640, 480)
+        }
+        val (bili, _) = biliDataForTest(host = host) { request ->
+            assertEquals("/x/dynamic/feed/draw/upload_bfs", request.url.encodedPath)
+            jsonResponse(
+                request,
+                """{"code":0,"data":{"image_url":"https://i0.hdslb.com/bfs/new_dyn/ok.png","image_width":640,"image_height":480,"img_size":1.5}}""",
+            )
+        }
+        val result = bili.commentImage.upload("content://picker/图片%20a")
         assertEquals("content://picker/图片%20a", received)
+        assertTrue(result is Outcome.Success)
+        val json = JSONArray((result as Outcome.Success).value).getJSONObject(0)
+        assertEquals("https://i0.hdslb.com/bfs/new_dyn/ok.png", json.getString("img_src"))
+        assertEquals(640, json.getInt("img_width"))
+        assertEquals(480, json.getInt("img_height"))
     }
-    @Test fun nullableBackendFailureRemainsNullAndExceptionsBecomeOutcomeFailure() = runBlocking {
-        assertEquals(Outcome.Success(null), BiliCommentImageRepository { null }.upload("one"))
-        assertTrue(BiliCommentImageRepository { error("offline") }.upload("one") is Outcome.Failure)
-    }
-    @Test fun cancellationPropagates() = runBlocking {
+
+    @Test fun missingImageAndUploadFailuresReturnNullOutcomeAndCancellationPropagates() = runBlocking {
+        val (missingHost, _) = biliDataForTest(host = FakeBiliHost { null }) { error("should not hit network") }
+        assertEquals(Outcome.Success(null), missingHost.commentImage.upload("one"))
+
+        val (failingNet, _) = biliDataForTest(
+            host = FakeBiliHost { EncodedImage(byteArrayOf(1), "image/jpeg", "jpg", 10, 10) },
+        ) { throw IOException("offline") }
+        assertEquals(Outcome.Success(null), failingNet.commentImage.upload("one"))
+
+        val (cancelled, _) = biliDataForTest(
+            host = FakeBiliHost { throw CancellationException("leave") },
+        ) { error("should not hit network") }
         try {
-            BiliCommentImageRepository { throw CancellationException("leave") }.upload("one")
+            cancelled.commentImage.upload("one")
             fail("取消必须传播")
-        } catch (cancel: CancellationException) { assertEquals("leave", cancel.message) }
+        } catch (cancel: CancellationException) {
+            assertEquals("leave", cancel.message)
+        }
     }
 }

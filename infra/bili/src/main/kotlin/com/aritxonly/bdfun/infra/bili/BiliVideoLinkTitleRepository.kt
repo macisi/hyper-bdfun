@@ -7,11 +7,15 @@ import com.aritxonly.bdfun.core.model.video.ResolvedVideoLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class BiliVideoLinkTitleRepository(
+internal class BiliVideoLinkTitleRepository(
     private val loadTitle: suspend (String) -> String,
     private val resolveAid: suspend (Long) -> String,
     private val resolveShort: (String) -> String? = { resolveVideoLink(it) },
 ) : VideoLinkTitleRepository {
+    internal constructor(api: BiliApiContext) : this(
+        loadTitle = { api.view(it).title },
+        resolveAid = { api.viewByAid(it).bvid },
+    )
     override suspend fun resolve(token: String) = withContext(Dispatchers.IO) { biliOutcome {
         val bvid = when (val target = videoTitleTarget(token)) {
             is VideoTitleTarget.Bvid -> target.value

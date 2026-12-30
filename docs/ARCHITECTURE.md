@@ -5,8 +5,8 @@
 ## 1. 模块依赖方向（硬门禁）
 
 由 `tools/check-layering.py` 与 `tools/check-module-graph.py` 强制执行：
-- `core:*`：纯 Kotlin，零 Android / Compose / OkHttp / JSON 依赖。
-- `infra:bili` / `infra:storage` / `infra:playback`：实现 `core:domain` 契约，不依赖 `app` 或 `feature`。
+- `core:*`：纯 Kotlin，零 Android / Compose / OkHttp / JSON 依赖与 B 站 HTTP 路径。
+- `infra:bili` / `infra:storage` / `infra:playback`：实现 `core:domain` 契约，不依赖 `app` 或 `feature`；`infra:bili` 对上仅暴露深门面 `BiliData`，`android.*` 仅限边缘适配器 `BiliHost.kt` 与 `BiliCookieJar.kt`。
 - `feature:home` / `feature:video` 与 `app/.../feature/<name>`：feature 之间禁止直接互引。
 - `presentation` 禁止直连 `infra` / `api.*()`；`Activity` 禁止直接访问 `AppGraph.api` 或 `infra:bili`。
 
@@ -15,9 +15,9 @@
 | 领域 | 不变量与唯一原语 | 自动守卫 |
 | --- | --- | --- |
 | **账号与状态作用域** | `AppContainer` 全部状态显式归类并接入 `SessionResourceSlot` / `SessionResetRegistry`（含冷启动 `effectiveAccountMid`）；Window 租约用 `decorView` tag + `WeakReference`；`MainActivity` 固定 `singleTask` | `AppContainerSessionScopeTest`、`no_static_window_weak_map`、`main_activity_single_task` |
-| **播放退出与媒体** | 退出/保活走 `applyPlaybackPageExit` / `shouldShowBackgroundDisc`；统一 Media3 `PlaybackNotificationArbiter`；视频层保持零拷贝 `SurfaceView` 布局排布 | `no_live_disc_policy_bypass`、`no_platform_media_session`、`no_surface_view_graphics_layer_record` |
+| **播放退出与媒体** | 在线播放页统一走 `PlayerPageLifecycle`（`requestHandOff()` 单一收口），本地视频页小窗复用 `PipWindowLifecycle`，悬浮圆盘走 `shouldShowBackgroundDisc`；统一 Media3 `PlaybackNotificationArbiter`；视频层保持零拷贝 `SurfaceView` 布局排布 | `no_scattered_request_hand_off`、`no_live_disc_policy_bypass`、`no_platform_media_session`、`no_surface_view_graphics_layer_record` |
 | **异步分页与取消安全** | 分页走 `PagedLoadGuard` / `try/finally` + 代次校验；带 Header 网格按 `totalItemsCount` 触底；API/传输禁用裸 `runCatching` | `PagedLoadGuardTest`、`no_header_unaware_cards_paging`、`no_bili_api_stdlib_run_catching` |
-| **URL / 签名 / UI / 日志** | URL 走 `normalizeHttpsUrl`/`httpsUrl`；播放器走 `/x/player/wbi/v2`；禁空壳 `TeakLoading`、禁 `busy` 吞弹窗关闭、禁 `println` | `no_duplicate_https_normalize`、`no_unsigned_player_v2`、`no_teak_loading_stub`、`no_busy_swallowed_dialog_dismiss`、`no_production_println` |
+| **URL / 签名 / UI / 日志** | URL 走 `normalizeHttpsUrl`/`httpsUrl`；播放器走 `/x/player/wbi/v2`；禁空壳 `TeakLoading`、禁 `busy` 吞弹窗关闭、禁 `println` | `no_duplicate_https_normalize`、`no_unsigned_player_v2`、`no_teak_loading_stub`、`no_busy_swallowed_dialog_dismiss`、`no_production_println`、`no_bili_http_path_in_domain` |
 | **设置单一真相** | `settings-index.json` 的 `default` 必须与 `SettingsStateHolder` 初始默认值完全一致 | `SettingsIndexDefaultConsistencyTest`、`SettingsRoundTripTest` |
 
 ## 3. 四条防复发铁律
@@ -43,4 +43,5 @@ bash tools/local-check.sh --ci                   # 对齐 Android CI 的完整�
 ## 5. 演进闭环与活文档预算
 
 - **修一次，封一类**：可复发 Bug 修复后优先补入 `tools/check-architecture-invariants.py` 或 JVM 契约测试；硬件/体验链路写入 `CODING_STANDARDS.md`。
-- **活文档预算**：`AGENTS.md` `<= 70` 行、`docs/ARCHITECTURE.md` `<= 80` 行（由 `tools/git-hooks/pre-commit` 自动校验）。
+- **共享测试夹具**：纯 JVM 夹具在 `testFixtures(project(":core:common"))`，Android 内存桩在 `:infra:testing`（零生产依赖）。
+- **活文档预算**：`AGENTS.md` `<= 70` 行、`docs/ARCHITECTURE.md` `<= 80` 行（由 `tools/git-hooks/pre-commit` 自动校验）；领域术语见 [`../CONTEXT.md`](../CONTEXT.md)。

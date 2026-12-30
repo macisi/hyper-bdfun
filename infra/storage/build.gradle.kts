@@ -24,4 +24,6 @@ dependencies {
     implementation(libs.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.json.jvm)
+    testImplementation(testFixtures(project(":core:common")))
+    testImplementation(project(":infra:testing"))
 }

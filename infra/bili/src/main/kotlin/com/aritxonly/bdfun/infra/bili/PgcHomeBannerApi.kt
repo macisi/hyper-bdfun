@@ -6,9 +6,9 @@ import com.aritxonly.bdfun.core.model.home.HomeBanner
 import com.aritxonly.bdfun.core.model.home.HomeChannel
 import org.json.JSONObject
 
-internal suspend fun BiliBackend.pgcHomeBanners(channel: HomeChannel): List<HomeBanner> {
+internal suspend fun BiliApiContext.pgcHomeBanners(channel: HomeChannel): List<HomeBanner> {
     val page = requireNotNull(pgcBannerPageName(channel))
-    val root = api.rawRequest("/pgc/page/channel", mapOf("page_name" to page), referer = "https://www.bilibili.com/")
+    val root = rawRequest("/pgc/page/channel", mapOf("page_name" to page), referer = "https://www.bilibili.com/")
     return mapPgcHomeBanners(root)
 }
 

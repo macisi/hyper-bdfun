@@ -2,9 +2,6 @@ package com.aritxonly.bdfun.infra.bili
 
 import com.aritxonly.bdfun.core.domain.danmakuUserHash
 
-import android.content.Context
-import android.net.Uri
-import android.text.Html
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -83,6 +80,28 @@ internal suspend fun BiliApiContext.viewByAid(aid: Long): VideoDetail = withCont
     parseVideoDetail(data)
 }
 
+internal suspend fun BiliApiContext.resolvePlayInfo(
+    detail: VideoDetail,
+    preferredQuality: Int,
+    cid: Long = detail.cid,
+    durationSec: Int = detail.duration,
+    codecPreference: String = "auto",
+    cdnService: String = "base",
+    requireFallback: Boolean = false,
+): PlayInfo = if (detail.isPgc) {
+    // 番剧/影视走 PGC 专用 playurl；普通 /x/player/playurl 对 PGC 只给低清或直接失败。
+    pgcPlayInfo(detail, preferredQuality, cid, durationSec, codecPreference, cdnService, requireFallback)
+} else {
+    playInfo(detail, preferredQuality, cid, durationSec, codecPreference, cdnService, requireFallback)
+}
+
+internal suspend fun BiliApiContext.resolvePlaybackFallback(
+    detail: VideoDetail,
+    cid: Long,
+    preferredQuality: Int,
+): String? = (if (detail.isPgc) pgcProgressiveFallback(detail, cid, preferredQuality)
+else progressiveFallback(detail, cid, preferredQuality)).takeIf { it.isNotBlank() }
+
 internal suspend fun BiliApiContext.playInfo(
     detail: VideoDetail,
     preferredQuality: Int,
@@ -124,8 +143,7 @@ internal suspend fun BiliApiContext.playInfo(
             "dataType=${dataValue?.javaClass?.simpleName ?: "null"} " +
             "loggedIn=$isLoggedIn mid=$mid sessLen=${cookieJar.value("SESSDATA").length} " +
             "buvidLen=${cookieJar.value("buvid3").length} wbi=${wbiSigner.hasKeys} " +
-            "device=${android.os.Build.MANUFACTURER}/${android.os.Build.MODEL} " +
-            "sdk=${android.os.Build.VERSION.SDK_INT} ${netInfo()} " +
+            "${host.deviceInfo()} ${host.networkSummary()} " +
             "err=${signedError?.javaClass?.simpleName}:${signedError?.message?.take(120)} " +
             describePlayData(data),
     )

@@ -107,7 +107,7 @@ private fun rememberHomeTopBarActions(
         },
         onOpenMessages = { haptics.tap(); navigateToMessages(context) },
         onOpenProfile = {
-            if (session == null && !(AppGraph.api.isLoggedIn &&
+            if (session == null && !(AppGraph.loginStatus.isLoggedIn() &&
                 (!AppGraph.session.resolved || AppGraph.session.refreshing))) navigateToLogin(context) else {
                 ui.dynamicTabRequested = false
                 ui.animateTab(appScope, tabPagerState, 2)

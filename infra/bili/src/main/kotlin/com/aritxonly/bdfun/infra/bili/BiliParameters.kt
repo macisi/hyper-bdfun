@@ -1,7 +1,5 @@
 package com.aritxonly.bdfun.infra.bili
 
-import android.net.Uri
-import android.text.Html
 import java.security.MessageDigest
 
 internal const val BILI_API = "https://api.bilibili.com"
@@ -37,9 +35,25 @@ internal val BILI_APP_HEADERS = mapOf(
 )
 internal const val BILI_PASSPORT = "https://passport.bilibili.com"
 internal const val BILI_VC = "https://api.vc.bilibili.com"
-internal const val BILI_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+const val BILI_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
-internal fun encodeBiliParameter(value: String): String = Uri.encode(value, "-_.~")
+private const val HEX_DIGITS = "0123456789ABCDEF"
+
+internal fun encodeBiliParameter(value: String): String = buildString(value.length) {
+    for (byte in value.toByteArray(Charsets.UTF_8)) {
+        val code = byte.toInt() and 0xFF
+        val ch = code.toChar()
+        if (ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' ||
+            ch == '-' || ch == '_' || ch == '.' || ch == '~'
+        ) {
+            append(ch)
+        } else {
+            append('%')
+            append(HEX_DIGITS[code ushr 4])
+            append(HEX_DIGITS[code and 0x0F])
+        }
+    }
+}
 
 internal fun biliMd5(value: String): String {
     val digest = MessageDigest.getInstance("MD5").digest(value.toByteArray(Charsets.UTF_8))
@@ -56,33 +70,35 @@ internal fun biliAvatar(url: String, size: Int): String {
 }
 
 private val HtmlTagPattern = Regex("<[^>]+>")
+private val HtmlEntityPattern = Regex("&(#\\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);")
 
 internal fun cleanBiliHtml(text: String): String {
     if (text.isBlank()) return ""
-    return runCatching {
-        Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString()
-    }.getOrElse { text.replace(HtmlTagPattern, "") }
+    val stripped = text.replace(HtmlTagPattern, "")
+    return HtmlEntityPattern.replace(stripped) { match ->
+        when (val token = match.groupValues[1]) {
+            "amp" -> "&"
+            "lt" -> "<"
+            "gt" -> ">"
+            "quot" -> "\""
+            "apos" -> "'"
+            "nbsp" -> " "
+            else -> when {
+                token.startsWith("#x", ignoreCase = true) ->
+                    token.drop(2).toIntOrNull(16)?.takeIf(Character::isValidCodePoint)
+                        ?.let { String(Character.toChars(it)) } ?: match.value
+                token.startsWith("#") ->
+                    token.drop(1).toIntOrNull(10)?.takeIf(Character::isValidCodePoint)
+                        ?.let { String(Character.toChars(it)) } ?: match.value
+                else -> match.value
+            }
+        }
+    }
 }
 
 /** App 推荐可能只给 aid，AV/BV 换算覆盖 51 位稿件号。 */
-internal fun biliAidToBvid(aid: Long): String {
-    val limit = 1L shl 51
-    if (aid !in 1L until limit) return ""
-    val alphabet = "FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf"
-    val bvid = "BV1000000000".toCharArray()
-    var value = (limit or aid) xor 23442827791579L
-    for (index in bvid.lastIndex downTo 3) {
-        bvid[index] = alphabet[(value % 58).toInt()]
-        value /= 58
-    }
-    val fourth = bvid[3]
-    bvid[3] = bvid[9]
-    bvid[9] = fourth
-    val fifth = bvid[4]
-    bvid[4] = bvid[7]
-    bvid[7] = fifth
-    return bvid.concatToString()
-}
+internal fun biliAidToBvid(aid: Long): String =
+    com.aritxonly.bdfun.core.common.biliAidToBvid(aid)
 
 /** 动态接口的播放量/弹幕数有时是「14.6万」「1.2亿」这种文字，不能直接 toLong。 */
 internal fun parseBiliCountText(text: String): Long {
