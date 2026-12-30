@@ -25,9 +25,10 @@ fun PortraitPreview(
     val mode = LocalPortraitMode.current
     val pending = mode?.prepared?.get(item.bvid)
         ?: mode?.selected?.takeIf { it.item.bvid == item.bvid }
-    val detail = pending?.detail?.state?.collectAsState()?.value?.detail ?: fallback
-    val meta = pending?.metadata?.state?.collectAsState()?.value
-    val followed = pending?.interaction?.state?.collectAsState()?.value?.followed
+    val sessionState = pending?.session?.state?.collectAsState()?.value
+    val detail = sessionState?.read?.detail ?: fallback
+    val meta = sessionState?.metadata
+    val followed = sessionState?.interaction?.followed
     val interaction = FullscreenInteractionInfo(
         liked = detail?.liked == true, likeCount = detail?.like ?: -1L, replyCount = detail?.reply ?: -1L,
         favorited = detail?.favorited == true, favoriteCount = detail?.favorite ?: -1L,

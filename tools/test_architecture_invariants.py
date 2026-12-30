@@ -23,6 +23,9 @@ EMPTY_RATCHET = {
     'no_bili_http_path_in_domain': {},
     'no_scattered_requested_orientation': {},
     'no_scattered_playback_insets_write': {},
+    'no_scattered_window_vrr_write': {},
+    'no_scattered_window_hdr_write': {},
+    'no_scattered_surface_frame_rate': {},
 }
 
 
@@ -226,6 +229,46 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
             self.run_check({non_playback_insets: 'fun bars() { WindowCompat.getInsetsController(w, v) }\n'}).returncode,
             0,
         )
+
+    def test_scattered_window_display_and_surface_writes_rejected(self):
+        bad_rel = 'app/src/main/kotlin/com/aritxonly/bdfun/ui/SmartRefresh.kt'
+        owner_rel = 'app/src/main/kotlin/com/aritxonly/bdfun/ui/WindowDisplayAdapters.kt'
+
+        for expr in (
+            'w.decorView.setRequestedFrameRate(60f)',
+            'w.setFrameRateBoostOnTouchEnabled(true)',
+            'w.setFrameRatePowerSavingsBalanced(true)',
+        ):
+            bad = self.run_check({bad_rel: f'fun f() {{ {expr} }}\n'})
+            self.assertNotEqual(bad.returncode, 0, expr)
+            self.assertIn('no_scattered_window_vrr_write', bad.stdout)
+
+        for expr in (
+            'w.colorMode = 1',
+            'w.setDesiredHdrHeadroom(0f)',
+            'val fmt = PixelFormat.RGBA_1010102',
+        ):
+            bad = self.run_check({bad_rel: f'fun f() {{ {expr} }}\n'})
+            self.assertNotEqual(bad.returncode, 0, expr)
+            self.assertIn('no_scattered_window_hdr_write', bad.stdout)
+
+        for expr in ('surface.setFrameRate(24f, 1, 1)', 'surface.clearFrameRate()'):
+            bad = self.run_check({bad_rel: f'fun f() {{ {expr} }}\n'})
+            self.assertNotEqual(bad.returncode, 0, expr)
+            self.assertIn('no_scattered_surface_frame_rate', bad.stdout)
+
+        ok_read = self.run_check({bad_rel: 'fun same() = w.colorMode == 1\n'})
+        self.assertEqual(ok_read.returncode, 0, ok_read.stdout + ok_read.stderr)
+
+        owner_src = (
+            'fun apply() {\n'
+            '    w.decorView.setRequestedFrameRate(60f)\n'
+            '    w.colorMode = 1\n'
+            '    val f = PixelFormat.RGBA_1010102\n'
+            '    surface.setFrameRate(24f, 1, 1)\n'
+            '}\n'
+        )
+        self.assertEqual(self.run_check({owner_rel: owner_src}).returncode, 0)
 
 
 if __name__ == '__main__':

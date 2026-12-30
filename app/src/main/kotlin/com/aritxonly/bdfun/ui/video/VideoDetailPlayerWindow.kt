@@ -13,8 +13,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
     content: VideoScreenContent, presentation: VideoScreenPresentation, events: VideoScreenEvents,
     inlineLayout: VideoInlineLayout, viewport: VideoPlayerViewport,
     pageUi: VideoDetailUiStateHolder, actions: VideoDetailViewActions,
-    metadataController: com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder,
-    scope: kotlinx.coroutines.CoroutineScope,
 ) {
     val VideoPageBus = LocalVideoPageState.current
     val context = LocalContext.current
@@ -60,7 +58,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
                 related = content.read.related,
                 fullscreenInfo = playerAssembly.presentation.fullscreenInfo.copy(localNext = localNext),
             ),
-            actions = VideoDetailPlayerActionBindings(scope, detail, pageUi, actions, metadataController, events).create(onAuthor = {
+            actions = VideoDetailPlayerActionBindings(detail, pageUi, actions, events).create(onAuthor = {
                 val mid = detail?.ownerMid?.takeIf { it > 0L } ?: video.ownerMid
                 if (mid > 0L) navigateToSpace(context, mid)
             }, onRelated = events.onPlayRelated),

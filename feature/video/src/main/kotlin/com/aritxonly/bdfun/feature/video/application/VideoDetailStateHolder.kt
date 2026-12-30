@@ -32,7 +32,7 @@ data class VideoDetailReadState(
 enum class QualitySwitchResult { Switched, Unavailable, Stale }
 
 /** 缓存与离线数据由入口提供；首屏播放就绪后，推荐和弹幕继续并行补齐。 */
-class VideoDetailStateHolder(
+internal class VideoDetailStateHolder(
     private val repository: VideoRepository,
     initialRelated: List<VideoItem> = emptyList(),
     private val playback: VideoPlaybackRepository,

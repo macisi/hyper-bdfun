@@ -1,20 +1,43 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.LibraryScreenRoute
+import com.aritxonly.bdfun.feature.library.application.FavoriteViewTab
+import com.aritxonly.bdfun.feature.library.application.LibraryBackOutcome
+import com.aritxonly.bdfun.feature.library.application.LibrarySession
+import com.aritxonly.bdfun.feature.library.application.LibrarySessionEffect
+import com.aritxonly.bdfun.feature.library.application.LibraryTopBarMode
+import com.aritxonly.bdfun.feature.library.application.batchAction
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
+import com.aritxonly.bdfun.navigateToLiveRoom
+import com.aritxonly.bdfun.navigateToVideo
+import com.aritxonly.bdfun.openInAppWebPage
+import com.aritxonly.bdfun.widget.WidgetSnapshotSync
 import com.aritxonly.teakui.navigation.TeakMorphMenuHost
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
 import com.aritxonly.teakui.search.TeakSearchTransitionDefaults
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /** 媒体库搜索「一镜到底」的一条时间线，含义与首页底部搜索一致。 */
 @Immutable
@@ -29,12 +52,8 @@ internal data class LibrarySearchTransition(
 )
 
 /**
- * 收藏 / 历史 / 稍后再看共用的页面外壳：顶栏、批量条、形变菜单和搜索层。
- *
- * 搜索层和首页底部搜索同一套「一镜到底」：底层内容弹簧上移 106dp、150ms
- * 模糊淡出，顶栏同步淡掉；搜索页 300ms 淡入并从下方弹上来，退出整套反向。
- * 搜索页画在 overlay 槽（顶栏之下），退场动画结束后才卸载，所以不会留下
- * 透明层挡住列表滑动，也不会影响顶栏的渐进模糊采样。
+ * 收藏 / 历史 / 稍后再看共用的页面外壳：直接持有屏幕级 [LibrarySession]，
+ * 统一托管顶栏投影、批量操作栏、形变菜单、搜索层与系统返回键优先级。
  */
 @Composable
 internal fun LibraryPageShell(
@@ -45,24 +64,22 @@ internal fun LibraryPageShell(
     onBack: () -> Unit,
 ) {
     val menuState = remember { TeakMorphMenuState() }
-    val searchHost = remember { LibrarySearchOverlayHost() }
-    androidx.compose.runtime.SideEffect {
-        searchHost.dismissTopMenu = { if (menuState.isOpen) { menuState.close(); true } else false }
+    val session = rememberBoundLibrarySession(context, fixedMode)
+    val state by session.state.collectAsStateWithLifecycle()
+    val (search, overlayVisible) = rememberLibrarySearchTransition(state.interaction.searching)
+    val handleBack = {
+        if (menuState.isOpen) {
+            menuState.close()
+        } else if (session.onBack(false) == LibraryBackOutcome.ExitPage) {
+            onBack()
+        }
     }
-    androidx.compose.runtime.DisposableEffect(searchHost) {
-        onDispose { searchHost.dismissTopMenu = null }
-    }
-    val (search, overlayVisible) = rememberLibrarySearchTransition(searchHost.searching)
+    BackHandler(onBack = handleBack)
     TeakActivityScaffold(
         settings = settings,
-        // 收藏夹详情先退回收藏夹总览；其余场景（历史 / 稍后再看）仍直接退出页面。
-        onBack = {
-            val handled = searchHost.onNavigateBack?.invoke() == true
-            if (!handled) onBack()
-        },
+        onBack = handleBack,
         options = ActivityPageOptions(
-            title = searchHost.titleOverride ?: title,
-            // 宽屏交给网格按首页的 280..560dp 卡片自动加列，不再压成单栏 680dp。
+            title = state.topBar.titleOverride ?: title,
             limitContentWidth = false,
             underlay = PageUnderlayOptions(
                 progress = search.progress,
@@ -71,54 +88,137 @@ internal fun LibraryPageShell(
                 topBarAlpha = search.topBarAlpha,
             ),
         ),
-        // 搜索层是整页覆盖，唱片不该浮在搜索页上；等退场动画彻底结束再放回来。
         disc = ActivityDiscOptions(showBackgroundDisc = !overlayVisible),
-        slots = ActivityPageSlots(
-            topBarActions = {
-                LibraryTopActions(
-                    menuState = menuState,
-                    mode = searchHost.topBarMode,
-                    onCreateFolder = { searchHost.onCreateFolder?.invoke() },
-                )
-            },
-            overlay = {
-                LibraryBatchOverlay()
-            },
-            // 和首页底部搜索一致：搜索层画在最顶层、盖住页面自己的顶栏，
-            // 这样旧顶栏淡出时不会和搜索页头部叠在一起被看成「撕裂」。
-            topOverlay = {
-                if (overlayVisible) {
-                    val runtime = searchHost.runtime
-                    if (runtime != null) {
-                        val data by runtime.data.state.collectAsStateWithLifecycle()
-                        val interaction by runtime.interaction.state.collectAsStateWithLifecycle()
-                        LibrarySearchOverlay(
-                            runtime, data, interaction,
-                            title = searchHost.titleOverride ?: title,
-                            windowAlpha = search.windowAlpha,
-                            maskAlpha = search.maskAlpha,
-                            contentAlpha = search.contentAlpha,
-                            rise = search.progress,
-                        )
-                    }
-                }
-            },
-            menuOverlay = {
-                TeakMorphMenuHost(menuState) { dismiss ->
-                    LibraryMorphMenuContent(
-                        mode = fixedMode,
-                        showFolderManage = searchHost.topBarMode == LibraryTopBarMode.FolderDetail,
-                        canDeleteFolder = searchHost.detailCanDelete,
-                        onEditFolder = { searchHost.onEditDetailFolder?.invoke() },
-                        onDeleteFolder = { searchHost.onDeleteDetailFolder?.invoke() },
-                        dismiss = dismiss,
-                    )
-                }
-            },
+        slots = libraryPageSlots(
+            title = title,
+            menuState = menuState,
+            session = session,
+            state = state,
+            search = search,
+            overlayVisible = overlayVisible,
         ),
     ) {
-        LibraryScreenRoute(context, fixedMode, title, searchOverlayHost = searchHost)
+        LibraryScreenRoute(
+            context = context,
+            session = session,
+            state = state,
+            loggedIn = AppGraph.session.value != null,
+            fixedMode = fixedMode,
+            title = title,
+        )
     }
+}
+
+private fun libraryPageSlots(
+    title: String,
+    menuState: TeakMorphMenuState,
+    session: LibrarySession,
+    state: com.aritxonly.bdfun.feature.library.application.LibrarySessionState,
+    search: LibrarySearchTransition,
+    overlayVisible: Boolean,
+): ActivityPageSlots = ActivityPageSlots(
+    topBarActions = {
+        LibraryTopActions(
+            menuState = menuState,
+            mode = state.topBar.mode,
+            onSearch = session::toggleSearch,
+            onCreateFolder = session::openCreateFolder,
+        )
+    },
+    overlay = {
+        LibraryBatchOverlay(
+            visible = state.interaction.batchMode,
+            selectedCount = state.interaction.selected.size,
+            canTransfer = state.mode == 0,
+            onAction = session::batchAction,
+        )
+    },
+    topOverlay = {
+        if (overlayVisible) {
+            LibrarySearchOverlay(
+                session = session,
+                state = state,
+                title = state.topBar.titleOverride ?: title,
+                windowAlpha = search.windowAlpha,
+                maskAlpha = search.maskAlpha,
+                contentAlpha = search.contentAlpha,
+                rise = search.progress,
+            )
+        }
+    },
+    menuOverlay = {
+        TeakMorphMenuHost(menuState) { dismiss ->
+            LibraryMorphMenuContent(
+                mode = state.mode,
+                dismiss = dismiss,
+                showFolderManage = state.topBar.mode == LibraryTopBarMode.FolderDetail,
+                canDeleteFolder = state.topBar.detailCanDelete,
+                onEditFolder = { state.detailFolder?.let(session::openEditFolder) },
+                onDeleteFolder = {
+                    state.detailFolder?.takeIf { !it.isDefault }?.let { session.requestDeleteFolder(it.id) }
+                },
+                onScrollTop = session::requestScrollTop,
+                onToggleBatch = session::toggleBatch,
+            )
+        }
+    },
+)
+
+@Composable
+private fun rememberBoundLibrarySession(context: Context, fixedMode: Int?): LibrarySession {
+    val owner = AppGraph.session.value?.mid
+    val loggedIn = owner != null
+    val sessionRevision = AppGraph.session.identity.revision
+    val dependencies = AppGraph.libraryDependencies
+    var savedTabName by rememberSaveable(owner, sessionRevision, fixedMode) {
+        mutableStateOf(FavoriteViewTab.Videos.name)
+    }
+    var savedDetailFolderId by rememberSaveable(owner, sessionRevision, fixedMode) {
+        mutableLongStateOf(-1L)
+    }
+    val parentScope = rememberCoroutineScope()
+    val sessionScope = remember(dependencies, owner, loggedIn, sessionRevision, fixedMode) {
+        CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
+    }
+    val session = remember(dependencies, owner, loggedIn, sessionRevision, fixedMode) {
+        val restoredTab = runCatching { FavoriteViewTab.valueOf(savedTabName) }
+            .getOrDefault(FavoriteViewTab.Videos)
+        val restoredDetail = savedDetailFolderId.takeIf { it >= 0L }
+        dependencies.createSession(sessionScope, fixedMode) { mode ->
+            libraryAutoContinue(context, mode)
+        }.also {
+            it.restoreView(restoredTab, restoredDetail)
+        }
+    }
+    val state by session.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.favoritesView.tab, state.favoritesView.detailFolderId) {
+        savedTabName = state.favoritesView.tab.name
+        savedDetailFolderId = state.favoritesView.detailFolderId ?: -1L
+    }
+    DisposableEffect(session, sessionScope) {
+        onDispose {
+            session.close()
+            sessionScope.cancel()
+        }
+    }
+    LaunchedEffect(session, loggedIn, fixedMode) {
+        session.start(loggedIn, fixedMode)
+    }
+    LaunchedEffect(session, context) {
+        session.effects.collect { effect ->
+            when (effect) {
+                is LibrarySessionEffect.ShowToast -> context.showToast(effect.message)
+                is LibrarySessionEffect.OpenVideo -> navigateToVideo(context, effect.video)
+                is LibrarySessionEffect.OpenLiveRoom -> navigateToLiveRoom(context, effect.roomId)
+                is LibrarySessionEffect.OpenExternalWeb -> openInAppWebPage(context, effect.url)
+                is LibrarySessionEffect.WatchLaterLoaded ->
+                    WidgetSnapshotSync.onWatchLaterLoaded(context, effect.items)
+                is LibrarySessionEffect.HistoryLoaded ->
+                    WidgetSnapshotSync.onHistoryLoaded(context, effect.items)
+            }
+        }
+    }
+    return session
 }
 
 /**
@@ -145,8 +245,6 @@ internal fun rememberLibrarySearchTransition(searching: Boolean): Pair<LibrarySe
     ) { if (it) 1f else 0f }
     val topBarAlpha by transition.animateFloat(
         transitionSpec = {
-            // 打开时旧顶栏要赶在搜索页底色上来之前退干净，避免两条顶栏叠在同一位置
-            // 被看成一条硬边；关闭时和搜索页一起慢慢露回来。
             if (targetState) tween(90, easing = LinearEasing)
             else tween(TeakSearchTransitionDefaults.UnderlayAlphaMs, easing = LinearEasing)
         },
@@ -163,8 +261,6 @@ internal fun rememberLibrarySearchTransition(searching: Boolean): Pair<LibrarySe
         },
         label = "library-search-window-alpha",
     ) { if (it) 1f else 0f }
-    // 和首页一致：白色底单独一条 100ms 时间线（进场延迟 50ms、退场也延迟 50ms）。
-    // 退场时底色先透明，页面就不会拖一条长长的白影，看起来才跟首页一样利落。
     val maskAlpha by transition.animateFloat(
         transitionSpec = {
             tween(

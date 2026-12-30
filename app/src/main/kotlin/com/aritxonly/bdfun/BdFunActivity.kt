@@ -13,8 +13,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.aritxonly.bdfun.core.application.PlaybackWindowCoordinator
+import com.aritxonly.bdfun.core.application.WindowDisplayCoordinator
 import com.aritxonly.bdfun.core.domain.isTabletDevice
 import com.aritxonly.bdfun.playback.AndroidPlaybackWindowAdapter
+import com.aritxonly.bdfun.ui.AndroidWindowDisplayAdapter
+import com.aritxonly.bdfun.ui.createWindowDisplayCoordinator
 import kotlinx.coroutines.launch
 
 /**
@@ -31,8 +34,16 @@ abstract class BdFunActivity : ComponentActivity() {
     internal open val playbackWindow: PlaybackWindowCoordinator? get() = null
     protected open val managesEdgeToEdge: Boolean = false
     private var foldPosture: FoldingFeature.State? = null
+    private var displayCoordinatorInitialized = false
     internal val hasFoldPosture: Boolean get() = foldPosture != null
     internal val playbackWindowAdapter by lazy { AndroidPlaybackWindowAdapter(this) }
+    private val windowDisplayAdapter by lazy {
+        AndroidWindowDisplayAdapter(window) { !isFinishing && !isDestroyed }
+    }
+    internal val windowDisplayCoordinator: WindowDisplayCoordinator by lazy {
+        displayCoordinatorInitialized = true
+        createWindowDisplayCoordinator(windowDisplayAdapter)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,17 +78,20 @@ abstract class BdFunActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         playbackWindow?.onWindowFocusChanged(hasFocus)
+        if (displayCoordinatorInitialized) windowDisplayCoordinator.onWindowFocusChanged(hasFocus)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!managesEdgeToEdge) applyHyperEdgeToEdge(config = newConfig)
+        notifyWindowDisplayEnvironmentChanged(newConfig)
         playbackWindow?.onEnvironmentChanged(playbackWindowAdapter.readEnvironment(newConfig))
             ?: if (!usesPlaybackWindow) applyIdleOrientation(newConfig) else Unit
     }
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        notifyWindowDisplayEnvironmentChanged(newConfig)
         playbackWindow?.onEnvironmentChanged(
             playbackWindowAdapter.readEnvironment(newConfig, inMultiWindow = isInMultiWindowMode),
         )
@@ -85,12 +99,14 @@ abstract class BdFunActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        notifyWindowDisplayEnvironmentChanged(newConfig, inPip = isInPictureInPictureMode)
         playbackWindow?.onEnvironmentChanged(
             playbackWindowAdapter.readEnvironment(newConfig, inPip = isInPictureInPictureMode),
         )
     }
 
     override fun onDestroy() {
+        if (displayCoordinatorInitialized) windowDisplayCoordinator.onDestroy()
         playbackWindow?.onDestroy()
         super.onDestroy()
     }
@@ -129,7 +145,16 @@ abstract class BdFunActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
     }
 
+    private fun notifyWindowDisplayEnvironmentChanged(
+        config: Configuration = resources.configuration,
+        inPip: Boolean = isInPictureInPictureMode,
+    ) {
+        if (!displayCoordinatorInitialized) return
+        windowDisplayCoordinator.onEnvironmentChanged(windowDisplayAdapter.readEnvironment(config, inPip = inPip))
+    }
+
     protected open fun onFoldPostureChanged() {
+        notifyWindowDisplayEnvironmentChanged()
         playbackWindow?.onEnvironmentChanged(playbackWindowAdapter.readEnvironment())
             ?: if (!usesPlaybackWindow) applyIdleOrientation() else Unit
     }

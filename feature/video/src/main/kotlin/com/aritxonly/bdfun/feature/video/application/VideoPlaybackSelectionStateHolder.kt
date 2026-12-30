@@ -10,9 +10,13 @@ data class VideoPlaybackSelection(
 )
 
 /** 显式定位 > 本地进度 > 云端进度；切集清零，手动换档延续当前播放位置。 */
-class VideoPlaybackSelectionStateHolder(bvid: String, cid: Long, quality: Int, initialPositionMs: Long) {
+internal class VideoPlaybackSelectionStateHolder(bvid: String, cid: Long, quality: Int, initialPositionMs: Long) {
     private val mutableState = MutableStateFlow(VideoPlaybackSelection(bvid, cid, quality, resumePositionMs = initialPositionMs))
     val state = mutableState.asStateFlow()
+
+    fun clearResumeForAdoptedPreload() {
+        mutableState.update { it.copy(resumePositionMs = 0L) }
+    }
 
     fun selectQuality(quality: Int, positionMs: Long): Boolean {
         val before = mutableState.value

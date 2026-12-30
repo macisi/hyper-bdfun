@@ -27,6 +27,7 @@ ORIENTATION_WRITE_OWNERS = {
     'app/src/main/kotlin/com/aritxonly/bdfun/BdFunActivity.kt',
     'app/src/main/kotlin/com/aritxonly/bdfun/playback/PlaybackWindowAdapters.kt',
 }
+WINDOW_DISPLAY_OWNER = 'app/src/main/kotlin/com/aritxonly/bdfun/ui/WindowDisplayAdapters.kt'
 PLAYBACK_INSETS_FILES = {
     'app/src/main/kotlin/com/aritxonly/bdfun/VideoActivity.kt',
     'app/src/main/kotlin/com/aritxonly/bdfun/PortraitFeedActivity.kt',
@@ -55,6 +56,9 @@ RULE_MESSAGES = {
     'no_bili_http_path_in_domain': '禁止在 core:domain 中硬编码 B 站 HTTP 路径（/x/、/pgc/、/xlive/）',
     'no_scattered_requested_orientation': '禁止在 PlaybackWindowAdapters / BdFunActivity 之外直接写入 requestedOrientation，请统一走 PlaybackWindowCoordinator',
     'no_scattered_playback_insets_write': '禁止在播放页与 feature/video 中直接调用 getInsetsController()，请统一走 PlaybackWindowPort.applySystemBars',
+    'no_scattered_window_vrr_write': '禁止在 WindowDisplayAdapters 之外直接调用窗口帧率写入 API，请统一走 WindowDisplayCoordinator',
+    'no_scattered_window_hdr_write': '禁止在 WindowDisplayAdapters 之外直接修改窗口 HDR 色彩模式或 Headroom，请统一走 WindowDisplayCoordinator',
+    'no_scattered_surface_frame_rate': '禁止在 WindowDisplayAdapters 之外直接调用 Surface.setFrameRate/clearFrameRate，请统一走 VideoSurfaceFrameRatePort',
 }
 
 
@@ -183,6 +187,19 @@ def scan_counts(root):
             or rel in PLAYBACK_INSETS_FILES
         ):
             record('no_scattered_playback_insets_write', rel, len(re.findall(r'\bgetInsetsController\s*\(', code)))
+        if rel != WINDOW_DISPLAY_OWNER:
+            vrr_hits = len(re.findall(
+                r'\b(?:setRequestedFrameRate|setFrameRateBoostOnTouchEnabled|setFrameRatePowerSavingsBalanced)\s*\(',
+                code,
+            ))
+            record('no_scattered_window_vrr_write', rel, vrr_hits)
+            hdr_hits = len(re.findall(
+                r'\bcolorMode\s*=(?!=)|\bsetDesiredHdrHeadroom\s*\(|PixelFormat\.RGBA_1010102',
+                code,
+            ))
+            record('no_scattered_window_hdr_write', rel, hdr_hits)
+            surface_hits = len(re.findall(r'\.(?:setFrameRate|clearFrameRate)\s*\(', code))
+            record('no_scattered_surface_frame_rate', rel, surface_hits)
         if (
             rel.startswith('infra/bili/src/main/kotlin/com/aritxonly/bdfun/infra/bili/')
             and (

@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.feature.library.application.FavoriteViewTab
 import com.aritxonly.bdfun.feature.library.application.HistoryCategory
 import kotlin.math.abs
 

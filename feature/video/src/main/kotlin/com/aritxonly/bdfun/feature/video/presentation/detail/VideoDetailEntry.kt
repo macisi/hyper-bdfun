@@ -1,76 +1,132 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.pager.PagerState
-import com.aritxonly.bdfun.feature.video.presentation.observeVideoFeatureState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateOf
-import com.aritxonly.bdfun.core.domain.SessionAutoQualityLock
-import com.aritxonly.bdfun.core.domain.resolveSessionAutoQuality
-import com.aritxonly.bdfun.core.domain.selectManualVideoQuality
+import androidx.compose.runtime.rememberUpdatedState
+import com.aritxonly.bdfun.feature.video.application.VideoDetailSession
+import com.aritxonly.bdfun.feature.video.application.VideoDetailSessionEffect
+import com.aritxonly.bdfun.feature.video.application.VideoDetailSessionState
 
 @Composable
 fun VideoDetailEntry(
-    isLoggedIn: () -> Boolean, request: VideoScreenRequest, presentation: VideoScreenPresentation, events: VideoScreenEvents,
-    pager: PagerState, ports: VideoDetailScreenPorts,
+    isLoggedIn: () -> Boolean,
+    request: VideoScreenRequest,
+    presentation: VideoScreenPresentation,
+    events: VideoScreenEvents,
+    pager: PagerState,
+    ports: VideoDetailScreenPorts,
 ) {
-    val holders = rememberVideoScreenStateHolders(request, ports.state)
-    // 稍后再看入口：按当前 bvid 取本地合集，塞进详情后选集/连播都走合集系统。
+    val holders = rememberVideoScreenStateHolders(isLoggedIn, request, ports)
+    val session = holders.session
+    val sessionState by session.state.collectAsState()
+    BindVideoDetailSessionLifecycle(request, holders, session, sessionState, events, ports)
+    VideoDetailSessionHost(request, presentation, events, pager, ports, holders, sessionState)
+}
+
+@Composable
+private fun BindVideoDetailSessionLifecycle(
+    request: VideoScreenRequest,
+    holders: VideoScreenStateHolders,
+    session: VideoDetailSession,
+    sessionState: VideoDetailSessionState,
+    events: VideoScreenEvents,
+    ports: VideoDetailScreenPorts,
+) {
     val localCollection = ports.localCollectionFor(request.video.bvid)
-    androidx.compose.runtime.LaunchedEffect(request.video.bvid, localCollection.first) {
-        holders.controllers.detail.setLocalCollection(localCollection.first, localCollection.second)
+    val latestEvents by rememberUpdatedState(events)
+    val latestPorts by rememberUpdatedState(ports)
+    DisposableEffect(session) {
+        onDispose { session.close() }
     }
-    val collected = key(request.video.bvid) {
-        observeVideoFeatureState(holders.controllers.detail, holders.controllers.selection,
-            holders.controllers.interaction, holders.metadata)
+    LaunchedEffect(session, request.video.bvid, localCollection.first, localCollection.second) {
+        session.setLocalCollection(localCollection.first, localCollection.second)
     }
-    val (read, selection, interaction, metadata) = collected
-    // 切 P 时旧播放信息可能仍在，不能拿它锁定新 P 的画质或创建播放源。
-    val detail = if (read.playInfoCid == selection.cid) read else read.copy(playInfo = null)
+    LaunchedEffect(session, request.video.bvid, request.epId, request.seasonId) {
+        session.start(portraitActive = false)
+    }
     val portraitMode = LocalPortraitMode.current
-    LaunchedEffect(request.video.bvid, detail.error, detail.playError) {
-        if (portraitMode?.active == true && (detail.error != null || detail.playError != null)) {
+    LaunchedEffect(session, request.video.bvid, sessionState.portraitLoadFailed, portraitMode) {
+        if (portraitMode?.active == true && sessionState.portraitLoadFailed) {
             portraitMode.failedVideo = request.video.bvid
         }
     }
-    // 只更新当前标识；真正退出时仍由 Activity 清理读取缓存。
-    LaunchedEffect(selection.bvid) { ports.publishBvid(selection.bvid) }
-    // Tab 在 Activity 覆盖层里，拿不到 read.detail，评论数只能单向发布出去。
-    // 换集/PGC 换集/缓存恢复都会替换 detail，这里跟着刷。
-    val commentCount = detail.detail?.reply ?: 0L
-    LaunchedEffect(commentCount) { events.onCommentCount(commentCount) }
+    LaunchedEffect(holders.ui, sessionState.metaReady) { holders.ui.metaReady.value = sessionState.metaReady }
+    LaunchedEffect(holders.ui, sessionState.failedSwitchPage) {
+        holders.ui.statsBridge.failedSwitchPage.value = sessionState.failedSwitchPage
+    }
+    LaunchedEffect(sessionState.selection.bvid) { latestPorts.publishBvid(sessionState.selection.bvid) }
+    val commentCount = sessionState.read.detail?.reply ?: 0L
+    LaunchedEffect(commentCount) { latestEvents.onCommentCount(commentCount) }
+    LaunchedEffect(holders.description, sessionState.read.detail?.bvid) {
+        if (sessionState.read.detail != null) holders.description.reset()
+    }
+    LaunchedEffect(session) {
+        session.effects.collect { effect ->
+            val actionHost = latestPorts.actionHost
+            when (effect) {
+                is VideoDetailSessionEffect.ShowToast -> actionHost.showToast(effect.message)
+                VideoDetailSessionEffect.OpenCoinSheet -> holders.ui.coinSheet.value = true
+                VideoDetailSessionEffect.OpenFavSheet -> holders.ui.favSheet.value = true
+                VideoDetailSessionEffect.CloseFavSheet -> holders.ui.favSheet.value = false
+                VideoDetailSessionEffect.ResetPlaybackProgress -> actionHost.progressMs = 0L
+                is VideoDetailSessionEffect.Share -> actionHost.share(effect.text, effect.aid, effect.epId)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoDetailSessionHost(
+    request: VideoScreenRequest,
+    presentation: VideoScreenPresentation,
+    events: VideoScreenEvents,
+    pager: PagerState,
+    ports: VideoDetailScreenPorts,
+    holders: VideoScreenStateHolders,
+    sessionState: VideoDetailSessionState,
+) {
     val playing by holders.ui.playing
-    val qualities = detail.playInfo?.qualities.orEmpty()
-    val qualityMediaKey = "${selection.bvid}:${selection.cid}"
-    val autoQualityLock = remember(qualityMediaKey, selection.autoQuality) {
-        mutableStateOf(SessionAutoQualityLock())
-    }
-    val quality = if (selection.autoQuality) {
-        val (resolved, lock) = resolveSessionAutoQuality(
-            ports.automaticQuality, qualityMediaKey, qualities, autoQualityLock.value,
-        )
-        SideEffect { if (autoQualityLock.value != lock) autoQualityLock.value = lock }
-        resolved
-    } else {
-        selectManualVideoQuality(qualities, selection.quality)
-    }
-    // 用当前清晰度/详情/入口快照的真实宽高比判断竖屏视频；都读不到才按原来的 16:9 处理。
-    val videoAspectRatio = resolveVideoAspectRatio(quality, detail.detail, request.video)
-    val inlineLayout = rememberVideoInlineLayout(selection.bvid, playing, pager.currentPage,
-        presentation.paneLayout, presentation.immersiveStatusBar, presentation.statusBarTop, ports.collapse,
-        videoAspectRatio)
+    val videoAspectRatio = resolveVideoAspectRatio(sessionState.quality, sessionState.read.detail, request.video)
+    val inlineLayout = rememberVideoInlineLayout(
+        sessionState.selection.bvid,
+        playing,
+        pager.currentPage,
+        presentation.paneLayout,
+        presentation.immersiveStatusBar,
+        presentation.statusBarTop,
+        ports.collapse,
+        videoAspectRatio,
+    )
     val scope = rememberCoroutineScope()
-    val actions = rememberVideoDetailActions(isLoggedIn, request, holders, scope, events.onBack, ports.actionHost)
-    val content = VideoScreenContent(request.video, detail, selection, interaction, metadata, quality, isLoggedIn())
+    val actions = rememberVideoDetailActions(request, holders, events.onBack, ports.actionHost)
+    val content = VideoScreenContent(
+        request.video,
+        sessionState.read,
+        sessionState.selection,
+        sessionState.interaction,
+        sessionState.metadata,
+        sessionState.quality,
+        sessionState.loggedIn,
+    )
     val portraitVideo = isPortraitAspectRatio(videoAspectRatio) || presentation.observedPortraitVideo
-    BindVideoDetailEffects(request, content, holders, actions, pager, ports.load, ports.effects,
-        presentation, portraitVideo)
-    ports.slots.layout(VideoDetailLayoutContent(request, presentation, events, pager, inlineLayout,
-        holders, content, actions, scope))
-    ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.metadata, actions))
+    BindVideoDetailEffects(request, content, holders, pager, ports.effects, portraitVideo)
+    ports.slots.layout(
+        VideoDetailLayoutContent(
+            request,
+            presentation,
+            events,
+            pager,
+            inlineLayout,
+            holders,
+            content,
+            actions,
+            scope,
+        ),
+    )
+    ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.session, actions))
 }

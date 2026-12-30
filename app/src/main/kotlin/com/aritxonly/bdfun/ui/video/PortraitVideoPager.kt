@@ -127,7 +127,7 @@ private fun PortraitPagination(
     val foreground by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     DisposableEffect(mode) {
         onDispose {
-            mode.prepared.values.forEach { if (it !== mode.selected) it.loading?.cancel() }
+            mode.prepared.values.forEach { if (it !== mode.selected) it.close() else it.loading?.cancel() }
             mode.prepared.clear()
             mode.selected = null
         }
@@ -138,7 +138,9 @@ private fun PortraitPagination(
     ) {
         val ids = window.map { it.bvid }
         for (id in mode.prepared.keys.toList()) {
-            if (id !in ids) mode.prepared.remove(id)?.loading?.cancel()
+            if (id !in ids) {
+                mode.prepared.remove(id)?.let { if (it !== mode.selected) it.close() else it.loading?.cancel() }
+            }
         }
         if (foreground != androidx.lifecycle.Lifecycle.State.RESUMED) return@LaunchedEffect
         val limited = cellular()
@@ -149,7 +151,10 @@ private fun PortraitPagination(
             if (existing != null && existing.preferredQuality == quality &&
                 (existing.playable || existing.loading?.isActive == true)
             ) continue
-            existing?.loading?.cancel()
+            if (existing != null) {
+                mode.prepared.remove(item.bvid)
+                if (existing !== mode.selected) existing.close() else existing.loading?.cancel()
+            }
             if (dependencies.downloads.findPlayable(item.bvid, item.cid) != null) continue
             val pending = PortraitPreparedVideo(item, dependencies.controllers)
             mode.prepared[item.bvid] = pending
@@ -207,7 +212,7 @@ private fun PortraitPage(
             if (!active || item == null) return@Box
             if (!ownsPage) {
                 val pending = mode.prepared[item.bvid]
-                val info = pending?.detail?.state?.collectAsStateWithLifecycle()?.value?.playInfo
+                val info = pending?.session?.state?.collectAsStateWithLifecycle()?.value?.read?.playInfo
                 if (next && pending != null && info != null) {
                     val foreground by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
                     LaunchedEffect(pending, info, foreground) {

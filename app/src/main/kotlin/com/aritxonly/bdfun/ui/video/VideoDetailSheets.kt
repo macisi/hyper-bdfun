@@ -30,6 +30,8 @@ import com.aritxonly.bdfun.core.domain.buildVideoAiContext
 import com.aritxonly.bdfun.core.domain.videoCommentTarget
 import com.aritxonly.bdfun.core.model.comment.CommentItem
 import com.aritxonly.bdfun.core.model.video.SubtitleCue
+import com.aritxonly.bdfun.feature.video.application.loadAiSummary
+import com.aritxonly.bdfun.feature.video.application.loadExportSubtitles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -138,7 +140,7 @@ private fun VideoFavoriteSheetHost(
         onConfirm = {
             if (!interaction.savingFolders && !interaction.creatingFolder) actions.applyFolders(stagedFolders)
         },
-        onCreateFolder = { title, isPublic -> actions.folderActions.create(title, isPublic) },
+        onCreateFolder = { title, isPublic -> actions.createFolder(title, isPublic) },
         maxBodyHeight = maxBodyHeight,
     )
 }
@@ -168,13 +170,13 @@ private fun VideoAiSummarySheetHost(
         snapshotPosMs = page.danmakuProgressMs.coerceAtLeast(0L)
         val bvid = detail.bvid.ifBlank { content.video.bvid }
         val upMid = detail.ownerMid.takeIf { it > 0L } ?: content.video.ownerMid
-        launch { input.metadata.loadAiSummary(bvid = bvid, cid = cid, upMid = upMid) }
+        launch { input.session.loadAiSummary(bvid = bvid, cid = cid, upMid = upMid) }
         val needMaterials = cached.cid != cid || !cached.loaded ||
             (cached.subtitles.isEmpty() && content.metadata.subtitles.isNotEmpty())
         if (needMaterials) {
             contextLoading = true
             try {
-                val (cues, lang, comments) = loadExportMaterials(detail, input.metadata, page)
+                val (cues, lang, comments) = loadExportMaterials(detail, input.session, page)
                 cached = CachedAiExportMaterials(cid, cues, lang, comments, loaded = true)
             } finally {
                 contextLoading = false
@@ -333,17 +335,17 @@ private fun rememberVideoAiSheetActions(
 
 private suspend fun loadExportMaterials(
     detail: com.aritxonly.bdfun.core.model.video.VideoDetail,
-    metadataHolder: com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder,
+    session: com.aritxonly.bdfun.feature.video.application.VideoDetailSession,
     page: VideoPagePresentationState,
 ): Triple<List<SubtitleCue>, String, List<CommentItem>> = coroutineScope {
     val target = videoCommentTarget(detail)
-    val subTask = async { metadataHolder.loadPreferredSubtitleCuesForExport() }
+    val subTask = async { session.loadExportSubtitles() }
     val commentTask = async {
         runCatching { page.dependencies.comments.topComments(target.oid, target.type) }
             .getOrDefault(emptyList())
     }
-    val (cues, lang) = subTask.await()
-    Triple(cues, lang, commentTask.await())
+    val exported = subTask.await()
+    Triple(exported.cues, exported.language, commentTask.await())
 }
 
 private tailrec fun Context.findActivityWindow(): Window? = when (this) {

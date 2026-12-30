@@ -55,6 +55,8 @@ internal class LocalVideoPlayerController(
             true,
         ).build()
 
+    private val frameRateAdapter = com.aritxonly.bdfun.ui.AndroidSurfaceViewFrameRateAdapter()
+    val surfaceFrameRatePort: com.aritxonly.bdfun.core.application.VideoSurfaceFrameRatePort = frameRateAdapter
     private var playerViewRef: WeakReference<PlayerView>? = null
     private var currentUri: Uri? = null
     private var progressKey: String = ""
@@ -120,6 +122,7 @@ internal class LocalVideoPlayerController(
         view.resizeMode = aspectMode(mutableState.value.resizeMode)
         configureLocalSubtitleView(view)
         playerViewRef = WeakReference(view)
+        frameRateAdapter.attach(view.videoSurfaceView as? android.view.SurfaceView)
         return view
     }
 
@@ -130,6 +133,7 @@ internal class LocalVideoPlayerController(
         if (playerView.resizeMode != desiredResize) playerView.resizeMode = desiredResize
         configureLocalSubtitleView(playerView)
         playerViewRef = WeakReference(playerView)
+        frameRateAdapter.attach(playerView.videoSurfaceView as? android.view.SurfaceView)
     }
 
     private fun configureLocalSubtitleView(playerView: PlayerView) {
@@ -289,6 +293,7 @@ internal class LocalVideoPlayerController(
 
     fun release() {
         persistProgress()
+        frameRateAdapter.detach()
         playerViewRef?.get()?.player = null
         playerViewRef = null
         exoPlayer.removeListener(listener)

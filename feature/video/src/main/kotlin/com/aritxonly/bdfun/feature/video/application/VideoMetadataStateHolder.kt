@@ -30,7 +30,7 @@ data class VideoMetadataState(
     val aiSummaryLoading: Boolean get() = aiSummaryState.loading
 }
 
-class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) {
+internal class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) {
     private val mutableState = MutableStateFlow(VideoMetadataState())
     val state = mutableState.asStateFlow()
     private var authorRevision = 0L

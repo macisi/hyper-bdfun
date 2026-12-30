@@ -38,7 +38,7 @@ import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
-import com.aritxonly.bdfun.ui.FavoriteEditorTarget
+import com.aritxonly.bdfun.feature.library.application.FavoriteEditorTarget
 import com.aritxonly.teakui.TeakIconButton
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.modal.SheetHeight
@@ -60,22 +60,19 @@ private class FavoriteFolderEditorDraft(
     initialTitle: String,
     initialIntro: String,
     initialPublic: Boolean,
-    initialConfirmDelete: Boolean = false,
 ) {
     var title by mutableStateOf(initialTitle)
     var intro by mutableStateOf(initialIntro)
     var isPublic by mutableStateOf(initialPublic)
-    var confirmDelete by mutableStateOf(initialConfirmDelete)
 
     companion object {
         val Saver: Saver<FavoriteFolderEditorDraft, List<Any>> = Saver(
-            save = { listOf(it.title, it.intro, it.isPublic, it.confirmDelete) },
+            save = { listOf(it.title, it.intro, it.isPublic) },
             restore = {
                 FavoriteFolderEditorDraft(
                     initialTitle = it[0] as String,
                     initialIntro = it[1] as String,
                     initialPublic = it[2] as Boolean,
-                    initialConfirmDelete = it[3] as Boolean,
                 )
             },
         )
@@ -95,7 +92,7 @@ internal fun FavoriteFolderEditorSheet(
     onDismiss: () -> Unit,
     onCreate: (title: String, intro: String, isPublic: Boolean) -> Unit,
     onEdit: (folder: FavoriteFolder, title: String, intro: String, isPublic: Boolean) -> Unit,
-    onDelete: (folder: FavoriteFolder) -> Unit,
+    onRequestDelete: (folder: FavoriteFolder) -> Unit,
 ) {
     val holder = remember { LastEditorTarget() }
     if (target != null) holder.value = target
@@ -141,18 +138,11 @@ internal fun FavoriteFolderEditorSheet(
                 onTitleChange = { if (it.length <= FavoriteFolderTitlePolicy.MAX_LENGTH) draft.title = it },
                 onIntroChange = { draft.intro = it.take(FavoriteFolderIntroPolicy.MAX_LENGTH) },
                 onPublicChange = { draft.isPublic = it },
-                onRequestDelete = { draft.confirmDelete = true },
+                onRequestDelete = { if (folder != null) onRequestDelete(folder) },
                 padding = padding,
             )
         }
     }
-    FavoriteFolderDeleteDialog(
-        show = draft.confirmDelete && editor is FavoriteEditorTarget.Edit && !editor.folder.isDefault,
-        folder = folder,
-        busy = busy,
-        onDismiss = { if (!busy) draft.confirmDelete = false },
-        onConfirm = { draft.confirmDelete = false; if (folder != null && !busy) onDelete(folder) },
-    )
 }
 
 @Composable

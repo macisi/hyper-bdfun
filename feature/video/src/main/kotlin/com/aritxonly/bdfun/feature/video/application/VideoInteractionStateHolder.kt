@@ -44,7 +44,7 @@ data class VideoFavoriteState(
 )
 
 /** 写操作按视频隔离；失败或取消撤销乐观状态，旧单集响应不能回写当前单集。 */
-class VideoInteractionStateHolder(private val repository: VideoActionsRepository) {
+internal class VideoInteractionStateHolder(private val repository: VideoActionsRepository) {
     private val mutableState = MutableStateFlow(VideoInteractionState())
     val state = mutableState.asStateFlow()
     private var revision = 0L

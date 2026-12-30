@@ -10,42 +10,49 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.aritxonly.bdfun.feature.library.application.*
-import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.bdfun.feature.library.application.LibraryTopBarMode
+import com.aritxonly.teakui.TeakMenuItem
+import com.aritxonly.teakui.chrome.TeakToolGroup
 import com.aritxonly.teakui.chrome.TeakTopGlassButton
 import com.aritxonly.teakui.chrome.teakGlassGlyphColor
+import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.navigation.TeakBatchAction
 import com.aritxonly.teakui.navigation.TeakBatchActionBar
 import com.aritxonly.teakui.navigation.TeakMorphMenuAnchor
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
-import com.aritxonly.teakui.TeakMenuItem
+import top.yukonga.miuix.kmp.basic.Icon
 
 @Composable
 internal fun LibraryTopActions(
     menuState: TeakMorphMenuState,
     mode: LibraryTopBarMode = LibraryTopBarMode.Standard,
+    onSearch: () -> Unit = {},
     onCreateFolder: () -> Unit = {},
 ) {
-    val LibraryPageBus = LocalPageChromeState.current
-
     if (mode == LibraryTopBarMode.FoldersOverview) {
-        // 收藏夹总览只需要「新建」入口；搜索 / 批量管理只服务于视频视图和详情页。
-        com.aritxonly.teakui.chrome.TeakToolGroup {
+        TeakToolGroup {
             TeakTopGlassButton(onClick = onCreateFolder) {
-                AppGlyph(teakIcons.Add, teakGlassGlyphColor(), size = TeakChromeDefaults.currentTopBarIconSize, contentDescription = "新建收藏夹")
+                AppGlyph(
+                    teakIcons.Add,
+                    teakGlassGlyphColor(),
+                    size = TeakChromeDefaults.currentTopBarIconSize,
+                    contentDescription = "新建收藏夹",
+                )
             }
         }
         return
     }
-    com.aritxonly.teakui.chrome.TeakToolGroup {
-        TeakTopGlassButton(onClick = { LibraryPageBus.requestSearch() }) {
+    TeakToolGroup {
+        TeakTopGlassButton(onClick = onSearch) {
             LibrarySearchGlyph()
         }
-        // 省略号现在走 BiliPai 同款形变菜单：按钮被吸进玻璃，菜单从按钮位置长出来。
         TeakMorphMenuAnchor(menuState) { onClick ->
             TeakTopGlassButton(onClick = onClick) {
                 LibraryThreeDotsGlyph()
@@ -62,10 +69,11 @@ internal fun LibraryMorphMenuContent(
     canDeleteFolder: Boolean = false,
     onEditFolder: () -> Unit = {},
     onDeleteFolder: () -> Unit = {},
+    onScrollTop: () -> Unit = {},
+    onToggleBatch: () -> Unit = {},
 ) {
-    val LibraryPageBus = LocalPageChromeState.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var enabled by androidx.compose.runtime.remember(mode) { androidx.compose.runtime.mutableStateOf(libraryAutoContinue(context, mode)) }
+    val context = LocalContext.current
+    var enabled by remember(mode) { mutableStateOf(libraryAutoContinue(context, mode)) }
 
     if (showFolderManage) {
         TeakMenuItem(text = "编辑收藏夹", onClick = { dismiss(onEditFolder) })
@@ -82,58 +90,40 @@ internal fun LibraryMorphMenuContent(
         selected = enabled,
         onClick = { dismiss { enabled = !enabled; setLibraryAutoContinue(context, mode, enabled) } },
     )
-
     TeakMenuItem(
         text = "回到顶部",
-        onClick = { dismiss { LibraryPageBus.requestScrollTop() } },
+        onClick = { dismiss(onScrollTop) },
     )
     TeakMenuItem(
         text = "批量管理",
-        onClick = { dismiss { LibraryPageBus.requestBatch() } },
+        onClick = { dismiss(onToggleBatch) },
     )
 }
 
 @Composable
-fun LibraryBatchOverlay() {
-    val LibraryPageBus = LocalPageChromeState.current
-
+internal fun LibraryBatchOverlay(
+    visible: Boolean,
+    selectedCount: Int,
+    canTransfer: Boolean,
+    onAction: (String) -> Unit,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomEnd,
     ) {
         TeakBatchActionBar(
-            visible = LibraryPageBus.batchVisible,
-            selectedCount = LibraryPageBus.batchCount,
+            visible = visible,
+            selectedCount = selectedCount,
             actions = buildList {
-                // 全选只覆盖已加载的行，不再翻页，所以没有「加载中」这个中间态。
                 add(TeakBatchAction("all", "全选"))
-                add(
-                    TeakBatchAction(
-                        "delete",
-                        "删除",
-                        enabled = LibraryPageBus.batchCount > 0,
-                        danger = true,
-                    ),
-                )
-                if (LibraryPageBus.batchCanTransfer) {
-                    add(
-                        TeakBatchAction(
-                            "move",
-                            "移动到",
-                            enabled = LibraryPageBus.batchCount > 0,
-                        ),
-                    )
-                    add(
-                        TeakBatchAction(
-                            "copy",
-                            "复制到",
-                            enabled = LibraryPageBus.batchCount > 0,
-                        ),
-                    )
+                add(TeakBatchAction("delete", "删除", enabled = selectedCount > 0, danger = true))
+                if (canTransfer) {
+                    add(TeakBatchAction("move", "移动到", enabled = selectedCount > 0))
+                    add(TeakBatchAction("copy", "复制到", enabled = selectedCount > 0))
                 }
                 add(TeakBatchAction("cancel", "取消"))
             },
-            onAction = { LibraryPageBus.sendBatchAction(it.key) },
+            onAction = { onAction(it.key) },
             modifier = Modifier
                 .navigationBarsPadding()
                 .padding(end = 16.dp, bottom = 14.dp),
@@ -143,7 +133,7 @@ fun LibraryBatchOverlay() {
 
 @Composable
 internal fun LibrarySearchGlyph() {
-    top.yukonga.miuix.kmp.basic.Icon(
+    Icon(
         imageVector = teakIcons.Search,
         contentDescription = "搜索",
         tint = teakGlassGlyphColor(),
@@ -153,7 +143,7 @@ internal fun LibrarySearchGlyph() {
 
 @Composable
 internal fun LibraryThreeDotsGlyph() {
-    top.yukonga.miuix.kmp.basic.Icon(
+    Icon(
         imageVector = teakIcons.More,
         contentDescription = "更多",
         tint = teakGlassGlyphColor(),

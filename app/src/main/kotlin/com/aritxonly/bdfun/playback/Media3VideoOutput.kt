@@ -5,17 +5,14 @@ package com.aritxonly.bdfun.playback
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.LayoutInflater
 import android.view.PixelCopy
-import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
-import androidx.annotation.RequiresApi
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -43,20 +40,16 @@ internal class Media3VideoOutput(
     /** 保留构造签名兼容；HyperOS 4 专版已全路径锁定硬件解码 + 零拷贝 SurfaceView。 */
     @Suppress("unused")
     private val decoderMode: Int = 0,
-    private val surfaceFrameRateApplier: (Surface, Float, Boolean) -> Unit = ::applyVideoSurfaceFrameRate,
 ) : VideoOutput, Media3VideoHandoffOutput {
     override val view = FrameLayout(context)
     private val viewportState = MutableStateFlow<VideoOutputViewport?>(null)
     override val viewport = viewportState.asStateFlow()
+    private val frameRateAdapter = com.aritxonly.bdfun.ui.AndroidSurfaceViewFrameRateAdapter()
+    override val surfaceFrameRatePort: com.aritxonly.bdfun.core.application.VideoSurfaceFrameRatePort = frameRateAdapter
     private var visible: PlayerView? = null
     private var visibleMode = PlaybackVideoOutputMode.Standard
     private var trackedHolder: SurfaceHolder? = null
     private var trackedSurfaceView: SurfaceView? = null
-    private var requestedSurfaceHz = 0f
-    private var requestedFixedSource = false
-    private var appliedSurface: Surface? = null
-    private var appliedHz = Float.NaN
-    private var appliedFixed = false
     private var requestedBlurRequests: List<WindowOverlayBlurRequest> = emptyList()
     private var appliedBlurSpecs: List<SurfaceBlurRegionSpec> = emptyList()
     private val surfaceJankTracker = SurfaceJankTracker()
@@ -73,20 +66,15 @@ internal class Media3VideoOutput(
 
     private val holderCallback = object : SurfaceHolder.Callback {
         override fun surfaceCreated(holder: SurfaceHolder) {
-            appliedSurface = null
-            syncSurfaceFrameRate()
             syncSurfaceBlurRegions()
             syncViewport()
         }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            syncSurfaceFrameRate()
             syncSurfaceBlurRegions()
             syncViewport()
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             viewportState.value = null
-            appliedSurface = null
-            appliedHz = Float.NaN
             appliedBlurSpecs = emptyList()
         }
     }
@@ -112,14 +100,6 @@ internal class Media3VideoOutput(
         }
     }
 
-    override fun updateSurfaceFrameRate(frameRateHz: Float, fixedSource: Boolean) {
-        val normalizedHz = if (frameRateHz.isFinite() && frameRateHz > 0f) frameRateHz else 0f
-        val effectiveFixed = fixedSource && normalizedHz > 0f
-        requestedSurfaceHz = normalizedHz
-        requestedFixedSource = effectiveFixed
-        syncSurfaceFrameRate()
-    }
-
     override fun updateSurfaceBlurRegions(requests: List<WindowOverlayBlurRequest>) {
         if (requestedBlurRequests == requests) return
         requestedBlurRequests = requests
@@ -141,8 +121,7 @@ internal class Media3VideoOutput(
 
     override fun release() {
         view.removeOnLayoutChangeListener(hostLayoutListener)
-        requestedSurfaceHz = 0f
-        requestedFixedSource = false
+        frameRateAdapter.detach()
         requestedBlurRequests = emptyList()
         controller.detachVideoOutput(this)
         remove(visible)
@@ -171,7 +150,7 @@ internal class Media3VideoOutput(
         surfaceView.holder.addCallback(holderCallback)
         surfaceJankTracker.reset()
         detachSurfaceJankListener = attachVideoSurfaceJankListener(surfaceView, surfaceJankTracker)
-        syncSurfaceFrameRate()
+        frameRateAdapter.attach(surfaceView)
         syncSurfaceBlurRegions()
     }
 
@@ -188,18 +167,6 @@ internal class Media3VideoOutput(
         } else {
             null
         }
-    }
-
-    private fun syncSurfaceFrameRate() {
-        val surface = trackedHolder?.surface ?: return
-        if (!surface.isValid) return
-        if (appliedSurface === surface && appliedHz == requestedSurfaceHz && appliedFixed == requestedFixedSource) {
-            return
-        }
-        appliedSurface = surface
-        appliedHz = requestedSurfaceHz
-        appliedFixed = requestedFixedSource
-        surfaceFrameRateApplier(surface, requestedSurfaceHz, requestedFixedSource)
     }
 
     private fun syncSurfaceBlurRegions() {
@@ -228,17 +195,10 @@ internal class Media3VideoOutput(
                 applyVideoSurfaceBlurRegions(surfaceView, emptyList())
             }
         }
-        trackedHolder?.let { holder ->
-            holder.removeCallback(holderCallback)
-            val surface = holder.surface
-            if (surface != null && surface.isValid && appliedHz > 0f) {
-                surfaceFrameRateApplier(surface, 0f, false)
-            }
-        }
+        trackedHolder?.removeCallback(holderCallback)
+        frameRateAdapter.detach()
         trackedSurfaceView = null
         trackedHolder = null
-        appliedSurface = null
-        appliedHz = Float.NaN
         appliedBlurSpecs = emptyList()
         playerView.player = null
         view.removeView(playerView)
@@ -252,47 +212,6 @@ internal class Media3VideoOutput(
         1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
         2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-    }
-}
-
-internal fun applyVideoSurfaceFrameRate(surface: Surface, frameRateHz: Float, fixedSource: Boolean) {
-    if (!surface.isValid) return
-    runCatching {
-        if (frameRateHz > 0f && fixedSource) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SurfaceFrameRateApi31.setFixedSourceSeamless(surface, frameRateHz)
-            }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            SurfaceFrameRateApi34.clear(surface)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SurfaceFrameRateApi31.clearFallback(surface)
-        }
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.S)
-private object SurfaceFrameRateApi31 {
-    fun setFixedSourceSeamless(surface: Surface, frameRateHz: Float) {
-        surface.setFrameRate(
-            frameRateHz,
-            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
-        )
-    }
-
-    fun clearFallback(surface: Surface) {
-        surface.setFrameRate(
-            0f,
-            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
-            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
-        )
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-private object SurfaceFrameRateApi34 {
-    fun clear(surface: Surface) {
-        surface.clearFrameRate()
     }
 }
 

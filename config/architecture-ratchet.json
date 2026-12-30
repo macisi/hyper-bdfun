@@ -14,5 +14,8 @@
   "no_scattered_request_hand_off": {},
   "no_bili_http_path_in_domain": {},
   "no_scattered_requested_orientation": {},
-  "no_scattered_playback_insets_write": {}
+  "no_scattered_playback_insets_write": {},
+  "no_scattered_window_vrr_write": {},
+  "no_scattered_window_hdr_write": {},
+  "no_scattered_surface_frame_rate": {}
 }

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -251,6 +252,11 @@ internal fun LibraryModeEffects(
         ui.seenScrollTop = layout.scrollTopTick
         if (layout.scrollTopTick > 0) gridState.animateScrollToItem(0)
     }
+}
+
+/** 单个分类页的「回到顶部」消费进度。 */
+private class LibraryGridPresentationStateHolder(tick: Int) {
+    var seenScrollTop by mutableIntStateOf(tick)
 }
 
 internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.libraryGridHeader(

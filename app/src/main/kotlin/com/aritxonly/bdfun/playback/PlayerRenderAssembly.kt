@@ -17,7 +17,6 @@ import com.aritxonly.bdfun.cast.CastRequestState
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.application.resolveEffectiveVideoOutputMode
 import com.aritxonly.bdfun.core.domain.SettingsRepository
-import com.aritxonly.bdfun.core.domain.decideHdrWindow
 import com.aritxonly.bdfun.core.domain.parseVideoFrameRate
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
@@ -123,17 +122,15 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
     val fallbackVideoFps = remember(media.quality?.frameRate) {
         parseVideoFrameRate(media.quality?.frameRate)
     }
-    BindPlayerWindowRefreshRate(
+    val danmakuAlphaScale = BindOnlinePlayerWindowDisplay(
         playback = playback,
         ui = ui,
         fullscreen = fullscreen,
+        audioOnly = ui.fsAudioOnly.value,
+        outputMode = outputMode,
         highRefreshDanmaku = highRefreshDanmaku,
         fallbackVideoFps = fallbackVideoFps,
         enabled = settings.smartRefresh,
-    )
-    BindPlayerWindowHdrHeadroom(
-        outputMode = outputMode,
-        fullscreen = fullscreen,
     )
     com.aritxonly.bdfun.playback.BindVideoPipParams(
         playback = playback,
@@ -141,11 +138,7 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
         ui = ui,
         settings = settings,
     )
-    return decideHdrWindow(
-        isHdr = outputMode == PlaybackVideoOutputMode.Hdr,
-        isDolbyVision = outputMode == PlaybackVideoOutputMode.DolbyVision,
-        fullscreen = fullscreen,
-    ).danmakuAlphaScale
+    return danmakuAlphaScale
 }
 
 @Composable

@@ -36,13 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.core.application.PlaybackDisplaySpec
 import com.aritxonly.bdfun.core.domain.formatLocalDurationMs
 import com.aritxonly.bdfun.feature.localvideo.application.LocalPlayerPanel
 import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiState
 import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiStateHolder
 import com.aritxonly.bdfun.playback.LocalVideoPlayerController
-import com.aritxonly.bdfun.ui.BindLocalPlayerWindowRefreshRate
-import com.aritxonly.bdfun.ui.BindPlayerWindowHdrHeadroom
+import com.aritxonly.bdfun.ui.BindPlaybackWindowDisplay
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 
@@ -67,12 +67,19 @@ internal fun LocalVideoScreen(
 
     BackHandler { if (!uiHolder.handleBack()) onBack() }
     BindLocalPlayerWindow(activity, state.playing && castingDeviceName == null)
-    BindPlayerWindowHdrHeadroom(state.outputMode, fullscreen = true)
-    BindLocalPlayerWindowRefreshRate(
-        playing = state.playing,
-        interacting = ui.panel != LocalPlayerPanel.None || ui.controlsVisible,
-        videoFps = state.videoFrameRate,
-        enabled = smartRefreshEnabled,
+    BindPlaybackWindowDisplay(
+        spec = PlaybackDisplaySpec(
+            enabled = smartRefreshEnabled,
+            fullscreen = !pipMode,
+            playing = state.playing,
+            controlsOpen = ui.controlsVisible || ui.scrubbing || ui.panel != LocalPlayerPanel.None,
+            audioOnly = false,
+            videoFps = state.videoFrameRate,
+            highRefreshDanmaku = false,
+            outputMode = state.outputMode,
+        ),
+        interactionTick = ui.interactionTick,
+        surfacePort = controller.surfaceFrameRatePort,
     )
     LocalPlayerTimers(controller, ui, state.hasMedia, state.playing, pipMode, state.resumedFromMs, uiHolder::hideControls)
 

@@ -24,7 +24,10 @@ internal fun ComponentActivity.setContent(content: @Composable () -> Unit) {
         val hasHandler = registry.handlers.isNotEmpty()
         val focus = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
-        CompositionLocalProvider(LocalContentDismiss provides registry) {
+        CompositionLocalProvider(
+            LocalContentDismiss provides registry,
+            com.aritxonly.bdfun.ui.LocalWindowDisplayCoordinator provides (this as? com.aritxonly.bdfun.BdFunActivity)?.windowDisplayCoordinator,
+        ) {
             Box(Modifier.fillMaxSize().teakBlankTap(visible || hasHandler) {
                 val handler = registry.handlers.lastOrNull()
                 if (handler != null) handler() else {

@@ -1,27 +1,55 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.State
+import com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder
+import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
+import com.aritxonly.bdfun.core.domain.LibraryRepository
+import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
+import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.library.HistoryItem
+import com.aritxonly.bdfun.core.model.library.HistoryPage
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.feature.library.application.*
+import com.aritxonly.bdfun.feature.library.application.CollectedFavoritesUiState
+import com.aritxonly.bdfun.feature.library.application.FavoriteViewTab
+import com.aritxonly.bdfun.feature.library.application.HistoryCategory
+import com.aritxonly.bdfun.feature.library.application.LibraryCollectedStateHolder
+import com.aritxonly.bdfun.feature.library.application.LibraryInteractionStateHolder
+import com.aritxonly.bdfun.feature.library.application.LibraryPlaybackQueuePort
+import com.aritxonly.bdfun.feature.library.application.LibrarySession
+import com.aritxonly.bdfun.feature.library.application.LibrarySessionDependencies
+import com.aritxonly.bdfun.feature.library.application.LibraryStateHolder
+import kotlinx.coroutines.CoroutineScope
 
 internal val MODES = listOf("收藏", "历史", "稍后再看")
-internal data class LibraryScreenRequest(val loggedIn: Boolean, val owner: Long?, val fixedMode: Int? = null, val title: String = "收藏", val sessionRevision: Long = 0)
-internal class LibraryNavigation(val onNeedLogin: () -> Unit, val onBack: () -> Unit, val onOpenVideo: (VideoItem) -> Unit)
+
+internal data class LibraryScreenRequest(
+    val loggedIn: Boolean,
+    val owner: Long?,
+    val fixedMode: Int? = null,
+    val title: String = "收藏",
+    val sessionRevision: Long = 0,
+)
+
+internal class LibraryNavigation(
+    val onNeedLogin: () -> Unit,
+    val onBack: () -> Unit,
+    val onOpenVideo: (VideoItem) -> Unit,
+)
+
 internal class LibraryDependencies(
     val createData: () -> LibraryStateHolder,
-    val createInteraction: (kotlinx.coroutines.CoroutineScope, String) -> LibraryInteractionStateHolder,
-    val playbackQueue: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder,
-    val localCollection: com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder,
+    val createInteraction: (CoroutineScope, String) -> LibraryInteractionStateHolder,
+    val playbackQueue: PlaybackQueueStateHolder,
+    val localCollection: LocalVideoCollectionStateHolder,
     val createCollected: () -> LibraryCollectedStateHolder = {
         LibraryCollectedStateHolder(
-            object : com.aritxonly.bdfun.core.domain.LibraryRepository {
+            object : LibraryRepository {
                 override suspend fun folders() = com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<FavoriteFolder>())
                 override suspend fun videos(folderId: Long, page: Int) =
                     com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<VideoItem>() to false)
                 override suspend fun history(max: Long, viewAt: Long, business: String) =
-                    com.aritxonly.bdfun.core.common.Outcome.Success(com.aritxonly.bdfun.core.model.library.HistoryPage(emptyList(), 0, 0, "", false))
+                    com.aritxonly.bdfun.core.common.Outcome.Success(HistoryPage(emptyList(), 0, 0, "", false))
                 override suspend fun enrich(items: List<HistoryItem>) = com.aritxonly.bdfun.core.common.Outcome.Success(items)
                 override suspend fun watchLater() = com.aritxonly.bdfun.core.common.Outcome.Success(emptyList<HistoryItem>())
                 override suspend fun removeFavorite(aid: Long, folderId: Long) = com.aritxonly.bdfun.core.common.Outcome.Success(false)
@@ -32,18 +60,51 @@ internal class LibraryDependencies(
             { false },
         )
     },
-)
-
-/** 收藏页二级视图：视频 / 收藏夹 / 订阅合集（他人合集与收藏的他人收藏夹）。 */
-internal enum class FavoriteViewTab(val label: String) {
-    Videos("视频"),
-    Folders("收藏夹"),
-    Subscriptions("订阅合集"),
+) {
+    /** 构造媒体库统一会话；由界面外壳持有并随会话身份销毁重建。 */
+    fun createSession(
+        scope: CoroutineScope,
+        fixedMode: Int?,
+        autoContinue: (Int) -> Boolean,
+    ): LibrarySession = LibrarySession(
+        deps = LibrarySessionDependencies(
+            data = createData(),
+            interaction = createInteraction(scope, "library_${fixedMode ?: 0}"),
+            collected = createCollected(),
+            playbackQueue = AndroidLibraryPlaybackQueueAdapter(playbackQueue, localCollection),
+            autoContinue = autoContinue,
+        ),
+        parentScope = scope,
+        initialMode = fixedMode ?: 0,
+    )
 }
 
-internal sealed interface FavoriteEditorTarget {
-    data object Create : FavoriteEditorTarget
-    data class Edit(val folder: FavoriteFolder) : FavoriteEditorTarget
+private class AndroidLibraryPlaybackQueueAdapter(
+    private val queue: PlaybackQueueStateHolder,
+    private val localCollection: LocalVideoCollectionStateHolder,
+) : LibraryPlaybackQueuePort {
+    override fun generation(): Long = queue.generation()
+
+    override fun set(
+        items: List<VideoItem>,
+        currentBvid: String,
+        title: String,
+        autoContinue: Boolean,
+        sourceLabel: String,
+        origin: PlaybackQueueOrigin,
+        launchMode: PlaybackQueueLaunchMode,
+    ) = queue.set(items, currentBvid, title, autoContinue, sourceLabel, origin, launchMode)
+
+    override fun replaceItems(generation: Long, items: List<VideoItem>): Boolean =
+        queue.replaceItems(generation, items)
+
+    override fun setLoadingMore(generation: Long, loading: Boolean) =
+        queue.setLoadingMore(generation, loading)
+
+    override fun setLocalCollection(bvid: String, items: List<VideoItem>, title: String) =
+        localCollection.set(bvid, items, title)
+
+    override fun clearLocalCollection() = localCollection.clear()
 }
 
 /** 收藏页专用交互回调，打包为单对象避免 LibraryModeActions 突破 12 参数限制。 */
@@ -74,8 +135,13 @@ internal data class FavoriteContentState(
 
 internal data class LibraryModeContent(
     val favorite: FavoriteContentState = FavoriteContentState(),
-    val historyEntries: List<HistoryItem>, val watchLaterEntries: List<HistoryItem>,
-    val loading: Boolean, val error: String?, val batchMode: Boolean, val selected: Set<String>, val canLoadMore: Boolean,
+    val historyEntries: List<HistoryItem>,
+    val watchLaterEntries: List<HistoryItem>,
+    val loading: Boolean,
+    val error: String?,
+    val batchMode: Boolean,
+    val selected: Set<String>,
+    val canLoadMore: Boolean,
     /** 稍后再看的完整列表：进视频时整页加入播放队列，连播不会只覆盖当前已加载的前 20 条。 */
     val allWatchLater: List<VideoItem> = emptyList(),
 ) {
@@ -92,14 +158,24 @@ internal data class LibraryModeContent(
 
 /** 用户手动删除的 key 与序号：只用来触发删除粒子，换页/刷新时不带。 */
 internal data class LibraryRemoval(val seq: Int, val keys: Set<String>)
+
 internal data class LibraryModeLayout(
-    val mode: Int, val title: String, val showModeTabs: Boolean, val isActive: Boolean,
-    val modeProgress: State<Float>, val scrollTopTick: Int,
+    val mode: Int,
+    val title: String,
+    val showModeTabs: Boolean,
+    val isActive: Boolean,
+    val modeProgress: State<Float>,
+    val scrollTopTick: Int,
     val removal: LibraryRemoval? = null,
 )
+
 internal class LibraryModeActions(
-    val owner: Any, val onSelectMode: (Int) -> Unit, val onToggleSelected: (String) -> Unit,
-    val onFolderSelect: (Int) -> Unit, val onOpenVideo: (VideoItem) -> Unit, val onLoadMore: () -> Unit,
+    val owner: Any,
+    val onSelectMode: (Int) -> Unit,
+    val onToggleSelected: (String) -> Unit,
+    val onFolderSelect: (Int) -> Unit,
+    val onOpenVideo: (VideoItem) -> Unit,
+    val onLoadMore: () -> Unit,
     val onPrepareQueue: (List<VideoItem>, String, String) -> Unit,
     /** 稍后再看等入口：整页作为本地合集。 */
     val onPrepareCollection: (List<VideoItem>, String, String) -> Unit,

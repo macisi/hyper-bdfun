@@ -3,7 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import com.aritxonly.bdfun.core.domain.AutomaticVideoQualitySelector
-import com.aritxonly.bdfun.feature.video.application.VideoMetadataStateHolder
+import com.aritxonly.bdfun.feature.video.application.VideoDetailSession
 import kotlinx.coroutines.CoroutineScope
 
 class VideoDetailScreenPorts(
@@ -23,7 +23,7 @@ class VideoDetailScreenPorts(
 class VideoDetailSheetInput(
     val ui: VideoDetailUiStateHolder,
     val content: VideoScreenContent,
-    val metadata: VideoMetadataStateHolder,
+    val session: VideoDetailSession,
     val actions: VideoDetailViewActions,
 )
 

@@ -38,7 +38,7 @@
   - `desiredHdrHeadroom` 在 HDR / DV 期间保持系统默认 `0f`，交由系统 HBM/DVS 激发峰值亮度；
   - 视频槽直接驱动宿主布局尺寸与偏移，不对 `SurfaceView` 套 `rememberGraphicsLayer` 录制或无效 `BlendMode` 滤镜。
 - **动态范围真值合并**：在线与本地播放器均联合画质 ID 与解码器实时 `telemetry.dynamicRange` / `onVideoInputFormatChanged` 判定 HDR。
-- **共享 Window HDR 租约**：复用同一 `Activity.window` 时，`COLOR_MODE_HDR` 与 `RGBA_1010102` 统一经 `PlayerWindowHdrController` 挂载到 `decorView` tag 并用 `WeakReference` 持有者计数，防止旧页销毁误清当前页 HDR。
+- **共享 Window VRR / HDR 租约**：单窗口刷新率（`smartRefresh` / 在线与本地播放器 / `Surface`）与重叠 `COLOR_MODE_HDR` / `RGBA_1010102` 租约统一由 `WindowDisplayCoordinator` 仲裁与单次精确调度，仅 `WindowDisplayAdapters` 写窗口/Surface 硬件，避免旧页销毁误清当前页 HDR。
 - **统一媒体控制与双通道封面**：统一走 Media3 `PlaybackNotificationArbiter`；更新元数据时在 `Dispatchers.IO` 编码封面，并同时填充通知 `LargeIcon`（超级岛）与 `SessionPlayerAdapter` `MediaMetadata.artworkData`（控制中心 / 蓝牙 AVRCP）。
 - **四路径联动验收**：修改播放器生命周期或呈现逻辑时，同步核验 **旋转、画中画（PiP）、后台播放、退出续播** 四条路径。
 
