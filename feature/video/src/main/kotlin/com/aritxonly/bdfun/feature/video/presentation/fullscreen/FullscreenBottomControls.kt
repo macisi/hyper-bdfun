@@ -33,7 +33,9 @@ internal fun androidx.compose.foundation.layout.BoxScope.FullscreenBottomControl
     appearance: FullscreenAppearance,
     portrait: Boolean = false,
 ) {
-        val hasNext = hasNextPage(info)
+        val hasNext = hasNextPage(info) || resolveAudioHasNext(
+            playback.listenPlayMode.modeInput, info, info.comments.bvid, playback.listenUi.queueState, playback.listenUi.explicitSelection,
+        )
         if (portrait) {
             Row(
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()

@@ -23,7 +23,7 @@ internal data class LiveFollowAlert(
 /**
  * 关注 UP 开播提醒管理器（Live Updates + HyperOS 4 超级岛）。
  *
- * 与 PlaybackNotificationArbiter / BackgroundPlaybackService 保持独立通知 ID 与频道，
+ * 与 PlaybackMediaNotificationCoordinator / BackgroundPlaybackService 保持独立通知 ID 与频道，
  * 不再重复发送后台播放/听视频胶囊（由 Media3 MediaSession 统一承载唯一超级岛），
  * 仅在直播与视频回落期间清理历史遗留胶囊通知，并推送关注 UP 开播实时提醒。
  */

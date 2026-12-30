@@ -32,6 +32,8 @@ internal class VideoFullscreenActionBindings(
     /** 杜比视界走直通表面，缩放/镜像/色觉辅助都作用不到画面，需要挡一下并提示。 */
     private val dolbyVision: () -> Boolean = { false },
     private val onSleepTimerCountdown: (Long) -> Unit = {},
+    private val listenUi: AudioListenUi = AudioListenUi(),
+    private val onSelectAudioPreference: (PlaybackAudioPreference) -> Unit = {},
 ) {
     private val settings get() = VideoPageBus.settings
     private val activity = context as? Activity
@@ -68,21 +70,36 @@ internal class VideoFullscreenActionBindings(
         togglePlay(playback, playing)
     }
 
-    private val onNext: () -> Unit = {
+    private val onNext: () -> Unit = next@{
         touch()
-        val pages = fullscreenInfo.pages
-        val index = pages.indexOfFirst { it.cid == fullscreenInfo.currentCid }
-        val next = if (index >= 0) pages.getOrNull(index + 1) else null
+        val bvid = fullscreenInfo.comments.bvid
+        val media = fullscreenInfo.toListenCurrentMedia(bvid)
+        val continuation = listenUi.listenPorts.continuation
+        continuation.syncForegroundMode(ui.toSessionModeState(bvid, fullscreenInfo.currentCid), playback)
+        val navigator = foregroundTrackNavigator(
+            onPageSelected = actions.transport.onPageSelected,
+            onOpenVideo = actions.navigation.onRelatedClick,
+            onReloadDetail = actions.transport.onReloadDetail,
+        )
+        val decision = continuation.resolveStepDecision(delta = 1, media = media)
         val localNext = fullscreenInfo.localNext
-        if (localNext != null && (index < 0 || index + 1 >= fullscreenInfo.partCount)) {
-            actions.navigation.onRelatedClick(localNext)
-        } else if (next == null) {
-            context.showToast(
-                if (pages.size <= 1) "下一集不存在" else "已经是最后一集",
-            )
-        } else {
-            actions.transport.onPageSelected(next)
+        if (decision is com.aritxonly.bdfun.core.domain.ListenTrackDecision.PlayPart ||
+            decision is com.aritxonly.bdfun.core.domain.ListenTrackDecision.PlayQueueItem
+        ) {
+            continuation.dispatchForegroundDecision(decision, media, navigator)
+            return@next
         }
+        if (localNext != null && listenUi.explicitSelection == com.aritxonly.bdfun.core.domain.ListenListSelection.Auto) {
+            actions.navigation.onRelatedClick(localNext)
+            return@next
+        }
+        if (continuation.dispatchForegroundDecision(decision, media, navigator)) {
+            return@next
+        }
+        val hasMultiList = fullscreenInfo.pages.size > 1 ||
+            listenUi.queueState.items.size > 1 ||
+            media.episodes.size > 1
+        context.showToast(if (!hasMultiList) "下一集不存在" else "已经是最后一集")
     }
 
     private val onEpisodes: () -> Unit = {
@@ -147,15 +164,7 @@ internal class VideoFullscreenActionBindings(
 
     private val onAudioPreferenceSelected: (PlaybackAudioPreference) -> Unit = { pref ->
         touch()
-        ui.audioPreference.value = pref
-        val resetFallback = ui.usingFallback.value || ui.usingOriginal.value
-        if (resetFallback) {
-            ui.usingFallback.value = false
-            ui.usingOriginal.value = false
-        }
-        if (!playback.selectAudioPreference(pref) || resetFallback) {
-            ui.audioSourceRevision.intValue++
-        }
+        onSelectAudioPreference(pref)
     }
 
     private val onQualitySelected: (Int) -> Unit = { id ->

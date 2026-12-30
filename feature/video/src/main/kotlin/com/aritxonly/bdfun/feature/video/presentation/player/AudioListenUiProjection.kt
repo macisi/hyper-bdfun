@@ -40,14 +40,12 @@ internal fun rememberAudioListenUi(
     queue: StateFlow<PlaybackQueueState>,
     listen: PlayerListenPorts,
     onOpenQueueVideo: (VideoItem) -> Boolean,
+    muxedOnlyFallback: Boolean = false,
 ): AudioListenUi {
     val sleepTimer by listen.sleepTimer.state.collectAsStateWithLifecycle()
     val queueState by queue.collectAsStateWithLifecycle()
     val coverStyle by listen.visuals.coverStyle.collectAsStateWithLifecycle()
     val explicitSelection by listen.queue.scope.selection.collectAsStateWithLifecycle()
-    LaunchedEffect(explicitSelection) {
-        ui.listenListSelection.value = explicitSelection
-    }
     LaunchedEffect(bvid, fullscreenInfo.currentCid) {
         ui.statsBridge.failedSwitchPage.value = null
     }
@@ -62,7 +60,7 @@ internal fun rememberAudioListenUi(
         queueState = queueState,
         coverStyle = coverStyle,
         vinylMotion = ui.vinylMotion,
-        muxedOnlyFallback = ui.audioMuxedOnlyFallback.value,
+        muxedOnlyFallback = muxedOnlyFallback,
         queueDrawerOpen = queueDrawerOpen,
         sleepTimerSheetOpen = sleepTimerSheetOpen,
         onQueueDrawerOpenChanged = { open ->
@@ -185,8 +183,9 @@ internal fun HalfScreenAudioListenOverlays(
     ports: PlayerRenderPorts,
     fsActions: FullscreenActions,
 ) {
+    val modeInput = ui.toListenModeInput()
     val scopeLabel = resolveAudioScopeLabel(
-        mode = ui.toListenModeInput(),
+        mode = modeInput,
         info = presentation.fullscreenInfo,
         bvid = media.bvid,
         queueState = listenUi.queueState,
@@ -208,7 +207,7 @@ internal fun HalfScreenAudioListenOverlays(
             sleepAtMs = ui.fsSleepAt.longValue,
             backgroundPlay = false,
         ),
-        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel) { ui.cycleListenPlayMode() },
+        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel, modeInput) { ui.cycleListenPlayMode() },
         listenUi = listenUi,
     )
     AudioListenOverlaysHost(

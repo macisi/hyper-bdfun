@@ -12,9 +12,6 @@ internal class AndroidLivePlaybackRuntime(private val platform: Media3LivePlayba
     override fun play() = platform.play()
     override fun pause() = platform.pause()
     override fun release() = platform.release()
-    override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) =
-        platform.updateMediaMetadata(title, artist, artworkUrl)
-    override fun setMediaControlsEnabled(enabled: Boolean) = platform.setMediaControlsEnabled(enabled)
     override fun setPlaybackCommandListener(listener: ((Boolean) -> Unit)?) =
         platform.setPlaybackCommandListener(listener)
     override fun setVideoEnabled(enabled: Boolean) = platform.setVideoEnabled(enabled)

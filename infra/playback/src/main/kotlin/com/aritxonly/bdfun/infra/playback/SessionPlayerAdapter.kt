@@ -11,15 +11,20 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import com.aritxonly.bdfun.core.application.BackgroundPlaybackPort
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
-import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
+import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
+import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
+import com.aritxonly.bdfun.core.domain.computeAudioQuickSeekTarget
+import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 internal interface SessionTransportHandler {
     fun onPlay()
     fun onPause()
+    fun onToggle() = Unit
     fun onSeekTo(positionMs: Long)
     fun onSeekBy(deltaMs: Long)
     fun onSkipToNext()
@@ -27,6 +32,84 @@ internal interface SessionTransportHandler {
     fun onSelectQueueItem(index: Int)
     fun onStop()
 }
+
+/**
+ * 前后台统一的媒体控制分发适配器：
+ * 1. 播完（Ended 且 playWhenReady=true）后收到播放指令能触发重播，收到暂停指令不会误触重播；
+ * 2. 快捷快进/快退只读取一次快照并统一走 [computeAudioQuickSeekTarget]。
+ */
+internal class PlaybackTransportAdapter(
+    private val snapshot: () -> PlaybackSnapshot,
+    private val play: () -> Unit,
+    private val pause: () -> Unit,
+    private val seekTo: (Long) -> Unit,
+    private val skipNext: () -> Unit,
+    private val skipPrevious: () -> Unit,
+    private val selectQueue: (Int) -> Unit,
+    private val stop: () -> Unit,
+) : SessionTransportHandler {
+    override fun onPlay() {
+        val tick = snapshot()
+        if (tick.error != null || !playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) {
+            play()
+        }
+    }
+
+    override fun onPause() {
+        val tick = snapshot()
+        if (playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) {
+            pause()
+        }
+    }
+
+    override fun onToggle() {
+        val tick = snapshot()
+        if (playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) pause() else play()
+    }
+
+    override fun onSeekTo(positionMs: Long) {
+        seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    override fun onSeekBy(deltaMs: Long) {
+        val tick = snapshot()
+        seekTo(computeAudioQuickSeekTarget(tick.positionMs, tick.durationMs, deltaMs))
+    }
+
+    override fun onSkipToNext() = skipNext()
+    override fun onSkipToPrevious() = skipPrevious()
+    override fun onSelectQueueItem(index: Int) = selectQueue(index)
+    override fun onStop() = stop()
+}
+
+internal fun createForegroundTransportHandler(
+    playback: PlaybackController,
+    skipNext: () -> Unit,
+    skipPrevious: () -> Unit,
+    selectQueue: (Int) -> Unit,
+): SessionTransportHandler = PlaybackTransportAdapter(
+    snapshot = playback::refresh,
+    play = playback::play,
+    pause = playback::pause,
+    seekTo = playback::seekTo,
+    skipNext = skipNext,
+    skipPrevious = skipPrevious,
+    selectQueue = selectQueue,
+    stop = playback::pause,
+)
+
+internal fun createBackgroundTransportHandler(
+    playback: BackgroundPlaybackPort,
+): SessionTransportHandler = PlaybackTransportAdapter(
+    snapshot = { playback.playbackSnapshot },
+    play = playback::togglePlayPause,
+    pause = playback::togglePlayPause,
+    seekTo = playback::seekTo,
+    skipNext = playback::next,
+    skipPrevious = playback::previous,
+    selectQueue = playback::selectQueueItem,
+    stop = playback::exit,
+)
 
 internal data class SessionMediaMetadata(
     val title: String = "正在播放",
@@ -228,6 +311,13 @@ internal class SessionPlayerAdapter(looper: Looper) : SimpleBasePlayer(looper) {
             Player.COMMAND_SEEK_TO_MEDIA_ITEM -> transport?.onSelectQueueItem(mediaItemIndex)
             Player.COMMAND_SEEK_BACK -> transport?.onSeekBy(-AUDIO_QUICK_SEEK_STEP_MS)
             Player.COMMAND_SEEK_FORWARD -> transport?.onSeekBy(AUDIO_QUICK_SEEK_STEP_MS)
+            Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
+                if (playbackStateProjection.playbackState == Player.STATE_ENDED) {
+                    transport?.onPlay()
+                } else {
+                    transport?.onSeekTo(0L)
+                }
+            }
             else -> transport?.onSeekTo(positionMs.coerceAtLeast(0L))
         }
         return Futures.immediateVoidFuture()

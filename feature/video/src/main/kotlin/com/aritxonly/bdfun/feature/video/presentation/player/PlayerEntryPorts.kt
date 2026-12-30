@@ -8,6 +8,7 @@ import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlayerPageLifecycle
 import com.aritxonly.bdfun.core.application.ReclaimedPlayback
 import com.aritxonly.bdfun.core.domain.PlaybackProgressRepository
+import com.aritxonly.bdfun.feature.video.application.CompatibilityStreamResolver
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 val LocalVideoExitLogger = staticCompositionLocalOf<((String, String) -> Unit)?> { null }
@@ -31,6 +32,7 @@ class PlayerEnginePorts(
     val settings: PlayerEngineSettings,
     val listen: PlayerListenPorts = PlayerListenPorts(),
     val reclaim: (bvid: String) -> ReclaimedPlayback? = { null },
+    val compatibilityStream: CompatibilityStreamResolver = CompatibilityStreamResolver { null },
 )
 
 /** 原remember初始化键和读取时机由入口保留，app只提供既有平台和设置接线。 */

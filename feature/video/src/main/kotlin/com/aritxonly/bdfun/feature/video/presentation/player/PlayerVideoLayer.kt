@@ -34,8 +34,9 @@ internal fun PlayerVideoLayer(
     val measure = if (usePinnedOutput) Modifier.onSizeChanged { size = it } else Modifier
     var output by ui.playerViewRef
     val viewport = output?.viewport?.collectAsState()?.value
-    val showingCurrentVideo = !ui.fsAudioOnly.value && ui.renderedMediaKey.value == mediaKey &&
-        ui.preparedMediaKey.value == mediaKey
+    val sourceState = LocalPlayerSourceCoordinator.current?.state?.collectAsState()?.value
+    val showingCurrentVideo = !ui.fsAudioOnly.value && sourceState?.renderedMediaKey == mediaKey &&
+        sourceState.preparedMediaKey == mediaKey
     val fitted = if (showingCurrentVideo) {
         fittedVideoViewport(viewport, size.takeIf { usePinnedOutput })
     } else IntSize.Zero

@@ -13,29 +13,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import com.aritxonly.bdfun.feature.video.application.PlaybackTrackingStateHolder
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceCoordinator
 import kotlinx.coroutines.flow.first
 
 @Composable
 fun BindPlayerInitialEffects(
-    playback: VideoPlaybackPlatform, media: VideoMediaInput, ui: VideoPlayerUiStateHolder, ports: PlayerEnginePorts,
+    playback: VideoPlaybackPlatform, ui: VideoPlayerUiStateHolder,
 ) {
-    val log = ports.diagnostics.log
-    val bvid = media.bvid
-    val info = media.info
-    val quality = media.quality
-    var usingFallback by ui.usingFallback
-    var usingOriginal by ui.usingOriginal
     BindPlayerBuffering(playback, ui)
-    val manualQualityId = if (media.autoQuality) null else quality?.id
-    LaunchedEffect(bvid, info, manualQualityId) {
-        usingFallback = false
-        usingOriginal = false
-        log(
-            "PLAYER",
-            "quality-change bvid=$bvid q=${quality?.id} auto=${media.autoQuality} hasInfo=${info != null} " +
-                "qualities=${info?.qualities?.size ?: 0}",
-        )
-    }
 }
 
 @Composable
@@ -83,13 +68,13 @@ fun BindPlayerPresentationSetup(
 fun BindPlayerEngineEffects(
     playback: VideoPlaybackPlatform, observed: PlayerObservedStateHolder,
     media: VideoMediaInput, presentation: VideoPlayerPresentation,
-    actions: VideoPlayerActions, ui: VideoPlayerUiStateHolder, tracking: PlaybackTrackingStateHolder, ports: PlayerEnginePorts,
+    actions: VideoPlayerActions, ui: VideoPlayerUiStateHolder,
+    sourceCoordinator: PlayerSourceCoordinator,
+    tracking: PlaybackTrackingStateHolder, ports: PlayerEnginePorts,
     queue: kotlinx.coroutines.flow.StateFlow<com.aritxonly.bdfun.core.application.PlaybackQueueState> =
         kotlinx.coroutines.flow.MutableStateFlow(com.aritxonly.bdfun.core.application.PlaybackQueueState()),
 ) {
     val playing by observed.playing
-    val audioOnly by ui.fsAudioOnly
-    val loopMode by ui.fsLoopMode
     val explicitSelection by ports.listen.queue.scope.selection.collectAsState()
     BindPlayerMediaBridge(
         playback = playback,
@@ -107,11 +92,9 @@ fun BindPlayerEngineEffects(
             detail = media.detail,
             bvid = media.bvid,
             cid = presentation.fullscreenInfo.currentCid,
-            loopMode = loopMode,
-            audioOnly = audioOnly,
-            autoPlayNext = if (audioOnly) ui.fsAutoPlayNext.value || ui.fsAudioAutoPlayOverride.value else ui.fsAutoPlayNext.value,
-            singleTrackPlay = audioOnly && ui.fsAudioSingleTrackPlay.value,
+            mode = ui.toListenModeInput(),
             explicitSelection = explicitSelection,
+            requestedQualityId = media.requestedQualityId,
         ),
         playing = playing,
         positionMs = { observed.positionMs.value },
@@ -124,6 +107,7 @@ fun BindPlayerEngineEffects(
         media = media,
         actions = actions,
         ui = ui,
+        sourceCoordinator = sourceCoordinator,
         page = ports.page,
         progress = ports.progress,
         pageLifecycle = ports.pageLifecycle,
@@ -132,10 +116,13 @@ fun BindPlayerEngineEffects(
         diagnostics = ports.diagnostics,
     )
     BindPlayerSource(
-        playback, media, presentation, ui, ports.diagnostics, ports.settings.autoPlay,
-        ports.progress, ports.settings.resumePlayback, actions.transport.onRefreshPlayInfo,
+        coordinator = sourceCoordinator,
+        media = media,
+        presentation = presentation,
+        ui = ui,
+        onRefreshPlayInfo = actions.transport.onRefreshPlayInfo,
     )
-    BindPlayerProgressTracking(playback, media.bvid, ui, tracking, ports.page, ports.progress,
+    BindPlayerProgressTracking(playback, media.bvid, ui, sourceCoordinator, tracking, ports.page, ports.progress,
         ports.settings.resumePlayback, media.detail?.epId ?: 0L, media.detail?.seasonId ?: 0L)
 }
 

@@ -8,6 +8,7 @@ import com.aritxonly.bdfun.core.application.BackgroundQueueLoader
 import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
 import com.aritxonly.bdfun.infra.playback.AndroidBackgroundPlayback
 import com.aritxonly.bdfun.infra.playback.BackgroundPlaybackPlatformPorts
+import com.aritxonly.bdfun.infra.playback.PlaybackMediaNotificationCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -21,7 +22,8 @@ internal class BackgroundPlaybackStateHolder(
     queueState: com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder? = null,
     private val onMetadataUpdated: (com.aritxonly.bdfun.core.model.video.VideoDetail?, Long) -> Unit = { _, _ -> },
     private val onAudioOnlyToggled: (Boolean) -> Unit = {},
-) : AndroidBackgroundPlayback(session, queue, ports, queueState) {
+    notifications: PlaybackMediaNotificationCoordinator = PlaybackMediaNotificationCoordinator(),
+) : AndroidBackgroundPlayback(session, queue, ports, queueState, notifications) {
     private var observed by mutableStateOf(session.state.value)
     override val snapshot get() = observed
     override fun sync() { observed = session.state.value }

@@ -5,16 +5,16 @@ import android.content.Intent
 import android.os.IBinder
 import com.aritxonly.bdfun.core.application.BackgroundQueueLoader
 import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
+import com.aritxonly.bdfun.core.application.ListenSessionModeState
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.application.PlaybackSource
+import com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack
 import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
 import com.aritxonly.bdfun.core.domain.PlaybackSettings
-import com.aritxonly.bdfun.core.domain.VideoPlaybackRepository
-import com.aritxonly.bdfun.core.domain.VideoRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,29 +36,39 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
 class AndroidBackgroundPlaybackReclaimTest {
-    @Test fun reclaimMatchingBvidRestoresHandedOffStateWithoutReleasingPlayer() {
+    @Test fun reclaimMatchingBvidRestoresInPlaceModeAndSourceStateWithoutReleasingPlayer() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val context = RuntimeEnvironment.getApplication()
+        val coordinator = PlaybackMediaNotificationCoordinator(context)
         val session = PlaybackSessionStateHolder(scope)
         val background = AndroidBackgroundPlayback(
             session = session,
             queue = BackgroundQueueLoader(noopProxy(), noopProxy()),
             ports = testPorts(),
+            notifications = coordinator,
         )
         val controller = RecordingController()
+        val expectedSelection = ListenListSelection.NativeCollection("ugc:42", "合集")
+        session.setListenListSelection(expectedSelection)
+        background.continuation.syncForegroundMode(
+            ListenSessionModeState(
+                bvid = "BV1XQCnzgEC6",
+                cid = 123L,
+                audioOnly = true,
+                loopMode = 1,
+                autoPlayNext = false,
+                audioSingleTrackPlay = true,
+                audioAutoPlayOverride = true,
+                speed = 1.25f,
+            ),
+        )
         val saved = HandedOffPlaybackState(
             bvid = "BV1XQCnzgEC6",
             mediaKey = "BV1XQCnzgEC6:123",
             videoUrl = "https://example.com/v.m4s",
             audioUrl = "https://example.com/a.m4s",
-            audioOnly = true,
-            singleTrackPlay = true,
-            loopMode = 1,
-            speed = 1.25f,
             audioPreference = PlaybackAudioPreference.Standard,
             audioFallbackActive = true,
-            audioAutoPlayOverride = true,
-            listenListSelection = ListenListSelection.NativeCollection("ugc:42", "合集"),
         )
         try {
             background.adopt(controller, context, saved)
@@ -73,67 +83,65 @@ class AndroidBackgroundPlaybackReclaimTest {
             assertNotNull(reclaimed)
             assertSame(controller, reclaimed!!.controller)
             assertEquals(saved, reclaimed.state)
+            assertEquals(expectedSelection, session.state.value.listenListSelection)
+            val restoredMode = background.continuation.openForegroundSession("BV1XQCnzgEC6", 123L, reclaimed = true)
+            assertTrue(restoredMode.audioOnly)
+            assertFalse(restoredMode.autoPlayNext)
+            assertTrue(restoredMode.audioSingleTrackPlay)
+            assertTrue(restoredMode.audioAutoPlayOverride)
+            assertEquals(1, restoredMode.loopMode)
+            assertEquals(1.25f, restoredMode.speed)
             assertFalse(background.detached)
             assertTrue(background.active)
             assertFalse(controller.released)
             assertEquals(listOf(Triple(true, false, false)), controller.audioModeCalls)
         } finally {
             background.stopDetached()
-            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            coordinator.close()
             scope.cancel()
         }
     }
 
-    @Test fun nextHandedOffStateForSkippedTrackSwitchesBvidAndPreservesAudioMode() {
+    @Test fun nextHandedOffStateForSkippedTrackSwitchesMediaSourceAndResetsFallback() {
         val prev = HandedOffPlaybackState(
             bvid = "BV1OLD0000000",
             mediaKey = "BV1OLD0000000:1",
             videoUrl = "https://example.com/old-v.m4s",
             audioUrl = "https://example.com/old-a.m4s",
-            audioOnly = false,
-            singleTrackPlay = true,
-            loopMode = 2,
-            speed = 1.5f,
             audioPreference = PlaybackAudioPreference.HiRes,
             audioFallbackActive = true,
-            audioAutoPlayOverride = true,
-            listenListSelection = ListenListSelection.SourceQueue(queueGeneration = 7L),
         )
-        val next = com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack(
+        val next = nextHandedOffStateForSkippedTrack(
             prev, "BV1NEW0000000", 42L, "https://example.com/new-a.m4s",
         )
         assertEquals("BV1NEW0000000", next.bvid)
         assertEquals("BV1NEW0000000:42", next.mediaKey)
         assertNull(next.videoUrl)
         assertEquals("https://example.com/new-a.m4s", next.audioUrl)
-        assertTrue(next.audioOnly)
-        assertTrue(next.singleTrackPlay)
-        assertEquals(2, next.loopMode)
-        assertEquals(1.5f, next.speed)
         assertEquals(PlaybackAudioPreference.HiRes, next.audioPreference)
         assertFalse(next.audioFallbackActive)
-        assertTrue(next.audioAutoPlayOverride)
-        assertEquals(ListenListSelection.SourceQueue(queueGeneration = 7L), next.listenListSelection)
     }
 
     @Test fun adoptWithoutStateClearsPreviousHandedOffStateOnStop() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val context = RuntimeEnvironment.getApplication()
+        val coordinator = PlaybackMediaNotificationCoordinator(context)
         val session = PlaybackSessionStateHolder(scope)
         val background = AndroidBackgroundPlayback(
             session = session,
             queue = BackgroundQueueLoader(noopProxy(), noopProxy()),
             ports = testPorts(),
+            notifications = coordinator,
         )
         val controller = RecordingController()
         try {
-            background.adopt(controller, context, HandedOffPlaybackState(bvid = "BV1MATCH", audioOnly = true))
+            background.adopt(controller, context, HandedOffPlaybackState(bvid = "BV1MATCH"))
             assertTrue(background.matchesDetachedVideo("BV1MATCH"))
             background.stopDetached()
             assertFalse(background.matchesDetachedVideo("BV1MATCH"))
             assertNull(background.reclaim("BV1MATCH"))
         } finally {
-            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            coordinator.close()
             scope.cancel()
         }
     }
@@ -141,11 +149,13 @@ class AndroidBackgroundPlaybackReclaimTest {
     @Test fun endedDetachedPlaybackDoesNotBusySpinRefresh() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val context = RuntimeEnvironment.getApplication()
+        val coordinator = PlaybackMediaNotificationCoordinator(context)
         val session = PlaybackSessionStateHolder(scope)
         val background = AndroidBackgroundPlayback(
             session = session,
             queue = BackgroundQueueLoader(noopProxy(), noopProxy()),
             ports = testPorts(),
+            notifications = coordinator,
         )
         val controller = RecordingController().apply {
             state.value = PlaybackSnapshot(
@@ -158,13 +168,63 @@ class AndroidBackgroundPlaybackReclaimTest {
             )
         }
         try {
-            background.adopt(controller, context, HandedOffPlaybackState(bvid = "BV1ENDTEST00", audioOnly = true))
+            background.adopt(controller, context, HandedOffPlaybackState(bvid = "BV1ENDTEST00"))
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             // 旧实现会在 ended=true 时死循环调用 refresh()；新实现应自然挂起，仅在 adopt 日志采样时调用 1 次。
             assertTrue("Expected bounded refresh calls, got ${controller.refreshCalls}", controller.refreshCalls <= 2)
         } finally {
             background.stopDetached()
-            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            coordinator.close()
+            scope.cancel()
+        }
+    }
+
+    @Test fun foregroundDetachDuringAudioOnlyTrackSwitchPreservesOverrideAndNewSessionMode() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = PlaybackMediaNotificationCoordinator(context)
+        val session = PlaybackSessionStateHolder(scope)
+        val background = AndroidBackgroundPlayback(
+            session = session,
+            queue = BackgroundQueueLoader(noopProxy(), noopProxy()),
+            ports = testPorts(),
+            notifications = coordinator,
+        )
+        val dummyActions = noopProxy<com.aritxonly.bdfun.core.application.ForegroundPlaybackAttachment.Actions>()
+        val controllerA = RecordingController()
+        val controllerB = RecordingController()
+        try {
+            // 场景 A：A 先 detach，B 再 openForegroundSession
+            background.continuation.openForegroundSession("BV_A", 101L, fallbackInitialAudioOnly = { true })
+            background.attach("tokenA", controllerA, dummyActions)
+            background.continuation.syncForegroundMode(
+                ListenSessionModeState(
+                    bvid = "BV_A", cid = 101L, audioOnly = true, loopMode = 2,
+                    autoPlayNext = false, audioAutoPlayOverride = true, speed = 1.25f,
+                ),
+                controllerA,
+            )
+            session.setListenListSelection(ListenListSelection.SourceQueue(9L))
+            session.requestNextEntryAudioOnly()
+            background.detach("tokenA")
+
+            val modeB = background.continuation.openForegroundSession("BV_B", 202L)
+            assertTrue(modeB.audioOnly)
+            assertTrue(modeB.audioAutoPlayOverride)
+            assertEquals(ListenListSelection.SourceQueue(9L), session.state.value.listenListSelection)
+
+            // 场景 B：C 先在 onCreate 调用 openForegroundSession，B 的滞后 detach 不得清空 C
+            background.attach("tokenB", controllerB, dummyActions)
+            session.requestNextEntryAudioOnly()
+            val modeC = background.continuation.openForegroundSession("BV_C", 303L)
+            assertEquals("BV_C", modeC.bvid)
+            assertTrue(modeC.audioAutoPlayOverride)
+            background.detach("tokenB")
+            assertEquals("BV_C", background.continuation.modeState.value.bvid)
+            assertTrue(background.continuation.modeState.value.audioAutoPlayOverride)
+            assertEquals(ListenListSelection.SourceQueue(9L), session.state.value.listenListSelection)
+        } finally {
+            coordinator.close()
             scope.cancel()
         }
     }

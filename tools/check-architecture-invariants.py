@@ -49,7 +49,7 @@ RULE_MESSAGES = {
     'no_bili_api_stdlib_run_catching': '禁止在 infra/bili API 或传输文件中使用裸 runCatching（会吞掉 CancellationException），请改用 cancellableCatching',
     'no_static_window_weak_map': '禁止在全局/静态 WeakHashMap 中以 Window/Activity 为键（value 强引 key 会永久泄漏），请改用 decorView.setTag + WeakReference',
     'main_activity_single_task': 'MainActivity 必须声明 android:launchMode="singleTask"，避免多实例冲突进程单例滚动状态',
-    'no_platform_media_session': '禁止在生产代码中使用旧平台 android.media.session.MediaSession，请统一走 Media3 PlaybackNotificationArbiter',
+    'no_platform_media_session': '禁止在生产代码中使用旧平台 android.media.session.MediaSession，请统一走 Media3 PlaybackMediaNotificationCoordinator',
     'no_surface_view_graphics_layer_record': '禁止在视频播放层对零拷贝 SurfaceView 使用 rememberGraphicsLayer 录制，请直接驱动宿主布局尺寸',
     'no_header_unaware_cards_paging': '禁止用 last >= state.cards.size 判断带 Header 列表触底，请改用 layoutInfo.totalItemsCount',
     'no_scattered_request_hand_off': '禁止在 PlayerPageLifecycle 之外散落调用 .requestHandOff()，请统一走 PlayerPageLifecycle.requestExit()',

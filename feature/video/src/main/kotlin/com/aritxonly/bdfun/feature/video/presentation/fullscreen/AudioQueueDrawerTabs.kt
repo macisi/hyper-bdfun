@@ -47,7 +47,7 @@ internal fun AudioCurrentQueueTab(
         meta.collectionStatus == ListenCollectionLoadStatus.Failed
     val hasCrossQueue = queueState.items.isNotEmpty()
     val effectiveScope = resolveAudioEffectiveScope(
-        playback.toListenModeInput(), info, bvid, queueState, playback.listenUi.explicitSelection,
+        playback.listenPlayMode.modeInput, info, bvid, queueState, playback.listenUi.explicitSelection,
     )
     val viewingScope = when (val requested = state.viewingScope.value ?: effectiveScope) {
         ListenEffectiveScope.NativeCollection -> if (hasCollection) requested else effectiveScope

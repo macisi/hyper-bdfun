@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.feature.video.application.PlaybackTrackingStateHolder
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceCoordinator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -19,6 +20,7 @@ fun BindPlayerProgressTracking(
     playback: PlaybackController,
     bvid: String,
     ui: VideoPlayerUiStateHolder,
+    sourceCoordinator: PlayerSourceCoordinator,
     trackingController: PlaybackTrackingStateHolder, page: PlayerPageHost,
     progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository, resumePlayback: () -> Boolean,
     epId: Long = 0L, seasonId: Long = 0L,
@@ -46,7 +48,7 @@ fun BindPlayerProgressTracking(
             val now = System.currentTimeMillis()
             if (resumePlayback() && now - lastProgressSaveAt >= 10_000L) {
                 lastProgressSaveAt = now
-                ui.preparedMediaKey.value?.split(":")?.let { key ->
+                sourceCoordinator.state.value.preparedMediaKey?.split(":")?.let { key ->
                     progress.save(key[0], key.getOrNull(1)?.toLongOrNull() ?: 0L, positionMs, durationMs)
                 }
             }

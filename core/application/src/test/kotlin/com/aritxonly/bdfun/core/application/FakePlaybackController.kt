@@ -8,11 +8,15 @@ class FakePlaybackController : PlaybackController {
     private val mutableState = MutableStateFlow(PlaybackSnapshot())
     override val state = mutableState.asStateFlow()
     val commands = mutableListOf<String>()
+    val preparedSources = mutableListOf<PlaybackSource>()
+    val audioModeCalls = mutableListOf<Triple<Boolean, Boolean, Boolean>>()
+    var lastVolume: Float = 1f
     var released = false
     fun publish(value: PlaybackSnapshot) { mutableState.value = value }
     override fun refresh() = state.value
     override fun prepare(source: PlaybackSource) {
         commands += "prepare"
+        preparedSources += source
         mutableState.value = PlaybackSnapshot(playing = source.autoPlay, playWhenReady = source.autoPlay,
             positionMs = source.resumePositionMs, speed = source.speed, phase = PlaybackPhase.Ready, ready = true)
     }
@@ -20,6 +24,10 @@ class FakePlaybackController : PlaybackController {
     override fun pause() { commands += "pause"; mutableState.value = state.value.copy(playing = false, playWhenReady = false) }
     override fun seekTo(positionMs: Long) { commands += "seek"; mutableState.value = state.value.copy(positionMs = positionMs) }
     override fun setSpeed(speed: Float) { commands += "speed"; mutableState.value = state.value.copy(speed = speed) }
+    override fun setVolume(volume: Float) { lastVolume = volume }
+    override fun setAudioModeState(userAudioOnly: Boolean, appInBackground: Boolean, inPip: Boolean) {
+        audioModeCalls += Triple(userAudioOnly, appInBackground, inPip)
+    }
     override fun acknowledgeEnd() { mutableState.value = state.value.copy(ended = false) }
     override fun release() { released = true; mutableState.value = PlaybackSnapshot() }
     override fun addListener(listener: PlaybackController.Listener) {}

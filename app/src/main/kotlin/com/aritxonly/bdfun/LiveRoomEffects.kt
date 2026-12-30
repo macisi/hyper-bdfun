@@ -78,7 +78,6 @@ internal fun LiveRoomBackgroundBridge(
         val title = room.title.ifBlank { "直播中" }
         val author = room.uname.ifBlank { "HyperBili 直播" }
         val cover = room.cover.ifBlank { room.face }
-        playback.updateMediaMetadata(title, author, cover)
         AppGraph.backgroundPlayback.updateLiveInfo(roomId, title, author, cover)
     }
     LaunchedEffect(audioOnly, currentAttachment) {
@@ -105,7 +104,6 @@ internal fun LiveRoomBackgroundBridge(
         }
         AppGraph.backgroundPlayback.attach(ownerToken, liveController, attachmentActions)
         playback.setPlaybackCommandListener { nextPlaying -> controller.syncPlaying(nextPlaying) }
-        playback.setMediaControlsEnabled(false)
         val attached = buildAttachedLivePlayback(
             context, requestedRoomId, controller, playback, liveController, ownerToken,
         )

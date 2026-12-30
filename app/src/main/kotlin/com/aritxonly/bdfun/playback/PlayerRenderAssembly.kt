@@ -46,9 +46,10 @@ internal fun rememberPlayerRenderPorts(
     }
     val fullscreenChrome = rememberFullscreenChromeAssembly(chapterThumbnailFrame)
     val listenUi = LocalAudioListenUi.current
+    val sourceCoordinator = LocalPlayerSourceCoordinator.current
     val fsActions = VideoFullscreenActionBindings(
         context, playback, presentation.fullscreenInfo, actions, ui, page,
-        onCast = rememberCastRequest(media, presentation.fullscreenInfo.currentCid, ui),
+        onCast = rememberCastRequest(media, presentation.fullscreenInfo.currentCid),
         dolbyVision = {
             resolveEffectiveVideoOutputMode(
                 playback.videoOutputTarget.value?.mode,
@@ -56,6 +57,8 @@ internal fun rememberPlayerRenderPorts(
             ) == PlaybackVideoOutputMode.DolbyVision
         },
         onSleepTimerCountdown = listenUi.listenPorts.sleepTimer.setCountdown,
+        listenUi = listenUi,
+        onSelectAudioPreference = { sourceCoordinator?.selectAudioPreference(it) },
     ).create()
     val castUrl = CastRequestState.url
     val castMaxHeight = rememberVideoSheetMaxHeight(if (presentation.fullscreen) 0f else page.playerBottomPx, presentation.fullscreen)

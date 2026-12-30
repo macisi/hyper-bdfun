@@ -1,10 +1,13 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.mutableFloatStateOf
+import com.aritxonly.bdfun.core.application.ListenContinuationCoordinator
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
+import com.aritxonly.bdfun.core.application.createStandaloneListenContinuationCoordinator
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
 import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.domain.ListenModeInput
 import com.aritxonly.bdfun.core.domain.ListenTrackKey
 import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.SleepTimerState
@@ -72,11 +75,11 @@ data class AudioPreloadRequest(
     val detail: com.aritxonly.bdfun.core.model.video.VideoDetail?,
     val bvid: String,
     val cid: Long,
-    val loopMode: Int,
-    val audioOnly: Boolean = true,
-    val autoPlayNext: Boolean = true,
-    val singleTrackPlay: Boolean = false,
+    val mode: ListenModeInput,
     val explicitSelection: ListenListSelection = ListenListSelection.Auto,
+    val requestedQualityId: Int = 0,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
 )
 
 /** 队列编辑、随机播放、收藏夹歌单加载与跨稿件续播端口。 */
@@ -106,6 +109,7 @@ class PlayerListenPorts(
     val sleepTimer: AudioSleepTimerPort = AudioSleepTimerPort(),
     val queue: AudioQueuePort = AudioQueuePort(),
     val visuals: AudioVisualPort = AudioVisualPort(),
+    val continuation: ListenContinuationCoordinator = createStandaloneListenContinuationCoordinator(),
 )
 
 /** 听音乐/换集加载失败时直接在播放器层呈现的重试条。 */

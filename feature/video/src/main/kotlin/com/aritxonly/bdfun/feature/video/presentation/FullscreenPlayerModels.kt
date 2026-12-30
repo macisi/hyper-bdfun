@@ -191,6 +191,8 @@ data class ListenPlayModeControl(
     val mode: com.aritxonly.bdfun.core.domain.ListenPlayMode =
         com.aritxonly.bdfun.core.domain.ListenPlayMode.Sequential,
     val scopeLabel: String? = null,
+    val modeInput: com.aritxonly.bdfun.core.domain.ListenModeInput =
+        com.aritxonly.bdfun.core.domain.ListenModeInput(audioOnly = false, loopMode = 0, autoPlayNext = true),
     val onCycleMode: () -> com.aritxonly.bdfun.core.domain.ListenPlayMode = { mode },
 )
 

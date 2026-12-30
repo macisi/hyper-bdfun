@@ -30,6 +30,9 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
         ),
         listen = com.aritxonly.bdfun.AppGraph.listenMusic.createPlayerListenPorts { context.showToast(it) },
         reclaim = dependencies.background::reclaim,
+        compatibilityStream = com.aritxonly.bdfun.feature.video.application.CompatibilityStreamResolver { request ->
+            dependencies.portrait.preloader.fallback(request)
+        },
     )
     return PlayerEntryPorts(
         createPlayback = { dependencies.createPlayback(context, runCatching { settings.decoderMode }.getOrDefault(0)) },

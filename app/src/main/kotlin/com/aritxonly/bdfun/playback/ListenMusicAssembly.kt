@@ -4,22 +4,17 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import com.aritxonly.bdfun.core.application.BackgroundLoadContext
 import com.aritxonly.bdfun.core.application.BackgroundQueueLoader
+import com.aritxonly.bdfun.core.application.ListenContinuationCoordinator
 import com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder
-import com.aritxonly.bdfun.core.application.PlaybackSource
-import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
-import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.application.toListenStreamPreferences
 import com.aritxonly.bdfun.core.domain.LibraryRepository
-import com.aritxonly.bdfun.core.domain.ListenCollectionLoadStatus
 import com.aritxonly.bdfun.core.domain.ListenListSelection
 import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
 import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
 import com.aritxonly.bdfun.core.domain.SettingsPreferences
-import com.aritxonly.bdfun.core.domain.SleepTimerMode
-import com.aritxonly.bdfun.core.domain.VideoRepository
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.data.SettingsStore
@@ -77,12 +72,10 @@ internal class ListenMusicPreferences(private val prefs: SettingsPreferences?) {
 /** 进程级听视频运行时总装：串联睡眠定时、队列歌单、纯音频预取与视觉偏好。 */
 internal class ListenMusicRuntime(
     private val appContext: Context?,
-    private val settings: SettingsStore,
-    private val videos: VideoRepository,
     private val session: PlaybackSessionStateHolder,
     private val queue: PlaybackQueueStateHolder,
     private val localCollection: LocalVideoCollectionStateHolder,
-    private val queueLoader: BackgroundQueueLoader,
+    private val continuation: ListenContinuationCoordinator,
     private val library: LibraryRepository,
     private val prefs: ListenMusicPreferences,
 ) {
@@ -142,6 +135,7 @@ internal class ListenMusicRuntime(
             setCoverStyle = prefs::setCoverStyle,
             preloadNextAudio = ::preloadNextAudio,
         ),
+        continuation = continuation,
     )
 
     private val sleepTimerFlow by lazy {
@@ -183,37 +177,18 @@ internal class ListenMusicRuntime(
     }
 
     private suspend fun preloadNextAudio(request: AudioPreloadRequest) {
-        val ctx = appContext ?: return
-        val detail = request.detail?.takeIf { it.bvid == request.bvid }
-            ?: (videos.videoDetail(request.bvid) as? Outcome.Success)?.value
-            ?: return
-        val nextTrack = queueLoader.preloadNextAudioTrack(
-            detail = detail,
+        continuation.preloadNextAudioIfReady(
+            bvid = request.bvid,
             cid = request.cid,
-            ctx = BackgroundLoadContext(
-                quality = settings.wifiQualityPreference,
-                codec = settings.codecPreference,
-                cdn = settings.cdnService,
-                loopMode = request.loopMode,
-                audioOnly = request.audioOnly,
-                autoPlayNext = request.autoPlayNext,
-                singleTrackPlay = request.singleTrackPlay,
-                explicitSelection = request.explicitSelection,
-            ),
-        ) ?: return
-        val mediaKey = "${nextTrack.detail.bvid}:${nextTrack.cid}"
-        val dash = nextTrack.playInfo?.let { buildPlaybackDashSource(it, settings.wifiQualityPreference, audioOnly = true) }
-        val fallbackUrl = nextTrack.playInfo?.fallbackUrl ?: nextTrack.audioUrl
-        val source = PlaybackSource(
-            videoUrl = fallbackUrl,
-            audioUrl = nextTrack.audioUrl,
-            mediaKey = mediaKey,
-            headers = mapOf("Referer" to "https://www.bilibili.com/video/${nextTrack.detail.bvid}/"),
-            userAgent = BILI_UA,
-            dash = dash,
-            audioOnly = true,
+            detail = request.detail,
+            playing = true,
+            positionMs = request.positionMs,
+            durationMs = request.durationMs,
+            detached = false,
+            currentQuality = request.requestedQualityId.takeIf { it > 0 },
+            mode = request.mode,
+            explicit = request.explicitSelection,
         )
-        HyperMediaPreloadManager.preload(ctx, mediaKey, source)
     }
 }
 
@@ -257,23 +232,41 @@ private class SleepTimerStateFlowAdapter(
     }
 }
 
+internal fun createListenContinuationCoordinator(
+    context: Context?,
+    settings: SettingsStore,
+    isCellular: () -> Boolean,
+    session: PlaybackSessionStateHolder,
+    queue: PlaybackQueueStateHolder,
+    queueLoader: BackgroundQueueLoader,
+): ListenContinuationCoordinator {
+    val appCtx = context?.applicationContext
+    return ListenContinuationCoordinator(
+        session = session,
+        queue = queue,
+        loader = queueLoader,
+        preferences = { settings.toListenStreamPreferences(isCellular = isCellular(), userAgent = BILI_UA) },
+        preloadSink = { key, src -> appCtx?.let { HyperMediaPreloadManager.preload(it, key, src) } },
+        onToast = { msg ->
+            val ctx = appCtx ?: return@ListenContinuationCoordinator
+            Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show() }
+        },
+    )
+}
+
 internal fun createListenMusicRuntime(
     context: Context?,
     library: LibraryRepository,
-    settings: SettingsStore,
-    videos: VideoRepository,
     session: PlaybackSessionStateHolder,
     queue: PlaybackQueueStateHolder,
     localCollection: LocalVideoCollectionStateHolder,
-    queueLoader: BackgroundQueueLoader,
+    continuation: ListenContinuationCoordinator,
 ) = ListenMusicRuntime(
     appContext = context?.applicationContext,
-    settings = settings,
-    videos = videos,
     session = session,
     queue = queue,
     localCollection = localCollection,
-    queueLoader = queueLoader,
+    continuation = continuation,
     library = library,
     prefs = ListenMusicPreferences(context?.let(::AndroidSettingsPreferences)),
 )

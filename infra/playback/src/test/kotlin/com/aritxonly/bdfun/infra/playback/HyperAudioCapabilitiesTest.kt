@@ -308,14 +308,15 @@ class HyperAudioCapabilitiesTest {
             debugLog = { _, _ -> },
             trace = { _, _ -> },
         )
-        val background = AndroidBackgroundPlayback(session, queue, ports)
+        val coordinator = PlaybackMediaNotificationCoordinator(context)
+        val background = AndroidBackgroundPlayback(session, queue, ports, notifications = coordinator)
         try {
             background.adopt(fakeController, context)
             assertEquals(listOf(true), recordedCalls)
             assertTrue(background.detached)
         } finally {
             background.stopDetached()
-            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            coordinator.close()
             scope.cancel()
         }
     }

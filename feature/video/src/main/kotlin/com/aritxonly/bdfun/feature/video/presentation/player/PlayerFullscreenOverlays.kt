@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
@@ -87,16 +88,17 @@ internal fun PlayerFullscreenOverlay(
             PlayerChapterProgressOverlay(ui, fullscreenInfo, positionMs, durationMs, portrait, chromeVisible, fsActions.onSeek)
         }
         val listenUi = LocalAudioListenUi.current
+        val audioPreference = LocalPlayerSourceCoordinator.current?.state?.collectAsState()?.value?.audioPreference
+            ?: PlaybackAudioPreference.Auto
         val playbackSnapshot = fullscreenPlaybackProjection(
             media, presentation.fullscreenInfo, ui, playing, positionMs, durationMs, bufferedMs, chrome, quality, story,
-            FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi),
+            FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi, audioPreference),
         )
         FullscreenChromeOverlayHost(
             fullscreenInfo, playbackSnapshot, fsActions, ui, chrome, portrait, positionMs, chromeVisible, controlsAlpha,
             onHidePageControls = { PlayerUiState.controlsVisible = false },
         )
     }
-
 }
 
 @Composable
@@ -138,6 +140,7 @@ private data class FullscreenProjectionExtras(
     val heatmap: List<Float> = emptyList(),
     val availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
     val listenUi: AudioListenUi = AudioListenUi(),
+    val audioPreference: PlaybackAudioPreference = PlaybackAudioPreference.Auto,
 )
 
 private fun fullscreenPlaybackProjection(
@@ -162,22 +165,17 @@ private fun fullscreenPlaybackProjection(
     val fsSleepAt by ui.fsSleepAt
     val fsSeekLook by ui.fsSeekLook
     val fsScrubbing by ui.fsScrubbing
+    val modeInput = ui.toListenModeInput()
+    val scopeLabel = resolveAudioScopeLabel(
+        modeInput, fullscreenInfo, media.bvid, extras.listenUi.queueState, extras.listenUi.explicitSelection,
+    )
     return FullscreenPlaybackState(
         qualitySelection = qualitySelection,
         audioTrackInfo = ui.audioTrackInfo.value,
-        audioPreference = ui.audioPreference.value,
+        audioPreference = extras.audioPreference,
         availableAudioPreferences = extras.availableAudioPreferences,
         statsVisible = ui.statsBridge.statsVisible.value,
-        listenPlayMode = ListenPlayModeControl(
-            mode = ui.currentListenPlayMode(),
-            scopeLabel = resolveAudioScopeLabel(
-                mode = ui.toListenModeInput(),
-                info = fullscreenInfo,
-                bvid = media.bvid,
-                queueState = extras.listenUi.queueState,
-                explicit = extras.listenUi.explicitSelection,
-            ),
-        ) { ui.cycleListenPlayMode() },
+        listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel, modeInput) { ui.cycleListenPlayMode() },
         listenUi = extras.listenUi,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
         transport = FullscreenTransport(
@@ -274,7 +272,6 @@ internal fun BoxScope.PlayerLockOverlay(ui: VideoPlayerUiStateHolder, fullscreen
             ) { LockGlyph(locked = fsLocked) }
         }
     }
-
 }
 
 @Composable
@@ -328,8 +325,6 @@ internal fun BoxScope.PlayerScrubOverlay(
             )
         }
     }
-
-
 }
 
 @Composable

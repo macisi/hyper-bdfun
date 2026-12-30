@@ -3,11 +3,6 @@ package com.aritxonly.bdfun.infra.playback
 import android.app.Notification
 import android.content.BroadcastReceiver
 import android.content.Context
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.aritxonly.bdfun.core.application.ForegroundMediaSession
 import com.aritxonly.bdfun.core.application.MediaControlsRegistry
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
@@ -21,7 +16,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+
+data class MediaSessionQueueCallbacks(
+    val onQueueSelected: (Int) -> Unit = {},
+    val onNext: (() -> Unit)? = null,
+    val onPrevious: (() -> Unit)? = null,
+)
 
 /**
  * 系统媒体控件：锁屏 / 通知栏 / 蓝牙耳机都能控制播放。
@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
  */
 class MediaPlaybackSession(
     context: Context,
+    private val notifications: PlaybackMediaNotificationCoordinator,
     private val registry: MediaControlsRegistry,
     private val actionReceiver: Class<out BroadcastReceiver>,
     private val playback: PlaybackController,
@@ -36,10 +37,8 @@ class MediaPlaybackSession(
     artist: String,
     artworkUrl: String? = null,
     shareUrl: String = "",
-    private val onQueueSelected: (Int) -> Unit = {},
-    private val onNext: (() -> Unit)? = null,
-    private val onPrevious: (() -> Unit)? = null,
-) : ForegroundMediaSession {
+    private val callbacks: MediaSessionQueueCallbacks = MediaSessionQueueCallbacks(),
+) : ForegroundMediaSession, NotificationPageHost {
     companion object {
         const val ACTION_TOGGLE = "com.aritxonly.bdfun.MEDIA_TOGGLE"
         const val ACTION_REWIND = "com.aritxonly.bdfun.MEDIA_REWIND"
@@ -57,40 +56,38 @@ class MediaPlaybackSession(
     @Volatile
     private var released = false
     private var artworkJob: Job? = null
-    private var artwork: CachedArtwork? = PlaybackNotificationArbiter.artworkFor(artworkUrl)
+    private var artwork: CachedArtwork? = notifications.artworkFor(artworkUrl)
     private var lastDuration = 0L
     private var queue: List<MediaQueueEntry> = emptyList()
     private var queueIndex = -1
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
-    private val session = PlaybackNotificationArbiter.session(appContext)
-    private val player = PlaybackNotificationArbiter.player(appContext)
-    private val ownsSession get() = !released && PlaybackNotificationArbiter.pageSession === this
-    private val transportHandler = object : SessionTransportHandler {
-        override fun onPlay() = playback.play()
-        override fun onPause() = playback.pause()
-        override fun onSeekTo(positionMs: Long) = playback.seekTo(positionMs.coerceAtLeast(0L))
-        override fun onSeekBy(deltaMs: Long) = seekBy(deltaMs)
-        override fun onSkipToNext() = next()
-        override fun onSkipToPrevious() = previous()
-        override fun onSelectQueueItem(index: Int) {
-            if (index in queue.indices) onQueueSelected(index)
-        }
-        override fun onStop() = playback.pause()
-    }
+    private val session = notifications.session(appContext)
+    private val player = notifications.player(appContext)
+    private val ownsSession get() = !released && notifications.isActivePage(this)
+    private val transportHandler = createForegroundTransportHandler(
+        playback = playback,
+        skipNext = ::next,
+        skipPrevious = ::previous,
+        selectQueue = { index -> if (index in queue.indices) callbacks.onQueueSelected(index) },
+    )
 
     init {
-        PlaybackNotificationArbiter.createChannel(appContext)
-        PlaybackNotificationArbiter.attachPageSession(this)
+        notifications.ensureChannel(appContext)
+        notifications.attachPage(this)
         if (artwork == null) loadArtwork(artworkUrl)
     }
+
+    override fun onAcquireControl() = takeControl()
+
+    override fun currentNotificationOrNull(): Notification = currentNotification()
 
     internal fun takeControl() {
         registry.attach(this)
         player.setTransportHandler(transportHandler)
         val art = artwork
         val cover = artworkUrl
-        if (cover != null && art != null) PlaybackNotificationArbiter.rememberArtwork(cover, art)
+        if (!cover.isNullOrBlank() && art != null) notifications.rememberArtwork(cover, art)
         updateMetadata()
         publishQueue()
         lastPlaying = null
@@ -108,7 +105,7 @@ class MediaPlaybackSession(
         if (coverChanged) {
             this.artworkUrl = artworkUrl
             artworkJob?.cancel()
-            artwork = PlaybackNotificationArbiter.artworkFor(artworkUrl)
+            artwork = notifications.artworkFor(artworkUrl)
             if (artwork == null) loadArtwork(artworkUrl)
         }
         if (!ownsSession) return
@@ -127,27 +124,13 @@ class MediaPlaybackSession(
         player.updateQueue(queue, queueIndex)
     }
 
-    /** 异步拉取视频封面，塞进媒体控件与通知。 */
     private fun loadArtwork(url: String?) {
         if (url.isNullOrBlank()) return
         artworkJob = scope.launch {
-            val cached = runCatching {
-                withContext(Dispatchers.IO) {
-                    val result = SingletonImageLoader.get(appContext).execute(
-                        ImageRequest.Builder(appContext)
-                            .data(url)
-                            .size(512)
-                            .allowHardware(false)
-                            .build(),
-                    )
-                    val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
-                    CachedArtwork(bitmap, encodeNotificationArtwork(bitmap) ?: ByteArray(0))
-                }
-            }.getOrNull()
-            if (cached != null && !released && artworkUrl == url) {
+            val cached = notifications.resolveArtwork(url, appContext) ?: return@launch
+            if (!released && artworkUrl == url) {
                 artwork = cached
                 if (ownsSession) {
-                    PlaybackNotificationArbiter.rememberArtwork(url, cached)
                     updateMetadata()
                     lastPlaying?.let(::notifyState)
                 }
@@ -168,31 +151,25 @@ class MediaPlaybackSession(
         player.updateMediaMetadata(currentMetadata())
     }
 
-    override fun toggle() {
-        // 播完后 playWhenReady 仍是 true，按它判会变成“再暂停一次”，这里要能重播。
-        val tick = playback.refresh()
-        if (playbackIntentIsPlaying(tick.ended, tick.playWhenReady)) playback.pause() else playback.play()
-    }
+    override fun toggle() = transportHandler.onToggle()
 
-    override fun seekBy(deltaMs: Long) {
-        val duration = playback.refresh().durationMs.coerceAtLeast(0L)
-        val target = (playback.refresh().positionMs + deltaMs).coerceIn(0L, duration)
-        playback.seekTo(target)
-    }
+    override fun seekBy(deltaMs: Long) = transportHandler.onSeekBy(deltaMs)
 
     override fun next() {
-        if (onNext != null) {
-            onNext.invoke()
+        val customNext = callbacks.onNext
+        if (customNext != null) {
+            customNext.invoke()
         } else if (queueIndex + 1 in queue.indices) {
-            onQueueSelected(queueIndex + 1)
+            callbacks.onQueueSelected(queueIndex + 1)
         }
     }
 
     override fun previous() {
-        if (onPrevious != null) {
-            onPrevious.invoke()
+        val customPrev = callbacks.onPrevious
+        if (customPrev != null) {
+            customPrev.invoke()
         } else if (queueIndex - 1 in queue.indices) {
-            onQueueSelected(queueIndex - 1)
+            callbacks.onQueueSelected(queueIndex - 1)
         }
     }
 
@@ -212,9 +189,9 @@ class MediaPlaybackSession(
 
     private fun notifyState(playing: Boolean) {
         if (released) return
+        val generation = notifications.currentNotificationGeneration()
         val notification = runCatching { buildStateNotification(playing) }.getOrNull() ?: return
-        val generation = PlaybackNotificationArbiter.currentNotificationGeneration()
-        PlaybackNotificationArbiter.postNotification(appContext, generation, { released }, notification)
+        notifications.publishNotification(appContext, generation, { released || !ownsSession }, notification)
     }
 
     /** 保活服务使用页面当前的通知样式和同一个 Media3 会话。 */
@@ -224,12 +201,13 @@ class MediaPlaybackSession(
     }
 
     private fun buildStateNotification(playing: Boolean): Notification =
-        TeakMediaNotificationProvider.buildPageNotification(
+        TeakMediaNotificationProvider.buildMediaNotification(
             context = appContext,
-            actionReceiver = actionReceiver,
             session = session,
             meta = currentMetadata(),
             playing = playing,
+            contentIntent = notifications.resolveContentIntent(appContext),
+            target = MediaNotificationActionTarget.PageBroadcast(actionReceiver),
         )
 
     override fun release() {
@@ -237,6 +215,6 @@ class MediaPlaybackSession(
         released = true
         scope.cancel()
         registry.detach(this)
-        PlaybackNotificationArbiter.releasePageSession(this, appContext)
+        notifications.releasePage(this)
     }
 }

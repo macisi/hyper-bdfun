@@ -1,29 +1,24 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
-import android.content.Intent
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
-import com.aritxonly.bdfun.core.application.BackgroundLoadContext
 import com.aritxonly.bdfun.core.application.BackgroundTrack
-import com.aritxonly.bdfun.core.application.EffectiveMediaQueue
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackAttachment
+import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
+import com.aritxonly.bdfun.core.application.ListenContinuationCoordinator
 import com.aritxonly.bdfun.core.application.MediaQueueEntry
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
-import com.aritxonly.bdfun.core.application.PlaybackSource
-import com.aritxonly.bdfun.core.domain.ListenListSelection
+import com.aritxonly.bdfun.core.application.ReclaimedPlayback
+import com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack
+import com.aritxonly.bdfun.core.application.toListenStreamPreferences
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
-import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 /** 原生播放器/token、后台交接和释放线程归平台层，应用壳只提供配置与UI投影。 */
 open class AndroidBackgroundPlayback(
@@ -31,6 +26,7 @@ open class AndroidBackgroundPlayback(
     private val queue: com.aritxonly.bdfun.core.application.BackgroundQueueLoader,
     private val ports: BackgroundPlaybackPlatformPorts,
     private val queueState: PlaybackQueueStateHolder? = null,
+    private val notifications: PlaybackMediaNotificationCoordinator = PlaybackMediaNotificationCoordinator(),
 ) : com.aritxonly.bdfun.core.application.BackgroundDiscPlayback, ForegroundPlaybackAttachment {
 
     override val playbackSnapshot get() = session.controller?.refresh() ?: session.state.value.playback
@@ -63,23 +59,22 @@ open class AndroidBackgroundPlayback(
         get() = snapshot.live.roomId?.takeIf { it > 0L }?.let { "https://live.bilibili.com/$it" }
             ?: video?.bvid?.takeIf { it.isNotBlank() }?.let { "https://www.bilibili.com/video/$it" }.orEmpty()
     override val queueEntries: List<MediaQueueEntry>
-        get() = projectDetachedQueue().entries
+        get() = continuation.projectDetachedQueue().entries
     override val queueIndex: Int
-        get() = projectDetachedQueue().currentIndex
+        get() = continuation.projectDetachedQueue().currentIndex
 
-    private fun projectDetachedQueue(): EffectiveMediaQueue = buildDetachedQueueSnapshot(
-        detail = detail,
-        currentCid = currentCid,
-        queueState = queueState?.state?.value,
-        currentBvid = video?.bvid,
-        handedOff = handedOffState,
-        settings = ports.settings(),
-        sessionSelection = session.state.value.listenListSelection,
-    ).also { lastProjectedQueue = it }
+    var continuation: ListenContinuationCoordinator = ListenContinuationCoordinator(
+        session = session,
+        queue = queueState ?: PlaybackQueueStateHolder(),
+        loader = queue,
+        preferences = { ports.settings().toListenStreamPreferences(isCellular = false, userAgent = ports.userAgent) },
+        preloadSink = { key, src -> appContext?.let { HyperMediaPreloadManager.preload(it, key, src) } },
+    )
+        private set
 
-    private var detail: VideoDetail? = null
-    private var currentCid: Long = 0L
-    private var qualityId: Int = 0
+    fun bindContinuation(coordinator: ListenContinuationCoordinator) {
+        continuation = coordinator
+    }
 
     private var token: Any? = null
     fun ownsForeground(host: Any): Boolean =
@@ -94,30 +89,38 @@ open class AndroidBackgroundPlayback(
 
     private var detachedPlayer: PlaybackController? = null
     private var detachedScope: CoroutineScope? = null
-    private var handedOffState: com.aritxonly.bdfun.core.application.HandedOffPlaybackState? = null
-    private var lastProjectedQueue: EffectiveMediaQueue? = null
-    private var activeSkipJob: Job? = null
-    private var preloadedNextForKey: String? = null
-    private var handledEndMediaKey: String? = null
+    private var handedOffState: HandedOffPlaybackState? = null
+    private var attachedSessionGen: Long = 0L
 
     override fun attach(token: Any, playback: PlaybackController, actions: ForegroundPlaybackAttachment.Actions) {
         this.token = token
         this.actions = actions
         playback.setBackgroundAudioOnly(false)
         session.attach(token, playback)
+        attachedSessionGen = continuation.currentSessionGeneration()
         sync()
     }
 
     override fun detach(token: Any) {
         if (this.token !== token) return
+        val detachedGen = attachedSessionGen
         this.token = null
         if (detached || session.state.value.handOffRequested) {
             session.detach(token)
             actions = null
             return
         }
-        session.detach(token)
-        clearState()
+        val newerSessionOpened = detachedGen != continuation.currentSessionGeneration()
+        if (newerSessionOpened || session.hasPendingNextEntryAudioOnly()) {
+            session.detachControllerOnly(token)
+        } else {
+            session.detach(token)
+        }
+        actions = null
+        handedOffState = null
+        continuation.onForegroundDetached(detachedGen)
+        sync()
+        stopKeepAlive()
     }
 
     fun updateInfo(video: VideoItem?, title: String, author: String, cover: String) {
@@ -145,9 +148,7 @@ open class AndroidBackgroundPlayback(
         qualityId: Int,
     ) {
         if (video != null) this.video = video
-        this.detail = detail
-        this.currentCid = currentCid
-        this.qualityId = qualityId
+        continuation.updateActiveMedia(video?.bvid ?: detail?.bvid.orEmpty(), detail, currentCid, qualityId)
         onSessionMetadataChanged(detail, currentCid)
     }
 
@@ -179,7 +180,7 @@ open class AndroidBackgroundPlayback(
     fun adopt(
         exo: PlaybackController,
         context: Context,
-        handedOff: com.aritxonly.bdfun.core.application.HandedOffPlaybackState? = null,
+        handedOff: HandedOffPlaybackState? = null,
     ) {
         if (detached) {
             traceVideoExit("adopt-dropped alreadyDetached=true id=${System.identityHashCode(exo)}")
@@ -189,9 +190,6 @@ open class AndroidBackgroundPlayback(
         }
         traceVideoExit("adopt id=${System.identityHashCode(exo)} bvid=${video?.bvid} pos=${exo.refresh().positionMs}")
         handedOffState = handedOff
-        if (handedOff != null && handedOff.listenListSelection != ListenListSelection.Auto) {
-            session.setListenListSelection(handedOff.listenListSelection)
-        }
         session.adopt(exo); sync()
         session.cancelHandOff(); sync()
         exo.setBackgroundAudioOnly(true)
@@ -200,91 +198,63 @@ open class AndroidBackgroundPlayback(
         detachedPlayer = exo
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         detachedScope = scope
-        activeSkipJob = null
-        preloadedNextForKey = null
-        handledEndMediaKey = null
-        launchDetachedMonitoring(
-            exo = exo,
+        continuation.enterDetached(
+            controller = exo,
+            bvid = handedOff?.bvid.orEmpty(),
             scope = scope,
-            isCurrent = { detachedPlayer === exo && detached },
-            endKeyProvider = { "${detail?.bvid.orEmpty()}:$currentCid" },
-            isSkipActive = { activeSkipJob?.isActive == true },
-            readHandledEndKey = { handledEndMediaKey },
-            writeHandledEndKey = { handledEndMediaKey = it },
-            onTrackEnd = {
-                val s = ports.settings()
-                val loadCtx = buildDetachedLoadContext(qualityId, handedOffState, s, session.state.value.listenListSelection)
-                handleDetachedTrackEnd(exo, scope, loadCtx, s)
-            },
             onPlayingTick = { playback ->
                 if (ports.debug) {
                     ports.debugLog("BGP_STATE", "id=${System.identityHashCode(exo)} position=${playback.positionMs} playing=${playback.playing} speed=${playback.speed}")
                 }
-                val s = ports.settings()
-                val loadCtx = buildDetachedLoadContext(qualityId, handedOffState, s, session.state.value.listenListSelection)
-                preloadedNextForKey = preloadNextDetachedAudioIfReady(
-                    appContext, playback, detail, currentCid,
-                    preloadedNextForKey, queue, loadCtx, ports.userAgent,
-                )
             },
+            onTrackCommitted = ::onDetachedTrackCommitted,
         )
         startKeepAlive(context)
     }
 
-    private fun handleDetachedTrackEnd(
-        exo: PlaybackController,
-        scope: CoroutineScope,
-        loadCtx: BackgroundLoadContext,
-        settings: com.aritxonly.bdfun.core.domain.PlaybackSettings,
-    ) {
-        when (val endDecision = resolveDetachedTrackEndAction(
-            session, exo, detail, currentCid, handedOffState, settings, queueState?.state?.value,
-        )) {
-            is DetachedEndDecision.PlayDecision -> launchDetachedTrackLoad(exo, scope) {
-                detail?.let { d -> queue.loadDecision(d, currentCid, endDecision.decision, loadCtx) }
-            }
-            DetachedEndDecision.ReloadCollection -> launchCollectionReload(exo, scope, loadCtx)
-            else -> Unit
-        }
-    }
-
     /** 判定当前后台唱片里是否正播着目标视频，供新开 VideoActivity 决定无损回收还是销毁重建。 */
     fun matchesDetachedVideo(bvid: String): Boolean =
-        detached && detachedPlayer != null && bvid.isNotBlank() &&
-            !liveActive && handedOffState?.bvid == bvid
+        detached && detachedPlayer != null && !liveActive && continuation.matchesDetachedVideo(bvid)
 
     /** 从后台唱片无损回收正在播的同一视频播放器，并还原交接前的听视频/播放模式状态。 */
-    fun reclaim(bvid: String): com.aritxonly.bdfun.core.application.ReclaimedPlayback? {
+    fun reclaim(bvid: String): ReclaimedPlayback? {
         if (!matchesDetachedVideo(bvid)) return null
         val exo = detachedPlayer ?: return null
-        val saved = handedOffState ?: com.aritxonly.bdfun.core.application.HandedOffPlaybackState(bvid = bvid)
-        traceVideoExit("reclaim id=${System.identityHashCode(exo)} bvid=$bvid audioOnly=${saved.audioOnly}")
+        val saved = handedOffState ?: HandedOffPlaybackState(bvid = bvid)
+        val mode = continuation.reclaimToForeground(bvid) ?: return null
+        traceVideoExit("reclaim id=${System.identityHashCode(exo)} bvid=$bvid audioOnly=${mode.audioOnly}")
         detachedScope?.cancel()
         detachedScope = null
         detachedPlayer = null
         handedOffState = null
         session.attach(this, exo)
         sync()
-        exo.setAudioModeState(userAudioOnly = saved.audioOnly, appInBackground = false, inPip = false)
-        return com.aritxonly.bdfun.core.application.ReclaimedPlayback(exo, saved)
+        exo.setAudioModeState(userAudioOnly = mode.audioOnly, appInBackground = false, inPip = false)
+        return ReclaimedPlayback(exo, saved)
     }
 
     fun startKeepAlive(context: Context) {
         appContext = context.applicationContext
-        if (!PlaybackNotificationArbiter.reserveServiceStart()) return
-        runCatching {
-            ContextCompat.startForegroundService(context, Intent(context, ports.serviceClass).setAction(ports.startAction))
-        }.onFailure { PlaybackNotificationArbiter.cancelFailedStart(context) }
+        notifications.startKeepAlive(context, ports.serviceClass, ports.startAction)
     }
 
     fun stopKeepAlive() {
-        if (detached) return
-        val ctx = appContext ?: return
-        if (PlaybackNotificationArbiter.stopService(ctx)) runCatching { ctx.stopService(Intent(ctx, ports.serviceClass)) }
+        if (!detached) appContext?.let(notifications::stopKeepAlive)
     }
 
-    override fun next() { if (detached) skipDetached(1) else actions?.next() }
-    override fun previous() { if (detached) skipDetached(-1) else actions?.previous() }
+    override fun next() {
+        if (detached) {
+            val exo = detachedPlayer ?: return; val scope = detachedScope ?: return
+            continuation.launchDetachedSkip(scope, exo, 1, ::onDetachedTrackCommitted)
+        } else actions?.next()
+    }
+
+    override fun previous() {
+        if (detached) {
+            val exo = detachedPlayer ?: return; val scope = detachedScope ?: return
+            continuation.launchDetachedSkip(scope, exo, -1, ::onDetachedTrackCommitted)
+        } else actions?.previous()
+    }
 
     override fun togglePlayPause() {
         val exo = detachedPlayer
@@ -302,7 +272,10 @@ open class AndroidBackgroundPlayback(
     }
 
     override fun boostEnd() {
-        if (detached) detachedPlayer?.setSpeed(ports.settings().defaultPlaybackSpeed) else actions?.boostEnd()
+        if (detached) {
+            val restore = continuation.modeState.value.speed.takeIf { it > 0f } ?: ports.settings().defaultPlaybackSpeed
+            detachedPlayer?.setSpeed(restore)
+        } else actions?.boostEnd()
     }
 
     /** 唱片上旋转手指调进度。 */
@@ -314,12 +287,8 @@ open class AndroidBackgroundPlayback(
 
     override fun selectQueueItem(index: Int) {
         if (!detached) { actions?.selectQueueItem(index); return }
-        val exo = detachedPlayer ?: return; val d = detail ?: return; val scope = detachedScope ?: return
-        val expectedKey = lastProjectedQueue?.targetKeys?.getOrNull(index)
-        val loadCtx = buildDetachedLoadContext(qualityId, handedOffState, ports.settings(), session.state.value.listenListSelection)
-        launchDetachedTrackLoad(exo, scope) {
-            queue.selectQueueIndex(d, currentCid, index, expectedKey, loadCtx)
-        }
+        val exo = detachedPlayer ?: return; val scope = detachedScope ?: return
+        continuation.launchDetachedSelectQueueItem(scope, exo, index, ::onDetachedTrackCommitted)
     }
 
     /** 上滑退出：停掉后台播放器和常驻通知。 */
@@ -343,50 +312,16 @@ open class AndroidBackgroundPlayback(
     }
 
     private fun clearState() {
-        activeSkipJob?.cancel(); activeSkipJob = null; lastProjectedQueue = null
-        queue.invalidate(); token = null; actions = null; session.clear(); sync(); stopKeepAlive()
-        detail = null; currentCid = 0L; qualityId = 0; handedOffState = null; preloadedNextForKey = null; handledEndMediaKey = null
+        continuation.clearAll()
+        token = null; actions = null; session.clear(); sync(); stopKeepAlive()
+        handedOffState = null
     }
 
-    private fun skipDetached(delta: Int) {
-        val exo = detachedPlayer ?: return; val d = detail ?: return; val scope = detachedScope ?: return
-        val loadCtx = buildDetachedLoadContext(qualityId, handedOffState, ports.settings(), session.state.value.listenListSelection)
-        launchDetachedTrackLoad(exo, scope) {
-            queue.skip(d, currentCid, delta, loadCtx)
-        }
-    }
-
-    private fun launchDetachedTrackLoad(exo: PlaybackController, scope: CoroutineScope, block: suspend () -> BackgroundTrack?) {
-        activeSkipJob?.cancel()
-        activeSkipJob = scope.launch {
-            val track = block() ?: return@launch
-            commitDetachedTrack(exo, track)
-        }
-    }
-
-    private fun launchCollectionReload(exo: PlaybackController, scope: CoroutineScope, loadCtx: BackgroundLoadContext) {
-        val bvid = detail?.bvid?.takeIf { it.isNotBlank() } ?: return
-        launchDetachedTrackLoad(exo, scope) {
-            val fresh = queue.reloadDetail(bvid) ?: return@launchDetachedTrackLoad null
-            if (detachedPlayer !== exo || !detached) return@launchDetachedTrackLoad null
-            detail = fresh
-            val next = resolveDetachedTrackEndAction(
-                session, exo, fresh, currentCid, handedOffState, ports.settings(), queueState?.state?.value,
-            )
-            if (next is DetachedEndDecision.PlayDecision) queue.loadDecision(fresh, currentCid, next.decision, loadCtx) else null
-        }
-    }
-
-    private fun commitDetachedTrack(exo: PlaybackController, track: BackgroundTrack) {
-        if (detachedPlayer !== exo || !detached) return
-        qualityId = track.requestedQuality ?: qualityId
-        exo.prepare(detachedTrackSource(track, qualityId, ports.userAgent, audioOnly = true))
-        detail = track.detail; currentCid = track.cid
-        preloadedNextForKey = null; handledEndMediaKey = null
-        handedOffState = com.aritxonly.bdfun.core.application.nextHandedOffStateForSkippedTrack(
-            handedOffState, track.detail.bvid, track.cid, track.audioUrl)
-        title = track.detail.title; author = track.detail.ownerName; cover = track.detail.cover
-        video = track.detail.toBackgroundVideoItem(currentCid)
-        onSessionMetadataChanged(detail, currentCid)
+    private fun onDetachedTrackCommitted(track: BackgroundTrack) {
+        handedOffState = nextHandedOffStateForSkippedTrack(
+            handedOffState, track.detail.bvid, track.cid, track.audioUrl,
+        )
+        sync()
+        onSessionMetadataChanged(track.detail, track.cid)
     }
 }

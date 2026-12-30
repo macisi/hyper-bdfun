@@ -7,12 +7,14 @@ import com.aritxonly.bdfun.PortraitFeedActivity
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.playback.PlaybackForegroundService
+import com.aritxonly.bdfun.infra.playback.PlaybackMediaNotificationCoordinator
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import com.aritxonly.bdfun.navigation.videoRoute
 
 /** 系统组件只装配进程依赖，通知与媒体会话实现在 infra:playback。 */
 class BackgroundPlaybackService : PlaybackForegroundService() {
     override val playback: BackgroundDiscPlayback get() = AppGraph.backgroundPlayback
+    override val notifications: PlaybackMediaNotificationCoordinator get() = AppGraph.playbackNotifications
     override fun onCreate() { AppGraph.ensure(applicationContext); super.onCreate() }
     override fun createContentIntent(): PendingIntent? {
         val snapshot = playback.state.value

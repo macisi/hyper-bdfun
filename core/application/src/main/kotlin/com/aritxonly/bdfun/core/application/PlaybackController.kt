@@ -28,31 +28,24 @@ data class PlaybackSnapshot(
 fun PlaybackSnapshot.canResumeAfterInterruption(): Boolean =
     !ended && !playWhenReady && (phase == PlaybackPhase.Ready || phase == PlaybackPhase.Buffering)
 
-/** 退出视频页交给后台唱片时保留的会话上下文，供点唱片重进时无损回收并还原模式。 */
+/** 退出视频页交给后台唱片时保留的已准备媒体源快照，供点唱片重进时无损回收避免重复起播。 */
 data class HandedOffPlaybackState(
     val bvid: String,
     val mediaKey: String? = null,
     val videoUrl: String? = null,
     val audioUrl: String? = null,
-    val audioOnly: Boolean = false,
-    val singleTrackPlay: Boolean = false,
-    val loopMode: Int? = null,
-    val speed: Float = 1f,
     val audioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
         com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     val audioFallbackActive: Boolean = false,
-    val audioAutoPlayOverride: Boolean = false,
-    val listenListSelection: com.aritxonly.bdfun.core.domain.ListenListSelection =
-        com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
 )
 
-/** 从后台唱片无损回收的存活播放器及其交接前 UI 状态。 */
+/** 从后台唱片无损回收的存活播放器及其交接前媒体源快照。 */
 data class ReclaimedPlayback(
     val controller: PlaybackController,
     val state: HandedOffPlaybackState,
 )
 
-/** 后台唱片切歌后生成新曲目的交接状态：保留播放模式/倍速/偏好，仅切换曲目标识与纯音频源。 */
+/** 后台唱片切歌后生成新曲目的媒体源快照：切换为纯音频源并重置降级标记。 */
 fun nextHandedOffStateForSkippedTrack(
     previous: HandedOffPlaybackState?,
     bvid: String,
@@ -63,15 +56,8 @@ fun nextHandedOffStateForSkippedTrack(
     mediaKey = "$bvid:$cid",
     videoUrl = null,
     audioUrl = audioUrl,
-    audioOnly = true,
-    singleTrackPlay = previous?.singleTrackPlay ?: false,
-    loopMode = previous?.loopMode,
-    speed = previous?.speed ?: 1f,
     audioPreference = previous?.audioPreference ?: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
     audioFallbackActive = false,
-    audioAutoPlayOverride = previous?.audioAutoPlayOverride ?: false,
-    listenListSelection = previous?.listenListSelection
-        ?: com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
 )
 data class PlaybackSource(
     val videoUrl: String, val audioUrl: String? = null,

@@ -165,7 +165,7 @@ internal fun PlayerInlineAudio(
                 hasNext = resolveAudioHasNext(
                     listenMode, fullscreenInfo, bvid, listenUi.queueState, listenUi.explicitSelection,
                 ),
-                listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel) {
+                listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel, listenMode) {
                     touch()
                     ui.cycleListenPlayMode()
                 },

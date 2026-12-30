@@ -21,15 +21,18 @@ fun VideoPlayerEntry(
     statsBridge: VideoPlayerStatsBridge = remember { VideoPlayerStatsBridge() },
 ) {
     val slot = LocalPortraitSlot.current
+    val portraitMode = LocalPortraitMode.current
     val (ui, reclaimed) = rememberVideoPlayerUiState(slot, media, presentation, ports, halfMoreOpen, statsBridge)
     val playback = remember(slot) {
         slot?.player ?: (reclaimed?.controller as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
             ?: ports.createPlayback()
     }
+    val saved = reclaimed?.state ?: slot?.handedOffState
+    val sourceCoordinator = rememberPlayerSourceCoordinator(playback, slot, saved, ui, ports.engine, portraitMode)
     BindPlayerPageSeekPort(playback, presentation, ports.engine.page)
     val observed = rememberPlayerObservedState(playback)
     BindPlayerAutoFullscreen(media.bvid, presentation, observed, actions.navigation)
-    BindPlayerInitialEffects(playback, media, ui, ports.engine)
+    BindPlayerInitialEffects(playback, ui)
     val tracking = remember { ports.tracking() }
     val sponsor = rememberPlayerSponsor(media.bvid, presentation.fullscreenInfo.currentCid, tracking, observed, ports.sponsorSkipMode)
     val story = LocalPortraitMode.current?.active == true
@@ -49,14 +52,14 @@ fun VideoPlayerEntry(
         onReloadDetail = actions.transport.onReloadDetail,
         onToast = ports.engine.diagnostics.toast,
     )
-    BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, tracking, ports.engine, ports.queue)
+    BindPlayerEngineEffects(playback, observed, media, presentation, actions, ui, sourceCoordinator, tracking, ports.engine, ports.queue)
     val audioOnly by ui.fsAudioOnly
-    val usingFallback by ui.usingFallback
+    val sourceState by sourceCoordinator.state.collectAsState()
     androidx.compose.runtime.SideEffect {
         ports.engine.page.audioOnly = audioOnly
         ports.engine.page.portraitVideo = effectivePortraitVideo
         statsBridge.audioOnly.value = audioOnly
-        statsBridge.fallbackActive.value = usingFallback
+        statsBridge.fallbackActive.value = sourceState.usingFallback
     }
     val sheetOpen = story && (LocalPortraitMode.current?.detailTab != null || LocalPortraitSheetHeight.current > 0f)
     val danmakuVisible = !sheetOpen && !audioOnly && ports.danmakuOn() && media.danmaku.isNotEmpty()
@@ -79,8 +82,10 @@ fun VideoPlayerEntry(
         queue = ports.queue,
         listen = ports.engine.listen,
         onOpenQueueVideo = { item -> actions.navigation.onRelatedClick(item) },
+        muxedOnlyFallback = sourceState.audioMuxedOnlyFallback,
     )
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalPlayerSourceCoordinator provides sourceCoordinator,
         LocalSponsorSegments provides sponsor.segments,
         LocalAudioListenUi provides listenUi,
         LocalAudioRetryBanner provides rememberListenRetryBanner(ui, presentation.fullscreenInfo, listenUi, actions.transport),
@@ -137,33 +142,32 @@ private fun rememberVideoPlayerUiState(
         if (slot == null) ports.engine.reclaim(media.bvid) else null
     }
     val saved = reclaimed?.state ?: slot?.handedOffState
+    val initialMode = remember(slot, saved != null) {
+        ports.engine.listen.continuation.openForegroundSession(
+            bvid = media.bvid,
+            cid = presentation.fullscreenInfo.currentCid,
+            reclaimed = saved != null,
+            defaults = com.aritxonly.bdfun.core.application.ListenForegroundDefaults(
+                speed = ports.defaultSpeed(),
+                autoPlayNext = ports.autoPlayNext(),
+                loopMode = ports.loopMode(),
+                initialAudioOnly = ports.initialAudioOnly(),
+            ),
+        )
+    }
     val ui = remember(halfMoreOpen, statsBridge) {
         VideoPlayerUiStateHolder(
-            initialSpeed = saved?.speed ?: ports.defaultSpeed(),
-            initialAutoPlayNext = ports.autoPlayNext(),
-            initialLoopMode = saved?.loopMode ?: ports.loopMode(),
+            initialSpeed = initialMode.speed,
+            initialAutoPlayNext = initialMode.autoPlayNext,
+            initialLoopMode = initialMode.loopMode,
             initialFullscreen = presentation.fullscreen,
             halfMoreOpen = halfMoreOpen,
-            initialAudioOnly = saved?.audioOnly ?: (
-                ports.engine.listen.queue.consumeNextEntryAudioOnly() || ports.initialAudioOnly()
-            ),
+            initialAudioOnly = initialMode.audioOnly,
             statsBridge = statsBridge,
-            initialAudioPreference = saved?.audioPreference ?: ports.engine.settings.defaultAudioPreference(),
         ).apply {
-            if (saved != null) {
-                fsAudioSingleTrackPlay.value = saved.singleTrackPlay
-                fsAudioAutoPlayOverride.value = saved.audioAutoPlayOverride
-                listenListSelection.value = saved.listenListSelection
-                initialAudioFallbackActive = saved.audioFallbackActive
-                preparedMediaKey.value = saved.mediaKey
-                preparedVideoUrl.value = saved.videoUrl
-                preparedAudioUrl.value = saved.audioUrl
-                renderedMediaKey.value = saved.mediaKey
-            }
+            fsAudioSingleTrackPlay.value = initialMode.audioSingleTrackPlay
+            fsAudioAutoPlayOverride.value = initialMode.audioAutoPlayOverride
         }
-    }
-    androidx.compose.runtime.SideEffect {
-        ui.defaultAudioPreference = ports.engine.settings.defaultAudioPreference()
     }
     androidx.compose.runtime.LaunchedEffect(media.bvid) {
         if (ports.engine.listen.queue.consumeNextEntryAudioOnly()) {
@@ -174,11 +178,6 @@ private fun rememberVideoPlayerUiState(
     androidx.compose.runtime.LaunchedEffect(
         media.bvid, collectionMeta.collectionId, collectionMeta.collectionStatus,
     ) {
-        if (saved != null && saved.listenListSelection != com.aritxonly.bdfun.core.domain.ListenListSelection.Auto &&
-            ports.engine.listen.queue.scope.selection.value == com.aritxonly.bdfun.core.domain.ListenListSelection.Auto
-        ) {
-            ports.engine.listen.queue.scope.selectScope(saved.listenListSelection)
-        }
         ports.engine.listen.queue.scope.reconcileScope(
             media.bvid, collectionMeta.collectionId, collectionMeta.collectionStatus,
         )

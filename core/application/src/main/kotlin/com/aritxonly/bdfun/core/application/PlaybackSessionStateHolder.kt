@@ -99,6 +99,8 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
         return pending
     }
 
+    fun hasPendingNextEntryAudioOnly(): Boolean = pendingAudioOnlyEntry
+
     fun attach(owner: Any, controller: PlaybackController) {
         this.owner = owner
         bind(controller)
@@ -125,8 +127,33 @@ class PlaybackSessionStateHolder(private val scope: CoroutineScope) {
         if (this.owner !== owner) return false
         this.owner = null
         if (state.value.detached || state.value.handOffRequested) return false
+        if (pendingAudioOnlyEntry) {
+            releaseControllerKeepListenSession()
+            return true
+        }
         clear()
         return true
+    }
+
+    /** 跨页面切歌交接期间仅解绑旧控制器，保留进程级定时关闭与列表范围选择。 */
+    fun detachControllerOnly(owner: Any): Boolean {
+        if (this.owner !== owner) return false
+        this.owner = null
+        if (state.value.detached || state.value.handOffRequested) return false
+        releaseControllerKeepListenSession()
+        return true
+    }
+
+    private fun releaseControllerKeepListenSession() {
+        revision++
+        binding?.cancel(); binding = null
+        controller = null
+        mutableState.update {
+            PlaybackSessionState(
+                sleepTimer = it.sleepTimer,
+                listenListSelection = it.listenListSelection,
+            )
+        }
     }
 
     fun setFullscreen(owner: Any, fullscreen: Boolean) {

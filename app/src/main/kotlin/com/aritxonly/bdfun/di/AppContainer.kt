@@ -28,6 +28,7 @@ internal class AppContainer(
 ) {
     val themePalette = AppThemePalette { settings.colorStyle }
     private var closed = false
+    private val closeables = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     private val sessionResets = com.aritxonly.bdfun.core.application.SessionResetRegistry()
     private val presentationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val videoCache by lazy { context?.let { app ->
@@ -106,7 +107,7 @@ internal class AppContainer(
                 com.aritxonly.bdfun.core.domain.buffering.BufferSession(bufferHistory),
                 { (effectiveAccountMid().takeIf { it > 0L }?.toString().orEmpty()) to settings.adaptiveBuffering },
                 settings.loudnessEq,
-                if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, decoderMode)
+                if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, playbackNotifications, decoderMode)
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
     val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
     private val backgroundQueueLoader by lazy {
@@ -114,16 +115,22 @@ internal class AppContainer(
             defaultVideoQuality(networkBandwidthSource.isCellular(), settings.wifiQualityPreference, settings.cellularQualityPreference)
         }
     }
+    private val listenContinuation by lazy {
+        com.aritxonly.bdfun.playback.createListenContinuationCoordinator(
+            context, settings, networkBandwidthSource::isCellular, playbackSession, playbackQueue, backgroundQueueLoader,
+        )
+    }
     val backgroundPlayback by lazy {
         com.aritxonly.bdfun.ui.BackgroundPlaybackStateHolder(playbackSession, presentationScope,
             backgroundQueueLoader, com.aritxonly.bdfun.playback.backgroundPlaybackPorts { settings },
             playbackQueue,
             { detail, cid -> liveUpdateNotifier?.onEpisodeMetadata(detail, cid) },
-            { enabled -> liveUpdateNotifier?.onAudioOnlyChanged(enabled) })
+            { enabled -> liveUpdateNotifier?.onAudioOnlyChanged(enabled) },
+            playbackNotifications).also { it.bindContinuation(listenContinuation) }
     }
     val listenMusic by lazy {
         com.aritxonly.bdfun.playback.createListenMusicRuntime(
-            context, bili.library, settings, videoRepository, playbackSession, playbackQueue, localVideoCollection, backgroundQueueLoader,
+            context, bili.library, playbackSession, playbackQueue, localVideoCollection, listenContinuation,
         )
     }
     val discDependencies by lazy {
@@ -133,9 +140,15 @@ internal class AppContainer(
             { message -> FreezeWatchdog.log("DISC", message) },
         ))
     }
-    val playbackQueue = sessionResets.register(com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder()) { it.clear() }
+    val playbackQueue = sessionResets.register(com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder()) {
+        it.clear()
+        playbackSession.clearListenListSelection()
+    }
     val localVideoCollection = com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder()
     val mediaControls = com.aritxonly.bdfun.core.application.MediaControlsRegistry()
+    val playbackNotifications by lazy {
+        com.aritxonly.bdfun.infra.playback.PlaybackMediaNotificationCoordinator(context).also { closeables += it::close }
+    }
     val playbackPauses = com.aritxonly.bdfun.core.application.PlaybackPauseRegistry()
     val pictureInPicturePages = com.aritxonly.bdfun.core.application.PictureInPicturePageRegistry()
     private val emoteImages by lazy { context?.let(::createEmoteImageLoader) }
@@ -186,7 +199,6 @@ internal class AppContainer(
     val popularPageState by lazy {
         com.aritxonly.bdfun.presentation.popular.PopularPageStateHolder(bili.popular)
     }
-    private val closeables = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     val bangumiRankState by lazy {
         com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(bili.pgcRank).also { closeables += it::close }
     }

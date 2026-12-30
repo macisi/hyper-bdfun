@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -17,7 +18,7 @@ import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 @Composable
 internal fun BindRelatedWait(ui: VideoPlayerUiStateHolder, navigation: VideoNavigationActions) {
     var waiting by ui.waitingForRelated
-    val rendered by ui.renderedMediaKey
+    val rendered = LocalPlayerSourceCoordinator.current?.state?.collectAsState()?.value?.renderedMediaKey
     BackHandler(enabled = waiting != null) {
         waiting = null
         navigation.onBackClick()
@@ -44,11 +45,12 @@ internal fun BoxScope.PlayerEndState(
         return true
     }
     if (!observed.ended.value || presentation.pictureInPicture || ui.fsLocked.value || ui.fsAudioOnly.value) return false
+    val sourceCoordinator = LocalPlayerSourceCoordinator.current
     PlayerEndedOverlay(presentation, navigation, ui, ports,
         onReplay = { playback.seekTo(0); playback.play() },
         onRelated = { video ->
             if (navigation.onRelatedClick(video)) {
-                ui.previousRelatedFrame.value = ui.renderedMediaKey.value
+                ui.previousRelatedFrame.value = sourceCoordinator?.state?.value?.renderedMediaKey
                 ui.waitingForRelated.value = video.bvid
                 playback.acknowledgeEnd()
             }

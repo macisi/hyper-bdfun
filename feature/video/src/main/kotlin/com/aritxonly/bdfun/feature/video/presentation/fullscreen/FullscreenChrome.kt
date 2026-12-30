@@ -173,7 +173,7 @@ private fun FullscreenAudioChromeHost(
     slots: FullscreenChromeSlots,
 ) {
     val listenUi = playback.listenUi
-    val listenMode = playback.toListenModeInput()
+    val listenMode = playback.listenPlayMode.modeInput
     val bvid = info.comments.bvid
     FullscreenAudioMode(
         info = info,

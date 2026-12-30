@@ -35,9 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * 拉流请求必须自带和网页一致的 Referer / UA / Cookie：B 站直播 CDN 会按 Referer 校验，
  * ExoPlayer 默认的 `ExoPlayerLib/…` UA 也会被部分节点拒绝，表现就是有地址但一直黑屏。
- *
- * 另外挂一个平台 MediaSession，把播放/暂停暴露给系统媒体控件（锁屏、蓝牙耳机、
- * 通知栏媒体面板）。直播没有进度可拖，所以只上报播放/暂停/停止三种动作。
+ * 后台系统媒体会话与超级岛通知统一由 `PlaybackMediaNotificationCoordinator` 承载。
  */
 class Media3LivePlayback(
     context: Context,
@@ -230,10 +228,6 @@ class Media3LivePlayback(
         override fun addListener(listener: PlaybackController.Listener) { listeners.add(listener) }
         override fun removeListener(listener: PlaybackController.Listener) { listeners.remove(listener) }
     }
-
-    override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) = Unit
-
-    override fun setMediaControlsEnabled(enabled: Boolean) = Unit
 
     override fun setPlaybackCommandListener(listener: ((Boolean) -> Unit)?) {
         commandListener = listener

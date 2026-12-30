@@ -14,6 +14,8 @@ import com.aritxonly.bdfun.infra.bili.BILI_UA
 import com.aritxonly.bdfun.infra.playback.BackgroundPlaybackPlatformPorts
 import com.aritxonly.bdfun.infra.playback.Media3PlaybackController
 import com.aritxonly.bdfun.infra.playback.MediaPlaybackSession
+import com.aritxonly.bdfun.infra.playback.MediaSessionQueueCallbacks
+import com.aritxonly.bdfun.infra.playback.PlaybackMediaNotificationCoordinator
 import com.aritxonly.bdfun.infra.playback.supportsDolbyAudioDecoder
 import com.aritxonly.bdfun.ui.BackgroundPlaybackService
 import com.aritxonly.bdfun.ui.MediaActionReceiver
@@ -22,6 +24,7 @@ import com.aritxonly.bdfun.ui.MediaActionReceiver
 internal class AndroidVideoPlaybackPlatform(
     private val controller: Media3PlaybackController,
     private val registry: MediaControlsRegistry,
+    private val notifications: PlaybackMediaNotificationCoordinator,
     private val decoderMode: Int,
 ) : VideoPlaybackPlatform, PlaybackController by controller {
     override val userAgent = BILI_UA
@@ -36,8 +39,18 @@ internal class AndroidVideoPlaybackPlatform(
         onQueueSelected: (Int) -> Unit,
         onNext: (() -> Unit)?,
         onPrevious: (() -> Unit)?,
-    ) = MediaPlaybackSession(context, registry, MediaActionReceiver::class.java, this,
-        title, artist, artworkUrl, shareUrl, onQueueSelected, onNext, onPrevious)
+    ) = MediaPlaybackSession(
+        context = context,
+        notifications = notifications,
+        registry = registry,
+        actionReceiver = MediaActionReceiver::class.java,
+        playback = this,
+        title = title,
+        artist = artist,
+        artworkUrl = artworkUrl,
+        shareUrl = shareUrl,
+        callbacks = MediaSessionQueueCallbacks(onQueueSelected, onNext, onPrevious),
+    )
 }
 
 internal fun backgroundPlaybackPorts(settings: () -> PlaybackSettings) = BackgroundPlaybackPlatformPorts(

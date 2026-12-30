@@ -1,276 +1,157 @@
 package com.aritxonly.bdfun.ui
 
+import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import com.aritxonly.bdfun.core.application.PlaybackController
-import com.aritxonly.bdfun.core.application.PlaybackSource
-import com.aritxonly.bdfun.core.application.PlaybackSourceRefresher
-import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
-import com.aritxonly.bdfun.core.application.PlaybackVideoTarget
-import com.aritxonly.bdfun.core.application.RefreshedPlaybackSource
-import com.aritxonly.bdfun.core.application.buildPlaybackDashSource
-import com.aritxonly.bdfun.core.domain.PlaybackAudioPreference
-import com.aritxonly.bdfun.core.domain.isDolbyVisionQuality
-import com.aritxonly.bdfun.core.domain.isSameMediaResource
-import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
-import com.aritxonly.bdfun.core.model.video.PlayInfo
-import com.aritxonly.bdfun.core.model.video.Quality
-import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
+import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.core.model.video.PlayInfo
+import com.aritxonly.bdfun.feature.video.application.PlaybackWindowGate
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceCoordinator
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceDiagnostics
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceInitialState
+import com.aritxonly.bdfun.feature.video.application.PlayerSourcePorts
+import com.aritxonly.bdfun.feature.video.application.PlayerSourcePrepareSink
+import com.aritxonly.bdfun.feature.video.application.PlayerSourceRequest
+import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 import kotlinx.coroutines.flow.first
+
+/** 在 VideoPlayerEntry 作用域内向下提供播放源协调器，避免跨越多层 12 参数上限。 */
+val LocalPlayerSourceCoordinator = staticCompositionLocalOf<PlayerSourceCoordinator?> { null }
+
+@Composable
+internal fun rememberPlayerSourceCoordinator(
+    playback: VideoPlaybackPlatform,
+    slot: PortraitPlaybackSlot?,
+    saved: HandedOffPlaybackState?,
+    ui: VideoPlayerUiStateHolder,
+    ports: PlayerEnginePorts,
+    portraitMode: PortraitMode?,
+): PlayerSourceCoordinator {
+    val scope = rememberCoroutineScope()
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latestActivity by rememberUpdatedState(activity)
+    val latestLifecycle by rememberUpdatedState(lifecycle)
+    val latestPorts by rememberUpdatedState(ports)
+    val latestPortraitMode by rememberUpdatedState(portraitMode)
+
+    val coordinator = remember(playback, slot) {
+        val initialState = if (saved != null) {
+            PlayerSourceInitialState(
+                preparedMediaKey = saved.mediaKey,
+                preparedVideoUrl = saved.videoUrl,
+                preparedAudioUrl = saved.audioUrl,
+                renderedMediaKey = saved.mediaKey,
+                audioPreference = saved.audioPreference,
+                initialAudioFallbackActive = saved.audioFallbackActive,
+            )
+        } else {
+            PlayerSourceInitialState(
+                audioPreference = ports.settings.defaultAudioPreference(),
+            )
+        }
+        val prepareSink = if (slot != null) {
+            PlayerSourcePrepareSink { source, refresher -> slot.prepare(source, refresher) }
+        } else {
+            PlayerSourcePrepareSink { source, refresher -> playback.prepare(source, refresher) }
+        }
+        PlayerSourceCoordinator(
+            playback = playback,
+            ports = PlayerSourcePorts(
+                userAgent = playback.userAgent,
+                supportsDolbyAudio = playback.supportsDolbyAudio,
+                progress = ports.progress,
+                prepareSink = prepareSink,
+                setVideoEnabled = playback::setVideoEnabled,
+                compatibilityStream = { request -> latestPorts.compatibilityStream.resolve(request) },
+                windowGate = PlaybackWindowGate { requestedAutoPlay ->
+                    awaitEffectiveAutoPlay(latestActivity, latestLifecycle, playback, requestedAutoPlay)
+                },
+                autoPlay = { latestPorts.settings.autoPlay() },
+                resumePlayback = { latestPorts.settings.resumePlayback() },
+                speed = { ui.speed.floatValue },
+                defaultAudioPreference = { latestPorts.settings.defaultAudioPreference() },
+                diagnostics = PlayerSourceDiagnostics(
+                    log = { tag, msg -> latestPorts.diagnostics.log(tag, msg) },
+                    toast = { msg -> latestPorts.diagnostics.toast(msg) },
+                    onTerminalError = { bvid ->
+                        val mode = latestPortraitMode
+                        if (mode?.active == true) mode.failedVideo = bvid
+                    },
+                ),
+            ),
+            parentScope = scope,
+            initialState = initialState,
+        )
+    }
+    DisposableEffect(coordinator) {
+        onDispose { coordinator.close() }
+    }
+    return coordinator
+}
 
 @Composable
 fun BindPlayerSource(
-    playback: VideoPlaybackPlatform,
+    coordinator: PlayerSourceCoordinator,
     media: VideoMediaInput,
     presentation: VideoPlayerPresentation,
-    ui: VideoPlayerUiStateHolder, diagnostics: PlayerDiagnostics, autoPlay: () -> Boolean,
-    progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository, resumePlayback: () -> Boolean,
+    ui: VideoPlayerUiStateHolder,
     onRefreshPlayInfo: (suspend () -> Pair<PlayInfo, () -> Unit>?)? = null,
 ) {
-    val slot = LocalPortraitSlot.current
-    val activity = LocalContext.current as? android.app.Activity
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latestDetail by rememberUpdatedState(media.detail)
+    val latestResumePositionMs by rememberUpdatedState(presentation.resumePositionMs)
+    val latestOnRefreshPlayInfo by rememberUpdatedState(onRefreshPlayInfo)
+    SideEffect {
+        coordinator.updateAuxiliaryProviders(
+            detail = { latestDetail },
+            refreshPlayInfo = { latestOnRefreshPlayInfo },
+        )
+    }
     val bvid = media.bvid
-    val info = media.playbackInfo(ui)
+    val cid = presentation.fullscreenInfo.currentCid
+    val info = media.info
     val quality = media.quality
-    val usingFallback by ui.usingFallback
-    val usingOriginal by ui.usingOriginal
+    val autoQuality = media.autoQuality
     val audioOnly by ui.fsAudioOnly
-    val audioRevision by ui.audioSourceRevision
-    val mediaKey = "$bvid:${presentation.fullscreenInfo.currentCid}"
-    // audioOnly 进 key：退出听视频时要按当时的档位重新起播（听视频期间被跳过的档位切换会在这里补上）。
-    LaunchedEffect(mediaKey, info, quality, media.autoQuality, usingFallback, usingOriginal, audioOnly, audioRevision) {
-        playback.setAutomaticVideoQuality(media.autoQuality)
-        preparePlayerSource(
-            playback = playback,
-            media = media,
-            presentation = presentation,
-            ui = ui,
-            diagnostics = diagnostics,
-            autoPlay = autoPlay,
-            progress = progress,
-            resumePlayback = resumePlayback,
-            slot = slot,
-            activity = activity,
-            lifecycle = lifecycle,
-            onRefreshPlayInfo = onRefreshPlayInfo,
-        )
+    LaunchedEffect(coordinator, bvid, cid, info, quality, autoQuality, audioOnly) {
+        coordinator.sync(
+            PlayerSourceRequest(
+                bvid = bvid,
+                cid = cid,
+                info = info,
+                quality = quality,
+                autoQuality = autoQuality,
+                audioOnly = audioOnly,
+                resumePositionMs = latestResumePositionMs,
+                detail = latestDetail,
+            ),
+        ).join()
     }
 }
-
-private suspend fun preparePlayerSource(
-    playback: VideoPlaybackPlatform,
-    media: VideoMediaInput,
-    presentation: VideoPlayerPresentation,
-    ui: VideoPlayerUiStateHolder,
-    diagnostics: PlayerDiagnostics,
-    autoPlay: () -> Boolean,
-    progress: com.aritxonly.bdfun.core.domain.PlaybackProgressRepository,
-    resumePlayback: () -> Boolean,
-    slot: PortraitPlaybackSlot?,
-    activity: android.app.Activity?,
-    lifecycle: Lifecycle,
-    onRefreshPlayInfo: (suspend () -> Pair<PlayInfo, () -> Unit>?)?,
-) {
-    val bvid = media.bvid
-    val info = media.playbackInfo(ui)
-    val quality = media.quality
-    val usingFallback = ui.usingFallback.value
-    val usingOriginal = ui.usingOriginal.value
-    val audioOnly = ui.fsAudioOnly.value
-    val mediaKey = "$bvid:${presentation.fullscreenInfo.currentCid}"
-    val activeAudioPref = resolveActiveAudioPreference(ui, mediaKey, ui.audioPreference.value)
-    val source = resolvePlaybackSourceUrls(
-        quality, info, usingOriginal, usingFallback,
-        supportsDolbyAudio = playback.supportsDolbyAudio, audioPreference = activeAudioPref,
-    ) ?: run {
-        diagnostics.log(
-            "PLAYER",
-            "no-source bvid=$bvid q=${quality?.id} hasInfo=${info != null} " +
-                "qualities=${info?.qualities?.size ?: 0} usingOriginal=$usingOriginal usingFallback=$usingFallback",
-        )
-        if (info != null && info.qualities.isEmpty() && info.fallbackUrl.isNullOrBlank()) {
-            diagnostics.toast("播放地址为空，已记录日志")
-        }
-        return
-    }
-    val url = source.videoUrl
-    val audioUrl = source.audioUrl
-    ui.audioMuxedOnlyFallback.value = audioOnly && info != null &&
-        (usingFallback || (info.audioUrl.isNullOrBlank() && !info.fallbackUrl.isNullOrBlank()))
-    diagnostics.log(
-        "PLAYER",
-        "source bvid=$bvid q=${quality?.id} auto=${media.autoQuality} usingOriginal=$usingOriginal " +
-            "usingFallback=$usingFallback video=${describeMediaUrl(url)} audio=${describeMediaUrl(audioUrl)}",
-    )
-    val allowCanonicalMatch = playback.state.value.error == null && !usingOriginal && !usingFallback
-    val enablingAuto = media.autoQuality && !ui.preparedAutoQuality.value && !audioOnly
-    if (!enablingAuto && isUnchangedMediaSource(ui, mediaKey, audioOnly, url, audioUrl, allowCanonicalMatch)) {
-        if (!media.autoQuality && !audioOnly && ui.preparedAutoQuality.value && quality != null) {
-            playback.selectVideoQuality(quality.id)
-        }
-        ui.preparedAutoQuality.value = media.autoQuality
-        diagnostics.log("PLAYER", "source-keep bvid=$bvid q=${quality?.id} audioOnly=$audioOnly")
-        return
-    }
-    val dash = if (usingOriginal || usingFallback) null else info?.let {
-        buildPlaybackDashSource(it, quality?.id ?: 0, audioOnly = audioOnly)
-    }
-    val previousKey = ui.preparedMediaKey.value
-    if (resumePlayback() && previousKey != null && previousKey != mediaKey) {
-        val previous = previousKey.split(":")
-        val tick = playback.refresh()
-        progress.save(previous[0], previous.getOrNull(1)?.toLongOrNull() ?: 0L, tick.positionMs, tick.durationMs)
-    }
-    val skipLocalResumeForAudioSwitch = audioOnly && previousKey != null && previousKey != mediaKey
-    val localResume = if (!skipLocalResumeForAudioSwitch && resumePlayback() &&
-        previousKey != mediaKey && presentation.resumePositionMs <= 0L
-    ) {
-        progress.resumeFor(bvid, presentation.fullscreenInfo.currentCid)
-    } else 0L
-    val effectiveAutoPlay = awaitEffectiveAutoPlay(activity, lifecycle, playback, autoPlay()) ?: return
-    ui.preparedMediaKey.value = mediaKey
-    ui.preparedAutoQuality.value = media.autoQuality
-    ui.preparedVideoUrl.value = if (audioOnly && (dash == null || dash.audioOnly) && !audioUrl.isNullOrBlank()) null else url
-    ui.preparedAudioUrl.value = audioUrl
-    val next = buildNextPlaybackSource(
-        bvid, url, audioUrl, mediaKey, playback.userAgent,
-        if (presentation.resumePositionMs > 0L) presentation.resumePositionMs else localResume,
-        effectiveAutoPlay, ui.speed.floatValue, info?.fallbackUrl?.takeIf { it.isNotBlank() }, dash, quality?.videoTarget(), audioOnly,
-    )
-    val refresher = if (onRefreshPlayInfo != null && !url.startsWith("file://", ignoreCase = true)) {
-        buildPlaybackSourceRefresher(
-            bvid, mediaKey, quality, audioOnly, playback, ui, activeAudioPref,
-            speedProvider = { ui.speed.floatValue }, onRefreshPlayInfo = onRefreshPlayInfo, log = diagnostics.log,
-        )
-    } else null
-    if (audioOnly) playback.setVideoEnabled(false)
-    if (slot != null) slot.prepare(next, refresher) else playback.prepare(next, refresher)
-}
-
-private fun buildPlaybackSourceRefresher(
-    bvid: String,
-    mediaKey: String,
-    quality: Quality?,
-    audioOnly: Boolean,
-    playback: VideoPlaybackPlatform,
-    ui: VideoPlayerUiStateHolder,
-    activeAudioPref: PlaybackAudioPreference,
-    speedProvider: () -> Float,
-    onRefreshPlayInfo: suspend () -> Pair<PlayInfo, () -> Unit>?,
-    log: (String, String) -> Unit,
-): PlaybackSourceRefresher = PlaybackSourceRefresher {
-    val (freshInfo, commitInfo) = onRefreshPlayInfo() ?: return@PlaybackSourceRefresher null
-    val freshQuality = freshInfo.qualities.firstOrNull { it.id == quality?.id } ?: quality
-    val freshUrls = resolvePlaybackSourceUrls(
-        freshQuality, freshInfo, usingOriginal = false, usingFallback = false,
-        supportsDolbyAudio = playback.supportsDolbyAudio, audioPreference = activeAudioPref,
-    ) ?: resolvePlaybackSourceUrls(
-        freshQuality, freshInfo, ui.usingOriginal.value, ui.usingFallback.value,
-        supportsDolbyAudio = playback.supportsDolbyAudio, audioPreference = activeAudioPref,
-    ) ?: return@PlaybackSourceRefresher null
-    val freshDash = buildPlaybackDashSource(freshInfo, freshQuality?.id ?: 0, audioOnly = audioOnly)
-    val preparedVideo = if (audioOnly && (freshDash == null || freshDash.audioOnly) && !freshUrls.audioUrl.isNullOrBlank()) null else freshUrls.videoUrl
-    log("PLAYER", "source-refreshed bvid=$bvid q=${freshQuality?.id}")
-    val freshSource = buildNextPlaybackSource(
-        bvid = bvid,
-        videoUrl = freshUrls.videoUrl,
-        audioUrl = freshUrls.audioUrl,
-        mediaKey = mediaKey,
-        userAgent = playback.userAgent,
-        resumePositionMs = 0L,
-        autoPlay = true,
-        speed = speedProvider(),
-        castUrl = freshInfo.fallbackUrl?.takeIf { it.isNotBlank() },
-        dash = freshDash,
-        videoTarget = freshQuality?.videoTarget(),
-        audioOnly = audioOnly,
-    )
-    RefreshedPlaybackSource(source = freshSource) {
-        ui.preparedMediaKey.value = mediaKey
-        ui.preparedVideoUrl.value = preparedVideo
-        ui.preparedAudioUrl.value = freshUrls.audioUrl
-        ui.usingOriginal.value = false
-        ui.usingFallback.value = false
-        commitInfo()
-    }
-}
-
-private fun resolveActiveAudioPreference(
-    ui: VideoPlayerUiStateHolder,
-    mediaKey: String,
-    currentPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference,
-): com.aritxonly.bdfun.core.domain.PlaybackAudioPreference {
-    if (ui.preparedMediaKey.value != null && ui.preparedMediaKey.value != mediaKey) {
-        ui.audioPreference.value = ui.defaultAudioPreference
-        return ui.defaultAudioPreference
-    }
-    return currentPreference
-}
-
-private fun isUnchangedMediaSource(
-    ui: VideoPlayerUiStateHolder,
-    mediaKey: String,
-    audioOnly: Boolean,
-    videoUrl: String,
-    audioUrl: String?,
-    allowCanonicalMatch: Boolean,
-): Boolean {
-    if (ui.preparedMediaKey.value != mediaKey) return false
-    val sameUrl: (String?, String?) -> Boolean = if (allowCanonicalMatch) ::isSameMediaResource else { a, b -> a == b }
-    // 听视频没有画面，只有声音：音轨没变就不必重建播放器；退出听视频后再按当前画质补切。
-    return if (audioOnly) {
-        sameUrl(ui.preparedAudioUrl.value, audioUrl) &&
-            (audioUrl != null || sameUrl(ui.preparedVideoUrl.value, videoUrl))
-    } else {
-        sameUrl(ui.preparedVideoUrl.value, videoUrl) && sameUrl(ui.preparedAudioUrl.value, audioUrl)
-    }
-}
-
-private fun buildNextPlaybackSource(
-    bvid: String,
-    videoUrl: String,
-    audioUrl: String?,
-    mediaKey: String,
-    userAgent: String,
-    resumePositionMs: Long,
-    autoPlay: Boolean,
-    speed: Float,
-    castUrl: String?,
-    dash: com.aritxonly.bdfun.core.application.PlaybackDashSource?,
-    videoTarget: PlaybackVideoTarget?,
-    audioOnly: Boolean,
-) = PlaybackSource(
-    videoUrl = videoUrl,
-    audioUrl = audioUrl,
-    mediaKey = mediaKey,
-    headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
-    userAgent = userAgent,
-    resumePositionMs = resumePositionMs,
-    autoPlay = autoPlay,
-    speed = speed,
-    castUrl = castUrl,
-    dash = dash,
-    videoTarget = videoTarget,
-    audioOnly = audioOnly,
-)
-
-private fun VideoMediaInput.playbackInfo(ui: VideoPlayerUiStateHolder) =
-    if (ui.usingFallback.value && ui.compatibilityUrl != null) info?.copy(fallbackUrl = ui.compatibilityUrl) else info
 
 private suspend fun awaitEffectiveAutoPlay(
-    activity: android.app.Activity?,
+    activity: Activity?,
     lifecycle: Lifecycle,
     playback: PlaybackController,
     autoPlay: Boolean,
 ): Boolean? {
     if (activity?.isFinishing == true || activity?.isDestroyed == true) return null
     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-        !playback.refresh().playWhenReady && !lifecycle.awaitPlaybackWindow()) return null
+        !playback.refresh().playWhenReady && !lifecycle.awaitPlaybackWindow()
+    ) {
+        return null
+    }
     if (activity?.isFinishing == true || activity?.isDestroyed == true) return null
     return autoPlay && (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || playback.refresh().playWhenReady)
 }
@@ -278,13 +159,3 @@ private suspend fun awaitEffectiveAutoPlay(
 private suspend fun Lifecycle.awaitPlaybackWindow(): Boolean =
     currentStateFlow.first { it == Lifecycle.State.RESUMED || it == Lifecycle.State.DESTROYED } ==
         Lifecycle.State.RESUMED
-
-internal fun Quality.videoTarget() = PlaybackVideoTarget(
-    qualityId = id,
-    mode = when {
-        isDolbyVisionQuality(this) -> PlaybackVideoOutputMode.DolbyVision
-        id == 125 || codec.contains("hdr", ignoreCase = true) ||
-            codec.contains("dovi", ignoreCase = true) -> PlaybackVideoOutputMode.Hdr
-        else -> PlaybackVideoOutputMode.Standard
-    },
-)

@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import kotlinx.coroutines.Job
 
 /** 原 remember(Unit) 的瞬时 UI/资源引用；状态对象与播放器组合同生命周期。 */
 class VideoPlayerUiStateHolder(
@@ -20,16 +19,10 @@ class VideoPlayerUiStateHolder(
     val halfMoreOpen: MutableState<Boolean>,
     initialAudioOnly: Boolean = false,
     val statsBridge: VideoPlayerStatsBridge = VideoPlayerStatsBridge(),
-    initialAudioPreference: com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
-        com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto,
 ) {
     val danmakuHit = PlayerDanmakuHit()
 
     val showBuffering = mutableStateOf(false)
-    val usingFallback = mutableStateOf(false)
-    var compatibilityUrl: String? = null
-    var requestCompatibility: (() -> Unit)? = null
-    val usingOriginal = mutableStateOf(false)
     val lastProgressSaveAt = mutableLongStateOf(0L)
     val controlsVisible = mutableStateOf(false)
     internal var recommendationDrawer by mutableStateOf(RecommendationDrawerMotion())
@@ -45,9 +38,6 @@ class VideoPlayerUiStateHolder(
     val fsAudioOnly = mutableStateOf(initialAudioOnly)
     val fsAudioSingleTrackPlay = mutableStateOf(false)
     val fsAudioAutoPlayOverride = mutableStateOf(false)
-    val listenListSelection = mutableStateOf<com.aritxonly.bdfun.core.domain.ListenListSelection>(
-        com.aritxonly.bdfun.core.domain.ListenListSelection.Auto,
-    )
     val fsAutoPlayNext = mutableStateOf(initialAutoPlayNext)
     val fsLoopMode = mutableIntStateOf(initialLoopMode.coerceIn(0, 2))
     val fsMirror = mutableStateOf(false)
@@ -55,7 +45,6 @@ class VideoPlayerUiStateHolder(
     val fsColorAssist = mutableIntStateOf(0)
     val fsSubtitlesOn = mutableStateOf(true)
     val fsSleepAt = mutableLongStateOf(0L)
-    val audioMuxedOnlyFallback = mutableStateOf(false)
     val audioQueueDrawerOpen = mutableStateOf(false)
     val audioSleepTimerOpen = mutableStateOf(false)
     val vinylMotion = AudioVinylMotionStateHolder()
@@ -71,13 +60,6 @@ class VideoPlayerUiStateHolder(
     /** 常显进度条用的位置/总长：每秒采一次，只在绘制阶段读取，不触发播放器重组。 */
     val progressPositionMs = mutableLongStateOf(0L)
     val progressDurationMs = mutableLongStateOf(0L)
-    val preparedMediaKey = mutableStateOf<String?>(null)
-    internal val preparedAutoQuality = mutableStateOf(false)
-    /** 上一次起播用的画面地址：退出听视频后靠它判断要不要按当前档位重新 prepare。 */
-    val preparedVideoUrl = mutableStateOf<String?>(null)
-    /** 上一次起播用的音轨地址：听视频里档位来回换不影响音轨，靠它判断能不能不重新起播。 */
-    val preparedAudioUrl = mutableStateOf<String?>(null)
-    val renderedMediaKey = mutableStateOf<String?>(null)
     internal val waitingForRelated = mutableStateOf<String?>(null)
     internal val previousRelatedFrame = mutableStateOf<String?>(null)
     val interactionTick = mutableIntStateOf(0)
@@ -93,43 +75,35 @@ class VideoPlayerUiStateHolder(
     val lastFullscreenForControls = mutableStateOf(initialFullscreen)
     val hotDanmaku = mutableStateOf(com.aritxonly.bdfun.core.domain.HotDanmakuWindow())
     val audioTrackInfo = mutableStateOf(PlaybackAudioTrackInfo())
-    var defaultAudioPreference = initialAudioPreference
-    val audioPreference = mutableStateOf(initialAudioPreference)
-    var initialAudioFallbackActive: Boolean = false
-    val audioSourceRevision = mutableIntStateOf(0)
     val rewindSubtitleWindow = mutableStateOf<com.aritxonly.bdfun.core.domain.RewindSubtitleWindow?>(null)
     val rewindSubtitleAutoSelected = mutableStateOf(false)
 
-    fun currentListenPlayMode(): com.aritxonly.bdfun.core.domain.ListenPlayMode =
-        com.aritxonly.bdfun.core.domain.resolveListenPlayMode(
+    fun toSessionModeState(
+        bvid: String = "",
+        cid: Long = 0L,
+    ): com.aritxonly.bdfun.core.application.ListenSessionModeState =
+        com.aritxonly.bdfun.core.application.ListenSessionModeState(
+            bvid = bvid,
+            cid = cid,
+            audioOnly = fsAudioOnly.value,
             loopMode = fsLoopMode.intValue,
-            autoPlayNext = fsAutoPlayNext.value || fsAudioAutoPlayOverride.value,
-            singleTrackPlay = fsAudioSingleTrackPlay.value,
+            autoPlayNext = fsAutoPlayNext.value,
+            audioSingleTrackPlay = fsAudioSingleTrackPlay.value,
+            audioAutoPlayOverride = fsAudioAutoPlayOverride.value,
+            speed = speed.floatValue,
         )
 
+    fun toListenModeInput(): com.aritxonly.bdfun.core.domain.ListenModeInput =
+        toSessionModeState().toModeInput()
+
+    fun currentListenPlayMode(): com.aritxonly.bdfun.core.domain.ListenPlayMode =
+        toSessionModeState().currentListenPlayMode()
+
     fun cycleListenPlayMode(): com.aritxonly.bdfun.core.domain.ListenPlayMode {
-        val next = com.aritxonly.bdfun.core.domain.nextListenPlayMode(currentListenPlayMode())
-        when (next) {
-            com.aritxonly.bdfun.core.domain.ListenPlayMode.SinglePlay -> {
-                fsAudioSingleTrackPlay.value = true
-                fsAudioAutoPlayOverride.value = false
-            }
-            com.aritxonly.bdfun.core.domain.ListenPlayMode.Sequential -> {
-                fsAudioSingleTrackPlay.value = false
-                fsLoopMode.intValue = 0
-                fsAudioAutoPlayOverride.value = true
-            }
-            com.aritxonly.bdfun.core.domain.ListenPlayMode.SingleLoop -> {
-                fsAudioSingleTrackPlay.value = false
-                fsLoopMode.intValue = 1
-                fsAudioAutoPlayOverride.value = false
-            }
-            com.aritxonly.bdfun.core.domain.ListenPlayMode.ListLoop -> {
-                fsAudioSingleTrackPlay.value = false
-                fsLoopMode.intValue = 2
-                fsAudioAutoPlayOverride.value = true
-            }
-        }
+        val (updated, next) = toSessionModeState().cycledListenPlayMode()
+        fsAudioSingleTrackPlay.value = updated.audioSingleTrackPlay
+        fsAudioAutoPlayOverride.value = updated.audioAutoPlayOverride
+        fsLoopMode.intValue = updated.loopMode
         return next
     }
 }

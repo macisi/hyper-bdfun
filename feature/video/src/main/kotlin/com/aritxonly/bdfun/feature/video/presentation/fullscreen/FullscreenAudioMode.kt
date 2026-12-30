@@ -130,7 +130,7 @@ private fun FullscreenAudioBody(
             FullscreenAudioMetadata(info, listenUi)
             FullscreenAudioTimeline(playback, actions.onSeek, appearance.accentColor)
             val showShuffle = resolveAudioEffectiveScope(
-                playback.toListenModeInput(), info, info.comments.bvid, listenUi.queueState, listenUi.explicitSelection,
+                playback.listenPlayMode.modeInput, info, info.comments.bvid, listenUi.queueState, listenUi.explicitSelection,
             ) == com.aritxonly.bdfun.core.domain.ListenEffectiveScope.SourceQueue
             FullscreenAudioTransport(playback, actions, appearance, showShuffle, onModeToggled)
         }
