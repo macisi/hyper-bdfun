@@ -1,0 +1,9 @@
+// 由 tools/icons/generate_lucide_catalog.py 生成。
+package com.aritxonly.teakui.icons.lucide
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+val LucideCatalog.SwordsFilled: ImageVector get() = vector("swords-filled", "Fill M4.293 13.293a1 1 0 0 1 1.414 0l4 4a1 1 0 1 1-1.414 1.414l-.793-.793L5.414 20l.293.293a1 1 0 1 1-1.414 1.414l-2-2a1 1 0 1 1 1.414-1.414l.293.293L6.086 16.5l-1.793-1.793a1 1 0 0 1 0-1.414m14-1a1 1 0 1 1 1.414 1.414L17.414 16L20 18.586l.293-.293a1 1 0 1 1 1.414 1.414l-2 2a1 1 0 1 1-1.414-1.414l.293-.293L16 17.414l-2.293 2.293a1 1 0 1 1-1.414-1.414zM5.172 2a3 3 0 0 1 2.121.879l7.914 7.914a1 1 0 0 1 0 1.414l-3 3a1 1 0 0 1-1.414 0L2.879 7.293A3 3 0 0 1 2 5.172V3a1 1 0 0 1 1-1zM21 2a1 1 0 0 1 1 1v2.172c0 .795-.316 1.559-.879 2.121l-2.586 2.586a1 1 0 0 1-1.414 0l-3-3a1 1 0 0 1 0-1.414l2.586-2.586l.22-.2A3 3 0 0 1 18.828 2z", filled = true)
+val LucideCatalog.Syringe: ImageVector get() = vector("syringe", "Stroke m18 2l4 4m-5 1l3-3m-1 5L8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5m-6 6l4 4m-8 4l-3 3M14 4l6 6")
+val LucideCatalog.SyringeDuotone: ImageVector get() = vector("syringe-duotone", "Duotone M5.3 19.3c.9 1 2.4 1 3.4 0L13 15l-4-4l-4.3 4.3c-1 .9-1 2.4 0 3.4z\nStroke m18 2l4 4m-5 1l3-3m-1 5L8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5m-6 6l4 4m-8 4l-3 3M14 4l6 6")
+val LucideCatalog.SyringeFilled: ImageVector get() = vector("syringe-filled", "EvenOdd M17.293 1.293a1 1 0 0 1 1.414 0l4 4a1 1 0 0 1-1.414 1.414L20 5.414L18.414 7l2.293 2.293a1 1 0 0 1-1.414 1.414L19 10.413l-9.593 9.594c-1.218 1.219-3.067 1.396-4.387.388l-2.312 2.312a1 1 0 0 1-1.414-1.414l2.324-2.325c-.979-1.347-.903-3.191.375-4.376l9.593-9.593l-.292-.292a1 1 0 1 1 1.414-1.414L17 5.586L18.586 4l-1.293-1.293a1 1 0 0 1 0-1.414m-6.88 9.705L13 13.584L17.585 9L15 6.413z", filled = true)

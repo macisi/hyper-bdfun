@@ -1,10 +1,10 @@
-# bdFun 的 AdaptiveTeakUI 接入约定
+# bdFun 的 HyperOS UI 组件库（ui-kit）接入约定
 
-bdFun 通过 Gradle composite build 接入 AdaptiveTeakUI。固定版本由 `gradle/adaptive-teakui/revision` 管理。公共组件用法见 [AdaptiveTeakUI API 参考](https://github.com/AritxOnly/AdaptiveTeakUI/tree/main/apiref)。
+bdFun 已将 AdaptiveTeakUI（固定提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a`）的 HyperOS 子集内化为仓库内部模块 `ui-kit/{lucide,adapter,components,theme-hyper,teakui}`，保留 `com.aritxonly.teakui.*` 包名。
 
 ## 主题范围
 
-bdFun 只面向 HyperOS，主题固定为 AdaptiveTeakUI 的 `ThemeMode.Hyper`，界面预设固定为 `HyperOS 4`（`TeakUiStyle.style = 2`）。应用入口统一经 [BdFunTheme.kt](../app/src/main/kotlin/com/aritxonly/bdfun/ui/BdFunTheme.kt) 注入，页面不要直接调用 `TeakUITheme`。AdaptiveTeakUI 仍保留 Color / Origin 适配供其他项目使用，bdFun 不启用，也不开放主题切换。
+bdFun 只面向 HyperOS，主题固定为 `ThemeMode.Hyper`，界面预设固定为 `HyperOS 4`（`TeakUiStyle.style = 2`）。应用入口统一经 [BdFunTheme.kt](../app/src/main/kotlin/com/aritxonly/bdfun/ui/BdFunTheme.kt) 注入，页面不要直接调用 `TeakUITheme`。内部 `ui-kit/` 已剥离 ColorOS / OriginOS 主题与 COUI 依赖，不开放主题切换。
 
 ## 播放器图标
 

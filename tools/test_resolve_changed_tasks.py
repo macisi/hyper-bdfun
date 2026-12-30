@@ -23,6 +23,22 @@ class ResolveChangedTasksTest(unittest.TestCase):
             _mod.resolve_gradle_tasks(['infra/testing/src/main/kotlin/MemorySharedPreferences.kt']),
             [':infra:testing:testDebugUnitTest', ':infra:bili:testDebugUnitTest', ':infra:storage:testDebugUnitTest'],
         )
+        self.assertEqual(
+            _mod.resolve_gradle_tasks([
+                'ui-kit/lucide/src/main/kotlin/Icons.kt',
+                'ui-kit/adapter/src/main/kotlin/ThemeMode.kt',
+                'ui-kit/components/src/main/kotlin/Glass.kt',
+                'ui-kit/theme-hyper/src/main/kotlin/HyperAdapter.kt',
+                'ui-kit/teakui/src/main/kotlin/TeakUITheme.kt',
+            ]),
+            [
+                ':ui-kit:lucide:testDebugUnitTest',
+                ':ui-kit:adapter:testDebugUnitTest',
+                ':ui-kit:components:testDebugUnitTest',
+                ':ui-kit:theme-hyper:testDebugUnitTest',
+                ':ui-kit:teakui:testDebugUnitTest',
+            ],
+        )
 
     def test_multi_module_deduplication_and_model_fanout(self):
         paths = [

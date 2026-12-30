@@ -17,7 +17,11 @@ GRADLE_PREFIX_RULES = (
     ('feature/video/', (':feature:video:testDebugUnitTest',)),
     ('danmaku-engine/', (':danmaku-engine:testDebugUnitTest',)),
     ('TeakUI/', (':TeakUI:testDebugUnitTest',)),
-    ('adaptive-teakui/segment-compiler/', (':adaptive-teakui:segment-compiler:test',)),
+    ('ui-kit/lucide/', (':ui-kit:lucide:testDebugUnitTest',)),
+    ('ui-kit/adapter/', (':ui-kit:adapter:testDebugUnitTest',)),
+    ('ui-kit/components/', (':ui-kit:components:testDebugUnitTest',)),
+    ('ui-kit/theme-hyper/', (':ui-kit:theme-hyper:testDebugUnitTest',)),
+    ('ui-kit/teakui/', (':ui-kit:teakui:testDebugUnitTest',)),
     ('app/', (':app:testDebugUnitTest',)),
 )
 

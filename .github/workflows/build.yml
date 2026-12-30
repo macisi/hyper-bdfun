@@ -33,9 +33,7 @@ jobs:
       - name: 安装 Android SDK
         run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
       - name: 准备固定 UI 组件源码
-        run: |
-          python3 tools/setup-adaptive-teakui.py
-          python3 tools/setup-miuix.py
+        run: python3 tools/setup-miuix.py
       - name: 配置 Gradle 和构建缓存
         uses: gradle/actions/setup-gradle@v4
       - name: 构建调试版并检查发布版编译

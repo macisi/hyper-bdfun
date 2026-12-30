@@ -4,7 +4,7 @@
 
 检查包含架构依赖规则、Android Lint (`:app:lintDebug`)、Debug/Release 编译、Debug AndroidTest 编译（只编译测试 APK，不运行真机/模拟器测试）、反向依赖测试及全量 JVM 单元测试。这里的 linter 是 Android Lint，不新增 ktlint/detekt。报告、R8 mapping 与 Release 候选包作为 Actions artifacts 保留。同一 PR 的新提交会取消旧运行。
 
-PR 构建检出 `github.event.pull_request.head.sha`。依赖准备先运行 `tools/setup-adaptive-teakui.py`，再运行 `tools/setup-miuix.py`；组件库检出中的 Miuix 快照同时供宿主和组件库使用，正式签名 job 消费同次检查产出的 Release 候选包。
+PR 构建检出 `github.event.pull_request.head.sha`。依赖准备仅需运行 `tools/setup-miuix.py` 将带定制补丁的 Miuix 固定快照同步到 `.local/`，正式签名 job 消费同次检查产出的 Release 候选包。
 
 ## GitHub 设置
 

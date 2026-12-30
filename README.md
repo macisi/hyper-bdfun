@@ -94,7 +94,6 @@
 - Gradle Wrapper（仓库自带）
 
 ```bash
-python3 tools/setup-adaptive-teakui.py
 python3 tools/setup-miuix.py
 
 # Linux / macOS
@@ -104,7 +103,7 @@ bash ./gradlew :app:assembleDebug
 gradlew.bat :app:assembleDebug
 ```
 
-AdaptiveTeakUI 的提交固定在 `gradle/adaptive-teakui/revision`。准备脚本检出固定源码到 `.local/`，可传 `--source /path/to/AdaptiveTeakUI` 从本地 Git 仓库离线准备。组件、通用主题适配器和编译器插件由组件库构建；bdFun 只启用 HyperOS 4 主题（`BdFunTheme` 固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`），宿主 `:TeakUI` 只包含 bdFun 专用设计适配。Miuix 固定快照及定制补丁由组件库的准备脚本统一维护，宿主脚本将它准备到固定组件库检出的 `.local/`，两个构建共用同一路径。
+公共组件已内化为仓库内的 `ui-kit/{lucide,adapter,components,theme-hyper,teakui}`（仅保留 HyperOS 4 路径，`BdFunTheme` 固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`），宿主 `:TeakUI` 只包含 bdFun 专用设计适配。Miuix 固定快照与定制补丁由 `tools/setup-miuix.py` 与 `tools/miuix-patches/` 维护并准备到 `.local/miuix-*`。
 
 bdFun 专属的播放器图标和材质接线见 [AdaptiveTeakUI 接入约定](docs/ADAPTIVE_TEAK_UI_INTEGRATION.md)。
 
@@ -126,14 +125,15 @@ sdk.dir=/path/to/Android/Sdk
 ```text
 app/              主应用（applicationId: com.macisi.hyperbdfun，支持与原版 bdFun 共存）
 TeakUI/           bdFun 专用设计适配
+ui-kit/           内化自 AdaptiveTeakUI 的 HyperOS 公共组件库与 Lucide 图标集
 danmaku-engine/   基于 BiliPai / bytedance DanmakuRenderEngine 的弹幕渲染模块
 ```
 
-公共页面骨架、玻璃材质、导航与主题来自 [AdaptiveTeakUI](https://github.com/AritxOnly/AdaptiveTeakUI)；宿主 `TeakUI/` 仅包含 bdFun 专用适配。
+公共页面骨架、玻璃材质、导航与主题内化自 [AdaptiveTeakUI](https://github.com/AritxOnly/AdaptiveTeakUI) 至 `ui-kit/`；宿主 `TeakUI/` 仅包含 bdFun 专用适配。
 
 `danmaku-engine` 是 4.0 引入的独立弹幕渲染模块，负责弹幕解析、轨道计算和绘制，保留上游 Apache-2.0 版权与许可说明。
 
-更多页面规范见 [页面规范](https://github.com/AritxOnly/AdaptiveTeakUI/blob/main/components/docs/PAGE_CHROME_SPEC.md)，第三方来源清单见 [来源清单](https://github.com/AritxOnly/AdaptiveTeakUI/blob/main/components/docs/PROVENANCE.md)。
+更多页面规范见 [页面规范](ui-kit/components/docs/PAGE_CHROME_SPEC.md)，第三方来源清单见 [来源清单](ui-kit/components/docs/PROVENANCE.md)。
 
 ## 致谢
 
@@ -167,7 +167,7 @@ Copyright (C) 2026 bdFun contributors
 
 你可以自由使用、修改、再分发，但需要：
 
-1. 保留 `LICENSE`、`THIRD_PARTY_NOTICES.md`、[来源清单](https://github.com/AritxOnly/AdaptiveTeakUI/blob/main/components/docs/PROVENANCE.md)；
+1. 保留 `LICENSE`、`THIRD_PARTY_NOTICES.md`、[来源清单](ui-kit/components/docs/PROVENANCE.md)；
 2. 对外分发修改版时，按 GPL-3.0 提供对应完整源码；
 3. 不额外添加与 GPL-3.0 冲突的限制。
 

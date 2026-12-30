@@ -169,6 +169,8 @@ case "$MODE" in
             :feature:home:testDebugUnitTest :feature:video:testDebugUnitTest \
             :app:testDebugUnitTest \
             :danmaku-engine:testDebugUnitTest :TeakUI:testDebugUnitTest \
-            :adaptive-teakui:segment-compiler:test
+            :ui-kit:lucide:testDebugUnitTest :ui-kit:adapter:testDebugUnitTest \
+            :ui-kit:components:testDebugUnitTest :ui-kit:theme-hyper:testDebugUnitTest \
+            :ui-kit:teakui:testDebugUnitTest
         ;;
 esac

@@ -131,7 +131,7 @@ def violations(root):
     for path in (root / APP_PACKAGE).glob('*Activity.kt'):
         check(path, r'\bcom\.aritxonly\.bdfun\.(?:infra\.bili\.|data\.BiliApi\b)'
               r'|\bAppGraph\.api\b', 'Activity外壳直接访问网络实现')
-    # 公共组件必须从 AdaptiveTeakUI 使用；宿主只保留 bdFun 专用适配。
+    # 公共组件统一收口在内部 :ui-kit:* 模块；宿主 :TeakUI 仅保留 bdFun 专用适配。
     for module in ('app', 'feature', 'TeakUI'):
         for path in (root / module).rglob('*.kt'):
             if 'build' in path.relative_to(root / module).parts:

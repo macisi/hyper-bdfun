@@ -26,7 +26,7 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:domain"))
     api(project(":TeakUI"))
-    api(libs.adaptive.teakui)
+    api(project(":ui-kit:teakui"))
     implementation(project(":core:common"))
     implementation(libs.coroutines.android)
     implementation(libs.coil.compose)

@@ -1,0 +1,69 @@
+// 由 tools/icons/generate_lucide_catalog.py 生成。
+package com.aritxonly.teakui.icons.lucide
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+val LucideCatalog.ArrowBigUpFilled: ImageVector get() = vector("arrow-big-up-filled", "Fill M12 2.414c.53 0 1.038.211 1.414.586l7.085 7.086c.21.209.36.468.439.75l.03.124l.019.124a1.71 1.71 0 0 1-1.569 1.911l-.126.005H16v6a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-6H4.706a1.71 1.71 0 0 1-1.673-2.04l.029-.123a1.7 1.7 0 0 1 .437-.751L10.585 3A2 2 0 0 1 12 2.414", filled = true)
+val LucideCatalog.ArrowDown: ImageVector get() = vector("arrow-down", "Stroke M12 5v14m7-7l-7 7l-7-7")
+val LucideCatalog.ArrowDown01: ImageVector get() = vector("arrow-down-0-1", "Stroke m3 16l4 4l4-4m-4 4V4\nStroke M17.0,4.0 H17.0 A2.0,2.0 0 0,1 19.0,6.0 V8.0 A2.0,2.0 0 0,1 17.0,10.0 H17.0 A2.0,2.0 0 0,1 15.0,8.0 V6.0 A2.0,2.0 0 0,1 17.0,4.0 Z\nStroke M17 20v-6h-2m0 6h4")
+val LucideCatalog.ArrowDown10: ImageVector get() = vector("arrow-down-1-0", "Stroke m3 16l4 4l4-4m-4 4V4m10 6V4h-2m0 6h4\nStroke M17.0,14.0 H17.0 A2.0,2.0 0 0,1 19.0,16.0 V18.0 A2.0,2.0 0 0,1 17.0,20.0 H17.0 A2.0,2.0 0 0,1 15.0,18.0 V16.0 A2.0,2.0 0 0,1 17.0,14.0 Z")
+val LucideCatalog.ArrowDownAZ: ImageVector get() = vector("arrow-down-a-z", "Stroke m3 16l4 4l4-4m-4 4V4m13 4h-5m0 2V6.5a2.5 2.5 0 0 1 5 0V10m-5 4h5l-5 6h5")
+val LucideCatalog.ArrowDownAz: ImageVector get() = ArrowDownAZ
+val LucideCatalog.ArrowDownCircle: ImageVector get() = CircleArrowDown
+val LucideCatalog.ArrowDownFromLine: ImageVector get() = vector("arrow-down-from-line", "Stroke M19 3H5m7 18V7m-6 8l6 6l6-6")
+val LucideCatalog.ArrowDownLeft: ImageVector get() = vector("arrow-down-left", "Stroke M17 7L7 17m10 0H7V7")
+val LucideCatalog.ArrowDownLeftFromCircle: ImageVector get() = CircleArrowDownLeftExit
+val LucideCatalog.ArrowDownLeftFromSquare: ImageVector get() = SquareArrowDownLeftExit
+val LucideCatalog.ArrowDownLeftSquare: ImageVector get() = SquareArrowDownLeft
+val LucideCatalog.ArrowDownNarrowWide: ImageVector get() = vector("arrow-down-narrow-wide", "Stroke m3 16l4 4l4-4m-4 4V4m4 0h4m-4 4h7m-7 4h10")
+val LucideCatalog.ArrowDownRight: ImageVector get() = vector("arrow-down-right", "Stroke m7 7l10 10m0-10v10H7")
+val LucideCatalog.ArrowDownRightFromCircle: ImageVector get() = CircleArrowDownRightExit
+val LucideCatalog.ArrowDownRightFromSquare: ImageVector get() = SquareArrowDownRightExit
+val LucideCatalog.ArrowDownRightSquare: ImageVector get() = SquareArrowDownRight
+val LucideCatalog.ArrowDownSquare: ImageVector get() = SquareArrowDown
+val LucideCatalog.ArrowDownToDot: ImageVector get() = vector("arrow-down-to-dot", "Stroke M12 2v14m7-7l-7 7l-7-7\nStroke M11.0,21.0 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z")
+val LucideCatalog.ArrowDownToLine: ImageVector get() = vector("arrow-down-to-line", "Stroke M12 17V3m-6 8l6 6l6-6m1 10H5")
+val LucideCatalog.ArrowDownUp: ImageVector get() = vector("arrow-down-up", "Stroke m3 16l4 4l4-4m-4 4V4m14 4l-4-4l-4 4m4-4v16")
+val LucideCatalog.ArrowDownWideNarrow: ImageVector get() = vector("arrow-down-wide-narrow", "Stroke m3 16l4 4l4-4m-4 4V4m4 0h10M11 8h7m-7 4h4")
+val LucideCatalog.ArrowDownZA: ImageVector get() = vector("arrow-down-z-a", "Stroke m3 16l4 4l4-4M7 4v16m8-16h5l-5 6h5m-5 10v-3.5a2.5 2.5 0 0 1 5 0V20m0-2h-5")
+val LucideCatalog.ArrowDownZa: ImageVector get() = ArrowDownZA
+val LucideCatalog.ArrowLeft: ImageVector get() = vector("arrow-left", "Stroke m12 19l-7-7l7-7m7 7H5")
+val LucideCatalog.ArrowLeftCircle: ImageVector get() = CircleArrowLeft
+val LucideCatalog.ArrowLeftFromLine: ImageVector get() = vector("arrow-left-from-line", "Stroke m9 6l-6 6l6 6m-6-6h14m4 7V5")
+val LucideCatalog.ArrowLeftRight: ImageVector get() = vector("arrow-left-right", "Stroke M8 3L4 7l4 4M4 7h16m-4 14l4-4l-4-4m4 4H4")
+val LucideCatalog.ArrowLeftSquare: ImageVector get() = SquareArrowLeft
+val LucideCatalog.ArrowLeftToLine: ImageVector get() = vector("arrow-left-to-line", "Stroke M3 19V5m10 1l-6 6l6 6m-6-6h14")
+val LucideCatalog.ArrowRight: ImageVector get() = vector("arrow-right", "Stroke M5 12h14m-7-7l7 7l-7 7")
+val LucideCatalog.ArrowRightCircle: ImageVector get() = CircleArrowRight
+val LucideCatalog.ArrowRightFromLine: ImageVector get() = vector("arrow-right-from-line", "Stroke M3 5v14m18-7H7m8 6l6-6l-6-6")
+val LucideCatalog.ArrowRightLeft: ImageVector get() = vector("arrow-right-left", "Stroke m16 3l4 4l-4 4m4-4H4m4 14l-4-4l4-4m-4 4h16")
+val LucideCatalog.ArrowRightSquare: ImageVector get() = SquareArrowRight
+val LucideCatalog.ArrowRightToLine: ImageVector get() = vector("arrow-right-to-line", "Stroke M17 12H3m8 6l6-6l-6-6m10-1v14")
+val LucideCatalog.ArrowUp: ImageVector get() = vector("arrow-up", "Stroke m5 12l7-7l7 7m-7 7V5")
+val LucideCatalog.ArrowUp01: ImageVector get() = vector("arrow-up-0-1", "Stroke m3 8l4-4l4 4M7 4v16\nStroke M17.0,4.0 H17.0 A2.0,2.0 0 0,1 19.0,6.0 V8.0 A2.0,2.0 0 0,1 17.0,10.0 H17.0 A2.0,2.0 0 0,1 15.0,8.0 V6.0 A2.0,2.0 0 0,1 17.0,4.0 Z\nStroke M17 20v-6h-2m0 6h4")
+val LucideCatalog.ArrowUp10: ImageVector get() = vector("arrow-up-1-0", "Stroke m3 8l4-4l4 4M7 4v16m10-10V4h-2m0 6h4\nStroke M17.0,14.0 H17.0 A2.0,2.0 0 0,1 19.0,16.0 V18.0 A2.0,2.0 0 0,1 17.0,20.0 H17.0 A2.0,2.0 0 0,1 15.0,18.0 V16.0 A2.0,2.0 0 0,1 17.0,14.0 Z")
+val LucideCatalog.ArrowUpAZ: ImageVector get() = vector("arrow-up-a-z", "Stroke m3 8l4-4l4 4M7 4v16M20 8h-5m0 2V6.5a2.5 2.5 0 0 1 5 0V10m-5 4h5l-5 6h5")
+val LucideCatalog.ArrowUpAz: ImageVector get() = ArrowUpAZ
+val LucideCatalog.ArrowUpCircle: ImageVector get() = CircleArrowUp
+val LucideCatalog.ArrowUpDown: ImageVector get() = vector("arrow-up-down", "Stroke m21 16l-4 4l-4-4m4 4V4M3 8l4-4l4 4M7 4v16")
+val LucideCatalog.ArrowUpFromDot: ImageVector get() = vector("arrow-up-from-dot", "Stroke m5 9l7-7l7 7m-7 7V2\nStroke M11.0,21.0 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z")
+val LucideCatalog.ArrowUpFromLine: ImageVector get() = vector("arrow-up-from-line", "Stroke m18 9l-6-6l-6 6m6-6v14m-7 4h14")
+val LucideCatalog.ArrowUpLeft: ImageVector get() = vector("arrow-up-left", "Stroke M7 17V7h10m0 10L7 7")
+val LucideCatalog.ArrowUpLeftFromCircle: ImageVector get() = CircleArrowUpLeftExit
+val LucideCatalog.ArrowUpLeftFromSquare: ImageVector get() = SquareArrowUpLeftExit
+val LucideCatalog.ArrowUpLeftSquare: ImageVector get() = SquareArrowUpLeft
+val LucideCatalog.ArrowUpNarrowWide: ImageVector get() = vector("arrow-up-narrow-wide", "Stroke m3 8l4-4l4 4M7 4v16m4-8h4m-4 4h7m-7 4h10")
+val LucideCatalog.ArrowUpRight: ImageVector get() = vector("arrow-up-right", "Stroke M7 7h10v10M7 17L17 7")
+val LucideCatalog.ArrowUpRightFromCircle: ImageVector get() = CircleArrowUpRightExit
+val LucideCatalog.ArrowUpRightFromSquare: ImageVector get() = SquareArrowUpRightExit
+val LucideCatalog.ArrowUpRightSquare: ImageVector get() = SquareArrowUpRight
+val LucideCatalog.ArrowUpSquare: ImageVector get() = SquareArrowUp
+val LucideCatalog.ArrowUpToLine: ImageVector get() = vector("arrow-up-to-line", "Stroke M5 3h14m-1 10l-6-6l-6 6m6-6v14")
+val LucideCatalog.ArrowUpWideNarrow: ImageVector get() = vector("arrow-up-wide-narrow", "Stroke m3 8l4-4l4 4M7 4v16m4-8h10m-10 4h7m-7 4h4")
+val LucideCatalog.ArrowUpZA: ImageVector get() = vector("arrow-up-z-a", "Stroke m3 8l4-4l4 4M7 4v16m8-16h5l-5 6h5m-5 10v-3.5a2.5 2.5 0 0 1 5 0V20m0-2h-5")
+val LucideCatalog.ArrowUpZa: ImageVector get() = ArrowUpZA
+val LucideCatalog.ArrowsFromAxisDashedHorizontal: ImageVector get() = vector("arrows-from-axis-dashed-horizontal", "Stroke M10 12H8m4 4v6m0-20v6m4 4h-2m8 0h-2M4 12H2m7 7l3 3l3-3M9 5l3-3l3 3")
+val LucideCatalog.ArrowsFromAxisDashedVertical: ImageVector get() = vector("arrows-from-axis-dashed-vertical", "Stroke M12 10V8m0 8v-2m0 8v-2m0-16V2m7 13l3-3l-3-3m3 3h-6M5 15l-3-3l3-3m3 3H2")
+val LucideCatalog.ArrowsFromAxisHorizontal: ImageVector get() = vector("arrows-from-axis-horizontal", "Stroke M12 16v6m0-20v6m3 11l-3 3l-3-3m6-14l-3-3l-3 3m13 7H2")
+val LucideCatalog.ArrowsFromAxisVertical: ImageVector get() = vector("arrows-from-axis-vertical", "Stroke M12 22V2m7 13l3-3l-3-3m3 3h-6M5 15l-3-3l3-3m3 3H2")
+val LucideCatalog.ArrowsToAxisDashedHorizontal: ImageVector get() = vector("arrows-to-axis-dashed-horizontal", "Stroke M10 12H8m4 10v-6m0-8V2m3 17l-3-3l-3 3m6-14l-3 3l-3-3m7 7h-2m8 0h-2M4 12H2")

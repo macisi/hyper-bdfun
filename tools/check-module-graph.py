@@ -10,6 +10,13 @@ CORE = {
     ':core:navigation': {':core:model', ':core:common'},
     ':core:application': {':core:model', ':core:common', ':core:domain', ':core:navigation'},
 }
+UI_KIT = {
+    ':ui-kit:lucide': set(),
+    ':ui-kit:adapter': set(),
+    ':ui-kit:components': {':ui-kit:adapter', ':ui-kit:lucide'},
+    ':ui-kit:theme-hyper': {':ui-kit:adapter', ':ui-kit:components'},
+    ':ui-kit:teakui': {':ui-kit:adapter', ':ui-kit:components', ':ui-kit:theme-hyper'},
+}
 
 
 def violations(text):
@@ -28,11 +35,15 @@ def violations(text):
         graph[source].add(target)
         if source in CORE:
             allowed = target in CORE[source]
+        elif source in UI_KIT:
+            allowed = target in UI_KIT[source]
         elif source.startswith(':feature:'):
-            allowed = target.startswith(':core:') or target == ':TeakUI'
+            allowed = target.startswith(':core:') or target in (':TeakUI', ':ui-kit:teakui')
         elif source.startswith(':infra:'):
             allowed = target.startswith((':core:', ':infra:')) or target == ':danmaku-engine'
-        elif source in (':TeakUI', ':danmaku-engine'):
+        elif source == ':TeakUI':
+            allowed = target == ':ui-kit:teakui'
+        elif source == ':danmaku-engine':
             allowed = False
         elif source == ':app':
             allowed = not target.startswith(':tools:')

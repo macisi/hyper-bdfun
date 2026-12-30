@@ -17,23 +17,21 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "bdFun"
-val adaptiveRevision = file("gradle/adaptive-teakui/revision").readText().trim()
-val adaptiveSource = file(System.getenv("ADAPTIVE_TEAKUI_SOURCE") ?: ".local/AdaptiveTeakUI-$adaptiveRevision")
-check(adaptiveSource.resolve("settings.gradle.kts").isFile) {
-    "Run python3 tools/setup-adaptive-teakui.py from the bdFun checkout"
-}
-includeBuild(adaptiveSource) { name = "adaptive-teakui" }
 include(":app")
 include(":core:model")
 include(":TeakUI")
 include(":danmaku-engine")
+include(":ui-kit:lucide")
+include(":ui-kit:adapter")
+include(":ui-kit:components")
+include(":ui-kit:theme-hyper")
+include(":ui-kit:teakui")
 
-// 与组件库共用同一份固定且应用补丁的 Miuix 快照。
+// 使用本仓库固定且应用补丁的 Miuix 快照。
 val miuixSource = file(
     System.getenv("MIUIX_SOURCE")
         ?: gradle.startParameter.projectProperties["miuixSource"]
-        ?: adaptiveSource.resolve(".local/miuix-bc1024d78a154f5167efff262ae5ed66264c481e")
-            .path,
+        ?: file(".local/miuix-bc1024d78a154f5167efff262ae5ed66264c481e").path,
 )
 check(miuixSource.resolve("settings.gradle.kts").isFile) {
     "Run python3 tools/setup-miuix.py before building"

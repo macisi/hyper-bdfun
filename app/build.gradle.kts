@@ -177,7 +177,7 @@ dependencies {
     testImplementation(project(":infra:testing"))
     implementation(project(":core:model"))
     implementation(project(":TeakUI"))
-    implementation(libs.adaptive.teakui)
+    implementation(project(":ui-kit:teakui"))
     implementation(project(":danmaku-engine"))
 
     implementation(libs.compose.runtime)

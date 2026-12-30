@@ -20,10 +20,6 @@ kyantShapes = "1.2.1"
 material3 = "1.5.0"
 
 [libraries]
-adaptive-segment-compiler = { module = "com.aritxonly.teakui:segment-compiler" }
-adaptive-teakui = { module = "com.aritxonly.teakui:teakui" }
-adaptive-adapter = { module = "com.aritxonly.teakui:adapter" }
-adaptive-theme-color = { module = "com.aritxonly.teakui:theme-color" }
 brotli-dec = { module = "org.brotli:dec", version = "0.1.2" }
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 coil-core = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }

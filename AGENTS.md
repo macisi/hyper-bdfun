@@ -25,7 +25,7 @@ bash tools/local-check.sh --ci             # 对齐 Android CI：全量 JVM 单�
 bash tools/local-check.sh --apk            # --quick + :app:assembleDebug
 ```
 
-> 任务名差异：`core:*`、`adaptive-teakui:segment-compiler` 为纯 JVM 模块（`:test`）；其余 Android 模块为 `:testDebugUnitTest`。推送后同步跟踪 `Android CI` 与 `Android 发布` 工作流。
+> 任务名差异：`core:*` 为纯 JVM 模块（`:test`）；其余 Android 模块（含 `ui-kit:*`）为 `:testDebugUnitTest`。推送后同步跟踪 `Android CI` 与 `Android 发布` 工作流。
 
 ## 4. 双轨目录速查
 
@@ -35,7 +35,7 @@ bash tools/local-check.sh --apk            # --quick + :app:assembleDebug
 | **其余 App 内 Feature** | `app/.../feature/<name>/` 与 `app/.../presentation/` |
 | **播放器四层边界** | Activity/Window/VRR/HDR 租约在 `app/.../ui/` & `app/.../playback/`；编排与手势在 `feature/video/.../presentation/`；ExoPlayer/MediaSession/保活在 `infra/playback/`；策略模型在 `core/domain/` & `core/application/` |
 | **B 站 API / 缓存 / 弹幕** | 网络与 Mapper 在 `infra/bili/`；设置与进度存储在 `infra/storage/`；弹幕引擎在 `danmaku-engine/` |
-| **UI 组件库** | 公共组件在 `.local/AdaptiveTeakUI-*`（Miuix 锁版本）；`TeakUI/` 仅存 `com.aritxonly.bdfun.design` 专用适配 |
+| **UI 组件库** | 内化 HyperOS 公共组件在 `ui-kit/`（Miuix 锁版本由 `tools/setup-miuix.py` 准备）；`TeakUI/` 仅存 `com.aritxonly.bdfun.design` 专用适配 |
 
 *(注：`app/.../` 简写自 `app/src/main/kotlin/com/aritxonly/bdfun/`。)*
 

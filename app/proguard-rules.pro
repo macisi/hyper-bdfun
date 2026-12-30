@@ -24,4 +24,3 @@
 -dontwarn okio.**
 -dontwarn coil3.**
 -dontwarn androidx.media3.**
--dontwarn io.github.suqi8.coui.**

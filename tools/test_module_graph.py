@@ -11,6 +11,7 @@ spec.loader.exec_module(module)
 def graph(*edges):
     nodes = {':app', ':feature:home', ':feature:video', ':core:model', ':core:domain',
              ':core:application', ':core:navigation', ':core:common', ':TeakUI',
+             ':ui-kit:lucide', ':ui-kit:adapter', ':ui-kit:components', ':ui-kit:theme-hyper', ':ui-kit:teakui',
              ':infra:bili', ':infra:playback', ':danmaku-engine', ':tools:kotlin-audit'}
     return '\n'.join(['project\t' + n for n in sorted(nodes)] +
                      ['edge\t' + '\t'.join(e) for e in edges])
@@ -21,7 +22,13 @@ class ModuleGraphTest(unittest.TestCase):
         self.assertEqual([], module.violations(graph(
             (':app', 'implementation', ':feature:home'),
             (':feature:home', 'api', ':core:domain'),
+            (':feature:home', 'api', ':ui-kit:teakui'),
             (':feature:home', 'debugImplementation', ':TeakUI'),
+            (':TeakUI', 'implementation', ':ui-kit:teakui'),
+            (':ui-kit:teakui', 'implementation', ':ui-kit:theme-hyper'),
+            (':ui-kit:theme-hyper', 'implementation', ':ui-kit:components'),
+            (':ui-kit:components', 'api', ':ui-kit:adapter'),
+            (':ui-kit:components', 'api', ':ui-kit:lucide'),
             (':core:domain', 'implementation', ':core:model'),
             (':infra:bili', 'implementation', ':danmaku-engine'))))
 
@@ -39,7 +46,10 @@ class ModuleGraphTest(unittest.TestCase):
 
     def test_core_order_and_shared_ui_are_enforced(self):
         for source, target in ((':core:model', ':core:domain'), (':core:domain', ':core:application'),
-                               (':TeakUI', ':core:model'), (':infra:bili', ':feature:home')):
+                               (':TeakUI', ':core:model'), (':infra:bili', ':feature:home'),
+                               (':ui-kit:components', ':ui-kit:theme-hyper'),
+                               (':ui-kit:components', ':core:model'),
+                               (':feature:home', ':ui-kit:theme-hyper')):
             with self.subTest(source=source, target=target):
                 self.assertTrue(module.violations(graph((source, 'implementation', target))))
 

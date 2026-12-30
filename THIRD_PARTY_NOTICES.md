@@ -2,11 +2,11 @@
 
 bdFun 包含或参考了以下第三方项目的代码、材质和参数。分发时请保留本文件，并遵守各项目许可证。
 
-## AdaptiveTeakUI 与 COUI
+## AdaptiveTeakUI
 
-bdFun 从固定的 GPL-3.0 源码构建 AdaptiveTeakUI 的 adapter、teakui、Hyper 和 Color 模块。提交记录在 `gradle/adaptive-teakui/revision`，各模块保留上游的来源说明。ColorOS 的控件和材质由 COUI 2.1.0 提供。
+bdFun 已从固定 GPL-3.0 提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a` 内化 AdaptiveTeakUI 的 HyperOS 子集（`ui-kit/{lucide,adapter,components,theme-hyper,teakui}`），已移除 ColorOS / OriginOS 主题实现与 COUI 依赖，并保留上游的来源说明与许可证。
 
-[AdaptiveTeakUI](https://github.com/AritxOnly/AdaptiveTeakUI) · [COUI](https://github.com/suqi8/coui)
+[AdaptiveTeakUI](https://github.com/AritxOnly/AdaptiveTeakUI)
 
 ## Hyper-PiliPlus
 
@@ -14,7 +14,7 @@ bdFun 从固定的 GPL-3.0 源码构建 AdaptiveTeakUI 的 adapter、teakui、Hy
 - 上游 fork：https://github.com/Mutx163/Hyper-PiliPlus
 - 许可证：GNU General Public License v3.0（GPL-3.0）
 - 使用方式：**直接复用 / 移植**，不是仅参考。包括首页悬浮胶囊底栏、选中块指示器动画、玻璃材质与 recipe、玻璃返回键背景、视频页 Tab 配套、材质层级/折射/阴影等。
-- 文件级清单：`AdaptiveTeakUI/components/docs/PROVENANCE.md`
+- 文件级清单：[`ui-kit/components/docs/PROVENANCE.md`](ui-kit/components/docs/PROVENANCE.md)
 
 注意：GPL-3.0 具有传染性。包含这些直接移植代码的 bdFun 如果对外分发，通常需要以 GPL-3.0 兼容方式提供完整对应源码，并保留许可证和版权声明。不能只写“感谢”而按闭源方式发布。
 
@@ -85,18 +85,18 @@ bdFun 在支持联盟协议的 vivo 设备上使用 `gsai.sdk:sharedview-kit:1.0
 
 ## 当前仓库
 
-bdFun 根目录已包含 GPL-3.0 的 `LICENSE`。由于直接包含 GPL-3.0 的 Hyper-PiliPlus 代码，bdFun 按 GPL-3.0 分发；对外分发修改版时需要保留本文件、`AdaptiveTeakUI/components/docs/PROVENANCE.md`，并按 GPL-3.0 提供完整对应源码。具体法律问题请以各项目 LICENSE 原文为准。
+bdFun 根目录已包含 GPL-3.0 的 `LICENSE`。由于直接包含 GPL-3.0 的 Hyper-PiliPlus 代码，bdFun 按 GPL-3.0 分发；对外分发修改版时需要保留本文件、`ui-kit/components/docs/PROVENANCE.md`，并按 GPL-3.0 提供完整对应源码。具体法律问题请以各项目 LICENSE 原文为准。
 
-详细逐文件来源：`AdaptiveTeakUI/components/docs/PROVENANCE.md`
+详细逐文件来源：[`ui-kit/components/docs/PROVENANCE.md`](ui-kit/components/docs/PROVENANCE.md)
 
 ## Deadliner glass and layout sync (2026-11-10)
 
-- Deadliner: https://github.com/AritxOnly/Deadliner — MIT, Copyright (c) 2024 Aritx Zhou. License: `AdaptiveTeakUI/components/third_party/deadliner/LICENSE`.
+- Deadliner: https://github.com/AritxOnly/Deadliner — MIT, Copyright (c) 2024 Aritx Zhou. License: `ui-kit/components/third_party/deadliner/LICENSE`.
 - MIUIX glass: supplied by preview-5.0's existing pinned Miuix dependency; no second copy of its package is vendored.
 - Scope, source hashes and explicit bdFun material overrides: `docs/DEADLINER_GLASS_SYNC.md`.
 
 ## Deadliner Dialog / Sheet migration (MODAL-01)
 
-- Deadliner modal wrappers: MIT, Copyright (c) 2024 Aritx Zhou; license retained at `AdaptiveTeakUI/components/third_party/deadliner/LICENSE`.
-- The vendored Sheet layout and overlay adapter derive from compose-miuix-ui, Copyright 2025 compose-miuix-ui contributors, Apache-2.0. License retained at `AdaptiveTeakUI/components/third_party/miuix/LICENSE`; original source headers retained.
+- Deadliner modal wrappers: MIT, Copyright (c) 2024 Aritx Zhou; license retained at `ui-kit/components/third_party/deadliner/LICENSE`.
+- The vendored Sheet layout and overlay adapter derive from compose-miuix-ui, Copyright 2025 compose-miuix-ui contributors, Apache-2.0. License retained at `ui-kit/components/third_party/miuix/LICENSE`; original source headers retained.
 - Source snapshots and integration adaptations: `docs/deadliner-modal-migration.md`.

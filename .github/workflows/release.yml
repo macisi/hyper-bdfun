@@ -116,9 +116,7 @@ jobs:
         # 官方仓库中的 API 37 平台包名带有 .0 后缀。
         run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
       - name: 准备固定 UI 组件源码
-        run: |
-          python3 tools/setup-adaptive-teakui.py
-          python3 tools/setup-miuix.py
+        run: python3 tools/setup-miuix.py
       - name: 配置 Gradle 和构建缓存
         uses: gradle/actions/setup-gradle@v4
       - name: 恢复发布签名密钥
