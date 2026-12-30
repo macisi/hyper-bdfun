@@ -3,9 +3,6 @@
 package com.aritxonly.bdfun.infra.playback
 
 import android.content.Context
-import android.media.MediaMetadata
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
@@ -85,7 +82,6 @@ class Media3LivePlayback(
         .build()
         .apply { playWhenReady = true }
 
-    private var controlsEnabled = false
     private var commandListener: ((Boolean) -> Unit)? = null
     private var released = false
     private val videoRatio = MutableStateFlow(0f)
@@ -99,12 +95,10 @@ class Media3LivePlayback(
             val prev = snapshotState.value
             val next = refreshSnapshot()
             if (prev.phase != next.phase) listeners.forEach { it.onPhaseChanged(next.phase) }
-            publishState()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             refreshSnapshot()
-            publishState()
             notifyCommand(playWhenReady)
         }
 
@@ -135,45 +129,20 @@ class Media3LivePlayback(
         player.addListener(playerListener)
     }
 
-    private val mediaSession = MediaSession(appContext, "bdFunLive").apply {
-        setCallback(object : MediaSession.Callback() {
-            override fun onPlay() {
-                player.play()
-                publishState()
-                notifyCommand(true)
-            }
-
-            override fun onPause() {
-                player.pause()
-                publishState()
-                notifyCommand(false)
-            }
-
-            override fun onStop() {
-                player.pause()
-                publishState()
-                notifyCommand(false)
-            }
-        })
-    }
-
     override fun prepare(url: String) {
         onPlayerThread {
             player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
             player.play()
-            publishState()
         }
     }
 
     override fun play() = onPlayerThread {
         player.play()
-        publishState()
     }
 
     override fun pause() = onPlayerThread {
         player.pause()
-        publishState()
     }
 
     override fun release() {
@@ -187,8 +156,6 @@ class Media3LivePlayback(
         released = true
         player.removeListener(playerListener)
         listeners.clear()
-        mediaSession.isActive = false
-        mediaSession.release()
         commandListener = null
         player.release()
         snapshotState.value = PlaybackSnapshot()
@@ -264,44 +231,12 @@ class Media3LivePlayback(
         override fun removeListener(listener: PlaybackController.Listener) { listeners.remove(listener) }
     }
 
-    override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) {
-        val metadata = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .apply {
-                if (!artworkUrl.isNullOrBlank()) {
-                    putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, artworkUrl)
-                    putString(MediaMetadata.METADATA_KEY_ART_URI, artworkUrl)
-                }
-            }
-            .build()
-        mediaSession.setMetadata(metadata)
-    }
+    override fun updateMediaMetadata(title: String, artist: String, artworkUrl: String?) = Unit
 
-    override fun setMediaControlsEnabled(enabled: Boolean) {
-        controlsEnabled = enabled
-        mediaSession.isActive = enabled
-        if (enabled) publishState()
-    }
+    override fun setMediaControlsEnabled(enabled: Boolean) = Unit
 
     override fun setPlaybackCommandListener(listener: ((Boolean) -> Unit)?) {
         commandListener = listener
-    }
-
-    /** 直播没有进度，position 只上报 0；playing 决定图标是播放还是暂停。 */
-    private fun publishState() {
-        if (!controlsEnabled) return
-        val playing = player.playWhenReady
-        val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
-        mediaSession.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
-                        PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP,
-                )
-                .setState(state, 0L, if (playing) 1f else 0f)
-                .build(),
-        )
     }
 
     /** 媒体键回调在 binder 线程，改 UI 状态必须切回主线程。 */

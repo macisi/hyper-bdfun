@@ -85,7 +85,7 @@ internal class AppContainer(
     // 同一实例供自动选档与「默认清晰度按网络类型二选一」复用，避免两处各造一份网络读取逻辑。
     val networkBandwidthSource = com.aritxonly.bdfun.infra.playback.AndroidNetworkBandwidthSource(context)
     val automaticVideoQuality = AutomaticVideoQualitySelector(networkBandwidthSource)
-    val playbackProgress: PlaybackProgressRepository by lazy { com.aritxonly.bdfun.infra.storage.AndroidPlaybackProgressRepository(context) }
+    val playbackProgress: PlaybackProgressRepository by lazy { com.aritxonly.bdfun.infra.storage.AndroidPlaybackProgressRepository(context, accountId = ::effectiveAccountMid) }
     val playbackTrackingRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliPlaybackTrackingRepository(api) }
     val videoEntryRepository: VideoEntryRepository by lazy { com.aritxonly.bdfun.infra.bili.BiliVideoEntryRepository(api::view, api::viewByAid) }
     internal val portraitPreloader = PortraitPreloader(context?.applicationContext, api, automaticVideoQuality) {
@@ -108,7 +108,7 @@ internal class AppContainer(
     fun createPlaybackController(context: Context, decoderMode: Int): com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform = com.aritxonly.bdfun.playback.AndroidVideoPlaybackPlatform(
             com.aritxonly.bdfun.infra.playback.Media3PlaybackController(context.applicationContext, decoderMode,
                 com.aritxonly.bdfun.core.domain.buffering.BufferSession(bufferHistory),
-                { (sessionController.identity.mid?.takeIf { it > 0 }?.toString().orEmpty()) to settings.adaptiveBuffering },
+                { (effectiveAccountMid().takeIf { it > 0L }?.toString().orEmpty()) to settings.adaptiveBuffering },
                 settings.loudnessEq,
                 if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, decoderMode)
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
@@ -143,10 +143,13 @@ internal class AppContainer(
     val playbackPauses = com.aritxonly.bdfun.core.application.PlaybackPauseRegistry()
     val pictureInPicturePages = com.aritxonly.bdfun.core.application.PictureInPicturePageRegistry()
     private val emoteImages by lazy { context?.let(::createEmoteImageLoader) }
+    private fun effectiveAccountMid(): Long =
+        sessionController.state.value.user?.mid ?: api.mid.takeIf { api.isLoggedIn && it > 0L } ?: 0L
+
     private val emoteStore by sessionResets.lazy({ com.aritxonly.bdfun.core.application.EmoteStore(
         com.aritxonly.bdfun.infra.bili.BiliEmoteRepository(api),
         context?.let { com.aritxonly.bdfun.infra.storage.FileEmoteCache(java.io.File(it.filesDir, "emote_panels")) },
-        { sessionController.state.value.user?.mid ?: 0L }) }, { it.clear() })
+        ::effectiveAccountMid) }, { it.clear() })
     val emotes by lazy { com.aritxonly.bdfun.presentation.EmotePresentationState(emoteStore, presentationScope) }
     private val linkTitles by sessionResets.lazy({ com.aritxonly.bdfun.core.application.VideoLinkTitleStore(
         com.aritxonly.bdfun.infra.bili.BiliVideoLinkTitleRepository({ api.view(it).title }, { api.viewByAid(it).bvid })) }, { it.clear() })
@@ -176,7 +179,7 @@ internal class AppContainer(
                 feedRepository, videoRepository,
                 recommendationActions, scope,
                 optimizer = null,
-                cache = context?.let { createHomeRecommendationCache(it, sessionController.state.value.user?.mid ?: 0L, web = false, prefetchDimensions = api::prefetchVideoDimensions) },
+                cache = context?.let { createHomeRecommendationCache(it, effectiveAccountMid(), web = false, prefetchDimensions = api::prefetchVideoDimensions) },
                 blockUser = { mid -> commentContentRepository.block(mid) })
             HomeSlot(job, view)
         }, { it.view.close(); it.job.cancel() }),
@@ -347,7 +350,7 @@ internal class AppContainer(
     val videoStateFactory by lazy { com.aritxonly.bdfun.feature.video.application.VideoStateFactory(
         videoEntryRepository, videoRepository, videoPlaybackRepository, videoMetadataRepository,
         videoActionsRepository, playbackTrackingRepository, playbackTrackingRepository) }
-    val danmakuSegmentFeed by lazy { com.aritxonly.bdfun.core.application.DanmakuSegmentFeed { cid, index -> api.danmakuSegment(cid, index) } }
+    val danmakuSegmentFeed by sessionResets.lazy({ com.aritxonly.bdfun.core.application.DanmakuSegmentFeed { cid, index -> api.danmakuSegment(cid, index) } }, { it.clear() })
     val videoPageDependencies by lazy {
         com.aritxonly.bdfun.ui.VideoPageDependencies(videoStateFactory,
             com.aritxonly.bdfun.ui.PortraitDependencies(portraitPreloader), playbackProgress,
@@ -369,7 +372,7 @@ internal class AppContainer(
         strength = settings.repository.message.commentAiBlockStrength,
         replyMode = settings.repository.message.commentAiBlockReplyMode,
     )
-    val sentHistory: SentHistoryStore? by lazy { context?.let { SentHistoryStore(it.applicationContext) } }
+    val sentHistory: SentHistoryStore? by sessionResets.lazy({ context?.let { SentHistoryStore(it.applicationContext, accountId = ::effectiveAccountMid) } }, { it?.onAccountChanged() })
     init {
         if (api.isLoggedIn) presentationScope.launch { sessionController.refresh() }
         if (api.isLoggedIn) presentationScope.launch { api.refreshOAuthTokenIfNeeded() }

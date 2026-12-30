@@ -206,6 +206,17 @@ internal class BiliApiContext(
         BiliMemoryCaches.register(this)
     }
 
+    internal fun resetAccountScopedRuntimeState(clearBuvidCooldown: Boolean = false) {
+        wbiSigner.clear()
+        tokenRefreshRetryAtMs = 0L
+        webTokenExchangeRetryAtMs = 0L
+        if (clearBuvidCooldown) buvidRetryAt = 0L
+        appFeedCursor.reset()
+        appRecommendSession.reset()
+        danmakuSegmentCache.clearAll()
+        messageUsers.clear()
+    }
+
     internal fun trimCaches(maxDanmakuSegments: Int, maxMetaEntries: Int, clearFailures: Boolean) {
         danmakuSegmentCache.trimToSize(maxDanmakuSegments)
         synchronized(videoStatCache) { trimLruMap(videoStatCache, maxMetaEntries) }

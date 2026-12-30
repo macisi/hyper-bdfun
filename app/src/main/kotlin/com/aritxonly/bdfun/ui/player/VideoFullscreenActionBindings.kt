@@ -239,7 +239,8 @@ internal class VideoFullscreenActionBindings(
     private val onResizeModeChanged: (Int) -> Unit = { fsResizeMode = it }
 
     private val onColorAssistChanged: (Int) -> Unit = {
-        if (dolbyVision()) context.showToast("杜比视界播放时暂不支持色觉辅助") else fsColorAssist = it
+        fsColorAssist = 0
+        context.showToast("当前硬件直通渲染暂不支持色觉辅助")
     }
 
     private val onSleepAtChanged: (Long) -> Unit = { target ->

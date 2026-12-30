@@ -111,4 +111,20 @@ class WbiSignerTest {
         assertSame(previous, signer.keys())
     }
 
+    @Test fun clearDuringInFlightForceRefreshDoesNotResurrectStaleKeys() = runBlocking {
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val signer = signer {
+            entered.complete(Unit)
+            gate.await()
+            pair
+        }
+        val refreshJob = async { signer.forceRefresh() }
+        entered.await()
+        signer.clear()
+        gate.complete(Unit)
+        refreshJob.await()
+        assertFalse(signer.hasKeys)
+    }
+
 }

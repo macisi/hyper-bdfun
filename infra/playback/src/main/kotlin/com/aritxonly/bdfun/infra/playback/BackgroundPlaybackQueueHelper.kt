@@ -32,8 +32,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executor
 
 internal fun VideoDetail.toBackgroundVideoItem(
     cid: Long = this.cid,
@@ -46,22 +47,20 @@ internal fun VideoDetail.toBackgroundVideoItem(
 )
 
 internal fun teardownDetachedControllerAsync(
-    executor: Executor,
     exo: PlaybackController?,
     scope: CoroutineScope?,
     t0: Long,
     trace: (String, String) -> Unit,
+    postToMain: (Runnable) -> Unit = { Handler(Looper.getMainLooper()).post(it) },
 ) {
+    // Media3 Player 只能在主线程访问：先同步取消协程并 pause 立刻止声，再异步 post release 避免阻塞当前帧。
+    scope?.cancel()
     runCatching { exo?.pause() }
     trace("BGP", "stopDetached: pause returned in ${android.os.SystemClock.elapsedRealtime() - t0}ms")
-    executor.execute {
+    postToMain {
         val t1 = android.os.SystemClock.elapsedRealtime()
-        scope?.cancel()
-        runCatching { exo?.pause() }
-        trace("BGP", "teardown: stop done in ${android.os.SystemClock.elapsedRealtime() - t1}ms")
         runCatching { exo?.release() }
         trace("BGP", "teardown: release done in ${android.os.SystemClock.elapsedRealtime() - t1}ms")
-        trace("BGP", "teardown: all done in ${android.os.SystemClock.elapsedRealtime() - t1}ms")
     }
 }
 

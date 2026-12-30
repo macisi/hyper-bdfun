@@ -145,7 +145,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
     fun setData(dataList: List<DanmakuData>, current: Long = 0) {
         mDataManager.setData(dataList)
         if (current > 0) {
-            mDataManager.onPlay(current)
+            if (mIsPlaying) mDataManager.onPlay(current) else mDataManager.seekTo(current)
         }
         if (mIsPlaying) mDanmakuView.postInvalidateCompat()
     }

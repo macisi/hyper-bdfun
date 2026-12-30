@@ -3,7 +3,10 @@ package com.aritxonly.bdfun.ui
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.PixelFormat
+import com.aritxonly.bdfun.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -26,6 +29,7 @@ class PlayerWindowHdrControllerTest {
             first.enableHdr()
             assertEquals(ActivityInfo.COLOR_MODE_HDR, window.colorMode)
             assertEquals(PixelFormat.RGBA_1010102, window.attributes.format)
+            assertNotNull(window.decorView.getTag(R.id.tag_window_hdr_lease))
 
             second.enableHdr()
             assertEquals(ActivityInfo.COLOR_MODE_HDR, window.colorMode)
@@ -34,11 +38,13 @@ class PlayerWindowHdrControllerTest {
             first.restore()
             assertEquals(ActivityInfo.COLOR_MODE_HDR, window.colorMode)
             assertEquals(PixelFormat.RGBA_1010102, window.attributes.format)
+            assertNotNull(window.decorView.getTag(R.id.tag_window_hdr_lease))
 
             // 最后一个持有者 restore 后完整还原初始状态
             second.restore()
             assertEquals(initialColorMode, window.colorMode)
             assertEquals(initialFormat, window.attributes.format)
+            assertNull(window.decorView.getTag(R.id.tag_window_hdr_lease))
         } finally {
             first.restore()
             second.restore()

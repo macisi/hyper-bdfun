@@ -7,6 +7,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackQueueState
@@ -41,17 +42,21 @@ fun BindPlayerContinuation(
     val media = fullscreenInfo.toListenCurrentMedia(bvid)
     val partIdx = media.parts.indexOfFirst { it.cid == media.cid }
     val hasNextPart = media.parts.size > 1 && partIdx >= 0 && partIdx + 1 < media.parts.size
-    LaunchedEffect(fsResizeMode) { playerViewRef?.resizeMode = fsResizeMode }
+    val latestHasNextPart by rememberUpdatedState(hasNextPart)
+    val latestOnPageSelected by rememberUpdatedState(onPageSelected)
+    val latestOnReloadDetail by rememberUpdatedState(onReloadDetail)
+    val latestOnToast by rememberUpdatedState(onToast)
+    LaunchedEffect(playerViewRef, fsResizeMode) { playerViewRef?.resizeMode = fsResizeMode }
     LaunchedEffect(sleepTimer) {
         ui.fsSleepAt.longValue = if (sleepTimer.mode == SleepTimerMode.Countdown) sleepTimer.deadlineMs else 0L
     }
     val mode = ui.toListenModeInput()
     val decision = resolveListenNaturalEnd(mode, media, queueState.toListenQueueInput(), explicitSelection)
-    var dispatched by remember(playback, ended) { mutableStateOf(false) }
+    var dispatched by remember(playback, bvid, fullscreenInfo.currentCid, ended) { mutableStateOf(false) }
     var reloadedMediaKey by remember(bvid, fullscreenInfo.currentCid) { mutableStateOf<String?>(null) }
-    LaunchedEffect(ended, decision) {
+    LaunchedEffect(playback, bvid, fullscreenInfo.currentCid, ended, decision) {
         if (!ended || dispatched || !playback.state.value.ended) return@LaunchedEffect
-        if (listen.sleepTimer.consumeTrackEndStop(hasNextPart)) {
+        if (listen.sleepTimer.consumeTrackEndStop(latestHasNextPart)) {
             dispatched = false
             playback.pause()
             playback.setVolume(1f)
@@ -62,7 +67,7 @@ fun BindPlayerContinuation(
             if (reloadedMediaKey != mediaKey) {
                 reloadedMediaKey = mediaKey
                 dispatched = false
-                onReloadDetail()
+                latestOnReloadDetail()
             }
             return@LaunchedEffect
         }
@@ -70,7 +75,10 @@ fun BindPlayerContinuation(
             decision != ListenTrackDecision.WaitForQueue &&
             decision != ListenTrackDecision.WaitForCollection &&
             decision != ListenTrackDecision.StopWithCollectionRetry
-        dispatchListenEndDecision(decision, playback, media.episodes, fsAudioOnly, mode.singleTrackPlay, onPageSelected, page, listen, onToast)
+        dispatchListenEndDecision(
+            decision, playback, media.episodes, fsAudioOnly, mode.singleTrackPlay,
+            latestOnPageSelected, page, listen, latestOnToast,
+        )
     }
     val willContinue = dispatched || (
         decision != ListenTrackDecision.Stop && decision != ListenTrackDecision.StopWithCollectionRetry

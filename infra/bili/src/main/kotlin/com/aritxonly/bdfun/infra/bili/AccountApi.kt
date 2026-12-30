@@ -138,19 +138,12 @@ internal fun BiliApiContext.saveTvLogin(data: JSONObject) {
         0L
     }
     cookieJar.replaceTvSession(tvCookies, accessKey, refreshToken, expiresAtSec)
-    wbiSigner.clear()
-    tokenRefreshRetryAtMs = 0L
-    webTokenExchangeRetryAtMs = 0L
-    appFeedCursor.reset()
+    resetAccountScopedRuntimeState()
 }
 
 internal fun BiliApiContext.logout() {
     cookieJar.clear()
-    wbiSigner.clear()
-    buvidRetryAt = 0L
-    tokenRefreshRetryAtMs = 0L
-    webTokenExchangeRetryAtMs = 0L
-    appFeedCursor.reset()
+    resetAccountScopedRuntimeState(clearBuvidCooldown = true)
 }
 
 // ---------------------------------------------------------------- feed

@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
 
 /** 保留六小时刷新与旧密钥兜底；请求和 JSON 解析由外部提供。 */
 class WbiSigner(
@@ -13,6 +14,7 @@ class WbiSigner(
 ) {
     private data class Snapshot(val keys: WbiKeys, val fetchedAt: Long)
     private val mutex = Mutex()
+    private val generation = AtomicLong(0L)
     @Volatile private var snapshot: Snapshot? = null
 
     val hasKeys: Boolean get() = snapshot != null
@@ -23,35 +25,53 @@ class WbiSigner(
         }
     }
 
-    fun clear() { snapshot = null }
+    fun clear() {
+        generation.incrementAndGet()
+        snapshot = null
+    }
 
     suspend fun keys(): WbiKeys {
         snapshot?.takeIf { clock() - it.fetchedAt < TTL_MS }?.let { return it.keys }
         return mutex.withLock {
             val current = snapshot
             if (current != null && clock() - current.fetchedAt < TTL_MS) return@withLock current.keys
-            try {
-                loadKeys()?.let { (img, sub) -> update(img, sub) }
+            val startGen = generation.get()
+            val loaded = try {
+                loadKeys()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (current != null) return@withLock current.keys
+                if (current != null && generation.get() == startGen) return@withLock current.keys
                 throw BiliException(-1, "无法获取请求签名，请检查网络")
             }
-            snapshot?.keys ?: current?.keys ?: throw BiliException(-1, "无法获取请求签名，请检查网络")
+            if (generation.get() == startGen && loaded != null) {
+                update(loaded.first, loaded.second)
+            }
+            val latest = snapshot
+            when {
+                generation.get() == startGen && latest != null -> latest.keys
+                generation.get() == startGen && current != null -> current.keys
+                else -> throw BiliException(-1, "无法获取请求签名，请检查网络")
+            }
         }
     }
 
     suspend fun forceRefresh() {
-        val previous = snapshot
-        snapshot = null
-        try {
-            keys()
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (failure: Exception) {
-            if (snapshot == null) snapshot = previous
-            throw failure
+        mutex.withLock {
+            val startGen = generation.get()
+            val loaded = try {
+                loadKeys()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                throw BiliException(-1, "无法获取请求签名，请检查网络")
+            }
+            if (loaded == null || loaded.first.isBlank() || loaded.second.isBlank()) {
+                throw BiliException(-1, "无法获取请求签名，请检查网络")
+            }
+            if (generation.get() == startGen) {
+                update(loaded.first, loaded.second)
+            }
         }
     }
 

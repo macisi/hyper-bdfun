@@ -10,17 +10,24 @@ import com.aritxonly.bdfun.feature.video.presentation.VideoOutput
 internal class PlayerOutputHost(context: Context) : FrameLayout(context) {
 
     private var output: VideoOutput? = null
+    private var boundKey: Any? = null
     val currentOutput get() = output
-    fun bind(create: () -> VideoOutput) {
-        if (output != null) return
+
+    fun bind(create: () -> VideoOutput) = bind(Unit, create)
+
+    fun bind(key: Any, create: () -> VideoOutput) {
+        if (output != null && boundKey === key) return
+        if (output != null) dispose()
         val next = create()
         addView(next.view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         output = next
+        boundKey = key
     }
 
     /** 离开页面时解绑，别让播放器继续攥着一个已经没人看的面。 */
     fun dispose() {
         output?.release()
         output = null
+        boundKey = null
     }
 }

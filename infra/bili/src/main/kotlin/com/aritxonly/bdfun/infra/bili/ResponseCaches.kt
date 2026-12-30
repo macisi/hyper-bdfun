@@ -18,6 +18,11 @@ internal class MessageUserCache {
     fun put(mid: Long, name: String, avatar: String) {
         if (mid > 0L && name.isNotBlank()) map[mid] = name to avatar
     }
+
+    @Synchronized
+    fun clear() {
+        map.clear()
+    }
 }
 
 internal class SponsorSegmentCache {

@@ -16,6 +16,10 @@ import com.aritxonly.bdfun.core.domain.AUDIO_QUICK_SEEK_STEP_MS
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** 主线程上管理通知所有者。页面交给保活服务时，系统继续看到同一条通知和同一个 Media3 会话。 */
 internal object PlaybackNotificationArbiter {
@@ -32,6 +36,28 @@ internal object PlaybackNotificationArbiter {
     private var serviceLifecycle = ServiceLifecycle.Idle
     private var service: PlaybackForegroundService? = null
     private var contentIntentProvider: (() -> android.app.PendingIntent?)? = null
+    private val notificationGeneration = AtomicLong(0L)
+    /** 通知 notify/cancel 统一串行并校验代次，避免慢 Binder 调用在 release 后留下僵尸通知。 */
+    private val notificationExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "teak-media-notify").apply { isDaemon = true }
+    }
+
+    fun currentNotificationGeneration(): Long = notificationGeneration.get()
+
+    fun postNotification(
+        context: Context,
+        expectedGen: Long,
+        isCancelled: () -> Boolean,
+        notification: android.app.Notification,
+    ) {
+        val app = context.applicationContext
+        runCatching {
+            notificationExecutor.execute {
+                if (isCancelled() || notificationGeneration.get() != expectedGen) return@execute
+                runCatching { notificationManager(app).notify(NOTIFICATION_ID, notification) }
+            }
+        }
+    }
 
     fun setContentIntentProvider(provider: (() -> android.app.PendingIntent?)?) {
         contentIntentProvider = provider
@@ -128,6 +154,7 @@ internal object PlaybackNotificationArbiter {
     }
 
     fun attachPageSession(page: MediaPlaybackSession) {
+        notificationGeneration.incrementAndGet()
         pages.removeAll { it.get() == null || it.get() === page }
         pages += WeakReference(page)
         service?.onPageAttached()
@@ -216,21 +243,33 @@ internal object PlaybackNotificationArbiter {
         service?.stopPlaybackForeground()
         service = null
         releaseIfUnused(context)
+        val latch = CountDownLatch(1)
+        runCatching { notificationExecutor.execute { latch.countDown() } }
+        latch.await(2L, TimeUnit.SECONDS)
     }
 
     private fun releaseIfUnused(context: Context) {
         if (pageSession != null || service != null ||
             serviceLifecycle == ServiceLifecycle.Starting || serviceLifecycle == ServiceLifecycle.Stopping
         ) return
+        val cancelGen = notificationGeneration.incrementAndGet()
         val currentSession = session
         val currentPlayer = playerAdapter
+        val app = context.applicationContext
         session = null
         playerAdapter = null
         artwork = null
         currentPlayer?.setTransportHandler(null)
         currentSession?.release()
         currentPlayer?.release()
-        notificationManager(context).cancel(NOTIFICATION_ID)
+        notificationManager(app).cancel(NOTIFICATION_ID)
+        runCatching {
+            notificationExecutor.execute {
+                if (notificationGeneration.get() == cancelGen) {
+                    runCatching { notificationManager(app).cancel(NOTIFICATION_ID) }
+                }
+            }
+        }
     }
 }
 

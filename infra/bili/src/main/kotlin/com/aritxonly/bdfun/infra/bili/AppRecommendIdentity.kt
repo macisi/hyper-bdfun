@@ -50,8 +50,17 @@ internal class AppRecommendSessionIdentity(
     private val randomBytes: (Int) -> ByteArray = ::secureRandomBytes,
     private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
-    val sessionId: String = bytesToHex(randomBytes(4))
-    private val fallbackFingerprint: String = bytesToHex(randomBytes(32))
+    @Volatile
+    private var currentSessionId: String = bytesToHex(randomBytes(4))
+    @Volatile
+    private var fallbackFingerprint: String = bytesToHex(randomBytes(32))
+
+    val sessionId: String get() = currentSessionId
+
+    fun reset() {
+        currentSessionId = bytesToHex(randomBytes(4))
+        fallbackFingerprint = bytesToHex(randomBytes(32))
+    }
 
     fun fingerprint(buvid: String): String = deriveAppRecommendFingerprint(buvid, fallbackFingerprint)
 

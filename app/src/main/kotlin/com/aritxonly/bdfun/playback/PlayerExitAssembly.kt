@@ -16,14 +16,12 @@ internal fun rememberPlayerExitHooks(): PlayerExitHooks {
             continueAfterVideoExit = { settings.continueAfterVideoExit },
             shouldHandOff = { player -> background.shouldHandOff(player) },
             adopt = { playback ->
-                (playback as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
-                    ?.setVideoEnabled(false)
+                playback.setBackgroundAudioOnly(true)
                 background.adopt(playback, context)
             },
             cancelHandOff = { player -> background.cancelHandOff(player) },
             adoptWithState = { playback, state ->
-                (playback as? com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform)
-                    ?.setVideoEnabled(false)
+                playback.setBackgroundAudioOnly(true)
                 background.adopt(playback, context, state)
             },
             reclaim = background::reclaim,

@@ -13,7 +13,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import com.aritxonly.bdfun.R
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
+import java.lang.ref.WeakReference
 import com.aritxonly.bdfun.core.domain.HDR_HEADROOM_SYSTEM_DEFAULT
 import com.aritxonly.bdfun.core.domain.INTERACTION_LINGER_MS
 import com.aritxonly.bdfun.core.domain.INTERACTION_REFRESH_HZ
@@ -253,10 +255,22 @@ private class WindowHdrLease(
     val ownedFormat: Boolean,
     val previousHeadroom: Float,
 ) {
-    val holders = linkedSetOf<PlayerWindowHdrController>()
-}
+    private val holders = mutableListOf<WeakReference<PlayerWindowHdrController>>()
 
-private val activeWindowHdrLeases = java.util.WeakHashMap<Window, WindowHdrLease>()
+    fun add(controller: PlayerWindowHdrController) {
+        holders.removeAll { it.get() == null || it.get() === controller }
+        holders += WeakReference(controller)
+    }
+
+    fun remove(controller: PlayerWindowHdrController) {
+        holders.removeAll { it.get() == null || it.get() === controller }
+    }
+
+    fun pruneAndIsEmpty(): Boolean {
+        holders.removeAll { it.get() == null }
+        return holders.isEmpty()
+    }
+}
 
 internal class PlayerWindowHdrController(private val window: Window) {
     private var headroomApplied = false
@@ -266,16 +280,18 @@ internal class PlayerWindowHdrController(private val window: Window) {
 
     fun enableHdr(desiredHeadroom: Float = HDR_HEADROOM_SYSTEM_DEFAULT) {
         runCatching {
-            val lease = activeWindowHdrLeases[window] ?: WindowHdrLease(
+            val decor = window.decorView
+            val existing = decor.getTag(R.id.tag_window_hdr_lease) as? WindowHdrLease
+            val lease = existing ?: WindowHdrLease(
                 previousColorMode = window.colorMode,
                 ownedColorMode = window.colorMode != ActivityInfo.COLOR_MODE_HDR,
                 previousFormat = window.attributes.format,
                 ownedFormat = window.attributes.format != PixelFormat.RGBA_1010102,
                 previousHeadroom = if (Build.VERSION.SDK_INT >= 35) WindowHdrApi35.getDesiredHdrHeadroom(window) else HDR_HEADROOM_SYSTEM_DEFAULT,
-            ).also { activeWindowHdrLeases[window] = it }
+            ).also { decor.setTag(R.id.tag_window_hdr_lease, it) }
             if (window.colorMode != ActivityInfo.COLOR_MODE_HDR) window.colorMode = ActivityInfo.COLOR_MODE_HDR
             if (window.attributes.format != PixelFormat.RGBA_1010102) window.setFormat(PixelFormat.RGBA_1010102)
-            lease.holders += this
+            lease.add(this)
             hdrSessionActive = true
         }
         applyHeadroom(desiredHeadroom)
@@ -294,10 +310,11 @@ internal class PlayerWindowHdrController(private val window: Window) {
         appliedHeadroom = HDR_HEADROOM_SYSTEM_DEFAULT
         headroomApplied = false
         hdrSessionActive = false
-        val lease = activeWindowHdrLeases[window] ?: return
-        lease.holders -= this
-        if (lease.holders.isNotEmpty()) return
-        activeWindowHdrLeases.remove(window)
+        val decor = window.decorView
+        val lease = decor.getTag(R.id.tag_window_hdr_lease) as? WindowHdrLease ?: return
+        lease.remove(this)
+        if (!lease.pruneAndIsEmpty()) return
+        decor.setTag(R.id.tag_window_hdr_lease, null)
         runCatching {
             if (Build.VERSION.SDK_INT >= 35) {
                 WindowHdrApi35.setDesiredHdrHeadroom(window, sanitizeDesiredHdrHeadroom(lease.previousHeadroom))

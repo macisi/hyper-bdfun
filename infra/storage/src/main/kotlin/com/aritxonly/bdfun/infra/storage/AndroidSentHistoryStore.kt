@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.infra.storage
 import com.aritxonly.bdfun.core.model.user.SentRecord
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,42 +16,80 @@ import kotlinx.coroutines.flow.asStateFlow
  * 弹幕额外保存视频内时间点，点击记录即可带着进度跳回原视频。
  */
 
-class SentHistoryStore(context: Context) : com.aritxonly.bdfun.core.domain.SentHistoryRepository {
-    private val prefs = context.applicationContext
-        .getSharedPreferences("sent_history", Context.MODE_PRIVATE)
+class SentHistoryStore internal constructor(
+    private val prefs: SharedPreferences,
+    private val accountId: () -> Long = { 0L },
+) : com.aritxonly.bdfun.core.domain.SentHistoryRepository {
+    constructor(context: Context, accountId: () -> Long = { 0L }) : this(
+        context.applicationContext.getSharedPreferences("sent_history", Context.MODE_PRIVATE),
+        accountId,
+    )
 
-    // 列表会随组合反复读取；整份 JSON 解析一次后缓存，写入时同步维护。
+    // 列表会随组合反复读取；整份 JSON 解析一次后缓存，写入或切号时同步维护。
     @Volatile
     private var cache: List<SentRecord>? = null
+    @Volatile
+    private var cachedAccount: Long = -1L
+
+    private fun currentAccount(): Long = accountId().coerceAtLeast(0L)
+    private fun storageKey(account: Long): String = "records_$account"
 
     override fun all(): List<SentRecord> {
-        cache?.let { return it }
-        val raw = prefs.getString(KEY_RECORDS, null)
-        val parsed = if (raw == null) emptyList() else runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (i in 0 until array.length()) {
-                    val o = array.optJSONObject(i) ?: continue
-                    add(
-                        SentRecord(
-                            id = o.optLong("id"),
-                            kind = o.optString("kind", "comment"),
-                            text = o.optString("text"),
-                            bvid = o.optString("bvid"),
-                            title = o.optString("title"),
-                            videoTimeMs = o.optLong("videoTimeMs"),
-                            sentAt = o.optLong("sentAt"),
-                        ),
-                    )
+        val account = currentAccount()
+        cache?.takeIf { cachedAccount == account }?.let { return it }
+        synchronized(this) {
+            val freshAccount = currentAccount()
+            cache?.takeIf { cachedAccount == freshAccount }?.let { return it }
+            val key = storageKey(freshAccount)
+            val raw = readRawWithLegacyMigration(freshAccount, key)
+            val parsed = if (raw == null) emptyList() else runCatching {
+                val array = JSONArray(raw)
+                buildList {
+                    for (i in 0 until array.length()) {
+                        val o = array.optJSONObject(i) ?: continue
+                        add(
+                            SentRecord(
+                                id = o.optLong("id"),
+                                kind = o.optString("kind", "comment"),
+                                text = o.optString("text"),
+                                bvid = o.optString("bvid"),
+                                title = o.optString("title"),
+                                videoTimeMs = o.optLong("videoTimeMs"),
+                                sentAt = o.optLong("sentAt"),
+                            ),
+                        )
+                    }
                 }
-            }
-        }.getOrDefault(emptyList())
-        cache = parsed
-        return parsed
+            }.getOrDefault(emptyList())
+            cachedAccount = freshAccount
+            cache = parsed
+            return parsed
+        }
+    }
+
+    private fun readRawWithLegacyMigration(account: Long, key: String): String? {
+        if (prefs.contains(key)) return prefs.getString(key, null)
+        // 旧版全局键仅在已登录账号首次读取且无分桶记录时迁移一次，不暴露给游客桶。
+        if (account > 0L && prefs.contains(KEY_RECORDS)) {
+            val legacy = prefs.getString(KEY_RECORDS, null)
+            prefs.edit().apply {
+                if (legacy != null) putString(key, legacy)
+                remove(KEY_RECORDS)
+            }.apply()
+            return legacy
+        }
+        return null
     }
 
     private val recordState = SentHistoryState(all())
     val records = recordState.records
+
+    @Synchronized
+    fun onAccountChanged() {
+        cache = null
+        cachedAccount = -1L
+        recordState.publish(all())
+    }
 
     /** 记录一条本机发出的评论 / 弹幕；重复 id 会覆盖。 */
     @Synchronized
@@ -78,7 +117,9 @@ class SentHistoryStore(context: Context) : com.aritxonly.bdfun.core.domain.SentH
 
     @Synchronized
     override fun add(record: SentRecord) {
+        val account = currentAccount()
         val next = mergeSentRecord(all(), record, MAX_RECORDS)
+        cachedAccount = account
         cache = next
         recordState.publish(next)
         val array = JSONArray()
@@ -95,14 +136,16 @@ class SentHistoryStore(context: Context) : com.aritxonly.bdfun.core.domain.SentH
                 },
             )
         }
-        prefs.edit().putString(KEY_RECORDS, array.toString()).apply()
+        prefs.edit().putString(storageKey(account), array.toString()).apply()
     }
 
     @Synchronized
     override fun clear() {
+        val account = currentAccount()
+        cachedAccount = account
         cache = emptyList()
         recordState.publish(emptyList())
-        prefs.edit().remove(KEY_RECORDS).apply()
+        prefs.edit().remove(storageKey(account)).apply()
     }
 
     companion object {

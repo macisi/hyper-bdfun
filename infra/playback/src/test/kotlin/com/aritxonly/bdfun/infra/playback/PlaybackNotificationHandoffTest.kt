@@ -108,6 +108,27 @@ class PlaybackNotificationHandoffTest {
         }
     }
 
+    @Test fun staleNotificationAfterReleaseDoesNotLeaveZombieNotification() {
+        ShadowBuild.setManufacturer("Xiaomi")
+        val context = RuntimeEnvironment.getApplication()
+        val notifications = shadowOf(context.getSystemService(NotificationManager::class.java))
+        val page = MediaPlaybackSession(
+            context, MediaControlsRegistry(), TestReceiver::class.java,
+            TestController(), TestTitle, TestAuthor, shareUrl = TestShareUrl,
+        )
+        try {
+            val staleGen = PlaybackNotificationArbiter.currentNotificationGeneration()
+            val staleNotification = page.currentNotification()
+            page.release()
+            PlaybackNotificationArbiter.postNotification(context, staleGen, { false }, staleNotification)
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+            assertNull(notifications.getNotification(PlaybackNotificationArbiter.NOTIFICATION_ID))
+        } finally {
+            page.release()
+            PlaybackNotificationArbiter.resetServiceStateForTest(context)
+        }
+    }
+
     private fun verifyHandoff(startBeforePageRelease: Boolean) {
         ShadowBuild.setManufacturer("Xiaomi")
         val context = RuntimeEnvironment.getApplication()

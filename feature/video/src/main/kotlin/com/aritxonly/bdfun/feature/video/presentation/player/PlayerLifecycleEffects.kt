@@ -4,7 +4,6 @@ import android.app.Activity
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
-import com.aritxonly.bdfun.core.domain.resolveEffectiveVideoTrackEnabled
 import com.aritxonly.bdfun.core.domain.resolveStopLifecycleDecision
 import com.aritxonly.bdfun.core.application.canResumeAfterInterruption
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
@@ -34,7 +33,6 @@ fun BindPlayerLifecycle(
     val activity = (lifecycleOwner as? Activity) ?: LocalActivity.current
     val exitLog = LocalVideoExitLogger.current
     val latestAudioOnly by rememberUpdatedState(audioOnly)
-    val latestSetVideoEnabled by rememberUpdatedState(setVideoEnabled)
     DisposableEffect(playback) {
         val pauseHook: (Boolean) -> Unit = { allowResume ->
             val tick = playback.refresh()
@@ -65,7 +63,6 @@ fun BindPlayerLifecycle(
             backgroundPlay,
             continueAfterVideoExit,
             { latestAudioOnly() },
-            { latestSetVideoEnabled(it) },
             exitLog,
         )
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -84,7 +81,6 @@ private fun createPlayerLifecycleObserver(
     backgroundPlay: () -> Boolean,
     continueAfterVideoExit: () -> Boolean,
     audioOnly: () -> Boolean,
-    setVideoEnabled: (Boolean) -> Unit,
     exitLog: ((String, String) -> Unit)? = null,
 ): LifecycleEventObserver = LifecycleEventObserver { _, event ->
     when (event) {
@@ -117,14 +113,12 @@ private fun createPlayerLifecycleObserver(
             if (decision.pausePlayback) playback.pause()
             if (decision.enterBackgroundAudioOnly) {
                 playback.setAudioModeState(userAudioOnly = audioOnly(), appInBackground = true, inPip = false)
-                setVideoEnabled(resolveEffectiveVideoTrackEnabled(audioOnly(), inBackground = true, inPip = false))
             }
         }
         Lifecycle.Event.ON_RESUME -> {
             val inPip = activity?.isInPictureInPictureMode == true
             val userAudioOnly = audioOnly()
             playback.setAudioModeState(userAudioOnly = userAudioOnly, appInBackground = false, inPip = inPip)
-            setVideoEnabled(resolveEffectiveVideoTrackEnabled(userAudioOnly, inBackground = false, inPip = inPip))
             page.resumeIfPending()
         }
         else -> Unit

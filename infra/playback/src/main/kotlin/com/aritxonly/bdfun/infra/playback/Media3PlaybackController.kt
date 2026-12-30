@@ -256,7 +256,6 @@ class Media3PlaybackController(
     fun detachVideoOutput(output: Media3VideoHandoffOutput) = videoHandoff.detach(output)
     fun setVideoEnabled(enabled: Boolean) {
         if (released) return
-        userAudioOnly = !enabled && !appInBackground
         videoHandoff.setEnabled(enabled)
         built.loadControl.videoTrackEnabled = enabled
         syncTunnelingMode(); syncAudioPolicy()

@@ -82,6 +82,15 @@ class DanmakuSegmentFeed(
         }
     }
 
+    /** 切换账号或退出登录时清空已缓存分段与在途标记。 */
+    fun clear() {
+        synchronized(segments) {
+            segments.clear()
+            inFlight.clear()
+        }
+        mutableRevision.update { it + 1 }
+    }
+
     /** 当前 cid 已缓存的全部弹幕（按时间排序）。 */
     fun items(cid: Long): List<DanmakuItem> = synchronized(segments) {
         segments.entries.filter { it.key.first == cid }

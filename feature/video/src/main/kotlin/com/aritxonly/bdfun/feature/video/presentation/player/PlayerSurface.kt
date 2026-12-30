@@ -20,9 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
@@ -53,8 +50,7 @@ fun PlayerSurface(
     val directSurface = outputTarget?.mode == PlaybackVideoOutputMode.DolbyVision
     Box(
         modifier = Modifier.fillMaxSize()
-            .then(if (directSurface) Modifier else Modifier.playerPictureGestures(ui))
-            .drawColorAssist(ui, enabled = !directSurface),
+            .then(if (directSurface) Modifier else Modifier.playerPictureGestures(ui)),
     ) {
         // 只缩放视频画面本身：弹幕、进度条、赞助提示都不跟着变大变小。
         val pictureTransform = if (directSurface) Modifier else Modifier.playerPictureTransform(ui)
@@ -155,16 +151,4 @@ private fun Modifier.playerPictureGestures(ui: VideoPlayerUiStateHolder): Modifi
                 }
             }
         }
-}
-
-private fun Modifier.drawColorAssist(ui: VideoPlayerUiStateHolder, enabled: Boolean): Modifier {
-    val fsColorAssist by ui.fsColorAssist
-    return this.drawWithContent {
-        drawContent()
-        if (!enabled) return@drawWithContent
-        when (fsColorAssist) {
-            1 -> drawRect(Color.Gray, blendMode = BlendMode.Saturation)
-            2 -> drawRect(Color(0x3300A8FF), blendMode = BlendMode.Color)
-        }
-    }
 }

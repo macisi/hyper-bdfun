@@ -53,9 +53,13 @@ internal fun PlayerVideoLayer(
             factory = { ctx -> PlayerOutputHost(ctx) },
             modifier = Modifier.fillMaxSize(),
             update = { host ->
-                host.bind { playback.createOutput(host.context).also { output = it } }
+                host.bind(playback) { playback.createOutput(host.context).also { output = it } }
+                output = host.currentOutput
             },
-            onRelease = { host -> host.dispose() },
+            onRelease = { host ->
+                if (output === host.currentOutput) output = null
+                host.dispose()
+            },
         )
     }
 }

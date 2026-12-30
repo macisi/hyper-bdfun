@@ -87,4 +87,17 @@ class DataManagerTimelineTest {
         assertEquals(listOf(next), data.getData())
         assertEquals(0, data.getRemainDanmakuCount())
     }
+
+    @Test
+    fun `seekTo while paused anchors position without advancing clock`() {
+        var clock = 100L
+        val data = DataManager(DanmakuConfig()) { clock }
+        data.setData(listOf(text(1_000L), text(2_000L)))
+        data.seekTo(1_500L)
+        assertEquals(1_500L, data.queryPlayTime())
+        clock = 5_000L
+        assertEquals(1_500L, data.queryPlayTime())
+        assertTrue(data.queryDanmaku().isEmpty())
+        assertEquals(500L, data.nextDanmakuShowAfter(false))
+    }
 }

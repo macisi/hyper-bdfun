@@ -100,14 +100,6 @@ open class AndroidBackgroundPlayback(
     private var preloadedNextForKey: String? = null
     private var handledEndMediaKey: String? = null
 
-    /**
-     * 播放器释放单独放到后台线程：Media3 的 release() 会等待内部播放线程收尾，
-     * 在部分机型/网络状态下会阻塞好几秒。放在主线程就会出现“上滑后整页顿住”。
-     */
-    private val teardownExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-        Thread(r, "bdFun-player-teardown").apply { isDaemon = true }
-    }
-
     override fun attach(token: Any, playback: PlaybackController, actions: ForegroundPlaybackAttachment.Actions) {
         this.token = token
         this.actions = actions
@@ -346,8 +338,8 @@ open class AndroidBackgroundPlayback(
         detachedPlayer = null; detachedScope = null; handedOffState = null
         session.cancelHandOff(); sync(); clearState()
         ports.trace("BGP", "stopDetached: state cleared in ${SystemClock.elapsedRealtime() - t0}ms")
-        // 暂停在主线程立刻止声，耗时的 ExoPlayer.release() 放后台线程执行。
-        teardownDetachedControllerAsync(teardownExecutor, exo, scope, t0, ports.trace)
+        // 暂停在主线程立刻止声，release() 异步 post 到主线程队列执行，避免跨线程调用 ExoPlayer。
+        teardownDetachedControllerAsync(exo, scope, t0, ports.trace)
     }
 
     private fun clearState() {

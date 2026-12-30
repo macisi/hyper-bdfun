@@ -1,16 +1,17 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.viewinterop.AndroidView
 import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
 import com.aritxonly.bdfun.core.application.PlaybackController
@@ -48,46 +49,60 @@ class PortraitPlaybackSlot(
     }
 
     private var output by mutableStateOf<com.aritxonly.bdfun.feature.video.presentation.VideoOutput?>(null)
-    private var layer by mutableStateOf<androidx.compose.ui.graphics.layer.GraphicsLayer?>(null)
+    private var rootOrigin by mutableStateOf(IntOffset.Zero)
+    private var pinnedBounds by mutableStateOf<IntRect?>(null)
 
-    // 原生纹理始终固定在本页同一个位置，切换播放权时不重新挂载 AndroidView。
+    // 零拷贝 SurfaceView 固定在本页同一个位置，由 DrawOutput 回传实际矩形驱动偏移与尺寸。
     @Composable
     fun PinnedOutput() {
-        val video = rememberGraphicsLayer()
-        DisposableEffect(video) {
-            layer = video
-            onDispose { layer = null }
+        val density = LocalDensity.current
+        Box(
+            Modifier.fillMaxSize().onGloballyPositioned { coords ->
+                rootOrigin = coords.positionInWindow().round()
+            },
+        ) {
+            val bounds = pinnedBounds
+            val placement = if (bounds != null && bounds.width > 0 && bounds.height > 0) {
+                Modifier
+                    .offset { IntOffset(bounds.left, bounds.top) }
+                    .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })
+            } else {
+                Modifier.fillMaxSize()
+            }
+            AndroidView(
+                factory = { PlayerOutputHost(it) },
+                modifier = placement,
+                update = { host ->
+                    host.bind(player) { player.createOutput(host.context) }
+                    output = host.currentOutput
+                },
+                onRelease = { host ->
+                    if (output === host.currentOutput) output = null
+                    host.dispose()
+                },
+            )
         }
-        AndroidView(
-            factory = { PlayerOutputHost(it) },
-            modifier = Modifier.fillMaxSize().drawWithContent {
-                video.record { this@drawWithContent.drawContent() }
-                drawLayer(video)
-            },
-            update = { host ->
-                host.bind { player.createOutput(host.context) }
-                output = host.currentOutput
-            },
-            onRelease = { it.dispose(); output = null },
-        )
     }
 
-    /** 当前页在控件下方合成同一个视频图层，抽屉挤压时等比缩放，不抓图、不另开解码器。 */
+    /** 当前页仅测量并上报目标矩形给 PinnedOutput 直接排布真实 SurfaceView，避免录制黑底。 */
     @Composable
     internal fun DrawOutput(ui: VideoPlayerUiStateHolder) {
         val view = output
         SideEffect { ui.playerViewRef.value = view }
-        Box(Modifier.fillMaxSize().drawBehind {
-            val video = layer ?: return@drawBehind
-            val extent = video.size
-            if (extent.width <= 0 || extent.height <= 0) return@drawBehind
-            val factor = minOf(size.width / extent.width, size.height / extent.height)
-            val left = (size.width - extent.width * factor) / 2f
-            val top = (size.height - extent.height * factor) / 2f
-            translate(left, top) {
-                scale(factor, Offset.Zero) { drawLayer(video) }
-            }
-        })
+        DisposableEffect(this) {
+            onDispose { pinnedBounds = null }
+        }
+        Box(
+            Modifier.fillMaxSize().onGloballyPositioned { coords ->
+                val pos = coords.positionInWindow().round()
+                val size = coords.size
+                pinnedBounds = if (size.width > 0 && size.height > 0) {
+                    IntRect(pos - rootOrigin, size)
+                } else {
+                    null
+                }
+            },
+        )
     }
 
     internal fun prepare(next: PlaybackSource, refresher: PlaybackSourceRefresher? = null) {

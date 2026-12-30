@@ -48,6 +48,8 @@ internal class LocalVideoPlayerController(
     val state = mutableState.asStateFlow()
 
     private val exoPlayer: ExoPlayer = ExoPlayer.Builder(appContext)
+        .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+        .setHandleAudioBecomingNoisy(true)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             true,

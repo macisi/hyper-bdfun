@@ -61,6 +61,14 @@ class Media3VrrAndTunnelingTest {
             assertFalse(controller.tunneledPlaybackActive)
             controller.setTunneledPlaybackEnabled(true)
             assertTrue(controller.tunneledPlaybackActive)
+
+            // setVideoEnabled(false) 与后台听模式不得污染 userAudioOnly：回前台后应重新开启隧道/视频轨。
+            controller.setVideoEnabled(false)
+            assertFalse(controller.tunneledPlaybackActive)
+            controller.setBackgroundAudioOnly(true)
+            assertFalse(controller.tunneledPlaybackActive)
+            controller.setBackgroundAudioOnly(false)
+            assertTrue(controller.tunneledPlaybackActive)
         } finally {
             controller.release()
         }

@@ -123,6 +123,7 @@ class LocalVideoActivity : BdFunActivity() {
         sessionState.update { it.copy(pipMode = isInPictureInPictureMode) }
         val pages = AppGraph.pictureInPicturePages
         if (isInPictureInPictureMode) {
+            window.releaseWindowBrightness()
             pages.enter(this) { closeLocalPipPage(removeTask = false) }
             return
         }
@@ -143,6 +144,7 @@ class LocalVideoActivity : BdFunActivity() {
     }
 
     override fun onStop() {
+        window.releaseWindowBrightness()
         if (::controller.isInitialized) {
             controller.persistProgress()
             val casting = sessionState.value.castingDevice != null

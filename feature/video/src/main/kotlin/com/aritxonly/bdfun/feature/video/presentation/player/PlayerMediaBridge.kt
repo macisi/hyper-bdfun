@@ -152,10 +152,17 @@ private fun BindPlayerBackgroundBridge(
         boostDefaultSpeed = boostDefaultSpeed,
         host = host,
     )
+    val latestControls by rememberUpdatedState(controls)
+    LaunchedEffect(bgToken, playback, controls, lifecycle) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            background.attach(bgToken, playback, controls)
+            background.updateFullscreen(bgToken, bgFullscreen)
+        }
+    }
     DisposableEffect(bgToken, playback, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                background.attach(bgToken, playback, controls)
+                background.attach(bgToken, playback, latestControls)
                 background.updateFullscreen(bgToken, bgFullscreen)
             }
         }
@@ -187,6 +194,7 @@ private fun rememberForegroundBridgeControls(
     val bgExplicit by rememberUpdatedState(explicitSelection)
     val bgBvid by rememberUpdatedState(media.bvid)
     val bgSpeed by rememberUpdatedState(ui.speed.floatValue)
+    val latestBoostDefaultSpeed by rememberUpdatedState(boostDefaultSpeed)
     return remember(playback, host, actions, ui, listen, projectedHolder) {
         object : ForegroundPlaybackAttachment.Actions {
             override fun next() = stepTrack(1)
@@ -224,7 +232,7 @@ private fun rememberForegroundBridgeControls(
 
             override fun boostStart() {
                 if (!playback.refresh().playing) return
-                ui.boostSpeed.floatValue = boostDefaultSpeed()
+                ui.boostSpeed.floatValue = latestBoostDefaultSpeed()
                 playback.setSpeed(ui.boostSpeed.floatValue)
                 ui.boosting.value = true
             }
