@@ -125,16 +125,19 @@ internal class BiliApiContext(
     @Volatile
     internal var buvidRetryAt = 0L
 
-    internal val tokenRefreshMutex = Mutex()
-    @Volatile
-    internal var tokenRefreshRetryAtMs = 0L
-
-    internal val webTokenExchangeMutex = Mutex()
-    @Volatile
-    internal var webTokenExchangeRetryAtMs = 0L
-
     internal val appFeedCursor = AppFeedCursorTracker()
     internal val appRecommendSession = AppRecommendSessionIdentity()
+
+    internal val session by lazy {
+        BiliSessionCoordinator(
+            cookieJar = cookieJar,
+            oauthGateway = BiliOAuthTokenGateway(this),
+            webExchangeGateway = BiliWebToAppTokenGateway(this),
+            onFullAccountReset = ::resetAccountScopedRuntimeState,
+            onTokenCommitted = ::resetTokenScopedRuntimeState,
+            onLog = { msg -> if (debug) log("AUTH", msg) },
+        )
+    }
 
     internal val webOnlyIm: Boolean get() = useWebIm(isLoggedIn, cookieJar.value("access_key"))
     val isLoggedIn: Boolean get() = cookieJar.hasSession
@@ -158,10 +161,13 @@ internal class BiliApiContext(
         BiliMemoryCaches.register(this)
     }
 
+    internal fun resetTokenScopedRuntimeState() {
+        wbiSigner.clear()
+        appFeedCursor.reset()
+    }
+
     internal fun resetAccountScopedRuntimeState(clearBuvidCooldown: Boolean = false) {
         wbiSigner.clear()
-        tokenRefreshRetryAtMs = 0L
-        webTokenExchangeRetryAtMs = 0L
         if (clearBuvidCooldown) buvidRetryAt = 0L
         appFeedCursor.reset()
         appRecommendSession.reset()

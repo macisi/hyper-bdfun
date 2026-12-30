@@ -43,14 +43,6 @@ internal interface OAuthTokenGateway {
     suspend fun confirmRefresh(accessKey: String, refreshToken: String, mid: Long, session: String): JSONObject
 }
 
-private val OauthCookieAllowlist = setOf(
-    "SESSDATA",
-    "bili_jct",
-    "DedeUserID",
-    "DedeUserID__ckMd5",
-    "sid",
-)
-
 internal class OAuthTokenRefresher(
     private val store: OAuthTokenStore,
     private val gateway: OAuthTokenGateway,
@@ -173,7 +165,7 @@ internal fun parseOAuthRefreshPayload(root: JSONObject): ParsedOAuthRefreshPaylo
     data.optJSONObject("cookie_info")?.optJSONArray("cookies").objects().forEach { item ->
         val name = item.s("name")
         val value = item.s("value")
-        if (name in OauthCookieAllowlist && value.isNotBlank()) cookies[name] = value
+        if (name in BiliSessionCookieNames.oauthSession && value.isNotBlank()) cookies[name] = value
     }
     val sessdata = cookies["SESSDATA"].orEmpty()
     if (sessdata.isBlank()) return null
@@ -181,49 +173,10 @@ internal fun parseOAuthRefreshPayload(root: JSONObject): ParsedOAuthRefreshPaylo
 }
 
 internal suspend fun BiliApiContext.refreshOAuthTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
-    if (isLoggedIn && cookieJar.value("access_key").isBlank()) {
-        if (ensureAppAccessKeyFromWebSession()) return@withContext true
-    }
-    val store = BiliCookieOAuthTokenStore(cookieJar)
-    val refresher = OAuthTokenRefresher(
-        store = store,
-        gateway = BiliOAuthTokenGateway(this@refreshOAuthTokenIfNeeded),
-        mutex = tokenRefreshMutex,
-        readRetryAtMs = { tokenRefreshRetryAtMs },
-        writeRetryAtMs = { tokenRefreshRetryAtMs = it },
-        onCommitted = { wbiSigner.clear() },
-        onLog = { msg -> if (debug) log("AUTH", msg) },
-    )
-    refresher.refreshIfNeeded()
+    session.refreshOAuthTokenIfNeeded()
 }
 
-private class BiliCookieOAuthTokenStore(private val cookieJar: BiliCookieJar) : OAuthTokenStore {
-    override val mid: Long get() = cookieJar.mid
-    override val sessionGeneration: Long get() = cookieJar.sessionGeneration
-    override val accessKey: String get() = cookieJar.value("access_key")
-    override val refreshToken: String get() = cookieJar.oauthRefreshToken()
-    override val expiresAtSec: Long get() = cookieJar.oauthExpiresAtSec()
-    override fun saveExpiresAtSec(expiresAtSec: Long) = cookieJar.saveOAuthExpiresAtSec(expiresAtSec)
-    override fun applyRefreshedSession(
-        accessKey: String,
-        refreshToken: String,
-        expiresAtSec: Long,
-        cookies: Map<String, String>,
-    ) {
-        cookieJar.applyRefreshedOAuthSession(accessKey, refreshToken, expiresAtSec, cookies)
-    }
-    override fun applyRefreshedSession(
-        accessKey: String,
-        refreshToken: String,
-        expiresAtSec: Long,
-        cookies: Map<String, String>,
-        expectedGeneration: Long,
-    ): Boolean = cookieJar.applyRefreshedOAuthSession(
-        accessKey, refreshToken, expiresAtSec, cookies, expectedGeneration,
-    )
-}
-
-private class BiliOAuthTokenGateway(private val ctx: BiliApiContext) : OAuthTokenGateway {
+internal class BiliOAuthTokenGateway(private val ctx: BiliApiContext) : OAuthTokenGateway {
     private val headers = mapOf("app-key" to HdClientIdentity.mobiApp)
 
     override suspend fun oauthInfo(accessKey: String): JSONObject {

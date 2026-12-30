@@ -1,9 +1,9 @@
 package com.aritxonly.bdfun
 
+import com.aritxonly.bdfun.navigation.commentVideoRoute
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import com.aritxonly.bdfun.navigation.videoRoute
 import com.aritxonly.bdfun.core.model.video.VideoDimension
-import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import android.content.Context
 import android.content.Intent
 import com.aritxonly.bdfun.core.navigation.Route
@@ -37,9 +37,7 @@ fun navigateToMessages(context: Context) {
 }
 
 fun navigateToMessageFeed(context: Context, kind: String) {
-    context.startActivity(
-        Intent(context, MessageDetailActivity::class.java).putExtra("kind", kind),
-    )
+    context.startActivity(createRouteIntent(context, Route.MessageDetail(kind)))
 }
 
 fun navigateToLogin(context: Context) {
@@ -52,10 +50,7 @@ fun navigateToChangelog(context: Context) {
 
 /** 从设置里重新看一遍开始页 / 引导。 */
 fun navigateToOnboarding(context: Context) {
-    context.startActivity(
-        Intent(context, TermsActivity::class.java)
-            .putExtra(TermsActivity.EXTRA_REPLAY, true),
-    )
+    context.startActivity(createRouteIntent(context, Route.Terms(replay = true)))
 }
 
 fun navigateToHelp(context: Context) {
@@ -124,58 +119,34 @@ fun navigateToVideoAtComment(
     targetRpid: Long,
     seekMs: Long = 0L,
 ) {
-    // 只用旧公式换算 32 位 av 号；64 位新 av 号（> Int.MAX_VALUE）必须让接口换 BV。
-    val resolvedBvid = when {
-        bvid.isNotBlank() -> bvid
-        aid in 1L..Int.MAX_VALUE.toLong() ->
-            com.aritxonly.bdfun.core.common.biliAidToBvid(aid)
-        else -> ""
-    }
+    val route = commentVideoRoute(
+        aid = aid,
+        bvid = bvid,
+        title = title,
+        rootRpid = rootRpid,
+        targetRpid = targetRpid,
+        seekMs = seekMs,
+        dimensionLookup = { runCatching { AppGraph.cachedVideoDimension(it) }.getOrNull() },
+    )
     com.aritxonly.bdfun.data.LogCollector.record(
         "MSGVIDEO",
-        "aid=$aid inBvid=$bvid resolved=$resolvedBvid root=$rootRpid target=$targetRpid",
+        "aid=$aid inBvid=$bvid resolved=${route?.bvid.orEmpty()} root=$rootRpid target=$targetRpid",
     )
-    if (aid <= 0L && resolvedBvid.isBlank()) {
+    if (route == null) {
         context.showToast("这条消息没有可打开的视频")
         return
     }
-    val snapshot = if (resolvedBvid.isNotBlank()) VideoItem(
-        bvid = resolvedBvid,
-        aid = aid,
-        title = title,
-        cover = "",
-        ownerName = "",
-        ownerFace = "",
-        ownerMid = 0L,
-        play = 0L,
-        danmaku = 0L,
-        duration = 0,
-        pubdate = 0L,
-        extras = VideoItemExtras(
-            startPosition = com.aritxonly.bdfun.core.model.video.VideoStartPosition(seekMs),
-            videoDimension = runCatching { AppGraph.cachedVideoDimension(resolvedBvid) }.getOrNull()
-                ?.let { VideoDimension(it.width, it.height) } ?: VideoDimension(),
-        ),
-    ) else null
     context.teakTapHaptic()
-    context.startActivity(createRouteIntent(context, videoRoute(
-        resolvedBvid, aid, snapshot = snapshot,
-        commentRoot = rootRpid.takeIf { it > 0L } ?: targetRpid,
-        commentTarget = targetRpid, seekMs = seekMs,
-    )))
+    context.startActivity(createRouteIntent(context, route))
 }
 /** roomId为0时沿用main的热门房间/本地占位回退。 */
 fun navigateToLiveRoom(context: Context, roomId: Long = 0L) {
-    context.startActivity(Intent(context, LiveRoomActivity::class.java)
-        .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId))
+    context.startActivity(createRouteIntent(context, Route.LiveRoom(roomId = roomId)))
 }
 
 fun navigateToPgcFollow(context: Context, initialTab: Int = 0) {
     context.teakTapHaptic()
-    context.startActivity(
-        Intent(context, PgcFollowActivity::class.java)
-            .putExtra(PgcFollowActivity.EXTRA_INITIAL_TAB, initialTab.coerceIn(0, 1)),
-    )
+    context.startActivity(createRouteIntent(context, Route.PgcFollow(initialTab = initialTab.coerceIn(0, 1))))
 }
 
 internal fun navigateToLocalVideo(context: Context, uri: android.net.Uri) {

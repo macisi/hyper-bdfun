@@ -108,4 +108,22 @@ class RouteJsonCodecTest {
     @Test fun privateChatDefaultsMatchTheOriginalIntentDefaults() {
         assertEquals(Route.PrivateChat(42), codec.decode("""{"version":1,"type":"private-chat","talkerId":42}"""))
     }
+
+    @Test fun parameterizedAuxiliaryRoutesSurviveRoundTripAndDefaults() {
+        val routes = listOf(
+            Route.LiveRoom(roomId = 777L, restoreAudioOnly = true),
+            Route.LiveRoom(),
+            Route.PgcFollow(initialTab = 1),
+            Route.Relation(mid = 88L, fans = true),
+            Route.BangumiRankBoard(rankId = 10L, oid = "500", title = "热门榜"),
+            Route.MessageDetail(kind = "at"),
+            Route.Terms(replay = true),
+            Route.Update(forced = true, forceMessage = "请升级"),
+        )
+        routes.forEach { assertEquals(it, codec.decode(codec.encode(it))) }
+        assertEquals(
+            Route.BangumiRankBoard(rankId = 10L, oid = "500", title = "排行榜"),
+            codec.decode("""{"version":1,"type":"bangumi-rank-board","rankId":10,"oid":"500"}"""),
+        )
+    }
 }

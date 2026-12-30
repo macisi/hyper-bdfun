@@ -1,6 +1,10 @@
 package com.aritxonly.bdfun.navigation
 
+import com.aritxonly.bdfun.core.common.biliAidToBvid
+import com.aritxonly.bdfun.core.model.video.VideoDimension
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.core.model.video.VideoItemExtras
+import com.aritxonly.bdfun.core.model.video.VideoStartPosition
 import com.aritxonly.bdfun.core.navigation.Route
 
 private val episodeBvidPattern = Regex("^ep(\\d+)$", RegexOption.IGNORE_CASE)
@@ -62,3 +66,49 @@ internal fun videoRoute(
     seekMs = seekMs,
     epId = snapshot?.recommendationEpisodeId?.takeIf { it > 0L } ?: episodeIdFromBvid(bvid),
 )
+
+/**
+ * 消息通知回到视频评论区的目标归一化：
+ * 仅对 32 位 av 号本地换算 BV；64 位新 av 号（> Int.MAX_VALUE）保留 aid 交由详情接口换取 BV。
+ */
+internal fun commentVideoRoute(
+    aid: Long,
+    bvid: String,
+    title: String,
+    rootRpid: Long,
+    targetRpid: Long,
+    seekMs: Long = 0L,
+    dimensionLookup: (String) -> VideoDimension? = { null },
+): Route.Video? {
+    val resolvedBvid = when {
+        bvid.isNotBlank() -> bvid
+        aid in 1L..Int.MAX_VALUE.toLong() -> biliAidToBvid(aid)
+        else -> ""
+    }
+    if (aid <= 0L && resolvedBvid.isBlank()) return null
+    val snapshot = if (resolvedBvid.isNotBlank()) VideoItem(
+        bvid = resolvedBvid,
+        aid = aid,
+        title = title,
+        cover = "",
+        ownerName = "",
+        ownerFace = "",
+        ownerMid = 0L,
+        play = 0L,
+        danmaku = 0L,
+        duration = 0,
+        pubdate = 0L,
+        extras = VideoItemExtras(
+            startPosition = VideoStartPosition(seekMs),
+            videoDimension = dimensionLookup(resolvedBvid) ?: VideoDimension(),
+        ),
+    ) else null
+    return videoRoute(
+        bvid = resolvedBvid,
+        aid = aid,
+        snapshot = snapshot,
+        commentRoot = rootRpid.takeIf { it > 0L } ?: targetRpid,
+        commentTarget = targetRpid,
+        seekMs = seekMs,
+    )
+}

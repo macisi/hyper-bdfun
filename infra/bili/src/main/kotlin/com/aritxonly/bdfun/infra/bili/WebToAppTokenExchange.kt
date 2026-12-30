@@ -17,14 +17,6 @@ private const val WEB_CONFIRM_BUILD = "7082000"
 private const val WEB_EXCHANGE_POLL_ATTEMPTS = 2
 private const val WEB_EXCHANGE_POLL_DELAY_MS = 250L
 
-private val WebExchangeCookieAllowlist = setOf(
-    "SESSDATA",
-    "bili_jct",
-    "DedeUserID",
-    "DedeUserID__ckMd5",
-    "sid",
-)
-
 private val RetryablePollCodes = setOf(86039, 86090)
 
 internal interface WebToAppTokenStore {
@@ -93,7 +85,7 @@ internal fun parseWebToAppPollPayload(root: JSONObject, expectedMid: Long = 0L):
     data.optJSONObject("cookie_info")?.optJSONArray("cookies").objects().forEach { item ->
         val name = item.s("name")
         val value = item.s("value")
-        if (name in WebExchangeCookieAllowlist && value.isNotBlank()) {
+        if (name in BiliSessionCookieNames.oauthSession && value.isNotBlank()) {
             cookies[name] = value
         }
     }
@@ -195,53 +187,10 @@ internal class WebToAppTokenExchanger(
 internal suspend fun BiliApiContext.ensureAppAccessKeyFromWebSession(
     force: Boolean = false,
 ): Boolean = withContext(Dispatchers.IO) {
-    val exchanger = WebToAppTokenExchanger(
-        store = BiliCookieWebToAppTokenStore(cookieJar),
-        gateway = BiliWebToAppTokenGateway(this@ensureAppAccessKeyFromWebSession),
-        mutex = webTokenExchangeMutex,
-        readRetryAtMs = { webTokenExchangeRetryAtMs },
-        writeRetryAtMs = { webTokenExchangeRetryAtMs = it },
-        onCommitted = {
-            wbiSigner.clear()
-            appFeedCursor.reset()
-        },
-        onLog = { msg -> log("AUTH", msg) },
-    )
-    exchanger.ensureAccessKey(force = force)
+    session.ensureAppAccessKeyFromWebSession(force = force)
 }
 
-internal fun BiliApiContext.resetWebTokenExchangeCooldown() {
-    webTokenExchangeRetryAtMs = 0L
-}
-
-private class BiliCookieWebToAppTokenStore(private val cookieJar: BiliCookieJar) : WebToAppTokenStore {
-    override val mid: Long get() = cookieJar.mid
-    override val sessionGeneration: Long get() = cookieJar.sessionGeneration
-    override val hasWebSession: Boolean get() = cookieJar.hasSession
-    override val csrf: String get() = cookieJar.csrf
-    override val accessKey: String get() = cookieJar.value("access_key")
-
-    override fun applyExchangedSession(
-        accessKey: String,
-        refreshToken: String,
-        expiresAtSec: Long,
-        cookies: Map<String, String>,
-    ) {
-        applyExchangedSession(accessKey, refreshToken, expiresAtSec, cookies, cookieJar.sessionGeneration)
-    }
-
-    override fun applyExchangedSession(
-        accessKey: String,
-        refreshToken: String,
-        expiresAtSec: Long,
-        cookies: Map<String, String>,
-        expectedGeneration: Long,
-    ): Boolean = cookieJar.applyExchangedOAuthSession(
-        accessKey, refreshToken, expiresAtSec, cookies, expectedGeneration,
-    )
-}
-
-private class BiliWebToAppTokenGateway(private val ctx: BiliApiContext) : WebToAppTokenGateway {
+internal class BiliWebToAppTokenGateway(private val ctx: BiliApiContext) : WebToAppTokenGateway {
     private val hdHeaders = mapOf("app-key" to HdClientIdentity.mobiApp)
 
     override suspend fun requestAuthCode(): JSONObject {

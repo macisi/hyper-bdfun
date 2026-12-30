@@ -24,4 +24,11 @@ sealed interface Route {
         val talkerId: Long, val sessionType: Int = 1, val name: String = "", val avatar: String = "",
         val unread: Int = 0, val maxSeqno: Long = 0, val sessionId: String = "",
     ) : Route
+    data class LiveRoom(val roomId: Long = 0L, val restoreAudioOnly: Boolean = false) : Route
+    data class PgcFollow(val initialTab: Int = 0) : Route
+    data class Relation(val mid: Long, val fans: Boolean = false) : Route
+    data class BangumiRankBoard(val rankId: Long, val oid: String, val title: String = "排行榜") : Route
+    data class MessageDetail(val kind: String) : Route
+    data class Terms(val replay: Boolean = false) : Route
+    data class Update(val forced: Boolean = false, val forceMessage: String = "") : Route
 }

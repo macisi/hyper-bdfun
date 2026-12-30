@@ -9,7 +9,9 @@ import com.aritxonly.bdfun.core.domain.update.AppVersion
 import com.aritxonly.bdfun.core.domain.update.UpdateEvaluation
 import com.aritxonly.bdfun.core.domain.update.UpdateRelease
 import com.aritxonly.bdfun.core.domain.update.evaluateUpdate
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.bili.update.GithubUpdateRepository
+import com.aritxonly.bdfun.navigation.createRouteIntent
 import kotlinx.coroutines.launch
 
 private const val UPDATE_CHECK_COOLDOWN_MS = 14_400_000L
@@ -56,9 +58,7 @@ internal fun ComponentActivity.checkUpdateOnStartup(
 
 internal fun Context.openForcedUpdatePage(message: String) {
     startActivity(
-        Intent(this, UpdateActivity::class.java)
-            .putExtra(UpdateActivity.EXTRA_FORCE_UPDATE, true)
-            .putExtra(UpdateActivity.EXTRA_FORCE_MESSAGE, message)
+        createRouteIntent(this, Route.Update(forced = true, forceMessage = message))
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
 }

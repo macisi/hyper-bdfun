@@ -2,7 +2,9 @@ package com.aritxonly.bdfun
 
 import android.content.Intent
 import android.os.Bundle
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.input.setContent
+import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.ui.OnboardingScreen
 import com.aritxonly.bdfun.ui.TeakBareTheme
 
@@ -11,7 +13,7 @@ class TermsActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settings = AppGraph.settings
-        val replay = intent.getBooleanExtra(EXTRA_REPLAY, false)
+        val replay = (readRouteIntent(intent) as? Route.Terms)?.replay == true
         // 新版开始页只在这个版本第一次进入时显示；看过一次后不再显示。
         // 从设置里点「查看开始页」时（replay）无条件再展示一次。
         if (!replay && settings.onboardingAcked) {
@@ -47,9 +49,5 @@ class TermsActivity : BdFunActivity() {
                 )
             }
         }
-    }
-
-    companion object {
-        const val EXTRA_REPLAY = "replay_onboarding"
     }
 }

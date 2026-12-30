@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.HistoryActivity
-import com.aritxonly.bdfun.LiveRoomActivity
 import com.aritxonly.bdfun.MainActivity
 import com.aritxonly.bdfun.MainTabShortcut
 import com.aritxonly.bdfun.WatchLaterActivity
@@ -68,10 +67,7 @@ internal object SystemEntryRouter {
             "live_room" -> {
                 val roomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
                 if (roomId > 0L) {
-                    activity.startActivity(
-                        Intent(activity, LiveRoomActivity::class.java)
-                            .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId),
-                    )
+                    activity.startActivity(createRouteIntent(activity, Route.LiveRoom(roomId = roomId)))
                     true
                 } else {
                     false

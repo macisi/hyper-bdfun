@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import android.app.PendingIntent
 import android.content.Intent
 import com.aritxonly.bdfun.AppGraph
-import com.aritxonly.bdfun.LiveRoomActivity
 import com.aritxonly.bdfun.PortraitFeedActivity
 import com.aritxonly.bdfun.core.application.BackgroundDiscPlayback
 import com.aritxonly.bdfun.core.navigation.Route
@@ -19,8 +18,7 @@ class BackgroundPlaybackService : PlaybackForegroundService() {
         val snapshot = playback.state.value
         val roomId = snapshot.live.roomId?.takeIf { it > 0L }
         if (roomId != null) {
-            val intent = Intent(this, LiveRoomActivity::class.java)
-                .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, roomId)
+            val intent = createRouteIntent(this, Route.LiveRoom(roomId = roomId))
                 .putExtra(EXTRA_FROM_PLAYBACK_CAPSULE, true)
                 .apply {
                     flags = if (snapshot.detached) {

@@ -37,9 +37,7 @@ internal class BiliWebLoginRepository(private val api: BiliApiContext) {
                 response.optJSONObject("data")?.let(::mapAccountProfile)?.takeIf { it.mid > 0 }
                     ?: throw BiliException(-101, "网页尚未登录")
             }
-            api.cookieJar.replaceWebSession(cookies, profile.mid)
-            api.resetAccountScopedRuntimeState()
-            api.ensureAppAccessKeyFromWebSession(force = true)
+            api.session.commitWebLogin(cookies, profile.mid)
             profile
         }
     }
@@ -49,12 +47,8 @@ internal fun webLoginCookies(header: String): Map<String, String> = buildMap {
     header.split(';').forEach { part ->
         val name = part.substringBefore('=').trim()
         val value = part.substringAfter('=', "").trim()
-        if (name in webLoginCookieNames && value.isNotEmpty() && value.all { it in '!'..'~' }) {
+        if (name in BiliSessionCookieNames.webLogin && value.isNotEmpty() && value.all { it in '!'..'~' }) {
             put(name, value)
         }
     }
 }
-
-private val webLoginCookieNames = setOf(
-    "SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid", "buvid3", "buvid4", "b_nut",
-)

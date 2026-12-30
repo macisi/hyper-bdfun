@@ -1,8 +1,11 @@
 package com.aritxonly.bdfun.navigation
 
+import com.aritxonly.bdfun.core.common.biliAidToBvid
+import com.aritxonly.bdfun.core.model.video.VideoDimension
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,5 +118,53 @@ class VideoRoutesTest {
         assertEquals(101L, route.commentRoot)
         assertEquals(102L, route.commentTarget)
         assertEquals(3000L, route.seekMs)
+    }
+
+    @Test
+    fun `commentVideoRoute converts 32-bit aid injects dimension and falls back rootRpid`() {
+        val route = commentVideoRoute(
+            aid = 170001L,
+            bvid = "",
+            title = "AV video",
+            rootRpid = 0L,
+            targetRpid = 888L,
+            seekMs = 4500L,
+            dimensionLookup = { VideoDimension(1920, 1080) },
+        )
+
+        val resolvedBvid = biliAidToBvid(170001L)
+        assertEquals(resolvedBvid, route?.bvid)
+        assertEquals(170001L, route?.aid)
+        assertEquals(888L, route?.commentRoot)
+        assertEquals(888L, route?.commentTarget)
+        assertEquals(4500L, route?.seekMs)
+        assertEquals(1920, route?.snapshot?.videoWidth)
+        assertEquals(1080, route?.snapshot?.videoHeight)
+    }
+
+    @Test
+    fun `commentVideoRoute keeps 64-bit aid without bvid and rejects invalid ids`() {
+        val largeAid = Int.MAX_VALUE.toLong() + 100L
+        val largeRoute = commentVideoRoute(
+            aid = largeAid,
+            bvid = "",
+            title = "New AV",
+            rootRpid = 10L,
+            targetRpid = 20L,
+        )
+        assertEquals("", largeRoute?.bvid)
+        assertEquals(largeAid, largeRoute?.aid)
+        assertNull(largeRoute?.snapshot)
+        assertEquals(10L, largeRoute?.commentRoot)
+
+        assertNull(
+            commentVideoRoute(
+                aid = 0L,
+                bvid = "  ",
+                title = "",
+                rootRpid = 0L,
+                targetRpid = 0L,
+            ),
+        )
     }
 }

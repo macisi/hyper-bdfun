@@ -132,9 +132,10 @@ private fun LiveRoomRender.PanelBody(panel: LivePanel, dismiss: () -> Unit) {
                 MoreRoomRow(room) {
                     ui.panel = null
                     context.startActivity(
-                        android.content.Intent(context, com.aritxonly.bdfun.LiveRoomActivity::class.java)
-                            .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_ROOM_ID, room.roomId)
-                            .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_FROM_LIVE_PAGE, false),
+                        com.aritxonly.bdfun.navigation.createRouteIntent(
+                            context,
+                            com.aritxonly.bdfun.core.navigation.Route.LiveRoom(roomId = room.roomId),
+                        ).putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_FROM_LIVE_PAGE, false),
                     )
                     context.findLiveActivity()?.finish()
                 }

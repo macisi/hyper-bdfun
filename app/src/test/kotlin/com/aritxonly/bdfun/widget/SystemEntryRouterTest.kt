@@ -95,7 +95,7 @@ class SystemEntryRouterTest {
         val started = shadowOf(activity).nextStartedActivity
         assertNotNull(started)
         assertEquals(LiveRoomActivity::class.java.name, started.component?.className)
-        assertEquals(777L, started.getLongExtra(LiveRoomActivity.EXTRA_ROOM_ID, 0L))
+        assertEquals(Route.LiveRoom(roomId = 777L), readRouteIntent(started))
     }
 
     @Test

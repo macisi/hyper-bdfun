@@ -43,6 +43,20 @@ class RouteJsonCodec {
                 put("type", "dynamic"); put("id", route.id); put("snapshot", route.snapshot?.let(::dynamic))
                 put("commentRoot", route.commentRoot); put("commentTarget", route.commentTarget)
             }
+            is Route.LiveRoom -> {
+                put("type", "live-room"); put("roomId", route.roomId); put("restoreAudioOnly", route.restoreAudioOnly)
+            }
+            is Route.PgcFollow -> { put("type", "pgc-follow"); put("initialTab", route.initialTab) }
+            is Route.Relation -> { put("type", "relation"); put("mid", route.mid); put("fans", route.fans) }
+            is Route.BangumiRankBoard -> {
+                put("type", "bangumi-rank-board"); put("rankId", route.rankId)
+                put("oid", route.oid); put("title", route.title)
+            }
+            is Route.MessageDetail -> { put("type", "message-detail"); put("kind", route.kind) }
+            is Route.Terms -> { put("type", "terms"); put("replay", route.replay) }
+            is Route.Update -> {
+                put("type", "update"); put("forced", route.forced); put("forceMessage", route.forceMessage)
+            }
         }
     }.toString()
 
@@ -62,6 +76,15 @@ class RouteJsonCodec {
                 value.optLong("epId"), value.optLong("seasonId"))
             "dynamic" -> Route.Feed(value.getString("id"), value.optJSONObject("snapshot")?.let(::readFeed),
                 value.optLong("commentRoot"), value.optLong("commentTarget"))
+            "live-room" -> Route.LiveRoom(value.optLong("roomId"), value.optBoolean("restoreAudioOnly"))
+            "pgc-follow" -> Route.PgcFollow(value.optInt("initialTab"))
+            "relation" -> Route.Relation(value.getLong("mid"), value.optBoolean("fans"))
+            "bangumi-rank-board" -> Route.BangumiRankBoard(
+                value.getLong("rankId"), value.getString("oid"), value.optString("title").ifBlank { "排行榜" },
+            )
+            "message-detail" -> Route.MessageDetail(value.optString("kind"))
+            "terms" -> Route.Terms(value.optBoolean("replay"))
+            "update" -> Route.Update(value.optBoolean("forced"), value.optString("forceMessage"))
             else -> null
         }
     } catch (_: Exception) { null }

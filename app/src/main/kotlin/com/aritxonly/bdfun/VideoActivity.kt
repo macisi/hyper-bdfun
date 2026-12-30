@@ -158,8 +158,10 @@ open class VideoActivity : VendorTransitionActivity() {
         val capsuleTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, intentRoute)
         if (capsuleTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
             startActivity(
-                android.content.Intent(this, LiveRoomActivity::class.java)
-                    .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, capsuleTarget.roomId),
+                com.aritxonly.bdfun.navigation.createRouteIntent(
+                    this,
+                    com.aritxonly.bdfun.core.navigation.Route.LiveRoom(roomId = capsuleTarget.roomId),
+                ),
             )
             finish()
             return

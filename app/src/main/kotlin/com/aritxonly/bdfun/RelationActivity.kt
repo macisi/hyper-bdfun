@@ -1,27 +1,26 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.input.setContent
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.finishForMissingRoute
+import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.ui.*
 import com.aritxonly.teakui.chrome.*
 
 class RelationActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val mid = intent.getLongExtra("mid", 0)
-        if (mid <= 0) { finish(); return }
-        val fans = intent.getBooleanExtra("fans", false)
-        setContent { RelationScreenRoute(mid, fans, onBack = ::finish) }
+        val route = (readRouteIntent(intent) as? Route.Relation)?.takeIf { it.mid > 0L }
+            ?: run { finishForMissingRoute("用户标识"); return }
+        setContent { RelationScreenRoute(route.mid, route.fans, onBack = ::finish) }
     }
 
     companion object {
         fun open(context: Context, mid: Long, fans: Boolean) {
-            if (mid > 0) context.startActivity(Intent(context, RelationActivity::class.java)
-                .putExtra("mid", mid).putExtra("fans", fans))
+            if (mid > 0) context.startActivity(createRouteIntent(context, Route.Relation(mid, fans)))
         }
     }
 }

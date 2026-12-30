@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.navigation.createRouteIntent
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -32,7 +33,7 @@ class MainActivity : BdFunActivity() {
         if (savedInstanceState == null &&
             shouldLaunchOnboarding(settings.onboardingAcked, hasExternalPayload, isSystemEntry)
         ) {
-            startActivity(Intent(this, TermsActivity::class.java))
+            startActivity(createRouteIntent(this, Route.Terms(replay = false)))
             finish()
             return
         }
@@ -89,7 +90,7 @@ class MainActivity : BdFunActivity() {
                         StartupUpdateDialog(
                             release = release,
                             onDismiss = { startupUpdate.value = null },
-                            onOpenUpdate = { startActivity(Intent(this@MainActivity, UpdateActivity::class.java)) },
+                            onOpenUpdate = { startActivity(createRouteIntent(this@MainActivity, Route.Update())) },
                         )
                     }
                     com.aritxonly.bdfun.ui.SplashWallpaper(settings.splashWallpaper, dark = splashDark)

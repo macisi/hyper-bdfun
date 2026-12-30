@@ -56,8 +56,10 @@ internal class HyperLiveUpdateNotifier(
         for (alert in alerts) {
             if (alert.roomId > 0L) seenLiveRooms[alert.roomId] = alert.title
         }
-        val intent = Intent(appContext, LiveRoomActivity::class.java)
-            .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, fresh.roomId)
+        val intent = com.aritxonly.bdfun.navigation.createRouteIntent(
+            appContext,
+            com.aritxonly.bdfun.core.navigation.Route.LiveRoom(roomId = fresh.roomId),
+        )
         val pending = PendingIntent.getActivity(
             appContext,
             fresh.roomId.toInt(),

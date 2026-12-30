@@ -65,8 +65,10 @@ private fun rememberDiscRuntime(settings: SettingsBindings, dependencies: DiscDe
         DiscRuntime(settings, dependencies, size, ui, scope, context, oneTake, coverPx, geometry, session) {
             val liveRoomId = dependencies.playback.state.value.live.roomId?.takeIf { it > 0L }
             if (liveRoomId != null) {
-                val intent = Intent(context, LiveRoomActivity::class.java)
-                    .putExtra(LiveRoomActivity.EXTRA_ROOM_ID, liveRoomId)
+                val intent = com.aritxonly.bdfun.navigation.createRouteIntent(
+                    context,
+                    com.aritxonly.bdfun.core.navigation.Route.LiveRoom(roomId = liveRoomId),
+                )
                 if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
                 return@DiscRuntime

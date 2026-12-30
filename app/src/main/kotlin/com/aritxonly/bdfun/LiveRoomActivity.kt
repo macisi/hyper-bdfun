@@ -8,8 +8,12 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.Lifecycle
 import com.aritxonly.bdfun.core.application.ExitReason
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.design.releaseWindowBrightness
 import com.aritxonly.bdfun.input.setContent
+import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.readRouteIntent
+import com.aritxonly.bdfun.navigation.writeRoute
 import com.aritxonly.bdfun.playback.LivePipHost
 import com.aritxonly.bdfun.playback.createLivePageLifecycle
 import com.aritxonly.bdfun.playback.createLiveWindowCoordinator
@@ -29,13 +33,14 @@ class LiveRoomActivity : BdFunActivity() {
         pipHost.attach(this)
         applyHyperEdgeToEdge(darkStatusBar = true, darkNavigationBar = true)
         playbackWindow.onCreate()
-        val requestedRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        val route = readRouteIntent(intent) as? Route.LiveRoom
+        val requestedRoomId = route?.roomId ?: 0L
         val background = BackgroundPlayback.state.value
         val fromCapsule = intent.getBooleanExtra(
             com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE,
             false,
         )
-        val restoreAudioOnly = intent.getBooleanExtra(EXTRA_RESTORE_LIVE_AUDIO_ONLY, false) ||
+        val restoreAudioOnly = (route?.restoreAudioOnly == true) ||
             (requestedRoomId > 0L && background.live.audioOnly &&
                 background.live.roomId == requestedRoomId && (fromCapsule || background.detached))
         BackgroundPlayback.stopDetached()
@@ -54,17 +59,18 @@ class LiveRoomActivity : BdFunActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        val prevRoomId = this.intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        val prevRoomId = (readRouteIntent(this.intent) as? Route.LiveRoom)?.roomId ?: 0L
         super.onNewIntent(intent)
         setIntent(intent)
         val liveTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, null)
         if (liveTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
             if (liveTarget.roomId != prevRoomId) {
                 val background = BackgroundPlayback.state.value
-                intent.putExtra(EXTRA_ROOM_ID, liveTarget.roomId)
-                intent.putExtra(
-                    EXTRA_RESTORE_LIVE_AUDIO_ONLY,
-                    background.live.audioOnly && background.live.roomId == liveTarget.roomId,
+                intent.writeRoute(
+                    Route.LiveRoom(
+                        roomId = liveTarget.roomId,
+                        restoreAudioOnly = background.live.audioOnly && background.live.roomId == liveTarget.roomId,
+                    ),
                 )
                 recreate()
             }
@@ -73,11 +79,11 @@ class LiveRoomActivity : BdFunActivity() {
         if (intent.getBooleanExtra(com.aritxonly.bdfun.ui.BackgroundPlaybackService.EXTRA_FROM_PLAYBACK_CAPSULE, false) &&
             liveTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video && liveTarget.route != null
         ) {
-            startActivity(com.aritxonly.bdfun.navigation.createRouteIntent(this, liveTarget.route))
+            startActivity(createRouteIntent(this, liveTarget.route))
             finish()
             return
         }
-        val nextRoomId = intent.getLongExtra(EXTRA_ROOM_ID, 0L)
+        val nextRoomId = (readRouteIntent(intent) as? Route.LiveRoom)?.roomId ?: 0L
         if (nextRoomId > 0L && nextRoomId != prevRoomId) recreate()
     }
 
@@ -122,8 +128,6 @@ class LiveRoomActivity : BdFunActivity() {
     }
 
     companion object {
-        const val EXTRA_ROOM_ID = "room_id"
         internal const val EXTRA_FROM_LIVE_PAGE = "from_live_page"
-        internal const val EXTRA_RESTORE_LIVE_AUDIO_ONLY = "restore_live_audio_only"
     }
 }

@@ -1,10 +1,13 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
-import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankTab
+import com.aritxonly.bdfun.core.navigation.Route
+import com.aritxonly.bdfun.input.setContent
+import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.finishForMissingRoute
+import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.presentation.pgc.BangumiRankBoardScreen
 import com.aritxonly.bdfun.presentation.pgc.rememberBangumiOpener
 import com.aritxonly.bdfun.ui.ActivityPageOptions
@@ -17,15 +20,15 @@ import com.aritxonly.bdfun.ui.TeakActivityScaffold
 class BangumiRankBoardActivity : BdFunActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val rankId = intent.getLongExtra(EXTRA_RANK_ID, 0L)
-        val oid = intent.getStringExtra(EXTRA_OID).orEmpty()
-        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "排行榜" }
-        if (rankId <= 0L || oid.isBlank()) {
-            finish()
-            return
-        }
+        val route = (readRouteIntent(intent) as? Route.BangumiRankBoard)
+            ?.takeIf { it.rankId > 0L && it.oid.isNotBlank() }
+            ?: run {
+                finishForMissingRoute("排行榜参数")
+                return
+            }
+        val title = route.title.ifBlank { "排行榜" }
         val settings = AppGraph.settings
-        val holder = AppGraph.bangumiRankBoardState(rankId, oid, title)
+        val holder = AppGraph.bangumiRankBoardState(route.rankId, route.oid, title)
         setContent {
             TeakActivityScaffold(
                 settings = settings,
@@ -38,16 +41,16 @@ class BangumiRankBoardActivity : BdFunActivity() {
     }
 
     companion object {
-        private const val EXTRA_RANK_ID = "rank_id"
-        private const val EXTRA_OID = "oid"
-        private const val EXTRA_TITLE = "title"
-
         fun open(context: Context, tab: BangumiRankTab, title: String = tab.title) {
             context.startActivity(
-                Intent(context, BangumiRankBoardActivity::class.java)
-                    .putExtra(EXTRA_RANK_ID, tab.rankId)
-                    .putExtra(EXTRA_OID, tab.oid)
-                    .putExtra(EXTRA_TITLE, title),
+                createRouteIntent(
+                    context,
+                    Route.BangumiRankBoard(
+                        rankId = tab.rankId,
+                        oid = tab.oid,
+                        title = title,
+                    ),
+                ),
             )
         }
     }

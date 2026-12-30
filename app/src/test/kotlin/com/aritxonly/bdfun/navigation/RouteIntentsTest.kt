@@ -1,17 +1,25 @@
 package com.aritxonly.bdfun.navigation
 
 import android.content.Intent
+import com.aritxonly.bdfun.BangumiRankBoardActivity
 import com.aritxonly.bdfun.FeedDetailActivity
+import com.aritxonly.bdfun.LiveRoomActivity
+import com.aritxonly.bdfun.MessageDetailActivity
 import com.aritxonly.bdfun.MessageInboxActivity
 import com.aritxonly.bdfun.MessageToolsActivity
+import com.aritxonly.bdfun.PgcFollowActivity
 import com.aritxonly.bdfun.PrivateChatActivity
+import com.aritxonly.bdfun.RelationActivity
 import com.aritxonly.bdfun.SpaceActivity
+import com.aritxonly.bdfun.TermsActivity
+import com.aritxonly.bdfun.UpdateActivity
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.model.video.VideoDimension
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 import com.aritxonly.bdfun.core.navigation.Route
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +41,13 @@ class RouteIntentsTest {
             Route.Space(mid = 42L) to SpaceActivity::class.java,
             Route.Feed(id = "dyn-1") to FeedDetailActivity::class.java,
             Route.PrivateChat(talkerId = 99L, name = "UP") to PrivateChatActivity::class.java,
+            Route.LiveRoom(roomId = 777L, restoreAudioOnly = true) to LiveRoomActivity::class.java,
+            Route.PgcFollow(initialTab = 1) to PgcFollowActivity::class.java,
+            Route.Relation(mid = 42L, fans = true) to RelationActivity::class.java,
+            Route.BangumiRankBoard(rankId = 10L, oid = "500", title = "番剧榜") to BangumiRankBoardActivity::class.java,
+            Route.MessageDetail(kind = "at") to MessageDetailActivity::class.java,
+            Route.Terms(replay = true) to TermsActivity::class.java,
+            Route.Update(forced = true, forceMessage = "请升级") to UpdateActivity::class.java,
         )
 
         cases.forEach { (route, expected) ->
@@ -43,7 +58,19 @@ class RouteIntentsTest {
     }
 
     @Test
-    fun `video intent round trip preserves episode comment seek and snapshot fields`() {
+    fun `private chat intent uses unified route extra without bare legacy extras`() {
+        val context = RuntimeEnvironment.getApplication()
+        val route = Route.PrivateChat(talkerId = 99L, sessionType = 1, name = "UP", unread = 3)
+
+        val intent = createRouteIntent(context, route)
+
+        assertFalse(intent.hasExtra("talker_id"))
+        assertFalse(intent.hasExtra("session_id"))
+        assertEquals(route, readRouteIntent(intent))
+    }
+
+    @Test
+    fun `video intent round trip preserves episode comment seek snapshot and browsing flag`() {
         val context = RuntimeEnvironment.getApplication()
         val snapshot = VideoItem(
             bvid = "ep9056657", aid = 42L, title = "番剧", cover = "cover", ownerName = "UP",
@@ -70,8 +97,8 @@ class RouteIntentsTest {
 
         assertEquals(VideoActivity::class.java.name, intent.component?.className)
         assertTrue(intent.getBooleanExtra("fromVideoPage", false))
-        assertEquals("ep9056657", intent.getStringExtra("bvid"))
-        assertEquals(42L, intent.getLongExtra("aid", 0L))
+        assertFalse(intent.hasExtra("bvid"))
+        assertFalse(intent.hasExtra("aid"))
         assertEquals(route, readRouteIntent(intent))
     }
 

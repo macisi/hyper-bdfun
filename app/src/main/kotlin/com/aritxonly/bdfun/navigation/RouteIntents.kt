@@ -2,9 +2,19 @@ package com.aritxonly.bdfun.navigation
 
 import android.content.Context
 import android.content.Intent
-import com.aritxonly.bdfun.VideoActivity
-import com.aritxonly.bdfun.SpaceActivity
+import com.aritxonly.bdfun.BangumiRankBoardActivity
 import com.aritxonly.bdfun.FeedDetailActivity
+import com.aritxonly.bdfun.LiveRoomActivity
+import com.aritxonly.bdfun.MessageDetailActivity
+import com.aritxonly.bdfun.MessageInboxActivity
+import com.aritxonly.bdfun.MessageToolsActivity
+import com.aritxonly.bdfun.PgcFollowActivity
+import com.aritxonly.bdfun.PrivateChatActivity
+import com.aritxonly.bdfun.RelationActivity
+import com.aritxonly.bdfun.SpaceActivity
+import com.aritxonly.bdfun.TermsActivity
+import com.aritxonly.bdfun.UpdateActivity
+import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.infra.storage.RouteJsonCodec
 
@@ -12,29 +22,31 @@ import com.aritxonly.bdfun.infra.storage.RouteJsonCodec
 private const val EXTRA_ROUTE = "com.aritxonly.bdfun.ROUTE"
 
 internal fun createRouteIntent(context: Context, route: Route): Intent {
-    val codec = RouteJsonCodec()
     val target = when (route) {
-        is Route.MessageInbox -> com.aritxonly.bdfun.MessageInboxActivity::class.java
-        is Route.MessageTools -> com.aritxonly.bdfun.MessageToolsActivity::class.java
+        is Route.MessageInbox -> MessageInboxActivity::class.java
+        is Route.MessageTools -> MessageToolsActivity::class.java
         is Route.Video -> VideoActivity::class.java
         is Route.Space -> SpaceActivity::class.java
         is Route.Feed -> FeedDetailActivity::class.java
-        is Route.PrivateChat -> com.aritxonly.bdfun.PrivateChatActivity::class.java
+        is Route.PrivateChat -> PrivateChatActivity::class.java
+        is Route.LiveRoom -> LiveRoomActivity::class.java
+        is Route.PgcFollow -> PgcFollowActivity::class.java
+        is Route.Relation -> RelationActivity::class.java
+        is Route.BangumiRankBoard -> BangumiRankBoardActivity::class.java
+        is Route.MessageDetail -> MessageDetailActivity::class.java
+        is Route.Terms -> TermsActivity::class.java
+        is Route.Update -> UpdateActivity::class.java
     }
-    return Intent(context, target).putExtra(EXTRA_ROUTE, codec.encode(route)).apply {
+    return Intent(context, target).writeRoute(route).apply {
+        // fromVideoPage 在一镜到底与浏览栈返回期间会被运行时原地改写，保留为顶层运行态标志。
         if (route is Route.Video) {
             putExtra("fromVideoPage", route.fromVideoPage)
-            if (route.bvid.isNotBlank()) putExtra("bvid", route.bvid)
-            putExtra("aid", route.aid)
-        }
-        if (route is Route.PrivateChat) {
-            putExtra("talker_id", route.talkerId); putExtra("session_type", route.sessionType)
-            putExtra("name", route.name); putExtra("avatar", route.avatar)
-            putExtra("unread", route.unread); putExtra("max_seqno", route.maxSeqno)
-            putExtra("session_id", route.sessionId)
         }
     }
 }
+
+internal fun Intent.writeRoute(route: Route): Intent =
+    putExtra(EXTRA_ROUTE, RouteJsonCodec().encode(route))
 
 internal fun readRouteIntent(intent: Intent): Route? = intent.getStringExtra(EXTRA_ROUTE)?.let(RouteJsonCodec()::decode)
 

@@ -7,7 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.input.setContent
+import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.ui.ActivityDiscOptions
 import com.aritxonly.bdfun.ui.ActivityPageOptions
 import com.aritxonly.bdfun.ui.TeakActivityScaffold
@@ -50,14 +52,10 @@ class UpdateActivity : BdFunActivity() {
     }
 
     private fun applyForceIntent(target: Intent?) {
+        val route = target?.let(::readRouteIntent) as? Route.Update
         val cached = UpdateEnforcementStore.readActive(this)
-        forcedFromIntent = (target?.getBooleanExtra(EXTRA_FORCE_UPDATE, false) == true) || cached != null
-        forceMessageFromIntent = target?.getStringExtra(EXTRA_FORCE_MESSAGE).orEmpty()
+        forcedFromIntent = (route?.forced == true) || cached != null
+        forceMessageFromIntent = route?.forceMessage.orEmpty()
             .ifBlank { cached?.message.orEmpty() }
-    }
-
-    companion object {
-        const val EXTRA_FORCE_UPDATE = "extra_force_update"
-        const val EXTRA_FORCE_MESSAGE = "extra_force_message"
     }
 }

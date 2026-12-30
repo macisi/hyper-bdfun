@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.aritxonly.bdfun.core.navigation.Route
+import com.aritxonly.bdfun.navigation.createRouteIntent
 import com.aritxonly.bdfun.ui.SettingsDependencies
 import com.aritxonly.bdfun.ui.SettingsDestination
 import com.aritxonly.bdfun.ui.SettingsNavigation
@@ -24,7 +26,7 @@ internal fun SettingsScreenRoute(activity: ComponentActivity) {
 
 private fun openSettingsDestination(context: ComponentActivity, destination: SettingsDestination) {
     when (destination) {
-        SettingsDestination.Update -> context.startActivity(Intent(context, UpdateActivity::class.java))
+        SettingsDestination.Update -> context.startActivity(createRouteIntent(context, Route.Update()))
         SettingsDestination.Discussion -> openSettingsTelegramGroup(context)
         SettingsDestination.QqGroup -> openSettingsQqGroup(context)
         SettingsDestination.Changelog -> navigateToChangelog(context)

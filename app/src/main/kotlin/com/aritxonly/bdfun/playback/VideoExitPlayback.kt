@@ -2,8 +2,12 @@ package com.aritxonly.bdfun.playback
 
 import androidx.activity.OnBackPressedCallback
 import com.aritxonly.bdfun.AppGraph
+import com.aritxonly.bdfun.LiveRoomActivity
 import com.aritxonly.bdfun.VideoActivity
+import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.data.LogCollector
+import com.aritxonly.bdfun.navigation.createRouteIntent
+import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 
 internal fun resolveReturningToVideoPage(
@@ -31,9 +35,11 @@ internal fun VideoActivity.registerVideoExitBackFallback(onUnhandledBack: () -> 
 }
 
 internal fun VideoActivity.logVideoExitState(event: String) {
+    val routeBvid = (intent?.let { readRouteIntent(it) } as? Route.Video)
+        ?.bvid?.takeIf { it.isNotBlank() }
     LogCollector.record(
         "VIDEO_EXIT",
-        "$event bvid=${intent?.getStringExtra("bvid")} " +
+        "$event bvid=${routeBvid ?: intent?.getStringExtra("bvid")} " +
             "fromVideoPage=${intent?.getBooleanExtra("fromVideoPage", false) == true} " +
             "finishing=$isFinishing changingConfig=$isChangingConfigurations " +
             "inPip=$isInPictureInPictureMode multiWindow=$isInMultiWindowMode " +
@@ -64,10 +70,7 @@ internal fun VideoActivity.handleVideoNewIntent(
     )
     val capsuleTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(newIntent, intentRoute)
     if (capsuleTarget is com.aritxonly.bdfun.ui.LiveCapsuleTarget.Live) {
-        startActivity(
-            android.content.Intent(this, com.aritxonly.bdfun.LiveRoomActivity::class.java)
-                .putExtra(com.aritxonly.bdfun.LiveRoomActivity.EXTRA_ROOM_ID, capsuleTarget.roomId),
-        )
+        startActivity(createRouteIntent(this, Route.LiveRoom(roomId = capsuleTarget.roomId)))
         return
     }
     val nextRoute = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
