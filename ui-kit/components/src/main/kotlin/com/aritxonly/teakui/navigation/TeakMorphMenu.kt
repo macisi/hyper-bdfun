@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.PaddingValues
 import com.aritxonly.teakui.adapter.LocalThemeAdapter
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,7 +30,6 @@ import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.material.LocalTeakGlassShadowSuppressed
 import com.aritxonly.teakui.material.LocalTopBarGlassShadowHost
 import com.aritxonly.teakui.theme.TeakUiStyle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
@@ -75,8 +74,9 @@ class TeakMorphMenuState {
     internal var triggerContent by mutableStateOf<(@Composable () -> Unit)?>(null)
 }
 
-/** 菜单收起后等待形变回落完再执行的动作延迟。 */
-private const val DismissActionDelayMillis = 240L
+private class PendingMorphMenuAction {
+    var action: (() -> Unit)? = null
+}
 
 /**
  * 把触发按钮登记为菜单锚点。
@@ -177,17 +177,18 @@ fun TeakMorphMenuHost(
     val adapter = LocalThemeAdapter.current
     val radius = adapter.actionMenuCornerRadius
     val backdrop = LocalTeakBackdrop.current.takeUnless { TeakUiStyle.isClassic }
-    val scope = rememberCoroutineScope()
+    val pending = remember(state) { PendingMorphMenuAction() }
+    val currentOnExitFinished by rememberUpdatedState(onExitFinished)
 
-    val dismiss: (after: () -> Unit) -> Unit = remember(scope) {
+    LaunchedEffect(state.open) {
+        if (state.open) pending.action = null
+    }
+
+    val dismiss: (after: () -> Unit) -> Unit = remember(state, pending) {
         { after ->
             if (state.open) {
+                pending.action = after
                 state.open = false
-                scope.launch {
-                    delay(DismissActionDelayMillis)
-                    // 回落期间又被重新打开时，不再执行过期动作。
-                    if (!state.open) after()
-                }
             } else {
                 after()
             }
@@ -195,6 +196,7 @@ fun TeakMorphMenuHost(
     }
 
     BackHandler(enabled = state.open) {
+        pending.action = null
         state.open = false
         onDismiss?.invoke()
     }
@@ -203,6 +205,7 @@ fun TeakMorphMenuHost(
         GlassTransformPopup(
             show = state.open,
             onDismissRequest = {
+                pending.action = null
                 state.open = false
                 onDismiss?.invoke()
             },
@@ -211,7 +214,12 @@ fun TeakMorphMenuHost(
             menuSurface = if (radius != null) {
                 { shape -> Box(Modifier.matchParentSize().then(adapter.actionMenuSurface(shape, !TeakUiStyle.isClassic))) }
             } else null,
-            onExitFinished = onExitFinished,
+            onExitFinished = {
+                val action = pending.action
+                pending.action = null
+                if (!state.open) action?.invoke()
+                currentOnExitFinished()
+            },
             fadeShadowOnDismiss = backdrop != null && state.anchorShadowHosted,
             anchorContent = {
                 val copy = state.triggerContent

@@ -11,7 +11,7 @@ spec.loader.exec_module(module)
 def graph(*edges):
     nodes = {':app', ':feature:home', ':feature:video', ':core:model', ':core:domain',
              ':core:application', ':core:navigation', ':core:common', ':TeakUI',
-             ':ui-kit:lucide', ':ui-kit:adapter', ':ui-kit:components', ':ui-kit:theme-hyper', ':ui-kit:teakui',
+             ':ui-kit:adapter', ':ui-kit:components', ':ui-kit:theme-hyper', ':ui-kit:teakui',
              ':infra:bili', ':infra:playback', ':danmaku-engine', ':tools:kotlin-audit'}
     return '\n'.join(['project\t' + n for n in sorted(nodes)] +
                      ['edge\t' + '\t'.join(e) for e in edges])
@@ -28,7 +28,6 @@ class ModuleGraphTest(unittest.TestCase):
             (':ui-kit:teakui', 'implementation', ':ui-kit:theme-hyper'),
             (':ui-kit:theme-hyper', 'implementation', ':ui-kit:components'),
             (':ui-kit:components', 'api', ':ui-kit:adapter'),
-            (':ui-kit:components', 'api', ':ui-kit:lucide'),
             (':core:domain', 'implementation', ':core:model'),
             (':infra:bili', 'implementation', ':danmaku-engine'))))
 

@@ -44,10 +44,7 @@ internal fun TeakRootPageLayout(
     background: @Composable () -> Unit, content: @Composable () -> Unit,
 ) {
     val wide = isWideFoldTopBar()
-    val backdrop = rememberLayerBackdrop {
-        drawRect(backgroundColor)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(backgroundColor = backgroundColor)
     com.aritxonly.teakui.modal.RegisterAdvancedMaterialModalBackdrop(backdrop)
     val largeTitleState = remember { TeakLargeTitleAnchorState() }
     CompositionLocalProvider(

@@ -44,9 +44,6 @@ import com.aritxonly.bdfun.core.model.video.DanmakuCommandKind
 import com.aritxonly.bdfun.feature.video.application.DanmakuModerationStateHolder
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.LucideIcons
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

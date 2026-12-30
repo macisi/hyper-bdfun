@@ -7,17 +7,17 @@ import com.aritxonly.bdfun.data.LogCollector
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.aritxonly.teakui.TeakIconButton
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -97,10 +97,10 @@ private fun ShareOverlay(panel: SharePanel) {
                     .padding(top = 6.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                ShareOption("好友", MiuixIcons.Regular.Contacts, Color(0xFF24B96B)) {
+                ShareOption("好友", MiuixIcons.Symbol.Contacts, Color(0xFF24B96B)) {
                     if (owner > 0) friends = true else context.showToast("请先登录")
                 }
-                ShareOption("系统", MiuixIcons.Regular.Share, systemColor) {
+                ShareOption("系统", MiuixIcons.Symbol.Share, systemColor) {
                     if (!closing && !friends) {
                         pendingSystemShare = true
                         closing = true
@@ -135,14 +135,14 @@ private fun launchSystemShare(context: Context, text: String) {
 }
 
 @Composable
-private fun ShareOption(label: String, icon: ImageVector, color: Color, onClick: () -> Unit) {
+private fun ShareOption(label: String, symbol: VariableSymbol, color: Color, onClick: () -> Unit) {
     Column(
         Modifier.width(96.dp).clickable(interactionSource = null, indication = null,
             role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(54.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp), tint = Color.White)
+            AppGlyph(symbol, Color.White, size = 28.dp)
         }
         Text(label, color = MiuixTheme.colorScheme.onSurface, fontSize = 14.sp, modifier = Modifier.padding(top = 7.dp))
     }

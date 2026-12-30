@@ -26,8 +26,8 @@ import com.aritxonly.teakui.theme.LocalTeakContentColors
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.teakContainerShape
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 data class VideoCollectionSubscription(val subscribed: Boolean, val enabled: Boolean, val onToggle: () -> Unit)
@@ -88,7 +88,7 @@ private fun CollectionSubscriptionButton(subscription: VideoCollectionSubscripti
             .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppGlyph(if (subscription.subscribed) MiuixIcons.Regular.Ok else MiuixIcons.Regular.Add, foreground, size = 13.dp)
+        AppGlyph(if (subscription.subscribed) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Add, foreground, size = 13.dp)
         Text(if (subscription.subscribed) "已订阅" else "订阅", color = foreground, fontSize = 12.sp, maxLines = 1)
     }
 }

@@ -26,10 +26,7 @@ internal fun GuidePageFrame(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val backdrop = rememberLayerBackdrop {
-        drawRect(colors.background)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(backgroundColor = colors.background)
     CompositionLocalProvider(LocalTeakBackdrop provides backdrop) {
         TeakRootLayerPage(modifier = Modifier.fillMaxSize().background(colors.background), backdrop = backdrop) {
             Column(

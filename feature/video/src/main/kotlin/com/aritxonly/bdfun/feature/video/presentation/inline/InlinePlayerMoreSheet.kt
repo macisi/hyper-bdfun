@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.icons.lucide.MonitorPlay
+import com.aritxonly.teakui.icons.LucideIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -64,7 +64,7 @@ fun HalfScreenMoreSheet(
         },
     ) {
         Column(
-            // TeakActionSheet 的内容本身已是可滚动的，这里不能再套一层 verticalScroll：
+            // HyperActionSheet 的内容本身已是可滚动的，这里不能再套一层 verticalScroll：
             // 内层滚动会拿到无限高约束，直接抛 IllegalStateException。
             modifier = Modifier
                 .fillMaxWidth()
@@ -77,7 +77,7 @@ fun HalfScreenMoreSheet(
             HalfMoreChoiceRow(
                 label = "画质",
                 value = quality.selectedLabel,
-                glyph = { AppGlyph(teakIcons.MonitorPlay, colors.onBackground, size = 22.dp) },
+                glyph = { AppGlyph(LucideIcons.MonitorPlay, colors.onBackground, size = 22.dp) },
             ) {
                 pendingQuality = true
                 onDismiss()

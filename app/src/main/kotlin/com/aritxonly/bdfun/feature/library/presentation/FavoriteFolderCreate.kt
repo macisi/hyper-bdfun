@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.state.ToggleableState
 import com.aritxonly.teakui.material.TeakSlotButton
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import com.aritxonly.teakui.settings.TeakCheckbox
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -70,6 +73,7 @@ internal fun FavoriteFolderCreateEditor(
 ) {
     val colors = MiuixTheme.colorScheme
     val canSubmit = !creating && title.isNotBlank()
+    val titleState = rememberSyncedTextFieldState(title, onTitleChange)
     Column(
         Modifier.fillMaxWidth()
             .squircleSurface(colors.surface.copy(alpha = 0.65f), 24.dp)
@@ -78,23 +82,23 @@ internal fun FavoriteFolderCreateEditor(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(
-                value = title,
-                onValueChange = { if (it.length <= maxLength) onTitleChange(it) },
+                state = titleState,
                 enabled = !creating,
-                singleLine = true,
+                inputTransformation = InputTransformation.maxLengthReject(maxLength),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = TextStyle(color = colors.onSurfaceContainer, fontSize = 14.sp),
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canSubmit) onSubmit() }),
+                onKeyboardAction = { if (canSubmit) onSubmit() },
                 modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
+                decorator = { inner ->
                     Box(
                         Modifier.fillMaxWidth()
                             .squircleSurface(colors.surface.copy(alpha = 0.9f), 16.dp)
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (title.isEmpty()) {
+                        if (titleState.text.isEmpty()) {
                             Text("输入收藏夹名称", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
                         }
                         inner()

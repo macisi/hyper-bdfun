@@ -185,10 +185,7 @@ private fun FeedUpFloatingPage(
     val atTop by rememberFeedUpAtTop(feed.state)
     val headerProgress = rememberFeedUpHeaderProgress(atTop, LocalSettingsBindings.current.animationsEnabled)
     val pageBackground = MiuixTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop {
-        drawRect(pageBackground)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(pageBackground) })
     val materialVisible by remember(headerProgress) {
         androidx.compose.runtime.derivedStateOf { headerProgress.value > 0f }
     }

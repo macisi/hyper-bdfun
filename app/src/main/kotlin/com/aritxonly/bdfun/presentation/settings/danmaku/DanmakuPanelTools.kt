@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.settings.application.*
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 
 @Composable
 internal fun DanmakuPanelTools(runtime: DanmakuPanelRuntime) {
@@ -71,10 +73,10 @@ internal fun DanmakuKeywordEditor(runtime: DanmakuPanelRuntime) {
         modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val keywordState = rememberSyncedTextFieldState(runtime.ui.keyword, runtime.controller::changeKeyword)
         BasicTextField(
-            value = runtime.ui.keyword,
-            onValueChange = { runtime.controller.changeKeyword(it) },
-            singleLine = true,
+            state = keywordState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = TextStyle(color = DmText, fontSize = 12.sp),
             cursorBrush = SolidColor(DmPink),
             modifier = Modifier
@@ -82,9 +84,9 @@ internal fun DanmakuKeywordEditor(runtime: DanmakuPanelRuntime) {
                 .height(34.dp)
                 .background(palette.chipActive, HyperCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
-            decorationBox = { inner ->
+            decorator = { inner ->
                 Box {
-                    if (runtime.ui.keyword.isEmpty()) {
+                    if (keywordState.text.isEmpty()) {
                         Text(
                             "输入要屏蔽的词",
                             color = palette.muted,

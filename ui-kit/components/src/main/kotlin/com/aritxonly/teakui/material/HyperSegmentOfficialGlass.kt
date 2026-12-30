@@ -15,6 +15,8 @@ import top.yukonga.miuix.kmp.material.internal.setEdgeStrokeUniforms
 
 // 原生 FloatingBar 使用 puredThinGlass、不折射。原生 mask 会在满半径时退回圆弧，
 // 因此只让它绘制矩形底片，由真实轮廓裁切，再用原生 stroke 配方着色。
+// 内部 API 契约（edgeStrokeShader / setGlassSilhouetteRadiiUniforms(extension = GlassDefaults.Extension) /
+// setEdgeStrokeUniforms）由 HyperSegmentOfficialGlassContractTest 守护，避免 Miuix 升级时静默失配。
 internal fun Modifier.officialSegmentGlass(backdrop: Backdrop, isDark: Boolean): Modifier {
     val stroke = GlassEdgeStrokes.forTheme(isDark)
     return clip(HyperSegmentCapsule).drawWithCache {
@@ -22,8 +24,8 @@ internal fun Modifier.officialSegmentGlass(backdrop: Backdrop, isDark: Boolean):
         val diameter = size.minDimension
         val radius = diameter / 2f
         val native = RuntimeShader(edgeStrokeShader(stroke.peak).source).apply {
-            setSilhouetteRadiiUniforms(layoutDirection, Size(diameter, diameter), radius, radius, radius, radius,
-                smoothing = GlassDefaults.Smoothing)
+            setGlassSilhouetteRadiiUniforms(layoutDirection, Size(diameter, diameter), radius, radius, radius, radius,
+                extension = GlassDefaults.Extension)
             setEdgeStrokeUniforms(diameter, diameter, stroke, 1f, this@drawWithCache)
         }
         val light = RuntimeShader(HyperSegmentOfficialEdge).apply {

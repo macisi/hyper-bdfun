@@ -32,7 +32,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 「自由复制」弹层。
  *
- * 与收藏夹选择使用同一个 MiuixBottomSheet 外壳（同样的标题、关闭按钮、底部主按钮），
+ * 与收藏夹选择使用同一个 HyperWindowBottomSheet 外壳（同样的标题、关闭按钮、底部主按钮），
  * 内容仍是可选择文本：用户能按住任意一段自由拖选，也可以点底部按钮整条复制。
  * 关闭时保留最后一份内容，让 sheet 的退场动画完整播放。
  */

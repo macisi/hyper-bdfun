@@ -65,10 +65,7 @@ internal fun rememberSearchResultsPresentation(tab: Int, onTabChange: (Int) -> U
     // 给结果内容单独录一层：Tab 栏是它的兄弟节点，不在录制范围内，
     // 因此 Tab 的玻璃可以安全采样，不会形成自引用。
     val colors = MiuixTheme.colorScheme
-    val tabBackdrop = rememberLayerBackdrop {
-        drawRect(colors.background)
-        drawContent()
-    }
+    val tabBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(colors.background) })
 
     return SearchResultsPresentation(
         pagerState, position, videoListState, liveListState, bangumiListState, filmsListState, userListState, scrollStates, tabBackdrop,

@@ -168,7 +168,7 @@ private fun SettingsPaneScaffold(runtime: SettingsPageRuntime, pane: SettingsPan
 private fun SettingsPaneBody(session: SettingsBrowserSession, values: Map<String, SettingValue>, runtime: SettingsPageRuntime,
     controller: IndexedSettingsStateHolder, categories: Boolean, motion: SettingsSearchMotion) {
     val background = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop { drawRect(background); drawContent() }
+    val backdrop = rememberLayerBackdrop(backgroundColor = background)
     CompositionLocalProvider(LocalTeakBackdrop provides backdrop) {
         TeakOverlayHost(Color.Transparent) {
             TeakRootLayerPage(Modifier.fillMaxSize().background(background), backdrop = backdrop) {

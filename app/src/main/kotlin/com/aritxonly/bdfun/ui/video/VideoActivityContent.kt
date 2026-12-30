@@ -2,7 +2,6 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Rect
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +21,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aritxonly.bdfun.TeakOneTake
 import com.aritxonly.bdfun.VideoActivity
-import com.aritxonly.bdfun.appPageBackground
 import com.aritxonly.bdfun.discardTransitionParents
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.navigation.Route
@@ -207,7 +205,6 @@ private fun VideoBrowsingStage(
     LaunchedEffect(chrome.fullscreen, chrome.canOpenStack) { stackVisible = false }
     val scope = rememberCoroutineScope()
     val exitLog = LocalVideoExitLogger.current
-    val contentBackdrop = rememberVideoBrowsingContentBackdrop(settings)
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
     val backModifier = rememberVideoDetailBackModifier(
         enabled = !chrome.fullscreen && !chrome.portrait && !stackVisible && !chrome.multiWindowMode && !theaterMode,
@@ -261,7 +258,6 @@ private fun VideoBrowsingStage(
                 body = {
                     VideoActivityBody(
                         isLoggedIn, settings, scene, layout, ui, pager, scope, navigation,
-                        contentBackdrop = contentBackdrop,
                         forceAutoPlay = session.current?.forceAutoPlay == true || LocalPortraitMode.current?.directExit != null,
                     )
                 },
@@ -323,21 +319,6 @@ private fun VideoActivityStackOverlay(
             }
         },
     )
-}
-
-@Composable
-private fun rememberVideoBrowsingContentBackdrop(settings: SettingsBindings): top.yukonga.miuix.kmp.blur.LayerBackdrop {
-    // Tab 只采播放器下方的内容，避免整个视频层参与离屏合成。
-    val dark = when (settings.darkMode) {
-        1 -> false
-        2 -> true
-        else -> isSystemInDarkTheme()
-    }
-    val contentBackground = appPageBackground(dark)
-    return top.yukonga.miuix.kmp.blur.rememberLayerBackdrop {
-        drawRect(contentBackground)
-        drawContent()
-    }
 }
 
 @Composable

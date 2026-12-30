@@ -2,9 +2,11 @@ package com.aritxonly.teakui.hyper
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import com.aritxonly.teakui.PasswordMaskOutputTransformation
 import com.aritxonly.teakui.TeakSectionContent
 import com.aritxonly.teakui.LocalTeakFieldInSection
 import com.aritxonly.teakui.TeakPlainTextField
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -31,7 +33,8 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.ui.text.input.KeyboardType
 import com.aritxonly.teakui.TeakFormControls
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.*
@@ -129,5 +132,13 @@ internal object HyperForm : TeakFormControls {
 
     @Composable override fun Input(value: String, onValueChange: (String) -> Unit, label: String, enabled: Boolean, password: Boolean) =
         if (LocalTeakFieldInSection.current) TeakPlainTextField(value, onValueChange, label, enabled = enabled, password = password)
-        else TextField(value = value, onValueChange = onValueChange, label = label, enabled = enabled, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text))
+        else TextField(
+            state = rememberSyncedTextFieldState(value, onValueChange),
+            label = label,
+            enabled = enabled,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+            outputTransformation = if (password) PasswordMaskOutputTransformation else null,
+            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text),
+        )
 }

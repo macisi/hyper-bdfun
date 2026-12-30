@@ -13,7 +13,7 @@ import top.yukonga.miuix.kmp.basic.*
 import androidx.compose.foundation.layout.*
 import com.aritxonly.teakui.modal.MiuixDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.aritxonly.teakui.modal.MiuixBottomSheet
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
 @ThemeImplementation
 internal object HyperControls : ControlRenderer, OverlayRenderer {
@@ -80,6 +80,6 @@ internal object HyperControls : ControlRenderer, OverlayRenderer {
     }
 
     @Composable override fun Sheet(visible: Boolean, title: String, dismiss: () -> Unit, content: @Composable () -> Unit) {
-        MiuixBottomSheet(show = visible, title = title, onDismissRequest = dismiss) { padding -> Box(Modifier.padding(padding)) { content() } } 
+        WindowBottomSheet(show = visible, title = title, onDismissRequest = dismiss) { content() }
     }
 }

@@ -44,7 +44,7 @@ import com.aritxonly.teakui.theme.LocalHapticsEnabled
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ExpandMore
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 
 internal data class HyperFreeformTransport(
     val playing: Boolean,
@@ -212,7 +212,7 @@ private fun FreeformRestoreChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        AppGlyph(MiuixIcons.Regular.ExpandMore, Color.White, size = 14.dp, contentDescription = "返回全页")
+        AppGlyph(MiuixIcons.Symbol.ExpandMore1, Color.White, size = 14.dp, contentDescription = "返回全页")
         if (!mini) {
             Text(text = "返回全页", color = Color.White, fontSize = 11.sp, maxLines = 1)
         }

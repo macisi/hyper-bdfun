@@ -48,7 +48,7 @@ internal fun RelationSearchPage(createController: (Boolean) -> RelationFeedState
     }
     val colors = MiuixTheme.colorScheme
     val scroll = rememberTeakPageScrollState()
-    val backdrop = rememberLayerBackdrop { drawRect(colors.background); drawContent() }
+    val backdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(colors.background) })
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = transition.windowAlpha.coerceIn(0f, 1f) }) {
         Box(Modifier.matchParentSize().background(colors.background.copy(alpha = transition.maskAlpha.coerceIn(0f, 1f))))
         Box(Modifier.matchParentSize().blockTouches(true))

@@ -40,10 +40,7 @@ internal fun LibrarySearchPage(
     val mask = maskAlpha.coerceIn(0f, 1f)
     val statusTop = rememberStatusBarTop()
     val scrollState = rememberTeakPageScrollState()
-    val backdrop = rememberLayerBackdrop {
-        drawRect(colors.background)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(colors.background) })
     Box(
         modifier = Modifier
             .fillMaxSize()

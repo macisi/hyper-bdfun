@@ -33,12 +33,12 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.feature.home.application.HomeFeedBanner
 import com.aritxonly.bdfun.feature.home.application.HomeFeedBannerKind
 import com.aritxonly.teakui.chrome.TeakGlass
+import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val BannerErrorColor = Color(0xFFE5484D)
@@ -137,12 +137,7 @@ private fun HomeFeedBannerPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (kind is HomeFeedBannerKind.PendingFresh) {
-                Icon(
-                    imageVector = MiuixIcons.Regular.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = textColor,
-                )
+                AppGlyph(MiuixIcons.Symbol.Refresh, textColor, size = 14.dp)
             }
             Text(
                 text = label,

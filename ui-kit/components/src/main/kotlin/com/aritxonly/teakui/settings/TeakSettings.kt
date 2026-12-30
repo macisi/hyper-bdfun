@@ -117,10 +117,7 @@ fun TeakSettingsPage(
     // 玻璃菜单不能采样包含它自己的整页 backdrop，否则会递归采样、卡死 GPU。
     // 给设置内容单独录一层 backdrop；弹出宿主在录层之外，只采样设置内容。
     val settingsBackground = MiuixTheme.colorScheme.background
-    val settingsBackdrop = rememberLayerBackdrop {
-        drawRect(settingsBackground)
-        drawContent()
-    }
+    val settingsBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(settingsBackground) })
     CompositionLocalProvider(LocalTeakBackdrop provides settingsBackdrop) {
         Scaffold(
             containerColor = Color.Transparent,

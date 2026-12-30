@@ -21,7 +21,6 @@ include(":app")
 include(":core:model")
 include(":TeakUI")
 include(":danmaku-engine")
-include(":ui-kit:lucide")
 include(":ui-kit:adapter")
 include(":ui-kit:components")
 include(":ui-kit:theme-hyper")
@@ -31,7 +30,7 @@ include(":ui-kit:teakui")
 val miuixSource = file(
     System.getenv("MIUIX_SOURCE")
         ?: gradle.startParameter.projectProperties["miuixSource"]
-        ?: file(".local/miuix-bc1024d78a154f5167efff262ae5ed66264c481e").path,
+        ?: file(".local/miuix-fd21be92e00c385788c02f24e6f3eb75209f5a6f").path,
 )
 check(miuixSource.resolve("settings.gradle.kts").isFile) {
     "Run python3 tools/setup-miuix.py before building"
@@ -46,9 +45,8 @@ run {
                 "miuix-ui" to ":miuix-ui",
                 "miuix-blur" to ":miuix-blur",
                 "miuix-preference" to ":miuix-preference",
-                "miuix-icons" to ":miuix-icons",
+                "miuix-icons-symbol" to ":miuix-icons-symbol",
                 "miuix-glass" to ":miuix-glass",
-                "miuix-glass-icons" to ":miuix-glass-icons",
                 "miuix-nav" to ":miuix-nav",
                 "miuix-window" to ":miuix-window",
             ).forEach { (artifact, projectPath) ->

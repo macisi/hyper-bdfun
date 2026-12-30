@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -488,7 +489,11 @@ private class GlassPopupAnchorValueNode(
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
             placeable.placeWithLayer(0, 0) {
-                alpha = maxOf(anchor.valueAlphaState?.value ?: 1f, anchor.dropdownValueAlpha)
+                val currentAlpha = maxOf(anchor.valueAlphaState?.value ?: 1f, anchor.dropdownValueAlpha)
+                alpha = currentAlpha
+                val blurRadius = AnchorValueBlurRadius.toPx() * (1f - currentAlpha).coerceIn(0f, 1f)
+                renderEffect = if (blurRadius > 0.1f) BlurEffect(blurRadius, blurRadius, TileMode.Decal) else null
+                outsets = if (currentAlpha < 1f) AnchorValueLayerOutsets else LayerOutsets.Zero
             }
         }
     }
@@ -498,6 +503,9 @@ private class GlassPopupAnchorValueNode(
         lastCoordinates = null
     }
 }
+
+private val AnchorValueBlurRadius = 4.dp
+private val AnchorValueLayerOutsets = LayerOutsets(left = 12.dp, top = 16.dp, right = 12.dp, bottom = 16.dp)
 
 /**
  * Remembers a [GlassPopupAnchor] and its value fade, which must continue after the popup exits.
@@ -659,6 +667,17 @@ fun BoxScope.GlassTransformPopup(
         if (wasActive && !active) currentOnExitFinished()
         wasActive = active
     }
+    val backProgress = rememberGlassPopupBackProgress(
+        show = show,
+        active = active,
+        enabled = show && !stacked,
+        retainWhenInactive = false,
+        resetSpec = GlassMotion.transformBounds(true),
+        onDismissRequest = onDismissRequest,
+    )
+
+    fun geometryProgress() = popupFractionWithBack(bounds.value, backProgress.value)
+    fun centerProgress() = popupFractionWithBack(center.value, backProgress.value)
     val currentShow by rememberUpdatedState(show)
     val closeVelocity = remember { CloseVelocityTracker() }
     val travel = remember { TransformTravel() }
@@ -685,14 +704,6 @@ fun BoxScope.GlassTransformPopup(
             closeVelocity.centerVelocity = 0f
         }
     }
-    val backProgress = rememberGlassPopupBackProgress(
-        show = show,
-        active = active,
-        enabled = show && !stacked,
-        retainWhenInactive = false,
-        resetSpec = GlassMotion.transformBounds(true),
-        onDismissRequest = onDismissRequest,
-    )
     SideEffect { anchor.popupVisuals = visuals }
     DisposableEffect(anchor) {
         onDispose { anchor.popupVisuals = null }
@@ -716,11 +727,14 @@ fun BoxScope.GlassTransformPopup(
                 }
                 val offsetX = if (anchorRect.width > 0f) travel.endCenterX - anchorRect.center.x else 0f
                 val offsetY = if (anchorRect.height > 0f) travel.endCenterY - anchorRect.center.y else 0f
+                // Start from what is on screen; a far predictive back softens the rebound
+                // momentum but keeps it until the gesture collapsed the popup fully.
+                val momentum = backReboundMomentum(backProgress.value)
                 anchor.startCloseRebound(
-                    boundsValue = bounds.value,
-                    boundsVelocity = closeVelocity.boundsVelocity,
-                    centerValue = center.value,
-                    centerVelocity = closeVelocity.centerVelocity,
+                    boundsValue = geometryProgress(),
+                    boundsVelocity = closeVelocity.boundsVelocity * momentum,
+                    centerValue = centerProgress(),
+                    centerVelocity = closeVelocity.centerVelocity * momentum,
                     scaleXFactor = scaleXFactor,
                     scaleYFactor = scaleYFactor,
                     offsetX = offsetX,
@@ -758,8 +772,6 @@ fun BoxScope.GlassTransformPopup(
     val layoutDirection = LocalLayoutDirection.current
     fun startRect() = anchor.containerBounds
     fun iconRect() = anchor.contentBounds.takeUnless { it.isEmpty } ?: anchor.containerBounds
-    fun geometryProgress() = popupFractionWithBack(bounds.value, backProgress.value)
-    fun centerProgress() = popupFractionWithBack(center.value, backProgress.value)
     fun iconProgress() = popupFractionWithBack(iconMaterial.value, backProgress.value)
     fun contentProgress() = popupFractionWithBack(contentMaterial.value, backProgress.value)
     fun stackedProgress() = popupFractionWithBack(pushedBack.value, anchor.secondaryBackProgress)
@@ -878,6 +890,7 @@ fun BoxScope.GlassTransformPopup(
         },
         onMeasured = onMeasured,
         interactive = isTransformPopupInteractive(show, stacked),
+        dismissible = show,
         scrollable = true,
         content = content,
     )

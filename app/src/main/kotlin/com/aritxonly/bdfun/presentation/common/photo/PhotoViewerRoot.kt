@@ -40,10 +40,7 @@ internal fun PhotoViewerRoot(
     view.animationsEnabled = animationsEnabled
     val openDurationMs = if (animationsEnabled) PhotoViewerMotion.OpenDurationMs else 0L
     val closeDurationMs = if (animationsEnabled) PhotoViewerMotion.CloseDurationMs else 0L
-    val viewerBackdrop = rememberLayerBackdrop {
-        drawRect(androidx.compose.ui.graphics.Color.Black)
-        drawContent()
-    }
+    val viewerBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(androidx.compose.ui.graphics.Color.Black) })
 
     // 查看器状态只在 Host 里读取：打开大图时只重组 Host，不带着整页 content() 一起重组。
     // 这是首次打开卡顿里最容易被忽略的一块：页面越大，宿主重组越贵。

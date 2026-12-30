@@ -36,8 +36,8 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.navigation.teakPressScale
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.glass.StarOutline
+import top.yukonga.miuix.kmp.icon.symbol.Starred
+import top.yukonga.miuix.kmp.icon.symbol.Unstar
 
 @Composable
 internal fun PlayerEndedOverlay(
@@ -101,13 +101,20 @@ private fun FullscreenEndedContent(
                     EndAction(if (info.liked) chrome.appearance.icons.likeFilled else chrome.appearance.icons.likeOutline,
                         "点赞", actions.onLike, if (info.liked) accent else Color.White)
                     EndAction(
-                        MiuixIcons.Glass.StarOutline,
-                        "收藏", {
+                        "收藏",
+                        {
                             ui.controlsVisible.value = true
                             ui.fsPanel.value = FullscreenPanel.Favorite
                             actions.onRequestFavorites()
-                        }, if (info.favorited) accent else Color.White,
-                    )
+                        },
+                        if (info.favorited) accent else Color.White,
+                    ) {
+                        AppGlyph(
+                            if (info.favorited) MiuixIcons.Symbol.Unstar else MiuixIcons.Symbol.Starred,
+                            if (info.favorited) accent else Color.White,
+                            size = 18.dp,
+                        )
+                    }
                     EndAction(teakIcons.Share, "分享", actions.onShare)
                 }
             }
@@ -148,7 +155,7 @@ private fun InlineEndedContent(
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EndIconButton(teakBackIcon(), "返回", navigation.onBackClick, openStack)
-            EndIconButton(MiuixIcons.Regular.Home, "返回首页", navigation.onHomeClick, openStack)
+            EndIconButton(teakIcons.Home, "返回首页", navigation.onHomeClick, openStack)
             Spacer(Modifier.weight(1f))
             EndIconButton(teakIcons.More, "更多", onMore)
         }

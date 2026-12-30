@@ -1,6 +1,6 @@
 # bdFun 的 HyperOS UI 组件库（ui-kit）接入约定
 
-bdFun 已将 AdaptiveTeakUI（固定提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a`）的 HyperOS 子集内化为仓库内部模块 `ui-kit/{lucide,adapter,components,theme-hyper,teakui}`，保留 `com.aritxonly.teakui.*` 包名。
+bdFun 已将 AdaptiveTeakUI（固定提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a`）的 HyperOS 子集内化为仓库内部模块 `ui-kit/{adapter,components,theme-hyper,teakui}`，保留 `com.aritxonly.teakui.*` 包名。
 
 ## 主题范围
 

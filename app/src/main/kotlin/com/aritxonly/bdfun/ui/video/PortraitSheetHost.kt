@@ -73,7 +73,7 @@ internal fun PortraitSheetHost(
         if (mode != null && (tab != null || height > 0f)) {
             val pager = rememberPagerState(initialPage = tab ?: 0) { 2 }
             val background = com.aritxonly.teakui.theme.LocalTeakContentColors.current.background
-            val listBackdrop = rememberLayerBackdrop { drawRect(background); drawContent() }
+            val listBackdrop = rememberLayerBackdrop(backgroundColor = background)
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(SheetFraction)
                 .graphicsLayer {
                     val p = sheetBack.value

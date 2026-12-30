@@ -5,13 +5,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.aritxonly.teakui.LocalTeakThemeMode
 import com.aritxonly.teakui.ThemeMode
-import com.aritxonly.teakui.icons.lucide.LucideCatalog
 
 /** 按当前主题选取轮廓。布局、颜色和无障碍说明由图标所在的控件持有。 */
 @Immutable
-class AdaptiveTeakUIIcons private constructor(private val mode: ThemeMode) :
-    LucideCatalog(LucideCatalog.Regular) {
-    val lucide = LucideCatalog.Regular
+class AdaptiveTeakUIIcons private constructor(private val mode: ThemeMode) {
     val drawables = TeakDrawableIcons()
 
     val Add: ImageVector get() = TeakIconMapping.Add.resolve(mode)

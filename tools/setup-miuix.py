@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-COMMIT = 'bc1024d78a154f5167efff262ae5ed66264c481e'
+COMMIT = 'fd21be92e00c385788c02f24e6f3eb75209f5a6f'
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / '.local' / ('miuix-' + COMMIT)
 OVERRIDES = ROOT / 'tools' / 'miuix-patches'
@@ -20,8 +20,6 @@ URL = f'https://codeload.github.com/compose-miuix-ui/miuix/tar.gz/{COMMIT}'
 # refresh the file when bumping COMMIT.
 OVERRIDE_FILES = {
     'miuix-nav/src/commonMain/kotlin/top/yukonga/miuix/kmp/nav/core/NavDisplay.kt': 'NavDisplay.kt',
-    # 菜单退场只保留绘制、立即释放触摸，避免回弹动画期间页面点不动。
-    'miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassPopupSurface.kt': 'GlassPopupSurface.kt',
     # 0.9.5 的 active 阈值会截掉锚点副本的收尾过冲，恢复旧版 transition 生命周期。
     'miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTransformPopup.kt': 'GlassTransformPopup.kt',
     'miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassPopupBackProgress.kt': 'GlassPopupBackProgress.kt',

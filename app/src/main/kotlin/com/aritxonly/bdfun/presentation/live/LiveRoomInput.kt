@@ -2,7 +2,7 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Gift
+import top.yukonga.miuix.kmp.icon.symbol.Gift
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
@@ -16,9 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +39,7 @@ import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.material.teakMediaControlMaterial
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import com.kyant.shapes.Capsule
 
 @Composable
@@ -99,15 +99,20 @@ internal fun BoxScope.LiveInputBar(
             field = {
                 Box(Modifier.fillMaxWidth().heightIn(min = 116.dp, max = 160.dp)
                     .background(composerSurfaceColor(), ContinuousCornerShape(18.dp))) {
-                    BasicTextField(value = text, onValueChange = { text = it }, singleLine = true,
-                        textStyle = ComposerTextStyle.copy(color = Color.White), cursorBrush = SolidColor(BrandPink),
+                    val textState = rememberSyncedTextFieldState(text) { text = it }
+                    BasicTextField(
+                        state = textState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = ComposerTextStyle.copy(color = Color.White),
+                        cursorBrush = SolidColor(BrandPink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        onKeyboardAction = { send() },
                         modifier = Modifier.fillMaxWidth().focusRequester(requester).padding(16.dp),
-                        decorationBox = { inner -> Box {
-                            if (text.isEmpty()) Text("发一条友善的弹幕", color = Color.White.copy(alpha = 0.45f), style = ComposerTextStyle)
+                        decorator = { inner -> Box {
+                            if (textState.text.isEmpty()) Text("发一条友善的弹幕", color = Color.White.copy(alpha = 0.45f), style = ComposerTextStyle)
                             inner()
-                        } })
+                        } },
+                    )
                 }
             },
             toolbar = {
@@ -174,7 +179,7 @@ private fun LiveInputActions(onLike: () -> Unit, onGifts: (() -> Unit)?, liked: 
         Spacer(Modifier.width(6.dp))
         Box(Modifier.size(44.dp).background(Color(0xAF35363F), CircleShape).clip(CircleShape)
             .clickable(onClick = onGifts), contentAlignment = Alignment.Center) {
-            Icon(MiuixIcons.Glass.Gift, "礼物", Modifier.size(27.dp), tint = Color.White)
+            AppGlyph(MiuixIcons.Symbol.Gift, Color.White, size = 27.dp, contentDescription = "礼物")
         }
     }
 }

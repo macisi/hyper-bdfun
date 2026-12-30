@@ -4,7 +4,7 @@ bdFun 包含或参考了以下第三方项目的代码、材质和参数。分�
 
 ## AdaptiveTeakUI
 
-bdFun 已从固定 GPL-3.0 提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a` 内化 AdaptiveTeakUI 的 HyperOS 子集（`ui-kit/{lucide,adapter,components,theme-hyper,teakui}`），已移除 ColorOS / OriginOS 主题实现与 COUI 依赖，并保留上游的来源说明与许可证。
+bdFun 已从固定 GPL-3.0 提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a` 内化 AdaptiveTeakUI 的 HyperOS 子集（`ui-kit/{adapter,components,theme-hyper,teakui}`），已移除 ColorOS / OriginOS 主题实现、COUI 依赖与动态 Lucide 目录，并保留上游的来源说明与许可证。
 
 [AdaptiveTeakUI](https://github.com/AritxOnly/AdaptiveTeakUI)
 
@@ -29,7 +29,7 @@ bdFun 已从固定 GPL-3.0 提交 `acc79d339a0ad9e71a275719c0ab1d87f58cc48a` 内
 
 - 仓库：https://github.com/compose-miuix-ui/miuix
 - 许可证：Apache License 2.0
-- 使用方式：第三方依赖，以及经 Deadliner 调整的 Sheet 源码移植。依赖提供 `miuix-ui`、`miuix-blur`、`miuix-icons`、`MiuixTheme`、`LayerBackdrop`、`textureBlur`、`progressiveTextureBlur` 等。
+- 使用方式：第三方依赖，以及经 Deadliner 调整的 Sheet 源码移植。依赖提供 `miuix-ui`、`miuix-blur`、`miuix-icons-symbol`、`MiuixTheme`、`LayerBackdrop`、`textureBlur`、`progressiveTextureBlur` 等。
 - 分发时按 Apache-2.0 保留 NOTICE / 许可证信息（如上游提供）。
 
 ## SharedViewKit

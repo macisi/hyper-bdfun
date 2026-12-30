@@ -7,8 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.feature.video.application.FullscreenDanmakuComposerStateHolder
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -63,16 +64,18 @@ fun DanmakuInputBar(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
         field = {
             Box(Modifier.fillMaxWidth().heightIn(min = 116.dp, max = 160.dp)
                 .background(composerSurfaceColor(), ContinuousCornerShape(18.dp))) {
+                val textState = rememberSyncedTextFieldState(state.text, ui::edit)
                 BasicTextField(
-                    value = state.text, onValueChange = ui::edit, singleLine = true,
+                    state = textState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = ComposerTextStyle.copy(color = colors.onBackground, fontSize = CommentTypography.bodySize, lineHeight = CommentTypography.bodyLineHeight),
                     cursorBrush = SolidColor(BrandPink),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { submit() }),
+                    onKeyboardAction = { submit() },
                     modifier = Modifier.fillMaxWidth().focusRequester(requester).padding(horizontal = 16.dp, vertical = 12.dp),
-                    decorationBox = { inner ->
+                    decorator = { inner ->
                         Box {
-                            if (state.text.isEmpty()) Text("发个友善的弹幕见证当下", color = colors.onBackgroundVariant, style = ComposerTextStyle)
+                            if (textState.text.isEmpty()) Text("发个友善的弹幕见证当下", color = colors.onBackgroundVariant, style = ComposerTextStyle)
                             inner()
                         }
                     },

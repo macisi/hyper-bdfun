@@ -11,9 +11,8 @@ CORE = {
     ':core:application': {':core:model', ':core:common', ':core:domain', ':core:navigation'},
 }
 UI_KIT = {
-    ':ui-kit:lucide': set(),
     ':ui-kit:adapter': set(),
-    ':ui-kit:components': {':ui-kit:adapter', ':ui-kit:lucide'},
+    ':ui-kit:components': {':ui-kit:adapter'},
     ':ui-kit:theme-hyper': {':ui-kit:adapter', ':ui-kit:components'},
     ':ui-kit:teakui': {':ui-kit:adapter', ':ui-kit:components', ':ui-kit:theme-hyper'},
 }

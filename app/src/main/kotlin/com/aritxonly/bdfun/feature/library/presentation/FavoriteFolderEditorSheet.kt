@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +45,7 @@ import com.aritxonly.bdfun.feature.library.application.FavoriteEditorTarget
 import com.aritxonly.teakui.TeakIconButton
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.modal.SheetHeight
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -208,17 +212,18 @@ private fun EditorNameCard(title: String, busy: Boolean, onTitleChange: (String)
                 Text("名称", color = colors.onSurface, fontSize = 15.sp)
                 Text("*", color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
             }
+            val titleState = rememberSyncedTextFieldState(title) { if (!busy) onTitleChange(it) }
             BasicTextField(
-                value = title,
-                onValueChange = { if (!busy) onTitleChange(it) },
+                state = titleState,
                 enabled = !busy,
-                singleLine = true,
+                inputTransformation = InputTransformation.maxLengthReject(FavoriteFolderTitlePolicy.MAX_LENGTH),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = TextStyle(color = colors.onSurface, fontSize = 15.sp),
                 cursorBrush = SolidColor(colors.primary),
                 modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
+                decorator = { inner ->
                     Box {
-                        if (title.isEmpty()) {
+                        if (titleState.text.isEmpty()) {
                             Text("输入收藏夹名称", color = colors.onSurfaceVariantSummary, fontSize = 15.sp)
                         }
                         inner()
@@ -241,18 +246,18 @@ private fun EditorIntroCard(intro: String, busy: Boolean, onIntroChange: (String
     EditorFieldCard {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("简介", color = colors.onSurface, fontSize = 15.sp)
+            val introState = rememberSyncedTextFieldState(intro) { if (!busy) onIntroChange(it) }
             BasicTextField(
-                value = intro,
-                onValueChange = { if (!busy) onIntroChange(it) },
+                state = introState,
                 enabled = !busy,
+                inputTransformation = InputTransformation.maxLengthReject(FavoriteFolderIntroPolicy.MAX_LENGTH),
                 textStyle = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp),
                 cursorBrush = SolidColor(colors.primary),
-                minLines = 3,
-                maxLines = 6,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                 modifier = Modifier.fillMaxWidth(),
-                decorationBox = { inner ->
+                decorator = { inner ->
                     Box {
-                        if (intro.isEmpty()) {
+                        if (introState.text.isEmpty()) {
                             Text("可填写简介（选填）", color = colors.onSurfaceVariantSummary, fontSize = 15.sp)
                         }
                         inner()

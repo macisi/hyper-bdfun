@@ -33,7 +33,6 @@ kotlin {
 
 dependencies {
     api(project(":ui-kit:adapter"))
-    api(project(":ui-kit:lucide"))
     testImplementation(libs.junit)
     // Public API exposes Compose / Miuix types (Backdrop, Shape, MiuixTheme colors).
     api(libs.compose.runtime)
@@ -46,7 +45,7 @@ dependencies {
     api(libs.miuix.glass)
     api(libs.miuix.nav)
     api(libs.miuix.blur)
-    api(libs.miuix.icons)
+    api(libs.miuix.icons.symbol)
     api(libs.kyant.shapes)
 
     implementation(libs.coroutines.android)

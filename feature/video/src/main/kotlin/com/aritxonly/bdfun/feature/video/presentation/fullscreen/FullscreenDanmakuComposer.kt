@@ -25,8 +25,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.feature.video.application.FullscreenDanmakuComposerStateHolder
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import com.kyant.shapes.Capsule
 import com.aritxonly.teakui.interaction.teakBlankTap
 import kotlinx.coroutines.delay
@@ -174,11 +175,10 @@ private fun ComposerTextField(
     onSubmit: () -> Unit, modifier: Modifier,
 ) {
     val state by ui.state.collectAsState()
-    val text = state.text
+    val textState = rememberSyncedTextFieldState(state.text, ui::edit)
     BasicTextField(
-        value = text,
-        onValueChange = ui::edit,
-        singleLine = true,
+        state = textState,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TextStyle(
             color = Color.Black,
             fontSize = 14.sp,
@@ -186,12 +186,12 @@ private fun ComposerTextField(
         ),
         cursorBrush = SolidColor(BdFunPalette.MediaAccent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+        onKeyboardAction = { onSubmit() },
         modifier = modifier
             .focusRequester(focusRequester),
-        decorationBox = { inner ->
+        decorator = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) {
+                if (textState.text.isEmpty()) {
                     Text(
                         text = "发个友善的弹幕见证当下",
                         color = Color.Black.copy(alpha = 0.4f),

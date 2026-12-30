@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Xiaomi-HyperOS%204%20Only-E64B3B?style=flat-square" alt="HyperOS 4 Only">
   <img src="https://img.shields.io/badge/Android-17%20(API%2037)%20%7C%20arm64--v8a-3DDC84?logo=android&logoColor=white&style=flat-square" alt="Android 17">
   <img src="https://img.shields.io/github/license/macisi/hyper-bdfun?label=license&color=757575&style=flat-square" alt="license">
-  <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white&style=flat-square" alt="kotlin">
+  <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white&style=flat-square" alt="kotlin">
   <img src="https://img.shields.io/badge/Compose-Jetpack-4285F4?logo=jetpackcompose&logoColor=white&style=flat-square" alt="compose">
 </p>
 
@@ -103,11 +103,11 @@ bash ./gradlew :app:assembleDebug
 gradlew.bat :app:assembleDebug
 ```
 
-公共组件已内化为仓库内的 `ui-kit/{lucide,adapter,components,theme-hyper,teakui}`（仅保留 HyperOS 4 路径，`BdFunTheme` 固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`），宿主 `:TeakUI` 只包含 bdFun 专用设计适配。Miuix 固定快照与定制补丁由 `tools/setup-miuix.py` 与 `tools/miuix-patches/` 维护并准备到 `.local/miuix-*`。
+公共组件已内化为仓库内的 `ui-kit/{adapter,components,theme-hyper,teakui}`（仅保留 HyperOS 4 路径，`BdFunTheme` 固定 `ThemeMode.Hyper` 与 `TeakUiStyle.style = 2`），宿主 `:TeakUI` 只包含 bdFun 专用设计适配。Miuix 固定快照与定制补丁由 `tools/setup-miuix.py` 与 `tools/miuix-patches/` 维护并准备到 `.local/miuix-*`。
 
 bdFun 专属的播放器图标和材质接线见 [AdaptiveTeakUI 接入约定](docs/ADAPTIVE_TEAK_UI_INTEGRATION.md)。
 
-必须先运行准备脚本；若设置 `MIUIX_SOURCE`，两个构建都会使用由同一版本脚本准备的指定快照。工具链为 AGP 9.5.3、Kotlin 2.4.21、Compose 1.13.0。
+必须先运行准备脚本；若设置 `MIUIX_SOURCE`，两个构建都会使用由同一版本脚本准备的指定快照。工具链为 AGP 9.5.3、Kotlin 2.5.0、Compose 1.13.0。
 Release：
 
 ```bash
@@ -125,7 +125,7 @@ sdk.dir=/path/to/Android/Sdk
 ```text
 app/              主应用（applicationId: com.macisi.hyperbdfun，支持与原版 bdFun 共存）
 TeakUI/           bdFun 专用设计适配
-ui-kit/           内化自 AdaptiveTeakUI 的 HyperOS 公共组件库与 Lucide 图标集
+ui-kit/           内化自 AdaptiveTeakUI 的 HyperOS 公共组件库与静态矢量图标集
 danmaku-engine/   基于 BiliPai / bytedance DanmakuRenderEngine 的弹幕渲染模块
 ```
 

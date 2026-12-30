@@ -11,10 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Icon
+import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -30,7 +30,7 @@ internal fun HomeRefreshBoundary(onRefresh: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(MiuixIcons.Regular.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = color)
+        AppGlyph(MiuixIcons.Symbol.Refresh, color, size = 16.dp)
         Text("刚刚看到这里，点击刷新", color = color, style = MiuixTheme.textStyles.body2)
     }
 }

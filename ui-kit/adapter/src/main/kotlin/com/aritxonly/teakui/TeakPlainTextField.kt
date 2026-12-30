@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,10 +20,35 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 val LocalTeakFieldInSection = staticCompositionLocalOf { false }
+
+val PasswordMaskOutputTransformation = OutputTransformation {
+    if (length > 0) replace(0, length, "\u2022".repeat(length))
+}
+
+@Composable
+fun rememberSyncedTextFieldState(
+    value: String,
+    onValueChange: (String) -> Unit,
+): TextFieldState {
+    val state = rememberTextFieldState(initialText = value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue) currentOnValueChange(text)
+        }
+    }
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    return state
+}
 
 @Composable
 fun TeakSectionContent(content: @Composable () -> Unit) =
@@ -38,10 +68,16 @@ fun TeakPlainTextField(value: String, onValueChange: (String) -> Unit, label: St
     val embedded = LocalTeakFieldInSection.current
     val underline = !embedded && LocalTeakThemeMode.current == ThemeMode.Origin
     val line = if (focused) colors.accent else colors.secondaryContent.copy(alpha = .45f)
-    BasicTextField(value, onValueChange, enabled = enabled, textStyle = style, singleLine = singleLine,
-        minLines = minLines, interactionSource = interaction, cursorBrush = SolidColor(colors.accent),
+    val state = rememberSyncedTextFieldState(value, onValueChange)
+    BasicTextField(
+        state = state,
+        enabled = enabled,
+        textStyle = style,
+        lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.accent),
         keyboardOptions = keyboardOptions,
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        outputTransformation = if (password) PasswordMaskOutputTransformation else null,
         modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else .38f)
             .semantics { contentDescription = label }.drawBehind {
                 if (underline) {
@@ -50,12 +86,13 @@ fun TeakPlainTextField(value: String, onValueChange: (String) -> Unit, label: St
                     drawLine(line, Offset(0f, y), Offset(size.width, y), width)
                 }
             },
-        decorationBox = { editor ->
+        decorator = { editor ->
             Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .padding(horizontal = if (embedded) 20.dp else 0.dp, vertical = 12.dp),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-                if (value.isEmpty()) BasicText(label, style = style.copy(color = colors.secondaryContent.copy(alpha = .65f)))
+                if (state.text.isEmpty()) BasicText(label, style = style.copy(color = colors.secondaryContent.copy(alpha = .65f)))
                 editor()
             }
-        })
+        },
+    )
 }

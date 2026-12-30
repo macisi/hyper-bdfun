@@ -13,10 +13,6 @@ import com.aritxonly.teakui.LocalTeakThemeMode
 import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.icons.lucide.Camera
-import com.aritxonly.teakui.icons.lucide.CameraDuotone
-import com.aritxonly.teakui.icons.lucide.CameraFilled
-import com.aritxonly.teakui.icons.lucide.FileMusicDuotone
 
 /** 相同底色、字号和布局用于观察轮廓本身；真实页面截图由同一套设备测试另外采集。 */
 internal fun showAdaptiveIconComparison(activity: SettingsActivity) {
@@ -35,9 +31,14 @@ internal fun showAdaptiveIconComparison(activity: SettingsActivity) {
                         AppGlyph(icons.drawables.ThumbsUpFilled, ink, size = 24.dp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val lucide = icons.lucide
-                        for (icon in listOf(lucide.Camera, lucide.CameraFilled, lucide.CameraDuotone, lucide.FileMusicDuotone))
+                        for (icon in listOf(
+                            icons.drawables.Award,
+                            icons.drawables.MonitorPlay,
+                            icons.drawables.FilePlay,
+                            icons.drawables.UserRoundPlus,
+                        )) {
                             AppGlyph(icon, ink, size = 24.dp)
+                        }
                     }
                 }
             }

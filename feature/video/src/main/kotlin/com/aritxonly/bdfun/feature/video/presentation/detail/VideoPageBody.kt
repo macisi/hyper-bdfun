@@ -15,8 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 private val VideoTabShadeHeight = VideoTabRowHeight *
     (1f + TeakChromeDefaults.BottomShadeTail / TeakFloatingTabBarDefaults.Height)
@@ -25,19 +23,10 @@ private val VideoTabShadeHeight = VideoTabRowHeight *
 fun VideoPageBody(
     layout: VideoActivityLayout, ui: VideoActivityPageStateHolder, playerBottomPx: () -> Float,
     detail: @Composable () -> Unit, comments: @Composable (VideoDetail, () -> Unit) -> Unit,
-    /** Tab 玻璃专用：只录播放器以下的渐变与内容，不含视频层。 */
-    contentBackdrop: LayerBackdrop? = null,
 ) {
     Box(modifier = Modifier.fillMaxSize().background(LocalTeakContentColors.current.background)) {
         detail()
-        // 渐变和评论区一起录进这份底片：Tab 玻璃采样到的仍是同一张画面，
-        // 只是播放器纹理不再参与录制/合成。
-        val contentLayer = if (contentBackdrop != null) {
-            Modifier.fillMaxSize().layerBackdrop(contentBackdrop)
-        } else {
-            Modifier.fillMaxSize()
-        }
-        Box(modifier = contentLayer) {
+        Box(modifier = Modifier.fillMaxSize()) {
             if (layout.overlayAlpha > 0f && !layout.freeform.isFreeformCanvas) {
                 if (layout.splitPanes) VideoCommentTopFade(layout)
                 VideoPageTopFade(layout, playerBottomPx)

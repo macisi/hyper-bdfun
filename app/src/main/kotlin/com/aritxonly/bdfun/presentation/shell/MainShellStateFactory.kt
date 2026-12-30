@@ -71,8 +71,8 @@ internal fun rememberMainShellState(background: Color): MainShellState {
     RegisterActiveScrollTop(tabPagerState, ui, channels, dynamicFeed)
     TrackMainShellPages(channels, dynamicFeed, mineList, dynamicChrome, mineChrome)
 
-    val backdrop = rememberLayerBackdrop { drawRect(background); drawContent() }
-    val searchBackdrop = rememberLayerBackdrop { drawRect(background); drawContent() }
+    val backdrop = rememberLayerBackdrop(backgroundColor = background)
+    val searchBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(background) })
     val tabItems = rememberMainTabItems(destinations, unreadDynamicCount)
     val windowWidthDp = LocalWindowInfo.current.containerSize.width / LocalDensity.current.density
     val wideNavigation = isWideFoldTopBar() && windowWidthDp >= 600f

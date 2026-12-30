@@ -51,6 +51,10 @@ class TeakDrawableIcons internal constructor() {
     @get:DrawableRes val ArrowDownToLine: Int get() = R.drawable.hybrid_arrow_down_to_line
     @get:DrawableRes val LocateFixedFilled: Int get() = R.drawable.hybrid_locate_fixed_filled
     @get:DrawableRes val ChevronDown: Int get() = R.drawable.hybrid_chevron_down
+    @get:DrawableRes val Award: Int get() = R.drawable.hybrid_award
+    @get:DrawableRes val MonitorPlay: Int get() = R.drawable.hybrid_monitor_play
+    @get:DrawableRes val FilePlay: Int get() = R.drawable.hybrid_file_play
+    @get:DrawableRes val UserRoundPlus: Int get() = R.drawable.hybrid_user_round_plus
 
     @DrawableRes fun like(selected: Boolean): Int = if (selected) ThumbsUpFilled else ThumbsUp
     @DrawableRes fun dislike(selected: Boolean): Int = if (selected) ThumbsDownFilled else ThumbsDown

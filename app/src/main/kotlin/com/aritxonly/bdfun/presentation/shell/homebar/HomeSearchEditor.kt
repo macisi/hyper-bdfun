@@ -2,12 +2,12 @@ package com.aritxonly.bdfun.ui
 
 
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,9 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
@@ -32,11 +31,7 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeSearchEditor(search
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var hasShownResults by remember { mutableStateOf(false) }
-    var editor by remember { mutableStateOf(TextFieldValue(searchQuery, TextRange(searchQuery.length))) }
-    val currentEditor = if (editor.text == searchQuery) editor else {
-        TextFieldValue(searchQuery, TextRange(searchQuery.length))
-    }
-    SideEffect { if (editor.text != searchQuery) editor = currentEditor }
+    val editorState = rememberSyncedTextFieldState(searchQuery, onQueryChange)
     LaunchedEffect(searchResultsVisible, search.focusRequested) {
         if (searchResultsVisible) {
             hasShownResults = true
@@ -45,7 +40,7 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeSearchEditor(search
             keyboard?.hide()
         } else if (search.focusRequested || (!hasShownResults && search.autoFocus)) {
             if (search.focusRequested) {
-                editor = TextFieldValue(searchQuery, TextRange(searchQuery.length))
+                editorState.setTextAndPlaceCursorAtEnd(searchQuery)
             }
             runCatching { focusRequester.requestFocus() }
             keyboard?.show()
@@ -53,21 +48,17 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeSearchEditor(search
         }
     }
     BasicTextField(
-        value = currentEditor,
-        onValueChange = { value ->
-            editor = value
-            if (value.text != searchQuery) onQueryChange(value.text)
-        },
-        singleLine = true,
+        state = editorState,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = ComposerTextStyle.copy(
             color = MiuixTheme.colorScheme.onBackground,
         ),
         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
+        onKeyboardAction = { onSubmitSearch() },
         modifier = Modifier.weight(1f).focusRequester(focusRequester),
-        decorationBox = { innerTextField ->
-            if (searchQuery.isEmpty()) {
+        decorator = { innerTextField ->
+            if (editorState.text.isEmpty()) {
                 Text(
                     text = search.placeholder,
                     color = MiuixTheme.colorScheme.onBackgroundVariant,

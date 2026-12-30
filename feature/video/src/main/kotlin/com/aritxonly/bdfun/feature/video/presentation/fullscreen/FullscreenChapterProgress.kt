@@ -43,9 +43,9 @@ import com.aritxonly.bdfun.core.domain.ChapterLabelDisplayMode
 import com.aritxonly.bdfun.core.domain.resolveChapterLabelDisplay
 import com.aritxonly.bdfun.core.model.video.VideoChapter
 import kotlin.math.pow
-import top.yukonga.miuix.kmp.basic.Icon
+import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 
 internal fun List<VideoChapter>.chapterAt(positionMs: Long): VideoChapter? =
     lastOrNull { positionMs >= it.startMs && positionMs < it.endMs }
@@ -57,8 +57,7 @@ internal fun ChapterTitleAction(title: String, onClick: () -> Unit, modifier: Mo
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, modifier = Modifier.weight(1f, fill = false), color = Color.White,
             fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(MiuixIcons.Regular.ChevronForward, contentDescription = "章节", tint = Color.White,
-            modifier = Modifier.size(14.dp))
+        AppGlyph(MiuixIcons.Symbol.ChevronForward, Color.White, size = 14.dp, contentDescription = "章节")
     }
 }
 

@@ -18,8 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLengthReject
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,32 +123,31 @@ private fun FavoriteCreateSection(
     onCreateFolder: (String, Boolean) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var title by remember { mutableStateOf("") }
+    val titleState = rememberTextFieldState()
     var isPublic by remember { mutableStateOf(false) }
     LaunchedEffect(info.lastCreatedFolderId) {
         if (info.lastCreatedFolderId != null) {
             expanded = false
-            title = ""
+            titleState.clearText()
             isPublic = false
         }
     }
     if (expanded) {
         FavoriteCreateEditor(
-            title = title,
+            titleState = titleState,
             isPublic = isPublic,
             creating = info.creatingFolder,
             accentColor = accentColor,
-            onTitleChange = { title = it },
             onPublicChange = { isPublic = it },
             onCancel = {
                 if (!info.creatingFolder) {
                     expanded = false
-                    title = ""
+                    titleState.clearText()
                     isPublic = false
                 }
             },
             onSubmit = {
-                val name = title.trim()
+                val name = titleState.text.toString().trim()
                 if (!info.creatingFolder && name.isNotEmpty()) onCreateFolder(name, isPublic)
             },
         )
@@ -171,16 +175,15 @@ private fun FavoriteCreateEntry(enabled: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun FavoriteCreateEditor(
-    title: String,
+    titleState: TextFieldState,
     isPublic: Boolean,
     creating: Boolean,
     accentColor: Color,
-    onTitleChange: (String) -> Unit,
     onPublicChange: (Boolean) -> Unit,
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
 ) {
-    val canSubmit = !creating && title.isNotBlank()
+    val canSubmit = !creating && titleState.text.isNotBlank()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -191,16 +194,16 @@ private fun FavoriteCreateEditor(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(
-                value = title,
-                onValueChange = { if (it.length <= FavoriteFolderTitlePolicy.MAX_LENGTH) onTitleChange(it) },
+                state = titleState,
                 enabled = !creating,
-                singleLine = true,
+                inputTransformation = InputTransformation.maxLengthReject(FavoriteFolderTitlePolicy.MAX_LENGTH),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                 cursorBrush = SolidColor(accentColor),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canSubmit) onSubmit() }),
+                onKeyboardAction = { if (canSubmit) onSubmit() },
                 modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
+                decorator = { inner ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -209,7 +212,7 @@ private fun FavoriteCreateEditor(
                             .padding(horizontal = 10.dp, vertical = 9.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (title.isEmpty()) {
+                        if (titleState.text.isEmpty()) {
                             Text("收藏夹名称", color = Color.White.copy(alpha = 0.45f), fontSize = 14.sp)
                         }
                         inner()

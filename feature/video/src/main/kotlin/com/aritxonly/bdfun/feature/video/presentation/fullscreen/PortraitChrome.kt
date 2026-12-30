@@ -24,8 +24,8 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.ResourceGlyph
 import com.aritxonly.teakui.icons.teakBackIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ExpandLess
-import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
+import top.yukonga.miuix.kmp.icon.symbol.CallOutMenu
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 
 @Composable
 internal fun BoxScope.PortraitChrome(
@@ -203,10 +203,10 @@ internal fun PortraitToolbar(
 @Composable
 internal fun PortraitModeButton(toDetail: Boolean, onClick: () -> Unit) {
     val label = if (toDetail) "详情页" else "竖屏"
-    val icon = if (toDetail) MiuixIcons.Regular.ExpandLess else MiuixIcons.Basic.ArrowUpDown
+    val symbol = if (toDetail) MiuixIcons.Symbol.ExpandLess else MiuixIcons.Symbol.CallOutMenu
     Box(Modifier.size(if (toDetail) 46.dp else 38.dp, if (toDetail) 44.dp else 30.dp)
         .clickable(interactionSource = null, indication = null, onClick = onClick), contentAlignment = Alignment.Center) {
-        AppGlyph(icon, Color.White, size = if (toDetail) 24.dp else 18.dp, contentDescription = label)
+        AppGlyph(symbol, Color.White, size = if (toDetail) 24.dp else 18.dp, contentDescription = label)
         QualityBadge(label, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = if (toDetail) 0.dp else (-4).dp).wrapContentWidth(unbounded = true))
     }
 }

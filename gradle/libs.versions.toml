@@ -5,11 +5,11 @@ archCore = "2.2.0"
 androidxCollection = "1.7.0"
 annotationExperimental = "1.6.0"
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 compose = "1.13.0"
 activity = "1.13.1"
 lifecycle = "2.11.1"
-miuix = "0.9.5-rc01"
+miuix = "0.9.5-rc07"
 okhttp = "5.5.1"
 coil = "3.7.0"
 zoomimage = "1.7.0"
@@ -49,9 +49,8 @@ miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
 miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
-miuix-glass-icons = { module = "top.yukonga.miuix.kmp:miuix-glass-icons", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }
 kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyantShapes" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-window = { module = "androidx.window:window", version = "1.5.1" }

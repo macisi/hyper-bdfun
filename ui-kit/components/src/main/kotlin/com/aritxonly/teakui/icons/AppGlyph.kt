@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 /** 两个来源使用同一尺寸入口；图形大小不承担按钮的触摸区域。 */
 @Composable
@@ -44,5 +46,22 @@ fun AppGlyph(
     size: Dp = 22.dp,
     contentDescription: String? = null,
 ) {
-    Icon(icon, contentDescription, modifier.size(size), tint)
+    top.yukonga.miuix.kmp.basic.Icon(icon, contentDescription, modifier.size(size), tint)
+}
+
+@Composable
+fun AppGlyph(
+    symbol: VariableSymbol,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+    weight: Float = symbol.defaultWeight,
+    contentDescription: String? = null,
+) {
+    top.yukonga.miuix.kmp.basic.Icon(
+        painter = rememberSymbolPainter(symbol, weight = weight),
+        contentDescription = contentDescription,
+        modifier = modifier.size(size),
+        tint = tint,
+    )
 }

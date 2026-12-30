@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,12 +29,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.chrome.teakClassicBarGlass
+import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.material.TeakGlassSurface
+import com.aritxonly.teakui.rememberSyncedTextFieldState
 import com.aritxonly.teakui.systemMaterial
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
-import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -72,33 +74,42 @@ private fun HyperSearchInput(
             .padding(horizontal = if (compact) 4.dp else 18.dp, vertical = if (compact) 0.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(MiuixIcons.Regular.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.onSurface)
+        AppGlyph(MiuixIcons.Symbol.Search, colors.onSurface, size = 20.dp)
         if (!active) {
             Text(hint, color = colors.onSurfaceVariantSummary)
         } else {
             val focus = remember { FocusRequester() }
             val keyboard = LocalSoftwareKeyboardController.current
+            val state = rememberSyncedTextFieldState(query, onQueryChange)
             LaunchedEffect(Unit) {
                 focus.requestFocus()
                 keyboard?.show()
             }
             BasicTextField(
-                value = query, onValueChange = onQueryChange, singleLine = true,
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 textStyle = TextStyle(color = colors.onSurface, fontSize = 16.sp),
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                decorationBox = { innerTextField ->
+                onKeyboardAction = { onSearch(state.text.toString()) },
+                decorator = { innerTextField ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Text(hint, color = colors.onSurfaceVariantSummary)
+                            if (state.text.isEmpty()) Text(hint, color = colors.onSurfaceVariantSummary)
                             innerTextField()
                         }
-                        if (query.isNotEmpty()) {
-                            Icon(MiuixIcons.Basic.SearchCleanup, contentDescription = "清空搜索",
-                                modifier = Modifier.size(18.dp).clickable(role = Role.Button) { onQueryChange("") },
-                                tint = colors.onSurfaceVariantSummary)
+                        if (state.text.isNotEmpty()) {
+                            AppGlyph(
+                                MiuixIcons.Symbol.SearchBoxClear,
+                                colors.onSurfaceVariantSummary,
+                                modifier = Modifier.clickable(role = Role.Button) {
+                                    state.clearText()
+                                    onQueryChange("")
+                                },
+                                size = 18.dp,
+                                contentDescription = "清空搜索",
+                            )
                         }
                     }
                 },

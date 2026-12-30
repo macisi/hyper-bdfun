@@ -25,14 +25,12 @@ class ResolveChangedTasksTest(unittest.TestCase):
         )
         self.assertEqual(
             _mod.resolve_gradle_tasks([
-                'ui-kit/lucide/src/main/kotlin/Icons.kt',
                 'ui-kit/adapter/src/main/kotlin/ThemeMode.kt',
                 'ui-kit/components/src/main/kotlin/Glass.kt',
                 'ui-kit/theme-hyper/src/main/kotlin/HyperAdapter.kt',
                 'ui-kit/teakui/src/main/kotlin/TeakUITheme.kt',
             ]),
             [
-                ':ui-kit:lucide:testDebugUnitTest',
                 ':ui-kit:adapter:testDebugUnitTest',
                 ':ui-kit:components:testDebugUnitTest',
                 ':ui-kit:theme-hyper:testDebugUnitTest',

@@ -11,7 +11,6 @@ object TeakIcons {
 
     val miuix get() = MiuixIcons
 
-    val lucide @Composable get() = AdaptiveTeakUIIcons.current.lucide
     val drawables @Composable get() = AdaptiveTeakUIIcons.current.drawables
 
     val Add: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Add
@@ -66,7 +65,7 @@ object TeakIcons {
     val SearchCleanup: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.SearchCleanup
 }
 
-/** 权重使用 1..1000。MIUIX 选取最接近的原生字重，Lucide 按轮廓重新绘制。 */
+/** 权重使用 1..1000。MIUIX 选取最接近的原生字重。 */
 fun ImageVector.enforceWeight(w: Int): ImageVector = TeakIconMapping.weighted(this, w)
 
 /** 使用现有主题枚举，新增主题时可直接进入权重表。 */

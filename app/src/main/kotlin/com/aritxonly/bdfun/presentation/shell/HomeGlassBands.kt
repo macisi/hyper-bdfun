@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -64,17 +63,18 @@ internal fun BoxScope.HomeGlassSources(settings: SettingsBindings, shell: MainSh
 /** 空节点只为 MIUIX 提供采样坐标，正文的显示列表由 HWUI 在同一帧复用。 */
 @Composable
 private fun BoxScope.GlassBand(source: LayerBackdrop, heightPx: Int, bottom: Boolean): LayerBackdrop {
-    val layer = rememberGraphicsLayer()
-    val buffer = remember(layer) {
+    val band = rememberLayerBackdrop(
+        onDrawUnderlay = {
+            val origin = if (bottom) size.height - source.graphicsLayer.size.height else 0f
+            translate(top = origin) { drawLayer(source.graphicsLayer) }
+        },
+    )
+    remember(band.graphicsLayer) {
         // Auto 会把显示列表展开到每个消费者，必须让区域自身成为离屏层。
-        layer.apply {
+        band.graphicsLayer.apply {
             compositingStrategy = CompositingStrategy.Offscreen
             clip = true
         }
-    }
-    val band = rememberLayerBackdrop(buffer) {
-        val origin = if (bottom) size.height - source.graphicsLayer.size.height else 0f
-        translate(top = origin) { drawLayer(source.graphicsLayer) }
     }
     Spacer(
         Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.TopCenter)
