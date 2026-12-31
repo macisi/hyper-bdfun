@@ -24,11 +24,11 @@ description: >-
    - 已安装时直接启动参考 App（如 `tv.danmaku.bili`），切到对应页面截取首页 / 滚动 / 菜单等对照图，以实拍图为依据对比，不凭记忆推演。
 
 3. **单次构建、多机安装**
-   - 代码变更后先按 `AGENTS.md` 跑完 `--ci` 门禁，再执行一次 `./gradlew :app:assembleDebug`。
+   - 完整功能修复交付前按 `AGENTS.md` 跑 `--ci`；真机验收中的小幅 UI 微调迭代跑 `--fast` 或 `--changed` 后直接 `./gradlew :app:assembleDebug`，确认通过后再统一补跑 `--ci`。
    - 按序列号逐台安装：`adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`（若遇签名冲突，停下汇报，不清用户数据）。
 
 4. **精确定位与稳定截图**
-   - 截图统一保存到当前会话的 `scratch/` 目录，并用 `read_file`（`MediaResolution: "high"`）逐张核对。
+   - 截图统一保存到当前会话的 `scratch/` 目录，用 `read_file`（`MediaResolution: "high"`）逐张核对三项必检项：(a) 顶栏/底栏同行元素垂直中线对齐（返回箭头与标题/头像、输入胶囊与操作胶囊）；(b) 滚动态与浮层无双顶栏或间隙透字；(c) 平板竖/横屏居中列一致。
    - 点击小热区控件（如卡片 `⋮`）前，先用 `uiautomator dump /sdcard/ui_<tag>.xml` 解析 `content-desc` 的精确 `bounds` 中心坐标，避免盲点。
    - 若遇到启动过渡未完成或偶发黑屏小图（如几十 KB），先核对 `mWakefulness=Awake` 与 `mCurrentFocus`，等待页面稳定后重拍。
    - 若平板横竖屏表现有差异，同时核验 `600–840dp` 竖屏与横屏断点下的顶栏居中、底栏拆分/收拢与列数。

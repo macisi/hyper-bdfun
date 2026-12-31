@@ -13,7 +13,7 @@
 
 - **先核实再改动**：批量修复或复杂重构前先读源码核实根因与方案，获用户确认后再动代码；不打表面补丁。
 - **修一次封一类**：结构性 Bug 修复后，同步补入 `tools/check-architecture-invariants.py` 或 JVM 契约单测，防止回潮。
-- **校验闭环**：小改/文档跑 `--fast`，功能/修复/重构跑 `--ci`；涉及真机观感、HDR 或通知体验时，由用户口令装 debug 验收后再发版。
+- **校验闭环**：循环修复与 UI 微调跑 `--fast`（~3s）或 `--changed`，最终交付/提交前跑一次 `--ci` 收口；涉及真机观感、HDR 或通知体验时，由用户口令装 debug 验收后再发版。
 - **上游选择性同步**：跟进 `origin`（上游 `QxTeak/bdFun`）提交时，按 HyperOS 4 设计语言、纯血 API 37 架构与克制设置项原则做筛选取舍，不盲目全量同步。
 
 ## 3. 常用校验命令
@@ -36,14 +36,13 @@ bash tools/local-check.sh --apk            # --quick + :app:assembleDebug
 | **其余 App 内 Feature** | `app/.../feature/<name>/` 与 `app/.../presentation/` |
 | **播放器四层边界** | Activity/Window/VRR/HDR 租约在 `app/.../ui/` & `app/.../playback/`；编排与手势在 `feature/video/.../presentation/`；ExoPlayer/MediaSession/保活在 `infra/playback/`；策略模型在 `core/domain/` & `core/application/` |
 | **B 站 API / 缓存 / 弹幕** | 网络与 Mapper 在 `infra/bili/`；设置与进度存储在 `infra/storage/`；弹幕引擎在 `danmaku-engine/` |
-| **UI 组件库** | 内化 HyperOS 公共组件在 `ui-kit/`（Miuix 锁版本由 `tools/setup-miuix.py` 准备）；`TeakUI/` 仅存 `com.aritxonly.bdfun.design` 专用适配 |
+| **UI 组件库** | `com.aritxonly.teakui.*` 源码全部在 `ui-kit/`（窗口断点 `adapter/`、壳与控件 `components/`、HyperOS 顶栏与材质 `theme-hyper/`，Miuix 锁版本见 `tools/setup-miuix.py`）；顶层 `TeakUI/` 仅存 `com.aritxonly.bdfun.design` 适配 |
 
 *(注：`app/.../` 简写自 `app/src/main/kotlin/com/aritxonly/bdfun/`。)*
 
 ## 5. 高频非显性踩坑
 
 - **主界面 120Hz 与平板豁免**：手机端 `MainActivity` 固定 120Hz（底栏实时玻璃录屏所需，勿删）；平板端（`isTabletDevice`）豁免锁帧交还系统自适应调度。
-- **浮层玻璃自采样 SIGSEGV**：播放器或 `LayerBackdrop` 之上的全屏浮层须设 `LocalTeakBackdrop provides null` 或移出录制层，避免 `RenderNode` 自引用崩溃。
 - **R8 fullMode**：`android.enableR8.fullMode=true`，涉及反射或序列化改动须验证 `:app:assembleRelease`。
 - **调试日志与依赖锁定**：`FreezeWatchdog` / `LogCollector` 仅在 debug 生效（`files/bdFun-logs/current.log`）；升级 Miuix 须同步对齐 AGP / Kotlin / Compose。
 

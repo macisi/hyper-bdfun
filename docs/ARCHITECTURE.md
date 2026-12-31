@@ -50,4 +50,5 @@ bash tools/local-check.sh --ci                   # 对齐 Android CI 的完整�
 
 - **修一次，封一类**：可复发 Bug 修复后优先补入 `tools/check-architecture-invariants.py` 或 JVM 契约测试；硬件/体验链路写入 `CODING_STANDARDS.md`。
 - **共享测试夹具**：纯 JVM 夹具在 `testFixtures(project(":core:common"))`，Android 内存桩在 `:infra:testing`（零生产依赖）。
+- **代码尺寸红线（400/80/12）**：由 `:tools:kotlin-audit:checkKotlinSizes` 守卫（单文件 `<= 400` 行、函数/Lambda `<= 80` 行、参数 `<= 12` 个）；拆分超长 Composable 时，先将同源状态/回调收拢为轻量 Holder/Options 对象再提取子函数，改完后先跑 `--fast` 即时校验。
 - **活文档预算**：`AGENTS.md` `<= 70` 行、`docs/ARCHITECTURE.md` `<= 80` 行（由 `tools/git-hooks/pre-commit` 自动校验）；领域术语见 [`../CONTEXT.md`](../CONTEXT.md)。

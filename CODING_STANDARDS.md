@@ -16,6 +16,7 @@
 - **图标来源**：界面图标统一使用 `MiuixIcons.Symbol.*`（类型为 `VariableSymbol`，经 `AppGlyph` 渲染，勿按 `ImageVector` 传参）与 `teakIcons.drawables.*`；首页顶栏消息入口保留 `MiuixIcons.Symbol.Messages` 及原配色尺寸。
 - **玻璃形变菜单高度探测**：`TeakMorphMenuHost` / `GlassPopupColumn` 仅探测前 `8` 个直接子节点计算固有高度；超过 `8` 个直接子节点（含元信息条与分隔线）时须用单个 `Column(Modifier.fillMaxWidth())` 包裹内容，避免出现多余滚动条。
 - **悬浮顶栏保护与大字号对齐**：`FloatingStatusBarChrome` 渐隐保护层须覆盖状态栏加整行顶栏高度，防止滚动内容在浮岛间隙硬切穿帮；双/多列网格标题设 `minLines = 2` 对齐底线，文字行高按 `fontScale` 动态保底以适配 `120%` 字号，操作按钮热区 ≥ `28–32dp`。
+- **顶栏与操作行居中对齐**：自定义顶栏/操作行 `Row` 槽位（`navigationIcon`、`leading`、`actions`）显式声明 `verticalAlignment = Alignment.CenterVertically`，保持图标、头像与文字垂直中线一致。
 - **平板竖屏导航边界**：`isWideFoldTopBar()` 覆盖 `16:10` 平板竖屏；底部导航左右拆分须走 `usesSplitWideNavigation`（横屏或宽度 ≥ `840dp`），`600–840dp` 平板竖屏保持居中收拢浮岛。
 
 ---
