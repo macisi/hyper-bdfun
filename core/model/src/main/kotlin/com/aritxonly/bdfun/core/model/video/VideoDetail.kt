@@ -13,6 +13,7 @@ data class VideoDetail(
     val descriptionMentions: List<VideoDescriptionMention> = emptyList(),
     /** 详情接口下发的画面宽高（已按 rotate 归一化）；用于播放源返回前判断竖屏。 */
     val videoDimension: VideoDimension = VideoDimension(),
+    val extras: VideoDetailExtras = VideoDetailExtras(),
 ) {
     val ownerName get() = owner.ownerName
     val ownerFace get() = owner.ownerFace
@@ -44,9 +45,23 @@ data class VideoDetail(
     val liked get() = interaction.liked
     val coined get() = interaction.coined
     val favorited get() = interaction.favorited
+    /** 内容声明/风险提示（argue_info），如「含AI生成内容」；无声明时为空。 */
+    val argue get() = extras.argue
+    /** 联合投稿成员（staff）；单人投稿为空或仅 UP 主。 */
+    val staff get() = extras.staff
+    val argueMsg get() = argue.msg
+    val argueLink get() = argue.link
     val videoWidth get() = videoDimension.width
     val videoHeight get() = videoDimension.height
 }
+
+data class VideoDetailExtras(
+    val argue: VideoArgueInfo = VideoArgueInfo(),
+    val staff: List<VideoStaff> = emptyList(),
+)
+
+data class VideoArgueInfo(val msg: String = "", val link: String = "")
+data class VideoStaff(val mid: Long, val name: String, val face: String, val title: String)
 
 data class VideoDescriptionMention(val start: Int, val end: Int, val mid: Long)
 

@@ -24,6 +24,8 @@ data class VideoPlayerPresentation(
 )
 class VideoTransportActions(
     val onPlayStateChanged: (Boolean) -> Unit, val onPageSelected: (VideoPage) -> Unit,
+    /** 播完自动续播切页：本次目标分 P 的播放源准备完成后必须起播一次。 */
+    val onContinueToPage: (VideoPage) -> Unit = onPageSelected,
     val onSubtitleSelected: (SubtitleTrack?) -> Unit, val onQualitySelected: (Int) -> Unit,
     val onCacheVideo: (Quality) -> Unit,
     /** 选集缓存：一次把当前视频的全部分 P / 合集单集加入队列。 */

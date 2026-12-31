@@ -36,6 +36,7 @@ internal fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridSco
                 onOpenForwarded = { actions.onOpenFeed(it) },
                 onToggleMute = media.onToggleMute,
                 moreMorphState = cardMenu,
+                onOriginalMore = actions::more,
                 onMore = { actions.more(item, cardMenu) },
                 onLongPressRect = { rect ->
                     actions.longPress(item, androidx.compose.ui.geometry.Offset(rect.left, rect.top))

@@ -41,6 +41,7 @@ internal class CommentSession(
     private val repliesHolder: CommentListStateHolder,
     private val actionsHolder: CommentActionsStateHolder,
     parentScope: CoroutineScope,
+    private val pictureUrls: (String?) -> List<String> = { emptyList() },
 ) {
     private val sessionScope = CoroutineScope(
         parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]),
@@ -214,7 +215,7 @@ internal class CommentSession(
             parent = parent,
             nowMs = deps.clock(),
             mentions = mentions,
-            picturesPayload = input.pictures,
+            pictures = pictureUrls(input.pictures),
         )
         applySubmittedProjection(root, local)
         emitToast("回复成功")

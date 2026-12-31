@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.R
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.domain.SettingsRepository
+import com.aritxonly.bdfun.core.domain.playbackIntentIsPlaying
 import com.aritxonly.bdfun.core.domain.resolveVideoPipAspectRatio
 import com.aritxonly.bdfun.core.domain.shouldAutoEnterVideoPip
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
@@ -202,7 +203,7 @@ internal fun BindVideoPipParams(
     DisposableEffect(activity, playback) {
         val host = activity.pipHost
         host.onTogglePlay = {
-            if (playback.state.value.playing) playback.pause() else playback.play()
+            toggleVideoPipPlayback(playback)
         }
         host.onRewind = {
             val target = (playback.currentPositionMs() - VIDEO_PIP_SEEK_STEP_MS).coerceAtLeast(0L)
@@ -220,9 +221,10 @@ internal fun BindVideoPipParams(
         }
     }
 
+    val intentPlaying = playbackIntentIsPlaying(playbackState.ended, playbackState.playWhenReady)
     LaunchedEffect(
         activity,
-        playbackState.playing,
+        intentPlaying,
         playbackState.ended,
         telemetry.videoWidth,
         telemetry.videoHeight,
@@ -238,12 +240,12 @@ internal fun BindVideoPipParams(
             backgroundPlay = settings.backgroundPlay,
             backgroundPip = settings.backgroundPip,
             audioOnly = audioOnly,
-            playing = playbackState.playing,
+            playing = intentPlaying,
             ended = playbackState.ended,
         )
         val params = buildVideoPipParams(
             context = activity,
-            playing = playbackState.playing,
+            playing = intentPlaying,
             autoEnter = autoEnter,
             videoWidth = telemetry.videoWidth,
             videoHeight = telemetry.videoHeight,
@@ -253,5 +255,25 @@ internal fun BindVideoPipParams(
         )
         activity.pipHost.latestParams = params
         runCatching { activity.setPictureInPictureParams(params) }
+    }
+}
+
+internal enum class VideoPipToggleAction { Pause, Play, ReplayFromStart }
+
+internal fun resolveVideoPipToggleAction(ended: Boolean, playWhenReady: Boolean): VideoPipToggleAction = when {
+    ended -> VideoPipToggleAction.ReplayFromStart
+    playbackIntentIsPlaying(ended, playWhenReady) -> VideoPipToggleAction.Pause
+    else -> VideoPipToggleAction.Play
+}
+
+private fun toggleVideoPipPlayback(playback: VideoPlaybackPlatform) {
+    val st = playback.state.value
+    when (resolveVideoPipToggleAction(st.ended, st.playWhenReady)) {
+        VideoPipToggleAction.ReplayFromStart -> {
+            playback.seekTo(0L)
+            playback.play()
+        }
+        VideoPipToggleAction.Pause -> playback.pause()
+        VideoPipToggleAction.Play -> playback.play()
     }
 }

@@ -15,6 +15,7 @@ import com.aritxonly.bdfun.feature.video.application.applyFolders
 import com.aritxonly.bdfun.feature.video.application.cacheAll
 import com.aritxonly.bdfun.feature.video.application.cacheVideo
 import com.aritxonly.bdfun.feature.video.application.coin
+import com.aritxonly.bdfun.feature.video.application.continuePlaybackTo
 import com.aritxonly.bdfun.feature.video.application.createAndFavorite
 import com.aritxonly.bdfun.feature.video.application.createFolder
 import com.aritxonly.bdfun.feature.video.application.ensureFavoritesLoaded
@@ -70,6 +71,7 @@ class VideoDetailViewActions(
     fun switchQuality(id: Int) = session.switchQuality(id, host.progressMs)
     suspend fun refreshPlayInfo(): Pair<PlayInfo, () -> Unit>? = session.refreshPlayInfo()
     fun switchPage(page: VideoPage) = session.switchPage(page)
+    fun continuePlaybackTo(page: VideoPage) = session.continuePlaybackTo(page)
     fun reloadCurrentDetail() = session.reloadCurrentDetail()
     fun selectSubtitle(track: SubtitleTrack?) = session.selectSubtitle(track)
     fun cacheVideo(quality: Quality) = session.cacheVideo(quality)

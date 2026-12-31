@@ -93,7 +93,7 @@ class MainActivity : BdFunActivity() {
                             onOpenUpdate = { startActivity(createRouteIntent(this@MainActivity, Route.Update())) },
                         )
                     }
-                    com.aritxonly.bdfun.ui.SplashWallpaper(settings.splashWallpaper, dark = splashDark)
+                    BdFunSplash(settings, splashDark, AppGraph.homeFirstScreenReady)
                 }
             }
             }
@@ -222,6 +222,17 @@ class MainActivity : BdFunActivity() {
         /** 进程级：自动进入竖屏只做一次，退出竖屏回首页后不再弹回来。 */
         var portraitLaunched = false
     }
+}
+
+/** 开屏遮住首页加载过程，等缓存可用或首个当前请求真正结束（成功、空结果或失败）后再退出。 */
+@androidx.compose.runtime.Composable
+private fun BdFunSplash(
+    settings: SettingsStore,
+    dark: Boolean,
+    readyFlow: kotlinx.coroutines.flow.StateFlow<Boolean>,
+) {
+    val ready by readyFlow.collectAsStateWithLifecycle()
+    com.aritxonly.bdfun.ui.SplashWallpaper(settings.splashWallpaper, dark = dark, ready = ready)
 }
 
 internal fun shouldInspectClipboardDescription(

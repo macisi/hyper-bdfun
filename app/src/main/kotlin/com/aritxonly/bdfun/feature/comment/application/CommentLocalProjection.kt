@@ -21,8 +21,7 @@ internal fun localCommentItem(
     nowMs: Long,
     /** 回复楼里某人时，本地条目也要带上提及，否则刚发出去的 @ 点不开。 */
     mentions: List<CommentMention> = emptyList(),
-    /** 发送时已上传的附图载荷；本地条目不带图的话，要手动刷新才看得到刚发的图（issue #353）。 */
-    picturesPayload: String? = null,
+    pictures: List<String> = emptyList(),
 ): CommentItem = CommentItem(
     rpid = if (rpid > 0) rpid else nowMs,
     uname = profile?.name ?: "我",
@@ -40,25 +39,9 @@ internal fun localCommentItem(
         root = root,
         parent = parent,
         mentions = mentions,
-        pictures = localCommentPictures(picturesPayload),
+        pictures = pictures,
     ),
 )
-
-/**
- * 从发送载荷里取回附图地址，供本地乐观条目直接显示。
- *
- * 载荷是上传入口编码的 JSON 数组（每项含 img_src）；这里只提取地址，
- * 解析失败就当无图，绝不能因为本地投影把已发送成功的评论弄丢。
- */
-internal fun localCommentPictures(picturesPayload: String?): List<String> {
-    if (picturesPayload.isNullOrBlank()) return emptyList()
-    return Regex(""""(?:img_src|url)"\s*:\s*"((?:\\.|[^"\\])*)"""")
-        .findAll(picturesPayload)
-        .map { it.groupValues[1].replace("\\/", "/").replace("\\u0026", "&") }
-        .filter { it.isNotBlank() }
-        .distinct()
-        .toList()
-}
 
 /** 本地回复追加在已有预览之后，重复 rpid 只显示一次。 */
 internal fun mergePreviewReplies(

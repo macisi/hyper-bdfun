@@ -27,6 +27,7 @@ internal class CommentStateFactory(
             repliesHolder = CommentListStateHolder(content, initialQuery, blockConfig),
             actionsHolder = CommentActionsStateHolder(content, initialQuery, likes),
             parentScope = parentScope,
+            pictureUrls = images::pictureUrls,
         )
     }
 

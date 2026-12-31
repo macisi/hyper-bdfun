@@ -20,6 +20,7 @@ internal fun MainHomeBarContent(
     reveal: Float = 1f,
     showTabs: Boolean = false,
     resultActions: (@Composable () -> Unit)? = null,
+    dormant: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -50,12 +51,13 @@ internal fun MainHomeBarContent(
             unreadCount = shell.feeds.unreadMessageCount,
         ),
         search = HomeTopBarSearch(
-            active = session.active,
+            active = session.active || dormant,
             query = session.query,
             reveal = reveal,
             resultsVisible = session.active && session.submitted != null,
             autoFocus = !session.hadResults,
             focusRequested = session.focusRequested,
+            dormant = dormant,
         ),
         actions = rememberHomeTopBarActions(context, settings, shell, session, haptics, submitWord),
         tabs = tabs,

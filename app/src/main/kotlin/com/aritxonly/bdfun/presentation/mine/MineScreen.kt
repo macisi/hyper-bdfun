@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.aritxonly.bdfun.core.domain.PlaybackCollectionSource
+import com.aritxonly.bdfun.core.domain.supportsAutoContinue
 import com.aritxonly.bdfun.core.model.settings.MineLayout
 import com.aritxonly.bdfun.core.model.settings.MineSection
 import com.aritxonly.bdfun.feature.mine.application.*
@@ -163,7 +165,12 @@ private fun MineSectionContent(
                 "稍后再看",
             )
         }
-        dependencies.playbackQueue.set(items, bvid, "", true, label, origin, launchMode)
+        val source = when (kind) {
+            MinePreviewKind.History -> PlaybackCollectionSource.History
+            MinePreviewKind.Favorites -> PlaybackCollectionSource.Favorites
+            else -> PlaybackCollectionSource.WatchLater
+        }
+        dependencies.playbackQueue.set(items, bvid, "", source.supportsAutoContinue(), label, origin, launchMode)
     }) { retry(kind) }
 }
 

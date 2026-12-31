@@ -15,6 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.aritxonly.teakui.icons.AppGlyph
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 @Composable
 fun MorePanel(
@@ -75,71 +79,47 @@ private fun FullscreenMoreSettings(
     onClose: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        MoreIconSwitchRow(
-            label = "自动连播",
-            accentColor = accentColor,
-            checked = playback.autoPlayNext,
-            glyph = { AutoPlayNextGlyph() },
-        ) {
+        LocalPortraitMode.current?.takeIf { it.active }?.let { mode ->
+            PortraitClearScreenRow(mode, accentColor)
+        }
+        MoreIconSwitchRow("自动连播", playback.autoPlayNext, accentColor, { AutoPlayNextGlyph() }) {
             actions.onAutoPlayNextChanged(!playback.autoPlayNext)
         }
-        MoreLoopRow(
-            loopMode = playback.loopMode,
-            accentColor = accentColor,
-            onSelect = { actions.onLoopModeChanged(it) },
-        )
-        MoreIconSwitchRow(
-            label = "镜像翻转",
-            accentColor = accentColor,
-            checked = playback.mirror,
-            glyph = { MirrorGlyph() },
-        ) {
+        MoreLoopRow(playback.loopMode, accentColor) { actions.onLoopModeChanged(it) }
+        MoreIconSwitchRow("镜像翻转", playback.mirror, accentColor, { MirrorGlyph() }) {
             actions.onMirrorChanged(!playback.mirror)
         }
-        MoreIconSwitchRow(
-            label = "后台听视频",
-            accentColor = accentColor,
-            checked = playback.backgroundPlay,
-            glyph = { BackgroundListenGlyph() },
-        ) {
+        MoreIconSwitchRow("后台听视频", playback.backgroundPlay, accentColor, { BackgroundListenGlyph() }) {
             actions.onBackgroundPlayChanged(!playback.backgroundPlay)
         }
-        MoreIconChoiceRow(
-            label = "定时关闭",
-            value = playback.listenUi.sleepTimer.summaryLabel(),
-            glyph = { TimerGlyph() },
-        ) {
+        MoreIconChoiceRow("定时关闭", playback.listenUi.sleepTimer.summaryLabel(), { TimerGlyph() }) {
             playback.listenUi.onSleepTimerSheetOpenChanged(true)
         }
-        MoreIconChoiceRow(
-            label = "画面尺寸",
-            value = when (playback.resizeMode) {
-                1 -> "填充"
-                2 -> "裁剪"
-                else -> "适应"
-            },
-            glyph = { ResizeGlyph() },
-        ) {
+        MoreIconChoiceRow("画面尺寸", when (playback.resizeMode) { 1 -> "填充"; 2 -> "裁剪"; else -> "适应" }, { ResizeGlyph() }) {
             actions.onResizeModeChanged((playback.resizeMode + 1) % 3)
         }
-        MoreIconChoiceRow(
-            label = "色觉辅助",
-            value = when (playback.colorAssist) {
-                1 -> "灰度"
-                2 -> "高对比"
-                else -> "不开启"
-            },
-            glyph = { ColorAssistGlyph() },
-        ) {
+        MoreIconChoiceRow("色觉辅助", when (playback.colorAssist) { 1 -> "灰度"; 2 -> "高对比"; else -> "不开启" }, { ColorAssistGlyph() }) {
             actions.onColorAssistChanged((playback.colorAssist + 1) % 3)
         }
-        MoreIconSwitchRow(
-            label = "详细统计信息",
-            accentColor = accentColor,
-            checked = playback.statsVisible,
-            glyph = { StatsGlyph() },
-        ) {
+        MoreIconSwitchRow("详细统计信息", playback.statsVisible, accentColor, { StatsGlyph() }) {
             actions.onStatsVisibleChanged(!playback.statsVisible)
         }
     }
+}
+
+@Composable
+private fun PortraitClearScreenRow(mode: PortraitMode, accentColor: Color) {
+    MoreIconSwitchRow(
+        label = "清屏",
+        accentColor = accentColor,
+        checked = mode.clearScreen.active,
+        glyph = {
+            // 未清屏时给出「隐藏」提示，已清屏时给出「显示」提示。
+            AppGlyph(
+                if (mode.clearScreen.active) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide,
+                Color.White,
+                size = 24.dp,
+            )
+        },
+    ) { mode.clearScreen.toggle() }
 }

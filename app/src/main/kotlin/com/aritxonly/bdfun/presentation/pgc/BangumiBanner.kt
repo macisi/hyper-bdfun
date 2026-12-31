@@ -32,6 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.runtime.derivedStateOf
+import kotlin.math.floor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,7 +86,7 @@ private val MaxCardWidth = 360.dp * FAN_SCALE
 private val StageExtraHeight = 40.dp * FAN_SCALE
 
 /** 相机距离（越大透视越轻）；默认值 8 对这么大的卡片太近，近边会明显放大、底边下坠。 */
-private const val CARD_CAMERA_DISTANCE = 36f * FAN_SCALE
+internal const val CARD_CAMERA_DISTANCE = 36f * FAN_SCALE
 
 /** 自动切换间隔：留出动画时间后整体约 3.8 秒一张，与改造前一致。 */
 private const val CYCLE_MS = 3_200L
@@ -90,9 +96,9 @@ private const val MANUAL_PAUSE_MS = 8_000L
 private const val EXIT_TRAVEL_MS = 420
 private const val PER_SLOT_MS = 180
 
-private val CardShape: Shape
+internal val CardShape: Shape
     @Composable get() = teakContainerShape(13.dp)
-private val FanEasing = CubicBezierEasing(0.22f, 0.9f, 0.24f, 1f)
+private val FanEasing = CubicBezierEasing(0.32f, 0.04f, 0.22f, 1f)
 
 /**
  * 番剧页顶部的扇形卡片：中间一张摆正，左右各两张像折屏一样绕竖轴向内收，
@@ -128,8 +134,9 @@ internal fun BangumiBanner(
     var pausedUntil by remember(fanIds) { mutableLongStateOf(0L) }
 
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(fanIds, canCycle, focused) {
+    LaunchedEffect(fanIds, canCycle, focused, pausedUntil) {
         if (!canCycle || !focused) return@LaunchedEffect
+        if (!focus.isRunning && focus.value != focus.targetValue) focus.snapTo(focus.value.roundToInt().toFloat())
         while (isActive) {
             val remaining = pausedUntil - SystemClock.elapsedRealtime()
             delay(maxOf(CYCLE_MS, remaining))
@@ -193,149 +200,95 @@ private fun BangumiFanStage(
             Modifier
                 .fillMaxWidth()
                 .height(stageHeight)
-                // 左/右划切换整组卡片；用 Initial pass 观察并在横向意图明确时消费，
-                // 否则外层主 tab 的 HorizontalPager 会把这次滑动当成切换「首页/动态」。
-                .pointerInput(canCycle, onSwipe) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        var totalX = 0f
-                        var totalY = 0f
-                        var claimed = false
-                        var switched = false
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            totalX += change.positionChange().x
-                            totalY += change.positionChange().y
-                            if (!claimed && abs(totalX) > viewConfiguration.touchSlop &&
-                                abs(totalX) > abs(totalY)
-                            ) {
-                                claimed = true
-                            }
-                            if (claimed) {
-                                change.consume()
-                                if (!switched && abs(totalX) >= swipeThresholdPx) {
-                                    onSwipe(if (totalX < 0f) 1 else -1)
-                                    switched = true
-                                }
-                            }
-                            if (event.changes.none { it.pressed }) break
-                        }
-                    }
-                },
+                .bangumiFanSwipe(canCycle, swipeThresholdPx, onSwipe),
             contentAlignment = Alignment.Center,
         ) {
-            fan.forEachIndexed { index, item ->
-                // 布局/层级只看目标槽位；逐帧的旋转、位移、透明度在 graphicsLayer 里读焦点，
-                // 动画期间不再重组 6 张卡片，避免切换时整片掉帧。
-                val slot = if (canCycle) {
-                    bangumiFanSlot(index, focus.targetValue, fan.size, visibleRadius)
-                } else {
-                    index - (fan.size - 1) / 2f
-                }
-                key(item.seasonId) {
-                    BangumiFanCard(
-                        item = item,
-                        slot = slot,
-                        focus = focus,
-                        index = index,
-                        count = fan.size,
-                        radius = visibleRadius,
-                        cardWidth = cardWidth,
-                        cardHeight = cardHeight,
-                        spacingPx = spacingPx,
-                        onClick = { onSelect(index) },
-                    )
+            BangumiFanCards(fan, canCycle, focus, visibleRadius, cardWidth, cardHeight, spacingPx, onSelect)
+        }
+    }
+}
+
+private fun Modifier.bangumiFanSwipe(
+    canCycle: Boolean,
+    swipeThresholdPx: Float,
+    onSwipe: (Int) -> Unit,
+): Modifier = pointerInput(canCycle, onSwipe) {
+    // 左/右划切换整组卡片；用 Initial pass 观察并在横向意图明确时消费，
+    // 否则外层主 tab 的 HorizontalPager 会把这次滑动当成切换「首页/动态」。
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var totalX = 0f
+        var totalY = 0f
+        var claimed = false
+        var switched = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            totalX += change.positionChange().x
+            totalY += change.positionChange().y
+            if (!claimed && abs(totalX) > viewConfiguration.touchSlop && abs(totalX) > abs(totalY)) {
+                claimed = true
+            }
+            if (claimed) {
+                change.consume()
+                if (!switched && abs(totalX) >= swipeThresholdPx) {
+                    onSwipe(if (totalX < 0f) 1 else -1)
+                    switched = true
                 }
             }
+            if (event.changes.none { it.pressed }) break
         }
     }
 }
 
 @Composable
-private fun BangumiFanCard(
-    item: BangumiBannerItem,
-    slot: Float,
+private fun BangumiFanCards(
+    fan: List<BangumiBannerItem>,
+    canCycle: Boolean,
     focus: Animatable<Float, AnimationVector1D>,
-    index: Int,
-    count: Int,
-    radius: Float,
+    visibleRadius: Float,
     cardWidth: Dp,
     cardHeight: Dp,
     spacingPx: Float,
-    onClick: () -> Unit,
+    onSelect: (Int) -> Unit,
 ) {
-    val distance = abs(slot)
-    // 中间的卡只加文字用的底部渐变；两侧压一层暗色把注意力让给中间。
-    val sideScrim = if (distance < 0.5f) 0f else (0.18f + distance * 0.06f).coerceAtMost(0.32f)
-    // 只给目标在中心/相邻位置的卡组合标题，避免每张都白算文字；透明度仍由焦点驱动。
-    val showLabels = distance < 1.5f
-
-    Box(
-        Modifier
-            .width(cardWidth)
-            .height(cardHeight)
-            .graphicsLayer {
-                val liveSlot = bangumiFanSlot(index, focus.value, count, radius)
-                translationX = liveSlot * spacingPx
-                // 绕竖轴向内收；相机拉远一点，近边不会被透视放大到把底边压弯。
-                rotationY = bangumiFanRotation(liveSlot)
-                cameraDistance = CARD_CAMERA_DISTANCE
-                val liveScale = bangumiFanScale(liveSlot)
-                scaleX = liveScale
-                scaleY = liveScale
-                alpha = bangumiFanAlpha(liveSlot, radius)
-            }
-            .zIndex(10f - distance)
-            .clip(CardShape)
-            .background(MiuixTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick),
-    ) {
-        AsyncImage(
-            model = rememberImageRequest(item.image),
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+    // 保留相邻卡在扇形中的原始位置，再复用它的显示列表平滑过渡到前景。
+    // 整数槽位才更新层级，反向切换沿相同路径返回，无需二次解码图片。
+    val base by remember(focus) { derivedStateOf { floor(focus.value) } }
+    val incoming = rememberGraphicsLayer()
+    fan.forEachIndexed { index, item ->
+        val slot = if (canCycle) bangumiFanSlot(index, base, fan.size, visibleRadius)
+        else index - (fan.size - 1) / 2f
+        key(item.seasonId) {
+            BangumiFanCard(
+                item = item, slot = slot, incoming = if (canCycle && slot == 1f) incoming else null,
+                focus = focus, index = index, count = fan.size, radius = visibleRadius,
+                cardWidth = cardWidth, cardHeight = cardHeight, spacingPx = spacingPx,
+                onClick = { onSelect(index) },
+            )
+        }
+    }
+    if (canCycle) {
+        Box(
+            Modifier.fillMaxSize().zIndex(11f)
+                .graphicsLayer { alpha = fanBlend((focus.value - base - .08f) / .84f) }
+                .drawWithContent {
+                    translate(
+                        left = ((size.width - incoming.size.width) * .5f).roundToInt().toFloat(),
+                        top = ((size.height - incoming.size.height) * .5f).roundToInt().toFloat(),
+                    ) { drawLayer(incoming) }
+                },
         )
-        if (sideScrim > 0f) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = sideScrim)))
-        }
-        if (showLabels) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val liveSlot = bangumiFanSlot(index, focus.value, count)
-                        alpha = (1f - abs(liveSlot) * 1.7f).coerceIn(0f, 1f)
-                    }
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))),
-            )
-            BangumiFanCardLabels(
-                item = item,
-                focus = focus,
-                index = index,
-                count = count,
-                modifier = Modifier.align(Alignment.BottomStart),
-            )
-        }
     }
 }
 
 @Composable
-private fun BangumiFanCardLabels(
+internal fun BangumiFanCardLabels(
     item: BangumiBannerItem,
-    focus: Animatable<Float, AnimationVector1D>,
-    index: Int,
-    count: Int,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier
-            .graphicsLayer {
-                val liveSlot = bangumiFanSlot(index, focus.value, count)
-                alpha = (1f - abs(liveSlot) * 1.7f).coerceIn(0f, 1f)
-            }
-            .padding(start = 13.dp, end = 13.dp, bottom = 11.dp),
+        modifier.padding(start = 13.dp, end = 13.dp, bottom = 11.dp),
     ) {
         Text(
             text = item.title,

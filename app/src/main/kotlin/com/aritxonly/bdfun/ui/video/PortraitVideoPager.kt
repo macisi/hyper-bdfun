@@ -51,6 +51,8 @@ internal fun PortraitVideoPager(
     var shown by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState { maxOf(1, items.size + if (mode.active && !pip) 1 else 0) }
     val active = mode.active && !pip
+    LaunchedEffect(mode, active) { if (!active) mode.onLeavePortrait() }
+    DisposableEffect(mode) { onDispose { mode.onLeavePortrait() } }
     var retry by remember { mutableIntStateOf(0) }
     var appendFailed by remember { mutableStateOf(false) }
     LaunchedEffect(active, mode.failedVideo, shown, items.size) {
@@ -69,10 +71,7 @@ internal fun PortraitVideoPager(
     val scrollFeedback = rememberHyperScrollFeedback()
     LaunchedEffect(mode.active, video.bvid) {
         if (!mode.active && items.getOrNull(shown)?.bvid != video.bvid) {
-            shown = 0
-            pager.requestScrollToPage(0)
-            mode.detailTab = null
-            feed.start(video)
+            shown = 0; pager.requestScrollToPage(0); mode.detailTab = null; feed.start(video)
         }
     }
     val preparationScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -82,11 +81,9 @@ internal fun PortraitVideoPager(
             if (shown != page) {
                 val target = items.getOrNull(page) ?: return@LaunchedEffect
                 scrollFeedback.onSnapToItem(isVertical = true)
-                mode.foreground?.pause()
-                mode.manualPause = false
+                mode.foreground?.pause(); mode.onVideoSwitched()
                 mode.selected = mode.prepared[target.bvid]?.takeIf { it.playable }
-                browsing.replacePortrait(target)
-                shown = page
+                browsing.replacePortrait(target); shown = page
             }
         }
     }

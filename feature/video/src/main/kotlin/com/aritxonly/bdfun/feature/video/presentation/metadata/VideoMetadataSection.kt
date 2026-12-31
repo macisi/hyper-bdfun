@@ -102,9 +102,11 @@ fun VideoMetadataSection(
             )
             Spacer(Modifier.height(4.dp))
             VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
+            VideoContentDeclaration(content.detail)
             VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
             Spacer(Modifier.height(12.dp))
             VideoMetadataAuthor(content, interaction, actions, appearance, slots)
+            VideoJointStaff(content.detail, slots)
         }
         Spacer(Modifier.height(12.dp))
         VideoMetadataInteractions(interaction, actions, appearance, slots)

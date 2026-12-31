@@ -251,4 +251,41 @@ class VideoDetailStateHolderTest {
         assertEquals(QualitySwitchResult.Stale, slow.await())
         assertEquals(newerInfo, holder.state.value.playInfo)
     }
+
+    @Test fun failedSourceSwitchDropsPendingContinuation() = runBlocking {
+        val detail = VideoDetail(
+            bvid = "one", aid = 1L, title = "第一集", cover = "", desc = "",
+            owner = VideoDetailOwner("UP", "", 7, ""),
+            counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+            info = VideoDetailInfo(0L, 100, cid = 12L, tname = "", pages = listOf(VideoPage(12L, 1, "P1", 100))),
+        )
+        val holder = holder(Fake())
+        holder.restore(detail, null, emptyList(), emptyList())
+        holder.continuation.request(12L)
+        holder.switchStream(VideoStreamRequest(detail, 64, cid = 12L), reloadDanmaku = false)
+        assertNotNull(holder.state.value.playError)
+        assertFalse(holder.continuation.consume(12L))
+    }
+
+    @Test fun failedEpisodeSwitchDropsPendingContinuation() = runBlocking {
+        val detail = VideoDetail(
+            bvid = "one", aid = 1L, title = "第一集", cover = "", desc = "",
+            owner = VideoDetailOwner("UP", "", 7, ""),
+            counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+            info = VideoDetailInfo(0L, 100, cid = 11L, tname = "", pages = listOf(VideoPage(11L, 1, "P1", 100))),
+        )
+        val repo = Fake().apply { detailResult = Outcome.Failure(AppError.Network("offline")) }
+        val holder = holder(repo)
+        holder.restore(detail, null, emptyList(), emptyList())
+        holder.continuation.request(13L)
+        assertFalse(
+            holder.switchEpisode(
+                bvid = "two",
+                request = VideoStreamRequest(detail, 64, cid = 13L),
+                defaultQualityForNewVideo = { 64 },
+                onDetail = { _, _ -> },
+            ),
+        )
+        assertFalse(holder.continuation.consume(13L))
+    }
 }

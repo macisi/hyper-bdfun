@@ -18,6 +18,7 @@ class AppContainerSessionScopeTest {
         "emoteStore",
         "commentLikesStore",
         "homeSlot",
+        "homeFirstScreenReadiness",
         "dynamicFeedSlots",
         "messageStore",
         "mineProfileStore",
@@ -55,6 +56,7 @@ class AppContainerSessionScopeTest {
         "Feed",
         "History",
         "Progress",
+        "Readiness",
     )
     private val stateTypeKeywords = listOf(
         "StateHolder",

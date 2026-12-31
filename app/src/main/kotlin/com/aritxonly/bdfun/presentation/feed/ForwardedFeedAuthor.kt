@@ -24,7 +24,10 @@ import com.aritxonly.bdfun.core.model.feed.FeedItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ForwardedFeedAuthor(item: FeedItem) {
+internal fun ForwardedFeedAuthor(
+    item: FeedItem,
+    onMore: ((FeedItem, com.aritxonly.teakui.navigation.TeakMorphMenuState) -> Unit)?,
+) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -50,7 +53,7 @@ internal fun ForwardedFeedAuthor(item: FeedItem) {
             fontWeight = FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(
+            modifier = Modifier.weight(1f).clickable(
                 interactionSource = null,
                 indication = null,
             ) {
@@ -59,7 +62,17 @@ internal fun ForwardedFeedAuthor(item: FeedItem) {
                 }
             },
         )
-        Spacer(Modifier.weight(1f))
         Text(text = item.time, color = colors.onBackgroundVariant, fontSize = 10.sp)
+        if (onMore != null) {
+            val anchor = androidx.compose.runtime.remember(item.id) { com.aritxonly.teakui.navigation.TeakMorphMenuState() }
+            val open = { onMore(item, anchor) }
+            VideoCardMoreButton(
+                onClick = open,
+                touchSize = 24.dp,
+                iconSize = 16.dp,
+                morphState = anchor,
+                onMorphTrigger = open,
+            )
+        }
     }
 }

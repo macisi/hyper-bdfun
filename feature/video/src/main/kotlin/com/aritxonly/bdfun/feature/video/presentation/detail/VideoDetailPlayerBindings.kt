@@ -20,6 +20,7 @@ class VideoDetailPlayerActionBindings(
         transport = VideoTransportActions(
             onPlayStateChanged = { playing = it },
             onPageSelected = { actions.switchPage(it) },
+            onContinueToPage = { actions.continuePlaybackTo(it) },
             onSubtitleSelected = { actions.selectSubtitle(it) },
             onQualitySelected = { actions.switchQuality(it) },
             onCacheVideo = { actions.cacheVideo(it) },

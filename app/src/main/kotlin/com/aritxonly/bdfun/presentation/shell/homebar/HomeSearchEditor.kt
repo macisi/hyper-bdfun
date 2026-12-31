@@ -32,7 +32,11 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeSearchEditor(search
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var hasShownResults by remember { mutableStateOf(false) }
     val editorState = rememberSyncedTextFieldState(searchQuery, onQueryChange)
-    LaunchedEffect(searchResultsVisible, search.focusRequested) {
+    LaunchedEffect(searchResultsVisible, search.focusRequested, search.dormant) {
+        if (search.dormant) {
+            hasShownResults = false
+            return@LaunchedEffect
+        }
         if (searchResultsVisible) {
             hasShownResults = true
             // 提交搜索后进入结果页：主动退出输入框并收起输入法。
@@ -48,6 +52,7 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeSearchEditor(search
         }
     }
     BasicTextField(
+        enabled = !search.dormant,
         state = editorState,
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = ComposerTextStyle.copy(

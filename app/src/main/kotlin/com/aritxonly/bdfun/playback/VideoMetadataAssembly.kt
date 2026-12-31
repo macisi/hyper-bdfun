@@ -51,6 +51,7 @@ internal fun rememberVideoMetadataAssembly(): VideoMetadataAssembly {
                 context.showToast("已复制")
             },
             activity = context.findHostActivity(),
+            onOpenSpaceMid = { navigateToSpace(context, it) },
         )
     }
     return VideoMetadataAssembly(VideoMetadataAppearance(BrandPink, icons), slots)

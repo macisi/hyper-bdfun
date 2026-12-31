@@ -13,6 +13,11 @@ internal fun readSpaceBrief(data: JSONObject): Pair<String, String>? {
     return if (name.isBlank()) null else name to avatar(data.s("face"), 120)
 }
 
-internal fun readSpaceIpLocation(data: JSONObject): String = data.s("ip_location")
+internal fun normalizeIpLocation(raw: String): String = raw.trim()
+    .removePrefix("IP属地：").removePrefix("IP属地:")
+    .removePrefix("IP：").removePrefix("IP:").trim()
+
+internal fun readSpaceIpLocation(data: JSONObject): String =
+    normalizeIpLocation(data.s("ip_location"))
 internal fun readSpaceVideoCount(data: JSONObject): Long = data.l("video")
 internal fun readSpaceLikeCount(data: JSONObject?): Long = data?.l("likes") ?: 0L

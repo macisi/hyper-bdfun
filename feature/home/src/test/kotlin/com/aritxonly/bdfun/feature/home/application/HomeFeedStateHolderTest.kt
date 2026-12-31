@@ -192,9 +192,11 @@ class HomeFeedStateHolderTest {
         loading.cancelAndJoin()
         assertFalse(state.state.value.loading)
         assertNull(state.state.value.error)
+        assertFalse(state.firstScreenReady.value)
         feed.load = { Outcome.Success(listOf(item("retry"))) }
         state.ensureLoaded()
         assertEquals("retry", state.state.value.videos.single().bvid)
+        assertTrue(state.firstScreenReady.value)
     }
 
     @Test fun emptySuccessfulPageHasAnExplicitEmptyState() = runBlocking {
@@ -254,9 +256,69 @@ class HomeFeedStateHolderTest {
         gate.await()
         assertEquals(listOf(saved), holder.state.value.videos)
         assertFalse(holder.state.value.loading)
+        assertTrue(holder.firstScreenReady.value)
         job.join()
         assertNotNull(holder.state.value.error)
         assertEquals(listOf(saved), holder.state.value.videos)
+    }
+
+    @Test fun modeChangeDuringInitialLoadDoesNotPublishFirstScreenReadyUntilRefreshSettles() = runBlocking {
+        val first = CompletableDeferred<Outcome<List<VideoItem>>>()
+        val feed = Feed().apply { load = { first.await() } }
+        val holder = HomeFeedStateHolder(feed, videoRepository)
+        val request = launch(start = CoroutineStart.UNDISPATCHED) { holder.ensureLoaded() }
+        assertFalse(holder.firstScreenReady.value)
+
+        holder.modeChanged()
+        assertFalse(holder.state.value.loading)
+        assertFalse(holder.firstScreenReady.value)
+
+        first.complete(Outcome.Success(listOf(item("stale"))))
+        request.join()
+        assertTrue(holder.state.value.videos.isEmpty())
+        assertFalse(holder.firstScreenReady.value)
+
+        feed.load = { Outcome.Success(listOf(item("fresh"))) }
+        holder.refresh()
+        assertTrue(holder.firstScreenReady.value)
+        assertEquals(listOf("fresh"), holder.state.value.videos.map { it.bvid })
+    }
+
+    @Test fun emptyResultAndFailureStillPublishFirstScreenReady() = runBlocking {
+        val emptyFeed = Feed().apply { load = { Outcome.Success(emptyList()) } }
+        val empty = HomeFeedStateHolder(emptyFeed, videoRepository)
+        empty.ensureLoaded()
+        assertTrue(empty.state.value.empty)
+        assertFalse(empty.state.value.loading)
+        assertTrue(empty.firstScreenReady.value)
+
+        val failedFeed = Feed().apply { load = { Outcome.Failure(AppError.Network("offline")) } }
+        val failed = HomeFeedStateHolder(failedFeed, videoRepository)
+        failed.ensureLoaded()
+        assertNotNull(failed.state.value.error)
+        assertFalse(failed.state.value.loading)
+        assertTrue(failed.firstScreenReady.value)
+    }
+
+    @Test fun modeChangeWhileCacheWriteIsPendingKeepsPublishedFirstScreenReady() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val cache = object : HomeFeedCache {
+            override suspend fun read(): Outcome<List<VideoItem>> = Outcome.Success(emptyList())
+            override suspend fun write(items: List<VideoItem>): Outcome<Unit> {
+                gate.await()
+                return Outcome.Success(Unit)
+            }
+        }
+        val feed = Feed().apply { load = { Outcome.Success(listOf(item("fresh"))) } }
+        val holder = HomeFeedStateHolder(feed, videoRepository, cache = cache)
+        val request = launch(start = CoroutineStart.UNDISPATCHED) { holder.ensureLoaded() }
+        assertEquals(listOf("fresh"), holder.state.value.videos.map { it.bvid })
+        assertTrue(holder.firstScreenReady.value)
+
+        holder.modeChanged()
+        gate.complete(Unit)
+        request.join()
+        assertTrue(holder.firstScreenReady.value)
     }
 
     @Test fun refreshUsesSeparateBatchCursorAndAutoRetriesOnceOnAllDuplicates() = runBlocking {

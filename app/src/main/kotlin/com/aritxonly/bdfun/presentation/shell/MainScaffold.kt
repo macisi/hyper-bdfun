@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
+import com.aritxonly.bdfun.ui.LocalPageChromeState
 import com.aritxonly.bdfun.ui.ScrollTopButton
 import com.aritxonly.bdfun.ui.showToast
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
@@ -82,19 +85,7 @@ private fun MainScaffoldContent(
                 )
             }
 
-            Box(Modifier.fillMaxSize().then(underlay)) {
-                ScrollTopButton(
-                    settings,
-                    bottomObstruction = if (shell.isAnySearchActive) 0.dp else
-                    TeakFloatingTabBarDefaults.CurrentHeight + when {
-                        wideNavigation -> MainWideNavigationEdgePadding
-                        settings.bottomBarRaise -> floatingBottomSpacing + TeakChromeDefaults.RaisedBottomBarExtra
-                        else -> floatingBottomSpacing
-                    },
-                )
-
-                MainSearchLayer(settings, shell, shell.topSearch, reveal = shell.searchReveal)
-            }
+            MainOverlayLayer(settings, shell, wideNavigation, floatingBottomSpacing, underlay)
         }
         // 点顶栏回顶：常开。画在顶栏之前（下面），搜索框 / 分段 / 图标照常优先拿到点击。
         MainStatusBarScrollToTop(shell)
@@ -106,6 +97,32 @@ private fun MainScaffoldContent(
         MainBottomSearchLayer(settings, shell)
         // 菜单独立于玻璃采样层，绘制在底栏之上。
         HomeVideoMorphOverlay(homeFeed)
+    }
+}
+
+@Composable
+private fun MainOverlayLayer(
+    settings: SettingsBindings,
+    shell: MainShellState,
+    wideNavigation: Boolean,
+    floatingBottomSpacing: androidx.compose.ui.unit.Dp,
+    underlay: Modifier,
+) {
+    val chrome = LocalPageChromeState.current
+    val scrolled by remember(chrome) { derivedStateOf { chrome.scrolled } }
+    // 空的覆盖层不需要全屏模糊，存在回顶按钮或顶栏搜索时才跟随正文。
+    val overlayMotion = if (scrolled || shell.topSearch.active || shell.searchReveal > .01f) underlay else Modifier
+    Box(Modifier.fillMaxSize().then(overlayMotion)) {
+        ScrollTopButton(
+            settings,
+            bottomObstruction = if (shell.isAnySearchActive) 0.dp else
+            TeakFloatingTabBarDefaults.CurrentHeight + when {
+                wideNavigation -> MainWideNavigationEdgePadding
+                settings.bottomBarRaise -> floatingBottomSpacing + TeakChromeDefaults.RaisedBottomBarExtra
+                else -> floatingBottomSpacing
+            },
+        )
+        MainSearchLayer(settings, shell, shell.topSearch, reveal = shell.searchReveal)
     }
 }
 

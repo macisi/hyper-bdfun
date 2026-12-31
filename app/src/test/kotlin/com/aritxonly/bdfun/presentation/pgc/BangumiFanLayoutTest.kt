@@ -50,4 +50,17 @@ class BangumiFanLayoutTest {
         assertTrue(bangumiFanScale(1f) < bangumiFanScale(0f))
         assertTrue(bangumiFanScale(-2f) < bangumiFanScale(-1f))
     }
+
+    @Test fun scrimAndForegroundBlendAreContinuousAndMonotonic() {
+        listOf(0f, .24f, .30f, .32f).forEachIndexed { index, value ->
+            assertEquals(value, fanScrim(index.toFloat()), .0001f)
+        }
+        for (i in 1..400) {
+            val t = i / 100f
+            assertTrue(fanScrim(t) - fanScrim(t - .01f) in 0f..0.004f)
+        }
+        assertEquals(0f, fanBlend(-1f), 0f)
+        assertEquals(.5f, fanBlend(.5f), .0001f)
+        assertEquals(1f, fanBlend(2f), 0f)
+    }
 }

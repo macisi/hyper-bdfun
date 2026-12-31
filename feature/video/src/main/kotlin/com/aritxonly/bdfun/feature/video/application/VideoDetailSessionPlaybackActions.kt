@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 
 /** 切换清晰度（复用已有有效 MPD，缺失时请求新地址并带 cid 过期守卫）。 */
 fun VideoDetailSession.switchQuality(id: Int, currentProgressMs: Long) {
+    detailHolder.continuation.cancel()
     val d = detailHolder.state.value.detail ?: return
     if (id == 0) {
         detailHolder.invalidateQualityRequest()
@@ -56,10 +57,28 @@ suspend fun VideoDetailSession.refreshPlayInfo(): Pair<PlayInfo, () -> Unit>? {
     )
 }
 
-/** 切换分 P、UGC 合集单集或 PGC 剧集；失败时保持原曲目并标记可重试分集。 */
+/** 用户主动选集：先清掉尚未消费的续播许可，之后按进页自动播放设置起播。 */
 fun VideoDetailSession.switchPage(page: VideoPage) {
-    val d = detailHolder.state.value.detail ?: return
-    if (page.cid == currentCid) return
+    detailHolder.continuation.cancel()
+    openPage(page)
+}
+
+/** 播完自动续播切页：只让目标分 P 的下一份播放源强制起播一次。 */
+fun VideoDetailSession.continuePlaybackTo(page: VideoPage) {
+    detailHolder.continuation.request(page.cid)
+    openPage(page)
+}
+
+/** 切换分 P、UGC 合集单集或 PGC 剧集；失败时保持原曲目并标记可重试分集。 */
+private fun VideoDetailSession.openPage(page: VideoPage) {
+    val d = detailHolder.state.value.detail ?: run {
+        detailHolder.continuation.cancel()
+        return
+    }
+    if (page.cid == currentCid) {
+        detailHolder.continuation.cancel()
+        return
+    }
     setFailedSwitchPage(null)
     val currentSettings = deps.settings()
     val qualityId = selectionHolder.state.value.quality
@@ -102,6 +121,7 @@ fun VideoDetailSession.switchPage(page: VideoPage) {
         }
         return
     }
+    detailHolder.clearPageSource()
     selectionHolder.selectPage(page.cid)
     emitEffect(VideoDetailSessionEffect.ResetPlaybackProgress)
     sessionScope.launch {

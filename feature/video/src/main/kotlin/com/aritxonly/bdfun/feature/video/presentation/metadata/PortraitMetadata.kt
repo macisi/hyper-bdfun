@@ -18,6 +18,7 @@ fun PortraitMetadata(content: VideoScreenContent, slots: VideoMetadataSlots) {
         VideoMetadataTitle(info)
         VideoMetadataStatistics(info, slots)
         VideoMetadataIdentifier(info, description, if (description.expanded) 1f else 0f, slots)
+        VideoContentDeclaration(detail, horizontalPadding = 1.dp)
         VideoMetadataDescription(detail?.desc, description, slots, metadata.tags, detail?.descriptionMentions.orEmpty())
     }
 }

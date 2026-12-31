@@ -88,7 +88,11 @@ class PortraitPlaybackSlot(
     @Composable
     internal fun DrawOutput(ui: VideoPlayerUiStateHolder) {
         val view = output
-        SideEffect { ui.playerViewRef.value = view }
+        val mirror = ui.fsMirror.value
+        SideEffect {
+            ui.playerViewRef.value = view
+            view?.mirrored = mirror
+        }
         DisposableEffect(this) {
             onDispose { pinnedBounds = null }
         }

@@ -16,6 +16,7 @@ internal data class FeedCardActions(
     /** 卡片右上省略号的形变菜单锚点；为 null 时不显示省略号（详情/空间等复用场景）。 */
     val moreMorphState: TeakMorphMenuState? = null,
     /** 省略号触发：先记录当前条目，再交给形变锚点自己展开。 */
+    val onOriginalMore: ((FeedItem, TeakMorphMenuState) -> Unit)? = null,
     val onMore: (() -> Unit)? = null,
     /** 长按卡片：入参是按压点（窗口坐标），菜单从手指位置展开。 */
     val onLongPressRect: ((Rect) -> Unit)? = null,

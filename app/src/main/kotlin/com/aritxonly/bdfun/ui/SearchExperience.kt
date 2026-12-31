@@ -30,7 +30,7 @@ internal fun SearchOverlay(
 ) {
     val controller = remember { controllerFactory() }
     val content by controller.state.collectAsStateWithLifecycle()
-    val ui = remember { SearchPresentationStateHolder(settings.searchHistory) }
+    val ui = remember(landingEntry.resetKey) { SearchPresentationStateHolder(settings.searchHistory) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(Unit) { controller.loadHotKeywords(settings.showHotSearch) }
     LaunchedEffect(Unit) { controller.loadDiscovery(settings.showSearchDiscovery) }

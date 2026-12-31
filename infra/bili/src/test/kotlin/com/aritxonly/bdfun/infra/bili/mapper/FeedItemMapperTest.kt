@@ -14,6 +14,23 @@ class FeedItemMapperTest {
     private fun video(bvid: String) = JSONObject().put("bvid", bvid).put("aid", 7).put("title", "video")
         .put("cover", "//img/video.jpg").put("duration_text", "01:23")
         .put("stat", JSONObject().put("play", "1.2万").put("danmaku", "9000"))
+    @Test fun chargeBadgeSurvivesVideoAndSeasonAcrossListDetailAndForward() {
+        for (kind in listOf("archive", "ugc_season")) {
+            val charged = video("BV1234567890").put("badge", JSONObject().put("text", "充电专属"))
+            val original = item("original", JSONObject().put(kind, charged))
+            val forward = item("forward").put("orig", original)
+            val page = mapFeedPage(JSONObject().put("items", JSONArray().put(original).put(forward)))
+            val detail = mapFeedDetail(JSONObject().put("item", forward))!!
+            for (result in listOf(page.items[0], page.items[1].orig!!, detail.orig!!)) {
+                assertTrue(result.isCharge)
+                assertTrue(result.video!!.isCharge)
+            }
+            assertFalse(page.items[1].isCharge)
+            val ordinary = parseFeedItem(item(major = JSONObject().put(kind, video("BVordinary"))))!!
+            assertFalse(ordinary.isCharge)
+            assertFalse(ordinary.video!!.isCharge)
+        }
+    }
     @Test fun missingModulesOrAuthorIsRejectedButEmptyAuthorAndLongIdAreRetained() {
         assertNull(parseFeedItem(JSONObject()))
         assertNull(parseFeedItem(JSONObject().put("modules", JSONObject())))

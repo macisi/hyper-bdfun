@@ -45,6 +45,7 @@ data class VideoOutputViewport(
 interface VideoOutput {
     val view: View
     var resizeMode: Int
+    var mirrored: Boolean
 
     /** 原生内容表面的可见尺寸，以及它所在的原生输出宿主尺寸。 */
     val viewport: StateFlow<VideoOutputViewport?>? get() = null

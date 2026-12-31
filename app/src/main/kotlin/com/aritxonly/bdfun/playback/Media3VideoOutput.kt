@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.PixelCopy
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import androidx.media3.common.Player
@@ -79,6 +80,22 @@ internal class Media3VideoOutput(
         }
     }
 
+    override var mirrored: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val current = visible ?: return
+            val player = current.player ?: return
+            if (visibleMode != PlaybackVideoOutputMode.Standard) return
+            // SurfaceView 的视频由系统单独合成。仅在标准 SDR 镜像期间使用可变换的纹理，
+            // 保护 HDR / 杜比视界的 HWC 直通；关闭镜像后恢复零拷贝 SurfaceView。
+            remove(current)
+            visible = newSurfacePlayerView(player, visibleMode).also {
+                view.addView(it, size())
+                bindSurfaceHolder(it)
+            }
+        }
+
     override var resizeMode: Int = 0
         set(value) {
             field = value
@@ -129,15 +146,22 @@ internal class Media3VideoOutput(
     }
 
     private fun newSurfacePlayerView(player: Player, mode: PlaybackVideoOutputMode): PlayerView {
-        // 全路径锁定零拷贝 SurfaceView：由 SurfaceFlinger 硬件合成器按原片 dataspace 直通转换色彩与 HDR。
+        // 正常及 HDR/杜比视界路径锁定零拷贝 SurfaceView：由 SurfaceFlinger 硬件合成器按原片 dataspace 直通转换色彩与 HDR；
+        // 仅标准 SDR 镜像翻转期间临时使用纹理表面（TextureView）以支持 scaleX = -1f 水平镜像。
+        val layout = if (mirrored && mode == PlaybackVideoOutputMode.Standard) {
+            R.layout.teak_player_view
+        } else {
+            R.layout.teak_player_view_surface
+        }
         return (LayoutInflater.from(view.context)
-            .inflate(R.layout.teak_player_view_surface, view, false) as PlayerView).apply {
+            .inflate(layout, view, false) as PlayerView).apply {
             keepScreenOn = false
             setKeepContentOnPlayerReset(true)
             useController = false
             resizeMode = aspectMode()
             setShutterBackgroundColor(Color.BLACK)
             if (mode != PlaybackVideoOutputMode.DolbyVision) setBackgroundColor(Color.BLACK)
+            if (mirrored && videoSurfaceView is TextureView) videoSurfaceView?.scaleX = -1f
             this.player = player
         }
     }

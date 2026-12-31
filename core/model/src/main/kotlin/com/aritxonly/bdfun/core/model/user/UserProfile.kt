@@ -25,6 +25,7 @@ data class UserProfile(
     val fansMedalLevel get() = decoration.fansMedalLevel
     val fansMedalColor get() = decoration.fansMedalColor
     val chargingCount get() = decoration.chargingCount
+    val ipLocation get() = decoration.ipLocation
     val levelExp get() = experience.levelExp
     val nextLevelExp get() = experience.nextLevelExp
 }
@@ -48,6 +49,8 @@ data class UserProfileDecoration(
     val fansMedalLevel: Int = 0,
     val fansMedalColor: Int = 0,
     val chargingCount: Long = 0,
+    /** IP 属地（App 空间或 acc/info 接口返回时才有）。 */
+    val ipLocation: String = "",
 )
 
 data class UserProfileExperience(

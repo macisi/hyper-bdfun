@@ -1,0 +1,59 @@
+{
+  "code": 0,
+  "message": "OK",
+  "ttl": 1,
+  "data": {
+    "card": {
+      "mid": "208259",
+      "name": "示例用户",
+      "face": "https://i0.hdslb.com/bfs/face/example.jpg",
+      "sign": "",
+      "silence": 0,
+      "level_info": {
+        "current_level": 0
+      },
+      "official_verify": {
+        "type": -1,
+        "desc": "",
+        "title": ""
+      },
+      "vip": {
+        "vipType": 0,
+        "dueRemark": "",
+        "accessStatus": 0,
+        "vipStatus": 0,
+        "vipStatusWarn": "",
+        "themeType": 0,
+        "label": {
+          "text": "",
+          "label_theme": ""
+        }
+      },
+      "likes": {
+        "like_num": 0
+      },
+      "relation": {
+        "status": 0,
+        "is_follow": 0,
+        "is_followed": 0
+      },
+      "space_tag": [
+        {
+          "type": "school",
+          "title": "示例学校",
+          "text_color": "#61666D",
+          "night_text_color": "#A2A7AE",
+          "background_color": "#F6F7F8",
+          "night_background_color": "#0D0D0E",
+          "uri": "",
+          "icon": ""
+        }
+      ]
+    },
+    "images": {},
+    "elec": {
+      "total": 0,
+      "list": []
+    }
+  }
+}

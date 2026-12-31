@@ -22,6 +22,9 @@ internal class HomeFeedStateHolder(
 ) : StateHolder<HomeFeedUiState> {
     private val mutable = MutableStateFlow(HomeFeedUiState())
     override val state: StateFlow<HomeFeedUiState> = mutable.asStateFlow()
+    /** 首屏缓存可用或首个当前请求已结算；模式切换只清 loading，不能代替这个状态。 */
+    private val mutableFirstScreenReady = MutableStateFlow(false)
+    val firstScreenReady: StateFlow<Boolean> = mutableFirstScreenReady.asStateFlow()
     private val firstLoad = Mutex()
     private val exclusions = RecommendationExclusions()
     private val exposedBvids = HashSet<String>()
@@ -164,6 +167,7 @@ internal class HomeFeedStateHolder(
                     interactedBeforeInitialNetwork = false
                     hadCached = true
                     mutable.update { it.copy(videos = slice.videos, carryOver = aligned.carryOver, loading = false) }
+                    mutableFirstScreenReady.value = true
                 }
             } else if (cacheShownAt == 0L) { cacheShownAt = now(); interactedBeforeInitialNetwork = false }
             when (val result = recommendations(1, ticket, mode)) {
@@ -173,7 +177,10 @@ internal class HomeFeedStateHolder(
                 }
             }
         } finally {
-            if (current(ticket, mode)) mutable.update { it.copy(loading = false, refreshing = false) }
+            if (current(ticket, mode)) {
+                mutable.update { it.copy(loading = false, refreshing = false) }
+                if (currentCoroutineContext().isActive) mutableFirstScreenReady.value = true
+            }
         }
     }
 
@@ -201,6 +208,7 @@ internal class HomeFeedStateHolder(
             it.copy(videos = slice.videos, carryOver = aligned.carryOver, pendingFresh = emptyList(), banner = null,
                 meta = it.meta.copy(endReached = false, empty = false))
         }
+        if (slice.videos.isNotEmpty()) mutableFirstScreenReady.value = true
         if (if (currentVideos.isEmpty()) slice.videos.isNotEmpty() else unseen.isNotEmpty()) cache?.write(slice.videos)
     }
 
@@ -246,7 +254,10 @@ internal class HomeFeedStateHolder(
                 is Outcome.Success -> if (current(ticket, mode)) handleRefreshSuccess(result.value.items)
             }
         } finally {
-            if (current(ticket, mode)) mutable.update { it.copy(refreshing = false) }
+            if (current(ticket, mode)) {
+                mutable.update { it.copy(refreshing = false) }
+                if (currentCoroutineContext().isActive) mutableFirstScreenReady.value = true
+            }
         }
     }
 
@@ -264,6 +275,7 @@ internal class HomeFeedStateHolder(
             cacheItems = applied.state.videos
             applied.state
         }
+        if (items.isNotEmpty()) mutableFirstScreenReady.value = true
         if (freshCount > 0) cache?.write(cacheItems)
     }
 

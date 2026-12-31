@@ -55,7 +55,7 @@ internal fun SearchOverlayContent(
     if (showSuggestions) {
         // 编辑态（长按记录进入）跟着搜索首页一起存活：切到结果页不落盘、退回首页仍在编辑中。
         // 但真删完了要能立刻看到，所以提交后同步刷新 ui.history。
-        val historyEdit = remember { SearchHistoryEditStateHolder() }
+        val historyEdit = remember(landingEntry.resetKey) { SearchHistoryEditStateHolder() }
         val editState by historyEdit.state.collectAsStateWithLifecycle()
         LaunchedEffect(editState.editing) {
             // 退出编辑态（保存/取消）时草稿作废，界面回到落盘的那份列表。

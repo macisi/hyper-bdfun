@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 纹理表面：只给「只用软件解码」用（软解 YUV buffer 不带 dataspace，SurfaceView 会绿屏）。
+<!-- 纹理表面：供镜像翻转或「只用软件解码」使用（软解 YUV buffer 不带 dataspace，SurfaceView 会绿屏）。
      正常硬解走 teak_player_view_surface.xml，否则 GL 采样会让颜色发白偏淡（issue #248）。 -->
 <androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

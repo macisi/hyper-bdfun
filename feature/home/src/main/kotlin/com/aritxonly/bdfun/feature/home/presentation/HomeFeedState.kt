@@ -72,6 +72,8 @@ class HomeFeedState internal constructor(private val controller: HomeFeedStateHo
     val loadingMore get() = loadingMoreState
     val endReached get() = endReachedState
     val refreshRequest get() = refreshRequestState
+    /** 启动门禁直接转发控制器的 StateFlow，避免容器换槽后 UI 仍观察旧首页实例。 */
+    val firstScreenReady = controller.firstScreenReady
     internal val banner: HomeFeedBanner? get() = bannerState
     val isAtTop: Boolean
         get() = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0

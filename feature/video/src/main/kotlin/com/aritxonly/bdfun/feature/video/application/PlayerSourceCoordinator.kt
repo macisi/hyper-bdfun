@@ -9,6 +9,7 @@ import com.aritxonly.bdfun.core.domain.VideoStreamRequest
 import com.aritxonly.bdfun.core.domain.isTransientPlaybackNetworkFailure
 import com.aritxonly.bdfun.core.domain.resolvePlaybackSourceUrls
 import com.aritxonly.bdfun.core.domain.selectPlaybackRecovery
+import com.aritxonly.bdfun.core.domain.shouldAutoStartPlayback
 import com.aritxonly.bdfun.core.model.video.PlayInfo
 import com.aritxonly.bdfun.core.model.video.Quality
 import com.aritxonly.bdfun.core.model.video.VideoDetail
@@ -34,6 +35,7 @@ class PlayerSourceCoordinator(
     initialState: PlayerSourceInitialState = PlayerSourceInitialState(),
     private var detailProvider: () -> VideoDetail? = { null },
     private var refreshPlayInfoProvider: () -> (suspend () -> Pair<PlayInfo, () -> Unit>?)? = { null },
+    private val continuationProvider: () -> PlaybackContinuationStateHolder? = { null },
 ) {
     private val coordinatorScope = CoroutineScope(
         parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]),
@@ -255,6 +257,7 @@ class PlayerSourceCoordinator(
                 playback.selectVideoQuality(quality.id)
             }
             prepared = prepared.copy(autoQuality = request.autoQuality)
+            continuationProvider()?.cancel(request.cid)
             ports.diagnostics.log("PLAYER", "source-keep bvid=${request.bvid} q=${quality?.id} audioOnly=$audioOnly")
             return
         }
@@ -276,8 +279,10 @@ class PlayerSourceCoordinator(
         val previousKey = prepared.mediaKey
         saveProgressOnPartSwitch(previousKey, mediaKey)
         val localResume = resolveLocalResumePosition(request, previousKey)
-        val effectiveAutoPlay = ports.windowGate.awaitEffectiveAutoPlay(ports.autoPlay()) ?: return
+        val requestedStart = shouldAutoStartPlayback(ports.autoPlay(), continuationProvider()?.peek(request.cid) == true)
+        val effectiveAutoPlay = ports.windowGate.awaitEffectiveAutoPlay(requestedStart) ?: return
         if (generation != prepareGeneration) return
+        continuationProvider()?.consume(request.cid)
         val committedVideo = resolveCommittedVideoUrl(audioOnly, dash, videoUrl, audioUrl)
         prepared = PreparedSourceSnapshot(
             mediaKey, request.autoQuality, committedVideo, audioUrl, usingOriginal, usingFallback,
@@ -374,6 +379,7 @@ class PlayerSourceCoordinator(
     }
 
     private fun logNoSource(request: PlayerSourceRequest, info: PlayInfo?) {
+        if (info != null) continuationProvider()?.cancel(request.cid)
         ports.diagnostics.log(
             "PLAYER",
             "no-source bvid=${request.bvid} q=${request.quality?.id} hasInfo=${info != null} " +

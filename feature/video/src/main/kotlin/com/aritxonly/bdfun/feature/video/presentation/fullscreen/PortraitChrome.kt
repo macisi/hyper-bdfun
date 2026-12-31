@@ -36,12 +36,14 @@ internal fun BoxScope.PortraitChrome(
     val player = LocalPortraitActions.current ?: return
     Box(Modifier.fillMaxSize().portraitStoryGestures(
         onTap = {
-            mode.manualPause = playback.playing
-            actions.onPlayPause()
+            mode.clearScreen.onSurfaceTap {
+                mode.manualPause = playback.playing
+                actions.onPlayPause()
+            }
         },
         boost = mode.boostActions,
     ))
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
+    if (mode.clearScreen.chromeVisible) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         PlayerIconButton(mode.directExit ?: actions.onBack, size = 44.dp) { AppGlyph(teakBackIcon(), Color.White, size = 22.dp) }
         if (viewerText(info).isNotBlank()) {
@@ -76,7 +78,7 @@ internal fun BoxScope.PortraitChrome(
         }
     }
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
+        if (mode.clearScreen.chromeVisible) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 VideoAuthorRow(
                     identity = VideoAuthorIdentity(info.author, info.authorFace, info.video.authorSummary, info.followed, info.video.authorFollowers, info.video.authorVideos),
@@ -95,7 +97,7 @@ internal fun BoxScope.PortraitChrome(
             accentColor = appearance.accentColor,
             sponsorSegments = playback.sponsorSegments,
             heatmap = SeekHeatmapDisplay(playback.heatmap))
-        PortraitToolbar(playback.danmakuEnabled, actions, panel, appearance)
+        if (mode.clearScreen.chromeVisible) PortraitToolbar(playback.danmakuEnabled, actions, panel, appearance)
     }
 }
 

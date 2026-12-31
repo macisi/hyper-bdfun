@@ -50,6 +50,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.spaceFeedItems(
                     onComment = { navigateToFeed(context, item) },
                     onRepost = { navigateToFeed(context, item) },
                     moreMorphState = cardMenu,
+                    onOriginalMore = { original, anchor -> actions.feedMenu.onMore(original, anchor) },
                     onMore = { actions.feedMenu.onMore(item, cardMenu) },
                     // 和首页动态一致：长按卡片也从手指位置长出同一个菜单。
                     onLongPressRect = { rect ->

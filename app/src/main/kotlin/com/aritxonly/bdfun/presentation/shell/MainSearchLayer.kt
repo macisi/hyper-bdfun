@@ -23,6 +23,7 @@ internal fun MainSearchLayer(
     shell: MainShellState,
     session: ShellSearchSession,
     reveal: Float = 1f,
+    keepComposed: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -38,7 +39,7 @@ internal fun MainSearchLayer(
         if (!session.active) session.resetEditTransition()
     }
     // 搜索页：搜索框保持不动，下面整块换成纯白页（搜索记录 + 热搜 / 结果）
-    if (session.active || reveal > 0.01f) {
+    if (keepComposed || session.active || reveal > 0.01f) {
         // 搜索页复刻首页结构：内容先录进 searchBackdrop，
         // 顶栏的渐变模糊和筛选菜单都采样同一块。
         TeakPageSourceBox(
@@ -64,6 +65,7 @@ internal fun MainSearchLayer(
                                 reveal = reveal,
                                 showTabs = false,
                                 resultActions = trailing,
+                                dormant = keepComposed && !session.active,
                             )
                         }
                     } else null,

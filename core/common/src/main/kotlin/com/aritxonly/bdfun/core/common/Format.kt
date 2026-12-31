@@ -63,6 +63,19 @@ fun formatViewedAt(epochSeconds: Long, nowSeconds: Long = System.currentTimeMill
 
 private val viewedTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ROOT)
 
+/** 评论时间：与官方一致的相对粒度，超过 30 天显示年月日。 */
+fun formatRelativeTime(epochSeconds: Long, nowSeconds: Long = System.currentTimeMillis() / 1000): String {
+    if (epochSeconds <= 0) return ""
+    val diff = (nowSeconds - epochSeconds).coerceAtLeast(0)
+    return when {
+        diff < 60 -> "刚刚"
+        diff < 3600 -> "${diff / 60}分钟前"
+        diff < 86400 -> "${diff / 3600}小时前"
+        diff < 30L * 86400 -> "${diff / 86400}天前"
+        else -> formatDate(epochSeconds)
+    }
+}
+
 /** 列表发布时间：当天显示相对时间，昨天及更早的日期精确到分钟。 */
 fun formatVideoPublishTime(epochSeconds: Long, nowSeconds: Long = System.currentTimeMillis() / 1000): String {
     if (epochSeconds <= 0) return ""

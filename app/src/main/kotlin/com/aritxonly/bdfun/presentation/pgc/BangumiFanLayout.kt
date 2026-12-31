@@ -54,3 +54,14 @@ internal fun bangumiFanAlpha(slot: Float, radius: Float = 2f): Float {
     val t = (distance - fadeStart) / (fadeEnd - fadeStart)
     return 1f - t * t * (3f - 2f * t)
 }
+
+internal fun fanBlend(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+internal fun fanScrim(distance: Float): Float = when {
+    distance < 1f -> .24f * fanBlend(distance)
+    distance < 2f -> .24f + .06f * fanBlend(distance - 1f)
+    else -> .30f + .02f * fanBlend(distance - 2f)
+}

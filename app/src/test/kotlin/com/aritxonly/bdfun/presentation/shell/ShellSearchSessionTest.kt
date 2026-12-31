@@ -314,4 +314,54 @@ class ShellSearchSessionTest {
         assertNull(session.submitted)
         assertFalse(session.hadResults)
     }
+
+    @Test
+    fun syncSearchPageRetentionGuardsReopenAndAccountSwitch() = runScenario { scope, executor, _ ->
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<Unit>>()
+        val session = ShellSearchSession(
+            scope = scope,
+            animationsEnabled = { false },
+            motionEnabled = { false },
+            motion = null,
+            awaitRetentionTimeout = {
+                val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+                gates.addLast(gate)
+                gate.await()
+            },
+        )
+
+        // 打开后隐藏：保留直到定时器完成才释放
+        session.syncSearchPageRetention(visible = true, sessionMid = 1L)
+        assertTrue(session.retainsSearchPage)
+        session.syncSearchPageRetention(visible = false, sessionMid = 1L)
+        executor.drain()
+        assertTrue(session.retainsSearchPage)
+        val firstGate = gates.removeFirst()
+
+        // 定时器完成前重新打开：旧代次定时器完成不能清掉新的保留状态
+        session.syncSearchPageRetention(visible = true, sessionMid = 1L)
+        firstGate.complete(Unit)
+        executor.drain()
+        assertTrue(session.retainsSearchPage)
+
+        // 再次隐藏并正常到期：释放保留状态
+        session.syncSearchPageRetention(visible = false, sessionMid = 1L)
+        executor.drain()
+        val secondGate = gates.removeFirst()
+        secondGate.complete(Unit)
+        executor.drain()
+        assertFalse(session.retainsSearchPage)
+
+        // 切换账号立即清掉保留状态并使旧定时器失效
+        session.syncSearchPageRetention(visible = true, sessionMid = 1L)
+        session.syncSearchPageRetention(visible = false, sessionMid = 1L)
+        executor.drain()
+        val thirdGate = gates.removeFirst()
+        session.syncSearchPageRetention(visible = false, sessionMid = 2L)
+        assertFalse(session.retainsSearchPage)
+        session.syncSearchPageRetention(visible = true, sessionMid = 2L)
+        thirdGate.complete(Unit)
+        executor.drain()
+        assertTrue(session.retainsSearchPage)
+    }
 }

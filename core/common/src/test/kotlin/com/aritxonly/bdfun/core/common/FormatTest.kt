@@ -58,6 +58,20 @@ class FormatTest {
         assertEquals("", formatVideoPublishTime(0, now))
     }
 
+    @Test fun relativeTimeGranularity() = withDefaults {
+        val now = 1704110400L
+        assertEquals("刚刚", formatRelativeTime(now, now))
+        assertEquals("刚刚", formatRelativeTime(now - 59, now))
+        assertEquals("1分钟前", formatRelativeTime(now - 60, now))
+        assertEquals("59分钟前", formatRelativeTime(now - 3599, now))
+        assertEquals("1小时前", formatRelativeTime(now - 3600, now))
+        assertEquals("23小时前", formatRelativeTime(now - 86399, now))
+        assertEquals("1天前", formatRelativeTime(now - 86400, now))
+        assertEquals("29天前", formatRelativeTime(now - 29L * 86400, now))
+        assertEquals("2023年12月2日", formatRelativeTime(now - 30L * 86400, now))
+        assertEquals("", formatRelativeTime(0, now))
+    }
+
     private fun withDefaults(block: () -> Unit) {
         val locale = Locale.getDefault()
         val zone = TimeZone.getDefault()

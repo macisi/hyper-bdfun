@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aritxonly.bdfun.core.application.HandedOffPlaybackState
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.core.model.video.PlayInfo
+import com.aritxonly.bdfun.feature.video.application.PlaybackContinuationStateHolder
 import com.aritxonly.bdfun.feature.video.application.PlaybackWindowGate
 import com.aritxonly.bdfun.feature.video.application.PlayerSourceCoordinator
 import com.aritxonly.bdfun.feature.video.application.PlayerSourceDiagnostics
@@ -37,6 +38,7 @@ internal fun rememberPlayerSourceCoordinator(
     ui: VideoPlayerUiStateHolder,
     ports: PlayerEnginePorts,
     portraitMode: PortraitMode?,
+    continuation: PlaybackContinuationStateHolder? = null,
 ): PlayerSourceCoordinator {
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
@@ -45,6 +47,7 @@ internal fun rememberPlayerSourceCoordinator(
     val latestLifecycle by rememberUpdatedState(lifecycle)
     val latestPorts by rememberUpdatedState(ports)
     val latestPortraitMode by rememberUpdatedState(portraitMode)
+    val latestContinuation by rememberUpdatedState(continuation)
 
     val coordinator = remember(playback, slot) {
         val initialState = if (saved != null) {
@@ -93,6 +96,7 @@ internal fun rememberPlayerSourceCoordinator(
             ),
             parentScope = scope,
             initialState = initialState,
+            continuationProvider = { latestContinuation },
         )
     }
     DisposableEffect(coordinator) {

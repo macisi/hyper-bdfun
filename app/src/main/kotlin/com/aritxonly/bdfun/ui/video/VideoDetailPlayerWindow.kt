@@ -7,12 +7,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.navigateToSpace
+import com.aritxonly.bdfun.feature.video.application.PlaybackContinuationStateHolder
 
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow(
     content: VideoScreenContent, presentation: VideoScreenPresentation, events: VideoScreenEvents,
     inlineLayout: VideoInlineLayout, viewport: VideoPlayerViewport,
     pageUi: VideoDetailUiStateHolder, actions: VideoDetailViewActions,
+    continuation: PlaybackContinuationStateHolder,
 ) {
     val VideoPageBus = LocalVideoPageState.current
     val context = LocalContext.current
@@ -65,6 +67,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoDetailPlayerWindow
             forceAutoPlay = events.forceAutoPlay,
             halfMoreOpen = pageUi.halfMoreOpen,
             statsBridge = pageUi.statsBridge,
+            continuation = continuation,
             modifier = Modifier.fillMaxSize(),
         )
     }

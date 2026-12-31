@@ -14,7 +14,10 @@ import com.aritxonly.teakui.search.TeakSearchTransitionDefaults
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val SearchPageRetentionMs = 30_000L
 
 /**
  * 底栏搜索全屏一镜到底过渡的 8 条并行动画通道，完整保留 Miuix [TeakSearchTransitionDefaults] 曲线。
@@ -112,11 +115,17 @@ internal class ShellSearchSession(
     private val motionEnabled: () -> Boolean = { TeakMotion.enabled },
     val motion: BottomSearchMotion? = null,
     private val onBeforeOpen: () -> Unit = {},
+    private val awaitRetentionTimeout: suspend () -> Unit = { delay(SearchPageRetentionMs) },
 ) {
     var active by mutableStateOf(false)
         private set
     var isClosing by mutableStateOf(false)
         private set
+    var retainsSearchPage by mutableStateOf(false)
+        private set
+    private var retainJob: Job? = null
+    private var retentionGeneration: Long = 0L
+    private var retentionSessionMid: Long? = null
     var openSeq by mutableIntStateOf(0)
         private set
     var query by mutableStateOf("")
@@ -141,6 +150,30 @@ internal class ShellSearchSession(
 
     private var transitionJob: Job? = null
     private var generation: Long = 0L
+
+    fun syncSearchPageRetention(visible: Boolean, sessionMid: Long?) {
+        if (retentionSessionMid != sessionMid) {
+            retentionGeneration++
+            retentionSessionMid = sessionMid
+            retainJob?.cancel()
+            retainJob = null
+            retainsSearchPage = false
+        }
+        if (visible) {
+            retentionGeneration++
+            retainJob?.cancel()
+            retainJob = null
+            retainsSearchPage = true
+        } else if (retainsSearchPage && retainJob?.isActive != true) {
+            val retainGen = ++retentionGeneration
+            retainJob = scope.launch {
+                awaitRetentionTimeout()
+                if (retainGen != retentionGeneration) return@launch
+                retainJob = null
+                retainsSearchPage = false
+            }
+        }
+    }
 
     fun open(requestFocus: Boolean = false) {
         val gen = ++generation

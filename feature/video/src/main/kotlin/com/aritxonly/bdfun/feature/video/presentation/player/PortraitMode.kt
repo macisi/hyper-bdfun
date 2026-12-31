@@ -18,6 +18,7 @@ class PortraitMode(
     val prepared = androidx.compose.runtime.mutableStateMapOf<String, PortraitPreparedVideo>()
     val residents = mutableMapOf<String, PortraitPlaybackSlot>()
     var manualPause by mutableStateOf(false)
+    internal val clearScreen = PortraitClearScreenState()
     var detailTab by mutableStateOf<Int?>(null)
     var active by mutableStateOf(false)
     var bufferReady by mutableStateOf(false)
@@ -26,6 +27,16 @@ class PortraitMode(
     var blocked by mutableStateOf(false)
     /** 竖屏模式的画面上长按加速；由播放器布局写入，退出竖屏时清理。 */
     var boostActions: StoryBoostActions? = null
+
+    /** 落到下一个视频时清掉上一页的暂停标记；清屏属于观看会话，保持原状。 */
+    fun onVideoSwitched() {
+        manualPause = false
+    }
+
+    /** 退出竖屏后清屏状态不能留给下一次进入。 */
+    fun onLeavePortrait() {
+        clearScreen.onLeavePortrait()
+    }
 }
 
 val LocalPortraitSheetHeight = androidx.compose.runtime.compositionLocalOf { 0f }

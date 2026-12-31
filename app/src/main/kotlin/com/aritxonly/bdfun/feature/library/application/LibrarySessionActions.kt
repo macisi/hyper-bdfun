@@ -2,8 +2,10 @@ package com.aritxonly.bdfun.feature.library.application
 
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.common.messageOr
+import com.aritxonly.bdfun.core.domain.PlaybackCollectionSource
 import com.aritxonly.bdfun.core.domain.PlaybackQueueLaunchMode
 import com.aritxonly.bdfun.core.domain.PlaybackQueueOrigin
+import com.aritxonly.bdfun.core.domain.supportsAutoContinue
 import com.aritxonly.bdfun.core.model.library.CollectedFavoriteItem
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
@@ -135,7 +137,8 @@ internal fun LibrarySession.openVideo(mode: Int, video: VideoItem) {
 internal fun LibrarySession.prepareQueue(mode: Int, items: List<VideoItem>, bvid: String, title: String) {
     val (origin, launchMode, sourceLabel) = libraryQueueSpec(mode)
     deps.playbackQueue.clearLocalCollection()
-    deps.playbackQueue.set(items, bvid, title, deps.autoContinue(mode), sourceLabel, origin, launchMode)
+    val autoContinue = if (libraryPlaybackSource(mode).supportsAutoContinue()) deps.autoContinue(mode) else false
+    deps.playbackQueue.set(items, bvid, title, autoContinue, sourceLabel, origin, launchMode)
 }
 
 /** 为收藏夹或稍后再看整页合集准备播放队列，并触发收藏夹剩余分页的后台补全。 */
@@ -190,7 +193,8 @@ internal fun LibrarySession.openSearchVideo(video: VideoItem) {
             .map { it.toVideoItem() }
     }
     val (origin, launchMode, sourceLabel) = libraryQueueSpec(mode)
-    deps.playbackQueue.set(queue, video.bvid, folderTitle, deps.autoContinue(mode), sourceLabel, origin, launchMode)
+    val autoContinue = if (libraryPlaybackSource(mode).supportsAutoContinue()) deps.autoContinue(mode) else false
+    deps.playbackQueue.set(queue, video.bvid, folderTitle, autoContinue, sourceLabel, origin, launchMode)
     if (folderTitle.isNotEmpty()) deps.playbackQueue.setLocalCollection(video.bvid, queue, folderTitle)
     else deps.playbackQueue.clearLocalCollection()
     if (mode == 0) {
@@ -214,6 +218,12 @@ private fun LibrarySession.emitNonVideoHistoryEffect(entry: com.aritxonly.bdfun.
             else emitToast("暂不支持打开该类型记录")
         }
     }
+}
+
+internal fun libraryPlaybackSource(mode: Int): PlaybackCollectionSource = when (mode) {
+    0 -> PlaybackCollectionSource.Favorites
+    1 -> PlaybackCollectionSource.History
+    else -> PlaybackCollectionSource.WatchLater
 }
 
 private fun libraryQueueSpec(mode: Int): Triple<PlaybackQueueOrigin, PlaybackQueueLaunchMode, String> = when (mode) {

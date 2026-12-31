@@ -68,6 +68,7 @@ private fun mapSpaceProfile(payloads: SpacePayloadsDto, likes: Long): UserProfil
             fansMedalLevel = medal?.optInt("level", 0) ?: 0,
             fansMedalColor = medal?.optInt("medal_color", 0) ?: 0,
             chargingCount = charge,
+            ipLocation = readSpaceProfileIpLocation(appSpace, info),
         ),
         experience = UserProfileExperience(
             levelExp = info.optLong("level_exp", 0L),
@@ -133,4 +134,23 @@ internal fun spaceCollectionBanner(images: JSONObject?): String {
         ?.let { it.s("default_image").ifBlank { it.s("defaultImage") } }
         .orEmpty()
     return defaultImage.ifBlank { first.s("cover") }
+}
+
+/**
+ * 主页 IP 属地只读 space() 已经请求到的两份响应，不额外发网络请求：
+ * `acc/info` 的 `ip_location` 优先，其次 App 空间 `card.space_tag` 中
+ * type=location 的 title，最后 `card.ip_location`。游客响应不含属地时返回空串。
+ */
+internal fun readSpaceProfileIpLocation(appSpace: JSONObject?, info: JSONObject): String {
+    val card = appSpace?.optJSONObject("card")
+    val raw = info.s("ip_location")
+        .ifBlank { readSpaceTagLocation(card) }
+        .ifBlank { card?.s("ip_location").orEmpty() }
+    return normalizeIpLocation(raw)
+}
+
+private fun readSpaceTagLocation(card: JSONObject?): String {
+    val tag = card?.optJSONArray("space_tag").objects()
+        .firstOrNull { it.s("type") == "location" } ?: return ""
+    return tag.s("title")
 }

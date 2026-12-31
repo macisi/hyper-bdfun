@@ -178,6 +178,8 @@ internal class AppContainer(
     val commentContentRepository: CommentContentRepository get() = bili.commentContent
     val feedRepository: FeedRepository get() = bili.feed
     private data class HomeSlot(val job: Job, val view: HomeFeedState)
+    private val homeFirstScreenReadiness = com.aritxonly.bdfun.core.application.HomeFirstScreenReadiness()
+    val homeFirstScreenReady = homeFirstScreenReadiness.state
     /** 首页推荐与视频页「相关推荐」共用同一份反馈实现。 */
     val recommendationActions: RecommendationActionsRepository get() = bili.recommendationActions
     private val homeSlot = sessionResets.register(
@@ -190,8 +192,9 @@ internal class AppContainer(
                 optimizer = null,
                 cache = context?.let { createHomeRecommendationCache(it, effectiveAccountMid(), web = false, prefetchDimensions = bili::prefetchVideoDimensions) },
                 blockUser = { mid -> commentContentRepository.block(mid) })
+            homeFirstScreenReadiness.bind(view.firstScreenReady, scope)
             HomeSlot(job, view)
-        }, { it.view.close(); it.job.cancel() }),
+        }, { slot -> homeFirstScreenReadiness.clear(); slot.view.close(); slot.job.cancel() }),
     ) { it.clearStale() }
     val homeFeedState: HomeFeedState get() = homeSlot.get().view
     // 首页「直播」「番剧」两段：与推荐页同一套壳，状态在各自 feature 下，接口走 infra 仓储。

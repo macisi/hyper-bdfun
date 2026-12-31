@@ -335,6 +335,9 @@ class CommentSessionTest {
         drainCoroutines()
 
         val payload = """[{"img_src":"https://i0.hdslb.com/bfs/new_dyn/post.jpg","img_width":100,"img_height":80}]"""
+        env.images.pictureUrlsHandler = { raw ->
+            if (raw == payload) listOf("https://i0.hdslb.com/bfs/new_dyn/post.jpg") else emptyList()
+        }
         val posted = session.submitReply(CommentSubmitRequest(text = "附图评论", pictures = payload))
         assertTrue(posted)
         drainCoroutines()

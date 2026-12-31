@@ -4,6 +4,8 @@ import com.aritxonly.bdfun.core.model.video.VideoEpisode
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.video.VideoPage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 「循环播放」决定播完往哪走：合集不能越过用户选的循环模式插队。 */
@@ -249,5 +251,11 @@ class PlaybackContinuationPolicyTest {
             ListenTrackDecision.PlayQueueItem(favoritesQueue.items[1], 1),
             resolveListenNaturalEnd(ListenModeInput(audioOnly = true, loopMode = 2, autoPlayNext = true), media, favoritesQueue),
         )
+    }
+
+    @Test fun continuationStartsNewSourceIndependentlyOfEntryAutoPlay() {
+        assertTrue(shouldAutoStartPlayback(entryAutoPlay = false, continuing = true))
+        assertFalse(shouldAutoStartPlayback(entryAutoPlay = false, continuing = false))
+        assertTrue(shouldAutoStartPlayback(entryAutoPlay = true, continuing = false))
     }
 }

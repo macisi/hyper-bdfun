@@ -102,6 +102,7 @@ object AppGraph {
                 it.videoReadCache.scope(), it.automaticVideoQuality, it.settings, it.videoPageDependencies)
         }
     val homeFeedState get() = checkNotNull(container) { "AppGraph 尚未初始化" }.homeFeedState
+    val homeFirstScreenReady get() = checkNotNull(container) { "AppGraph 尚未初始化" }.homeFirstScreenReady
     internal val livePageState get() = checkNotNull(container) { "AppGraph 尚未初始化" }.livePageState
     internal val bangumiPageState get() = checkNotNull(container) { "AppGraph 尚未初始化" }.bangumiPageState
     internal val popularPageState get() = checkNotNull(container) { "AppGraph 尚未初始化" }.popularPageState

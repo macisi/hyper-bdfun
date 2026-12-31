@@ -55,7 +55,7 @@ fun PlayerSurface(
         // 只缩放视频画面本身：弹幕、进度条、赞助提示都不跟着变大变小。
         val pictureTransform = if (directSurface) Modifier else Modifier.playerPictureTransform(ui)
         PlayerVideoLayer(playback, "${media.bvid}:${presentation.fullscreenInfo.currentCid}",
-            presentation.pictureInPicture, ui, pictureTransform)
+            presentation.pictureInPicture, ui, pictureTransform, directSurface)
 
         if (fullscreen && !presentation.pictureInPicture && LocalPortraitMode.current?.active == true) {
             PortraitVideoShade(ui)
@@ -111,14 +111,13 @@ private fun PortraitVideoShade(ui: VideoPlayerUiStateHolder) {
 }
 
 private fun Modifier.playerPictureTransform(ui: VideoPlayerUiStateHolder): Modifier {
-    val fsMirror by ui.fsMirror
     var videoScale by ui.videoScale
     var videoRotation by ui.videoRotation
     var videoOffset by ui.videoOffset
     return this
         .fillMaxSize()
         .graphicsLayer {
-            scaleX = (if (fsMirror) -1f else 1f) * videoScale
+            scaleX = videoScale
             scaleY = videoScale
             rotationZ = videoRotation
             translationX = videoOffset.x

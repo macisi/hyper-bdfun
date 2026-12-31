@@ -86,6 +86,14 @@ fun playbackContinuation(
     else -> PlaybackContinuation.Stop
 }
 
+/**
+ * 播放源准备好后是否自动起播。
+ *
+ * 进页自动播放设置只约束首次进入；播完自动续播触发的切换必须起播一次，不受该设置影响。
+ */
+fun shouldAutoStartPlayback(entryAutoPlay: Boolean, continuing: Boolean): Boolean =
+    entryAutoPlay || continuing
+
 /** 生成随机播放序列：若 [currentIndex] 有效则置首位，其余下标打乱避免切换随机后立即重播当前曲目。 */
 fun buildShuffledOrder(
     size: Int,

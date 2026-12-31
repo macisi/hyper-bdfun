@@ -64,8 +64,10 @@ internal class FakeCommentContentRepository : CommentContentRepository {
 }
 
 internal class FakeCommentImageRepository : CommentImageRepository {
+    var pictureUrlsHandler: (String?) -> List<String> = { emptyList() }
     override suspend fun upload(reference: String): Outcome<String> =
         Outcome.Failure(AppError.Unknown("unused"))
+    override fun pictureUrls(payload: String?): List<String> = pictureUrlsHandler(payload)
 }
 
 internal class CommentSessionTestEnv(
@@ -83,11 +85,12 @@ internal class CommentSessionTestEnv(
     var blockConfig: CommentAiBlockConfig = CommentAiBlockConfig(),
 ) {
     val repo = FakeCommentContentRepository()
+    val images = FakeCommentImageRepository()
     val likes = CommentLikeStore()
     val recordedHistory = mutableListOf<String>()
     val factory = CommentStateFactory(
         content = repo,
-        images = FakeCommentImageRepository(),
+        images = images,
         likes = likes,
         blockConfig = { blockConfig },
     )

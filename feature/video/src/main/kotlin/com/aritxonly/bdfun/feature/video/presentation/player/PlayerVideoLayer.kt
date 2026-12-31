@@ -26,6 +26,7 @@ internal fun PlayerVideoLayer(
     pictureInPicture: Boolean,
     ui: VideoPlayerUiStateHolder,
     pictureTransform: Modifier,
+    directSurface: Boolean = false,
 ) {
     val slot = LocalPortraitSlot.current
     val usePinnedOutput = slot != null && LocalPortraitMode.current?.active == true &&
@@ -56,6 +57,7 @@ internal fun PlayerVideoLayer(
             update = { host ->
                 host.bind(playback) { playback.createOutput(host.context).also { output = it } }
                 output = host.currentOutput
+                host.currentOutput?.mirrored = ui.fsMirror.value && !directSurface
             },
             onRelease = { host ->
                 if (output === host.currentOutput) output = null

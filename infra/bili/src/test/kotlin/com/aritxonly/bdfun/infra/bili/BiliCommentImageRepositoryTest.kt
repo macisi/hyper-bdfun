@@ -60,4 +60,25 @@ class BiliCommentImageRepositoryTest {
             assertEquals("leave", cancel.message)
         }
     }
+
+    @Test fun picturePayloadParsingToleratesEscapesAndGarbage() {
+        val (bili, _) = biliDataForTest(host = FakeBiliHost { null }) { error("should not hit network") }
+        assertEquals(
+            listOf("https://example.com/a.jpg?x=1&y=2"),
+            bili.commentImage.pictureUrls("""[{"url":"https:\/\/example.com\/a.jpg?x=1\u0026y=2"}]"""),
+        )
+        assertEquals(emptyList<String>(), bili.commentImage.pictureUrls(null))
+        assertEquals(emptyList<String>(), bili.commentImage.pictureUrls("not json"))
+        assertEquals(emptyList<String>(), bili.commentImage.pictureUrls("""[{"img_src":""}]"""))
+    }
+
+    @Test fun ignoresNestedLinksAndKeepsPictureOrder() {
+        val (bili, _) = biliDataForTest(host = FakeBiliHost { null }) { error("should not hit network") }
+        val payload = """[{"img_src":"https://example.com/a.jpg","url":"other","meta":{"url":"nested"}},
+            {"img_src":"","url":"https://example.com/b.jpg"},42]"""
+        assertEquals(
+            listOf("https://example.com/a.jpg", "https://example.com/b.jpg"),
+            bili.commentImage.pictureUrls(payload),
+        )
+    }
 }

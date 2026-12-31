@@ -17,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.supportsAutoContinue
 import com.aritxonly.bdfun.feature.library.application.LibraryTopBarMode
+import com.aritxonly.bdfun.feature.library.application.libraryPlaybackSource
 import com.aritxonly.teakui.TeakMenuItem
 import com.aritxonly.teakui.chrome.TeakToolGroup
 import com.aritxonly.teakui.chrome.TeakTopGlassButton
@@ -85,11 +87,13 @@ internal fun LibraryMorphMenuContent(
             )
         }
     }
-    TeakMenuItem(
-        text = "自动续播",
-        selected = enabled,
-        onClick = { dismiss { enabled = !enabled; setLibraryAutoContinue(context, mode, enabled) } },
-    )
+    if (libraryPlaybackSource(mode).supportsAutoContinue()) {
+        TeakMenuItem(
+            text = "自动续播",
+            selected = enabled,
+            onClick = { dismiss { enabled = !enabled; setLibraryAutoContinue(context, mode, enabled) } },
+        )
+    }
     TeakMenuItem(
         text = "回到顶部",
         onClick = { dismiss(onScrollTop) },

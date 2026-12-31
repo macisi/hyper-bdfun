@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.feature.video.application.PlaybackContinuationStateHolder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -19,6 +20,7 @@ fun VideoPlayerEntry(
     actions: VideoPlayerActions, modifier: Modifier = Modifier, ports: PlayerEntryPorts,
     halfMoreOpen: MutableState<Boolean>,
     statsBridge: VideoPlayerStatsBridge = remember { VideoPlayerStatsBridge() },
+    continuation: PlaybackContinuationStateHolder? = null,
 ) {
     val slot = LocalPortraitSlot.current
     val portraitMode = LocalPortraitMode.current
@@ -28,7 +30,7 @@ fun VideoPlayerEntry(
             ?: ports.createPlayback()
     }
     val saved = reclaimed?.state ?: slot?.handedOffState
-    val sourceCoordinator = rememberPlayerSourceCoordinator(playback, slot, saved, ui, ports.engine, portraitMode)
+    val sourceCoordinator = rememberPlayerSourceCoordinator(playback, slot, saved, ui, ports.engine, portraitMode, continuation)
     BindPlayerPageSeekPort(playback, presentation, ports.engine.page)
     val observed = rememberPlayerObservedState(playback)
     BindPlayerAutoFullscreen(media.bvid, presentation, observed, actions.navigation)
@@ -44,7 +46,7 @@ fun VideoPlayerEntry(
         playback = playback,
         bvid = media.bvid,
         fullscreenInfo = presentation.fullscreenInfo,
-        onPageSelected = actions.transport.onPageSelected,
+        onPageSelected = actions.transport.onContinueToPage,
         ui = ui,
         page = ports.engine.page,
         queue = ports.queue,

@@ -35,6 +35,7 @@ internal fun FeedCardAttachments(
         Spacer(Modifier.height(8.dp))
         ForwardedFeedBlock(
             item = orig,
+            onMore = actions.onOriginalMore,
             onOpen = { actions.onOpenForwarded(orig) },
             onOpenVideo = onOpenVideo,
             autoPlay = presentation.autoPlay,

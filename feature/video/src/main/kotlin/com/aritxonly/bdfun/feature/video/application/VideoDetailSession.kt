@@ -62,6 +62,9 @@ class VideoDetailSession internal constructor(
     /** 统一只读详情会话快照。 */
     val state: StateFlow<VideoDetailSessionState> = mutableState.asStateFlow()
 
+    /** 播完自动续播的一次性起播许可。 */
+    val continuation: PlaybackContinuationStateHolder get() = detailHolder.continuation
+
     /** 一次性 UI 副作用事件流（轻提示、弹层控制、进度重置、分享）。 */
     val effects: SharedFlow<VideoDetailSessionEffect> = effectsChannel.asSharedFlow()
 
