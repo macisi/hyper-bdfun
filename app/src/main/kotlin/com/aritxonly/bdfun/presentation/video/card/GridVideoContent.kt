@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal fun gridVideoOwnerRowMinHeightDp(textScale: Float, fontScale: Float): Float {
     val scaledLineHeightDp = 15f * textScale.coerceAtLeast(0.5f) * fontScale.coerceAtLeast(0.5f)
-    return maxOf(20f, scaledLineHeightDp + 4f)
+    return maxOf(28f, scaledLineHeightDp + 6f)
 }
 
 @Composable
@@ -60,7 +60,7 @@ internal fun GridVideoContent(
 
     val density = LocalDensity.current
     val ownerHeight = gridVideoOwnerRowMinHeightDp(gridStyle.textScale, density.fontScale).dp
-    Column(modifier = Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 2.dp)) {
+    Column(modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp)) {
         Box(Modifier.fillMaxWidth()) {
             // 撤销态保留整块正常文字（透明）占位，卡片高度和正常态逐像素一致，
             // 不会因为 UP 行被替换成固定高度而缩卡。
@@ -74,6 +74,7 @@ internal fun GridVideoContent(
                 Text(
                     text = video.title,
                     color = colors.onBackground,
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
@@ -81,7 +82,7 @@ internal fun GridVideoContent(
                         letterSpacing = (-0.15).sp, fontWeight = FontWeight.Medium,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
                 )
 
                 if (showPublishDate && video.pubdate > 0L) {
@@ -154,7 +155,7 @@ private fun GridVideoOwnerRow(
         modifier = Modifier.fillMaxWidth().heightIn(min = height),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 外层占满剩余宽度，保证省略号始终贴最右；只有内层徽标+名字可点。
+        // 播放量/弹幕已上移至封面底部渐变层，这里留给 UP 标识与作者名，避免大字号挤压截断。
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -165,9 +166,10 @@ private fun GridVideoOwnerRow(
                     .clickable(interactionSource = null, indication = null) {
                         navigateToSpace(context, video.ownerMid)
                     }
-                    .padding(vertical = 2.dp),
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                VideoOwnerBadges(video)
                 val metaStyle = TextStyle(
                     fontSize = 11.5.sp * gridStyle.textScale,
                     lineHeight = 15.sp * gridStyle.textScale,
@@ -182,27 +184,19 @@ private fun GridVideoOwnerRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (video.play > 0) {
-                    Text(
-                        text = " · ${formatCount(video.play)}",
-                        color = colors.onBackgroundVariant,
-                        style = metaStyle,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
             }
         }
         if (onMoreClick != null || moreMorphState != null) {
-            Box(Modifier.graphicsLayer { alpha = 0.65f }) {
-                VideoCardMoreButton(
-                    onClick = onMoreClick ?: {},
-                    touchSize = 20.dp,
-                    iconSize = 14.dp,
-                    morphState = moreMorphState,
-                    onMorphTrigger = onMoreMorphTrigger,
-                )
-            }
+            Spacer(Modifier.width(4.dp))
+            VideoCardMoreButton(
+                onClick = onMoreClick ?: {},
+                touchWidth = 32.dp,
+                touchHeight = 28.dp,
+                iconSize = 15.dp,
+                tintAlpha = 0.82f,
+                morphState = moreMorphState,
+                onMorphTrigger = onMoreMorphTrigger,
+            )
         }
     }
 }

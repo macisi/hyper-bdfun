@@ -49,6 +49,12 @@ fun BoxScope.TeakPageBottomShade(
             .height(height)
             // 透明度在绘制阶段读取：跟手滑动/控件显隐时不触发重组。
             .graphicsLayer { this.alpha = alpha().coerceIn(0f, 1f) }
-            .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background))),
+            .background(
+                Brush.verticalGradient(
+                    0f to background.copy(alpha = 0f),
+                    0.45f to background.copy(alpha = 0.58f),
+                    1f to background.copy(alpha = 0.96f),
+                ),
+            ),
     )
 }

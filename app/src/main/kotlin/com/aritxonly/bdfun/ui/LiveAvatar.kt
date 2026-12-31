@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,60 +64,32 @@ internal fun LiveAvatar(
         clock?.attach()
         onDispose { clock?.detach() }
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(interactionSource, pressedScale = 0.94f)
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
-            interactionSource = null,
+            interactionSource = interactionSource,
             indication = null,
             onClick = onClick,
             onLongClick = onLongClick,
         )
     } else {
-        Modifier.clickable(interactionSource = null, indication = null, onClick = onClick)
+        Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         // 和普通 UP 头像同宽（56dp），头像之间就是同一套 12dp 间距，不会显得被拉开。
         modifier = Modifier
             .width(56.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .then(clickModifier),
     ) {
         // 和普通 UP 头像保持同一个 46dp 高度：名字才能和「全部动态 / 我 / 其它 UP」齐平。
         // 扩散圈放大后会溢出这个 Box，Box 不裁剪，所以雷达波照常可见。
-        Box(
-            Modifier.fillMaxWidth().height(46.dp).then(avatarModifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            // 扩散粉圈：比头像大一圈，越大越淡。
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .graphicsLayer {
-                        val progress = clock?.pulse?.floatValue ?: 1f
-                        val scale = 1f + 0.55f * progress
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = (1f - progress).coerceIn(0f, 1f) * 0.7f
-                    }
-                    .border(1.dp, BrandPink, CircleShape),
-            )
-            AsyncImage(
-                model = rememberImageRequest(face),
-                contentDescription = name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceContainerHigh),
-            )
-            // 静态直播圈：与直播间/媒体强调色统一，深浅色均有清晰识别度。
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .border(1.dp, BrandPink, CircleShape),
-            )
-            // 「直播中」胶囊压在头像底边、粉圈之上。
-            LiveBadge()
-        }
+        LiveAvatarPortrait(face = face, name = name, clock = clock, avatarModifier = avatarModifier)
         Text(
             text = name,
             color = colors.onBackgroundVariant,
@@ -129,6 +102,51 @@ internal fun LiveAvatar(
                 .padding(top = 3.dp)
                 .feedAvatarLabelFade(LocalFeedAvatarScrollProgress.current),
         )
+    }
+}
+
+@Composable
+private fun LiveAvatarPortrait(
+    face: String,
+    name: String,
+    clock: LivePulseClock?,
+    avatarModifier: Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().height(46.dp).then(avatarModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        // 扩散粉圈：比头像大一圈，越大越淡。
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .graphicsLayer {
+                    val progress = clock?.pulse?.floatValue ?: 1f
+                    val scale = 1f + 0.55f * progress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = (1f - progress).coerceIn(0f, 1f) * 0.7f
+                }
+                .border(1.dp, BrandPink, CircleShape),
+        )
+        AsyncImage(
+            model = rememberImageRequest(face),
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceContainerHigh),
+        )
+        // 静态直播圈：与直播间/媒体强调色统一，深浅色均有清晰识别度。
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .border(1.dp, BrandPink, CircleShape),
+        )
+        // 「直播中」胶囊压在头像底边、粉圈之上。
+        LiveBadge()
     }
 }
 

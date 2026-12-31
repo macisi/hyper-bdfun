@@ -37,7 +37,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.aritxonly.bdfun.BuildConfig
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
 import kotlinx.coroutines.delay
@@ -51,6 +50,9 @@ internal fun VideoCoverFrame(
     undoMessage: String?,
     /** 封面上的内嵌画面（自动播放）；画在封面之上、压暗与信息层之下。 */
     media: (@Composable BoxScope.() -> Unit)? = null,
+    /** 封面形状：独立封面用四周圆角，嵌入卡片顶部时仅保留上圆角。 */
+    shape: androidx.compose.ui.graphics.Shape = FeedCardStandaloneCoverShape,
+    drawBorder: Boolean = true,
     metrics: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -65,7 +67,6 @@ internal fun VideoCoverFrame(
     val notice = undoMessage ?: lastNotice
     val isDark = colors.background.luminance() < 0.5f
     val hairline = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-    val coverShape = HyperCornerShape(12.dp)
     val controller = rememberCoverLoadController(video, imageSize)
     val spec = remember(video.cover, controller.retryAttempt) {
         resolveCoverRequestSpec(video.cover, controller.retryAttempt)
@@ -75,8 +76,8 @@ internal fun VideoCoverFrame(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .clip(coverShape)
-            .border(0.5.dp, hairline, coverShape)
+            .clip(shape)
+            .then(if (drawBorder) Modifier.border(0.5.dp, hairline, shape) else Modifier)
             .background(colors.surfaceContainerHigh),
     ) {
         VideoCoverImage(video, imageSize, spec, controller, blurVisible, blurProgress)

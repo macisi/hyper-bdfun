@@ -6,10 +6,15 @@ import com.aritxonly.bdfun.core.domain.LiveDiscoverRepository
 import com.aritxonly.bdfun.core.model.live.LiveCard
 import com.aritxonly.bdfun.core.model.live.LiveFollower
 import com.aritxonly.bdfun.core.model.live.LiveHome
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveGridCardsTest {
@@ -101,11 +106,60 @@ class LiveGridCardsTest {
         state.ensureLoaded()
         state.loadMore()
         assertNotNull(state.loadMoreError)
+        assertFalse(state.loadingMore)
+        assertFalse(state.endReached)
         assertEquals(listOf(first), state.cards)
 
         failSecond = false
         state.loadMore()
         assertEquals(listOf(first, second), state.cards)
         assertEquals(null, state.loadMoreError)
+        assertFalse(state.loadingMore)
+        assertTrue(state.endReached)
+    }
+
+    @Test fun anchorRowMinHeightAdaptsToFontScale() {
+        assertEquals(20f, liveAnchorRowMinHeightDp(1f), 0.01f)
+        assertEquals(22f, liveAnchorRowMinHeightDp(1.2f), 0.01f)
+        assertEquals(26.5f, liveAnchorRowMinHeightDp(1.5f), 0.01f)
+    }
+
+    @Test fun refreshDuringInFlightLoadMoreClearsLoadingMoreFlag() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var call = 0
+        val repo = object : LiveDiscoverRepository {
+            override suspend fun home(page: Int): Outcome<LiveHome> {
+                call++
+                return when {
+                    page == 1 -> Outcome.Success(LiveHome(cards = listOf(card(1)), hasMore = true))
+                    call == 2 -> {
+                        gate.await()
+                        Outcome.Success(LiveHome(cards = listOf(card(2)), hasMore = true))
+                    }
+                    else -> Outcome.Success(LiveHome(cards = listOf(card(3)), hasMore = false))
+                }
+            }
+            override suspend fun list(page: Int, parentAreaId: Long, areaId: Long) =
+                Outcome.Success(emptyList<LiveCard>())
+            override suspend fun followers() = Outcome.Success(emptyList<LiveFollower>())
+        }
+        val state = LivePageStateHolder(repo)
+        state.ensureLoaded()
+        val staleLoadMore = async(start = CoroutineStart.UNDISPATCHED) { state.loadMore() }
+        assertTrue(state.loadingMore)
+
+        // 翻页未返回时触发刷新，新请求应立即接管并复位 loadingMore。
+        state.refresh()
+        assertFalse(state.loadingMore)
+
+        gate.complete(Unit)
+        staleLoadMore.await()
+        assertFalse(state.loadingMore)
+        assertEquals(listOf(card(1)), state.cards)
+
+        // 后续翻页不能被卡死，应能正常加载新页并推进 endReached。
+        state.loadMore()
+        assertEquals(listOf(card(1), card(3)), state.cards)
+        assertTrue(state.endReached)
     }
 }

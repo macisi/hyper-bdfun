@@ -1,23 +1,19 @@
 package com.aritxonly.bdfun.presentation.live
 
-import com.aritxonly.teakui.teakContainerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -30,56 +26,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
-import com.aritxonly.bdfun.design.HyperCornerShape
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.live.LiveArea
-import com.aritxonly.bdfun.core.model.live.LiveCard
-import com.aritxonly.bdfun.presentation.live.LivePageStateHolder
-import com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState
-import com.aritxonly.bdfun.presentation.common.discover.DiscoverSectionTitle
 import com.aritxonly.bdfun.navigateToLogin
-import com.aritxonly.bdfun.ui.AnchorBadge
+import com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState
 import com.aritxonly.bdfun.ui.FeedCardShape
 import com.aritxonly.bdfun.ui.LiveAvatar
-import com.aritxonly.bdfun.ui.rememberImageRequest
+import com.aritxonly.bdfun.ui.rememberFeedCardHairline
+import com.aritxonly.bdfun.ui.rememberPressScale
+import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.navigation.TeakChip
 import com.aritxonly.teakui.navigation.TeakSlidingChipRow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.aritxonly.bdfun.ui.reuseMediaCardLayer
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 第一行：我的关注里正在直播的 UP。
- * 小标题在卡片外面（和番剧页「最近追番」同款大小/位置），圆角卡片只包住头像行。
+ * 紧凑单行小标题带数量，圆角与描边对齐 1A 视频/直播卡片，留出更多首屏空间给直播流。
  */
 internal fun LazyGridScope.liveFollowSection(state: LivePageStateHolder, onOpenRoom: (Long) -> Unit) {
     if (state.followers.isEmpty()) return
     item(key = "live-follow", span = { GridItemSpan(maxLineSpan) }, contentType = "live_follow") {
+        val colors = MiuixTheme.colorScheme
+        val borderColor = rememberFeedCardHairline()
         Column(Modifier.fillMaxWidth()) {
-            // 和番剧页小节标题同一份实现（DiscoverSectionTitle：20sp Bold）。
-            DiscoverSectionTitle("正在直播")
+            Text(
+                text = "正在直播 · ${state.followers.size}",
+                color = colors.onBackgroundVariant,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(teakContainerShape(18.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer),
+                    .clip(FeedCardShape)
+                    .background(colors.surfaceContainer)
+                    .border(0.5.dp, borderColor, FeedCardShape),
             ) {
                 LazyRow(
-                    // 和动态页顶部圆角卡内一致：14dp 内边距 + 12dp 头像间距。
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     items(state.followers, key = { it.roomId }, contentType = { "live_follow_avatar" }) { user ->
                         LiveAvatar(name = user.name, face = user.face, onClick = { onOpenRoom(user.roomId) })
@@ -90,15 +87,58 @@ internal fun LazyGridScope.liveFollowSection(state: LivePageStateHolder, onOpenR
     }
 }
 
+/** 未登录且无关注直播时，把登录引导放在分区条上方，避免平板/长列表滑不到底看不见。 */
+internal fun LazyGridScope.liveLoginPromptSection(loggedIn: Boolean, noFollowers: Boolean) {
+    if (loggedIn || !noFollowers) return
+    item(key = "live-login", span = { GridItemSpan(maxLineSpan) }, contentType = "live_login") {
+        LiveLoginPromptCard()
+    }
+}
+
+@Composable
+private fun LiveLoginPromptCard() {
+    val context = LocalContext.current
+    val colors = MiuixTheme.colorScheme
+    val borderColor = rememberFeedCardHairline()
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource, pressedScale = 0.985f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(FeedCardShape)
+            .background(colors.surfaceContainer)
+            .border(0.5.dp, borderColor, FeedCardShape)
+            .clickable(interactionSource = interactionSource, indication = null) {
+                navigateToLogin(context)
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppGlyph(MiuixIcons.Symbol.ContactsCircle, colors.onBackgroundVariant, size = 18.dp)
+        Text(
+            text = "登录后查看关注的主播开播提醒",
+            color = colors.onBackgroundVariant,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f),
+        )
+        AppGlyph(MiuixIcons.Symbol.ChevronForward, colors.onBackgroundVariant.copy(alpha = 0.6f), size = 14.dp)
+    }
+}
+
 /** 第二行：分区胶囊，形状/尺寸和顶栏分段指示器一致。 */
 internal fun LazyGridScope.liveAreaSection(
     state: LivePageStateHolder,
-    scope: kotlinx.coroutines.CoroutineScope,
+    scope: CoroutineScope,
 ) {
     if (state.areas.isEmpty()) return
     item(key = "live-areas", span = { GridItemSpan(maxLineSpan) }, contentType = "live_areas") {
         Column {
-            Spacer(Modifier.height(if (state.followers.isEmpty()) 0.dp else 4.dp))
+            Spacer(Modifier.height(if (state.followers.isEmpty()) 0.dp else 2.dp))
             LiveAreaChips(state, scope)
         }
     }
@@ -106,10 +146,10 @@ internal fun LazyGridScope.liveAreaSection(
 
 /**
  * 分区标签：选中底色由 TeakUI 的分段同款弹簧在胶囊之间滑动，
- * 不再是「点谁谁瞬间变粉、上一个瞬间变白」的两段硬切。
+ * 滚动视口扩到屏幕边缘并加右侧渐隐，避免胶囊在屏幕右端硬切。
  */
 @Composable
-private fun LiveAreaChips(state: LivePageStateHolder, scope: kotlinx.coroutines.CoroutineScope) {
+private fun LiveAreaChips(state: LivePageStateHolder, scope: CoroutineScope) {
     val areas = state.areas
     val chips = remember(areas) {
         buildList {
@@ -118,41 +158,51 @@ private fun LiveAreaChips(state: LivePageStateHolder, scope: kotlinx.coroutines.
         }
     }
     val areasById = remember(areas) { areas.associateBy { it.id } }
-    TeakSlidingChipRow(
-        chips = chips,
-        // LiveArea.id 已按「area_v2_id 为 0 时退回 parent id」保证唯一，直接当选中键用。
-        selectedKey = state.selectedKey,
-        onSelect = { chip ->
-            scope.launch {
-                val from = chips.indexOfFirst { it.key == state.selectedKey }
-                val to = chips.indexOfFirst { it.key == chip.key }
-                state.selectArea(areasById[chip.key] ?: LiveArea(RecommendedAreaKey, "推荐"), to - from)
-            }
-        },
-        // 网格两侧各留 12dp。把标签的滚动视口扩到两端，只给首枚标签留起始间距。
-        modifier = Modifier.layout { measurable, constraints ->
-            val inset = 12.dp.roundToPx()
-            val row = measurable.measure(constraints.offset(horizontal = inset * 2))
-            layout(constraints.maxWidth, row.height) { row.placeRelative(-inset, 0) }
-        },
-        contentStartPadding = 12.dp,
-        verticalPadding = 4.dp,
-        elasticTravel = true,
-    )
+    val bg = MiuixTheme.colorScheme.background
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val inset = 10.dp.roundToPx()
+                val content = measurable.measure(constraints.offset(horizontal = inset * 2))
+                layout(constraints.maxWidth, content.height) { content.placeRelative(-inset, 0) }
+            },
+    ) {
+        TeakSlidingChipRow(
+            chips = chips,
+            selectedKey = state.selectedKey,
+            onSelect = { chip ->
+                scope.launch {
+                    val from = chips.indexOfFirst { it.key == state.selectedKey }
+                    val to = chips.indexOfFirst { it.key == chip.key }
+                    state.selectArea(areasById[chip.key] ?: LiveArea(RecommendedAreaKey, "推荐"), to - from)
+                }
+            },
+            contentStartPadding = 10.dp,
+            verticalPadding = 2.dp,
+            elasticTravel = true,
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(22.dp)
+                .height(36.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, bg))),
+        )
+    }
 }
 
 private const val RecommendedAreaKey = 0L
 
-/** 网格里的加载 / 空态 / 未登录提示。 */
+/** 网格里的首屏骨架屏 / 首屏错误 / 底部加载更多页脚。 */
 internal fun LazyGridScope.livePageStateItems(
     state: LivePageStateHolder,
-    scope: kotlinx.coroutines.CoroutineScope,
-    loggedIn: Boolean,
+    scope: CoroutineScope,
+    columnCount: Int,
 ) {
     if (state.cards.isEmpty() && state.loading) {
-        item(key = "live-loading", span = { GridItemSpan(maxLineSpan) }, contentType = "live_loading") {
-            com.aritxonly.teakui.chrome.TeakLoadingArea()
-        }
+        liveSkeletonItems(columnCount)
+        return
     }
     state.error?.let { message ->
         if (state.cards.isNotEmpty()) return@let
@@ -162,98 +212,18 @@ internal fun LazyGridScope.livePageStateItems(
                 scope.launch { state.refresh() }
             }
         }
+        return
     }
-    state.loadMoreError?.let { message ->
-        if (state.cards.isEmpty() || state.loading) return@let
-        item(key = "live-load-more-error", span = { GridItemSpan(maxLineSpan) }, contentType = "live_error") {
-            DiscoverErrorState("$message · 点击重试") {
-                scope.launch { state.loadMore() }
+    if (state.cards.isEmpty()) {
+        item(key = "live-empty", span = { GridItemSpan(maxLineSpan) }, contentType = "live_empty") {
+            DiscoverErrorState("当前分区暂无开播房间") {
+                state.retry()
+                scope.launch { state.refresh() }
             }
         }
+        return
     }
-    if (!loggedIn && state.followers.isEmpty()) {
-        item(key = "live-login", span = { GridItemSpan(maxLineSpan) }, contentType = "live_login") {
-            val context = LocalContext.current
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(FeedCardShape)
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                    .clickable(interactionSource = null, indication = null) {
-                        navigateToLogin(context)
-                    }
-                    .padding(16.dp),
-            ) {
-                Text(
-                    "登录后在这里看到关注的直播",
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    fontSize = 13.sp,
-                )
-            }
-        }
-    }
-}
-
-/** 直播卡片：与首页视频卡统一无框规范（12dp 圆角封面 + 光学细描边 + 紧贴标题 + 单行主播·看过）。 */
-@Composable
-internal fun LiveGridCard(live: LiveCard, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    val coverShape = HyperCornerShape(12.dp)
-    val isDark = colors.background.luminance() < 0.5f
-    val hairline = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-    val metaStyle = TextStyle(
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp,
-        fontFeatureSettings = "tnum",
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
-    Column(
-        modifier = modifier
-            .reuseMediaCardLayer()
-            .clickable(interactionSource = null, indication = null, onClick = onClick),
-    ) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .clip(coverShape)
-                .border(0.5.dp, hairline, coverShape)
-                .background(colors.surfaceContainerHigh),
-        ) {
-            AsyncImage(
-                model = rememberImageRequest(live.cover),
-                contentDescription = live.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (live.areaName.isNotBlank()) {
-                Box(
-                    Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp)
-                        .clip(HyperCornerShape(6.dp)).background(Color(0xB809090B))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(live.areaName, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, lineHeight = 12.sp, maxLines = 1)
-                }
-            }
-        }
-        Column(Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 2.dp)) {
-            Text(
-                text = live.title,
-                color = colors.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontSize = 13.5.sp, lineHeight = 18.5.sp, letterSpacing = (-0.15).sp,
-                    fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(live.uname, color = colors.onBackgroundVariant, style = metaStyle,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (live.watchedText.isNotBlank()) {
-                    Text(" · ${live.watchedText}", color = colors.onBackgroundVariant, style = metaStyle, maxLines = 1, softWrap = false)
-                }
-            }
-        }
+    item(key = "live-footer", span = { GridItemSpan(maxLineSpan) }, contentType = "live_footer") {
+        LiveFeedFooter(state, scope)
     }
 }

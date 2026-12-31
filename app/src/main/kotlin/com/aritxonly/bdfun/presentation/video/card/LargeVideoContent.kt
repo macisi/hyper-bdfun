@@ -48,7 +48,7 @@ internal fun LargeVideoContent(
         label = "large_undo_fade",
     )
 
-    Column(modifier = Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 4.dp)) {
+    Column(modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 8.dp)) {
         Box(Modifier.fillMaxWidth()) {
             // 撤销态保留整块正常文字（透明）占位，卡片高度和正常态完全一致。
             Column(
@@ -97,15 +97,15 @@ internal fun LargeVideoContent(
                         }
                     }
                     if (onMoreClick != null || moreMorphState != null) {
-                        Box(Modifier.graphicsLayer { alpha = 0.65f }) {
-                            VideoCardMoreButton(
-                                onClick = onMoreClick ?: {},
-                                touchSize = 22.dp,
-                                iconSize = 15.dp,
-                                morphState = moreMorphState,
-                                onMorphTrigger = onMoreMorphTrigger,
-                            )
-                        }
+                        VideoCardMoreButton(
+                            onClick = onMoreClick ?: {},
+                            touchWidth = 32.dp,
+                            touchHeight = 28.dp,
+                            iconSize = 15.dp,
+                            tintAlpha = 0.82f,
+                            morphState = moreMorphState,
+                            onMorphTrigger = onMoreMorphTrigger,
+                        )
                     }
                 }
             }

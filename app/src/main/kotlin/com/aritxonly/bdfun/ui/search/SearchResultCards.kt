@@ -300,7 +300,7 @@ internal fun SearchVideoCover(
                 Text("上次观看", color = Color.White, fontSize = 13.sp)
             }
         }
-        if (historyProgress == null && !isSubmission) GridCoverMetrics(video, reserveMeta = false, scale = 0.85f)
+        if (historyProgress == null && !isSubmission) GridCoverMetrics(video, reserveMeta = false, scale = 0.85f, showCounts = false)
         val time = historyProgress?.label ?: if (isSubmission && video.duration > 0) formatDuration(video.duration) else null
         if (time != null) {
             Text(

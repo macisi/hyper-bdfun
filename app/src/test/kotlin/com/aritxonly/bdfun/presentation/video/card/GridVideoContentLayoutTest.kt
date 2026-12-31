@@ -7,21 +7,21 @@ import org.junit.Test
 class GridVideoContentLayoutTest {
     @Test
     fun ownerRowMinHeightCoversMoreButtonAtDefaultScale() {
-        assertEquals(20f, gridVideoOwnerRowMinHeightDp(textScale = 1f, fontScale = 1f), 0.01f)
+        assertEquals(28f, gridVideoOwnerRowMinHeightDp(textScale = 1f, fontScale = 1f), 0.01f)
     }
 
     @Test
     fun ownerRowMinHeightGrowsWith120PercentFontScaleAndPadding() {
         val heightAt120 = gridVideoOwnerRowMinHeightDp(textScale = 1f, fontScale = 1.2f)
-        // 15.sp * 1.2 + 4.dp vertical padding = 22.dp (> 18.dp text + 4.dp padding)
-        assertEquals(22f, heightAt120, 0.01f)
-        assertTrue(heightAt120 >= 15f * 1.2f + 4f)
+        // 15sp * 1.2 + 6dp = 24dp，低于 28dp 热区底线时按 28dp 保底以容纳更多按钮。
+        assertEquals(28f, heightAt120, 0.01f)
+        assertTrue(heightAt120 >= 15f * 1.2f + 6f)
     }
 
     @Test
     fun ownerRowMinHeightScalesWithGridTextScaleAndLargerFontScales() {
-        assertEquals(26.5f, gridVideoOwnerRowMinHeightDp(textScale = 1f, fontScale = 1.5f), 0.01f)
-        assertEquals(23.8f, gridVideoOwnerRowMinHeightDp(textScale = 1.1f, fontScale = 1.2f), 0.01f)
-        assertEquals(25.6f, gridVideoOwnerRowMinHeightDp(textScale = 1.2f, fontScale = 1.2f), 0.01f)
+        assertEquals(28.5f, gridVideoOwnerRowMinHeightDp(textScale = 1f, fontScale = 1.5f), 0.01f)
+        assertEquals(28f, gridVideoOwnerRowMinHeightDp(textScale = 1.1f, fontScale = 1.2f), 0.01f)
+        assertEquals(33f, gridVideoOwnerRowMinHeightDp(textScale = 1.2f, fontScale = 1.5f), 0.01f)
     }
 }

@@ -21,6 +21,23 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
+internal fun resolveHomeGridColumnCount(
+    width: Dp,
+    height: Dp,
+    largeCards: Boolean,
+    smallestWidthDp: Int,
+    density: androidx.compose.ui.unit.Density,
+): Int = when {
+    largeCards -> homeLargeCardColumns(width.value, height.value, smallestWidthDp)
+    width >= 560.dp -> with(density) {
+        val availPx = (width - 20.dp).roundToPx().coerceAtLeast(0)
+        val spacingPx = 8.dp.roundToPx()
+        val minPx = 172.dp.roundToPx()
+        ((availPx + spacingPx) / (minPx + spacingPx)).coerceAtLeast(1)
+    }
+    else -> 2
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeVideoGrid(
@@ -32,16 +49,7 @@ internal fun HomeVideoGrid(
     val smallestWidthDp = LocalConfiguration.current.smallestScreenWidthDp
     val density = LocalDensity.current
     val columnCount = remember(width, height, largeCards, smallestWidthDp, density) {
-        when {
-            largeCards -> homeLargeCardColumns(width.value, height.value, smallestWidthDp)
-            width >= 560.dp -> with(density) {
-                val availPx = (width - 24.dp).roundToPx().coerceAtLeast(0)
-                val spacingPx = 10.dp.roundToPx()
-                val minPx = 172.dp.roundToPx()
-                ((availPx + spacingPx) / (minPx + spacingPx)).coerceAtLeast(1)
-            }
-            else -> 2
-        }
+        resolveHomeGridColumnCount(width, height, largeCards, smallestWidthDp, density)
     }
     SideEffect { state.setAlignmentColumns(columnCount) }
     // 列定义与内边距只在宽度/样式变化时重建，避免每次重组都让整张网格重新测量。
@@ -57,9 +65,9 @@ internal fun HomeVideoGrid(
     }
     val contentPadding = remember(host, statusBarTop) {
         PaddingValues(
-            start = 12.dp,
-            top = host.topBarHeight + statusBarTop + 6.dp,
-            end = 12.dp,
+            start = 10.dp,
+            top = host.topBarHeight + statusBarTop + 10.dp,
+            end = 10.dp,
             // 让最后一排卡片能滚出悬浮底栏
             bottom = 104.dp,
         )
@@ -73,8 +81,8 @@ internal fun HomeVideoGrid(
         modifier = Modifier.fillMaxSize().overScrollVertical(),
         overscrollEffect = null,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val videos = state.videos
         val boundary = state.refreshBoundary?.takeIf { it in 1 until videos.size }

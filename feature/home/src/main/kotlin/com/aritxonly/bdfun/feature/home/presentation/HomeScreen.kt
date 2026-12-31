@@ -73,7 +73,21 @@ fun HomeScreen(
                     .padding(top = host.topBarHeight + statusBarTop + 8.dp, start = 24.dp, end = 24.dp)
                     .zIndex(20f),
             )
-            HomeFeedStatus(state, scope, host)
+            val skeletonColumns = resolveHomeGridColumnCount(
+                width = maxWidth,
+                height = maxHeight,
+                largeCards = largeCards,
+                smallestWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp,
+                density = androidx.compose.ui.platform.LocalDensity.current,
+            )
+            HomeFeedStatus(
+                state = state,
+                scope = scope,
+                host = host,
+                topPadding = host.topBarHeight + statusBarTop + 10.dp,
+                largeCards = largeCards,
+                columnCount = skeletonColumns,
+            )
         }
     }
     androidx.compose.runtime.LaunchedEffect(ui.openPointMenu, state.menuVideo) {

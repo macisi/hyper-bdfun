@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.teakui.teakContainerRadius
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -30,7 +29,8 @@ internal fun HomeFeedCard(
     val context = LocalContext.current
     val colors = MiuixTheme.colorScheme
     val oneTake = rememberOneTakeAnchor()
-    val radiusPx = with(density) { teakContainerRadius(if (largeCards) 14.dp else 16.dp).toPx() }
+    // 直接使用 14dp 卡片圆角，绕开 LocalTeakCornerRadius 全局 16dp 覆盖，确保与卡片外观一致。
+    val radiusPx = with(density) { FeedCardCornerRadius.toPx() }
     val bgArgb = colors.background.toArgb()
     // 刚点“不感兴趣”的卡留在原位：封面重度模糊，卡内只保留一个撤销入口。
     val blurred = video.bvid in com.aritxonly.bdfun.feature.home.presentation.LocalHomeBlurredBvids.current

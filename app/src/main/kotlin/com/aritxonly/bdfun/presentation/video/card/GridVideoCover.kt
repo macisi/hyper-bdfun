@@ -23,7 +23,14 @@ internal fun GridVideoCover(
     blurred: Boolean = false,
     undoMessage: String? = null,
 ) {
-    VideoCoverFrame(video, imageSize = 720, blurred = blurred, undoMessage = undoMessage) {
+    VideoCoverFrame(
+        video,
+        imageSize = 720,
+        blurred = blurred,
+        undoMessage = undoMessage,
+        shape = FeedCardTopCoverShape,
+        drawBorder = false,
+    ) {
         GridCoverMetrics(video, reserveMeta)
 
         VideoCoverBadges(video, topPadding = if (selectionEnabled) 32.dp else 6.dp)

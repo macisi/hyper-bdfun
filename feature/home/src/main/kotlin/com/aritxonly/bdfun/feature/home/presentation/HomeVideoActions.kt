@@ -1,5 +1,19 @@
 package com.aritxonly.bdfun.feature.home.presentation
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -8,23 +22,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.common.formatDate
 import com.aritxonly.bdfun.core.common.messageOr
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.navigation.TeakMorphMenuHost
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.aritxonly.teakui.TeakMenuItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Blocklist
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Report
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Text
 
 /**
  * 省略号 / 长按共用的形变菜单宿主。挂在主壳玻璃采样树之外（MainHomeChrome），
@@ -48,16 +75,10 @@ fun HomeVideoMorphHost(
     val scope = rememberCoroutineScope()
     val actions = state.actions
     val observed by actions.state.collectAsState()
-    val uiState = HomeActionSheetUiState(
-        title = video?.title.orEmpty(), cover = video?.cover.orEmpty(),
-        creator = video?.ownerName.orEmpty(), category = observed.category,
-        hasCreator = (video?.ownerMid ?: 0L) > 0,
-        categoryLoading = observed.categoryLoading,
-        localCategoryOnly = !observed.categoryLoading && observed.category.isNotBlank() && observed.categoryReason == null,
-        busy = observed.busy,
-    )
     val context = LocalContext.current
     val busy = observed.busy
+    val category = if (observed.video?.bvid == video?.bvid) observed.category else video?.categoryName.orEmpty()
+    val categoryLoading = observed.video?.bvid == video?.bvid && observed.categoryLoading
     // 菜单打开时把视频交给业务控制器；否则 perform() 拿不到 target，所有项都会静默无响应。
     LaunchedEffect(actions, video) {
         if (video != null) actions.select(video)
@@ -71,7 +92,7 @@ fun HomeVideoMorphHost(
         val closingMenu = menuState
         closingMenu.close()
         scope.launch {
-            kotlinx.coroutines.delay(240)
+            delay(240)
             try { after() } finally {
                 if (state.menuState === closingMenu) clearMenu()
             }
@@ -82,7 +103,7 @@ fun HomeVideoMorphHost(
         closeThen {
             when (val result = actions.perform(action, explicitTarget = targetVideo)) {
                 is Outcome.Success -> {
-                    // “不感兴趣”不再弹 toast：提示直接显示在模糊封面上，和撤销入口在同一张卡里。
+                    // 针对当前视频的“不感兴趣”不弹 toast：提示直接显示在模糊封面上，与撤销入口同卡。
                     if (action == HomeVideoAction.HideVideo) {
                         targetVideo?.let { state.markUndo(it, result.value) }
                     } else {
@@ -94,10 +115,28 @@ fun HomeVideoMorphHost(
             }
         }
     }
-    TeakMorphMenuHost(menuState, onDismiss = clearMenu, minWidth = 220.dp, maxWidth = 300.dp) { _ ->
+    TeakMorphMenuHost(
+        menuState,
+        onDismiss = clearMenu,
+        minWidth = 252.dp,
+        maxWidth = 312.dp,
+        maxHeight = 440.dp,
+    ) { _ ->
         val date = observed.publishedAt.takeIf { observed.video?.bvid == video?.bvid && it > 0 }
             ?: video?.pubdate ?: 0L
-        HomeVideoMenuContent(video, date, busy, context, perform, closeThen, onOpenWeb, onSaveCover, onMessage)
+        HomeVideoMenuContent(
+            video = video,
+            publishedAt = date,
+            category = category,
+            categoryLoading = categoryLoading,
+            busy = busy,
+            context = context,
+            perform = perform,
+            closeThen = closeThen,
+            onOpenWeb = onOpenWeb,
+            onSaveCover = onSaveCover,
+            onMessage = onMessage,
+        )
     }
 }
 
@@ -105,79 +144,152 @@ fun HomeVideoMorphHost(
 private fun HomeVideoMenuContent(
     video: VideoItem?,
     publishedAt: Long,
+    category: String,
+    categoryLoading: Boolean,
     busy: Boolean,
-    context: android.content.Context,
+    context: Context,
     perform: (HomeVideoAction) -> Unit,
     closeThen: (suspend () -> Unit) -> Unit,
     onOpenWeb: (String) -> Unit,
     onSaveCover: ((VideoItem) -> Unit)?,
     onMessage: (String) -> Unit,
 ) {
-    // 首行 BV 号：点一下复制；第二行是发布日期，只读。
-    TeakMenuItem(
-        text = video?.bvid.orEmpty(),
-        enabled = video != null,
-        onClick = {
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val dangerColor = if (isDark) Color(0xFFFF5C61) else Color(0xFFD93036)
+    // GlassPopupColumn 的固有高度探测只统计前 8 个直接子节点；包一层 Column 让全部菜单项与分隔线一次测全，避免出现多余滚动条。
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HomeMenuMetaHeader(video?.bvid.orEmpty(), homePublishDate(publishedAt)) {
             val bvid = video?.bvid.orEmpty()
             if (bvid.isNotBlank()) {
-                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("BV 号", bvid))
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("BV 号", bvid))
                 onMessage("已复制 BV 号")
             }
             closeThen { }
-        },
-    )
-    // 作为正常菜单项出现，不是夹在中间的小字。
-    TeakMenuItem(
-        text = homePublishDate(publishedAt),
-        enabled = true,
-        onClick = { closeThen { } },
-    )
-    TeakMenuItem(
-        text = "添加至稍后再看",
-        enabled = !busy,
-        onClick = { perform(HomeVideoAction.WatchLater) },
-    )
-    if (onSaveCover != null) {
-        TeakMenuItem(
-            text = "保存封面",
-            enabled = !busy && !video?.cover.isNullOrBlank(),
-            onClick = { closeThen { video?.let(onSaveCover) } },
-        )
-    }
-    TeakMenuItem(
-        text = "不感兴趣",
-        enabled = !busy,
-        // 和「拉黑」一样用警示红：这是会减少推荐的负反馈动作。
-        contentColor = Color(0xFFE5484D),
-        onClick = { perform(HomeVideoAction.HideVideo) },
-    )
-    TeakMenuItem(
-        text = "拉黑 ${video?.ownerName.orEmpty()}",
-        enabled = !busy && (video?.ownerMid ?: 0L) > 0,
-        contentColor = Color(0xFFE5484D),
-        onClick = { perform(HomeVideoAction.BlockCreator) },
-    )
-    TeakMenuItem(
-        text = "举报",
-        enabled = (video?.aid ?: 0L) > 0,
-        contentColor = Color(0xFFE5484D),
-        onClick = {
+        }
+        HomeMenuDivider()
+        HomeMorphActionRow(MiuixIcons.Symbol.Playlist, "添加至稍后再看", enabled = !busy) {
+            perform(HomeVideoAction.WatchLater)
+        }
+        if (onSaveCover != null) {
+            HomeMorphActionRow(MiuixIcons.Symbol.Image, "保存封面", enabled = !busy && !video?.cover.isNullOrBlank()) {
+                closeThen { video?.let(onSaveCover) }
+            }
+        }
+        HomeMenuDivider()
+        // 对齐官方 B 站三维度负反馈：常规前景色弱化心理警示感，仅拉黑/举报保留警示红。
+        HomeMorphActionRow(MiuixIcons.Symbol.Hide, "不感兴趣：当前视频", enabled = !busy) {
+            perform(HomeVideoAction.HideVideo)
+        }
+        if ((video?.ownerMid ?: 0L) > 0L) {
+            HomeMorphActionRow(MiuixIcons.Symbol.Contacts, "不感兴趣：UP 主", enabled = !busy) {
+                perform(HomeVideoAction.HideCreator)
+            }
+        }
+        if (category.isNotBlank() || categoryLoading) {
+            val label = category.ifBlank { "分区加载中…" }
+            HomeMorphActionRow(MiuixIcons.Symbol.Filter, "不感兴趣：$label", enabled = !busy && category.isNotBlank()) {
+                perform(HomeVideoAction.HideCategory)
+            }
+        }
+        HomeMenuDivider()
+        HomeMorphActionRow(
+            icon = MiuixIcons.Symbol.Blocklist,
+            text = "拉黑 ${video?.ownerName.orEmpty()}",
+            enabled = !busy && (video?.ownerMid ?: 0L) > 0L,
+            contentColor = dangerColor,
+        ) { perform(HomeVideoAction.BlockCreator) }
+        HomeMorphActionRow(
+            icon = MiuixIcons.Symbol.Report,
+            text = "举报",
+            enabled = (video?.aid ?: 0L) > 0L,
+            contentColor = dangerColor,
+        ) {
             closeThen {
                 val aid = video?.aid ?: 0L
-                runCatching {
-                    onOpenWeb("https://www.bilibili.com/appeal/?avid=$aid")
-                }.onFailure { onMessage("无法打开举报页面") }
+                runCatching { onOpenWeb("https://www.bilibili.com/appeal/?avid=$aid") }
+                    .onFailure { onMessage("无法打开举报页面") }
             }
-        },
+        }
+    }
+}
+
+@Composable
+private fun HomeMenuMetaHeader(bvid: String, date: String, onCopy: () -> Unit) {
+    val baseColor = MiuixTheme.colorScheme.onSurfaceContainer
+    val label = if (bvid.isNotBlank()) "$bvid · $date" else date
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = bvid.isNotBlank(), onClick = onCopy)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            color = baseColor.copy(alpha = 0.62f),
+            style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (bvid.isNotBlank()) {
+            AppGlyph(MiuixIcons.Symbol.Copy, tint = baseColor.copy(alpha = 0.6f), size = 14.dp)
+        }
+    }
+}
+
+@Composable
+private fun HomeMenuDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .height(0.5.dp)
+            .background(MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.11f)),
     )
 }
 
-/** 动态/首页的发布日期只展示到天，避免把时间戳原样丢给用户。 */
+@Composable
+private fun HomeMorphActionRow(
+    icon: VariableSymbol,
+    text: String,
+    enabled: Boolean = true,
+    contentColor: Color? = null,
+    onClick: () -> Unit,
+) {
+    val baseColor = contentColor ?: MiuixTheme.colorScheme.onSurfaceContainer
+    val activeColor = if (enabled) baseColor else baseColor.copy(alpha = 0.42f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 38.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AppGlyph(icon, tint = activeColor, size = 17.dp)
+        Text(
+            text = text,
+            color = activeColor,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 菜单顶部元信息采用紧凑 YYYY-MM-DD，避免与 BV 号并排时被截断。 */
 private fun homePublishDate(seconds: Long): String {
     if (seconds <= 0L) return "未知"
     return runCatching {
-        com.aritxonly.bdfun.core.common.formatDate(seconds)
-    }.getOrDefault("未知")
+        val date = java.time.Instant.ofEpochSecond(seconds)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+        date.toString()
+    }.getOrDefault(runCatching { formatDate(seconds) }.getOrDefault("未知"))
 }
 

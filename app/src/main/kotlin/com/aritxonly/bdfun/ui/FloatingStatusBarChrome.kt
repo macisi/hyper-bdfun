@@ -14,17 +14,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 纯净悬浮顶栏宿主：只给状态栏区域铺一层随滚动渐显的柔和纯色渐隐保护层，
- * 不再铺全宽大半径模糊条，避免与前景悬浮玻璃胶囊互相打架。
+ * 纯净悬浮顶栏宿主：渐隐保护层覆盖状态栏与整个悬浮顶栏高度，
+ * 让上滑滚出的卡片与文字在浮岛间隙和胶囊下沿自然退场，避免硬切穿帮。
  */
 @Composable
 internal fun FloatingStatusBarChrome(
     scrollProgress: Float,
     modifier: Modifier = Modifier,
+    extraHeight: Dp = HomeTopBarHeight + 12.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -34,12 +36,13 @@ internal fun FloatingStatusBarChrome(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(statusBarTop + 16.dp)
+                .height(statusBarTop + extraHeight)
                 .graphicsLayer { alpha = scrollProgress.coerceIn(0f, 1f) }
                 .background(
                     Brush.verticalGradient(
-                        0f to bg.copy(alpha = 0.88f),
-                        0.58f to bg.copy(alpha = 0.44f),
+                        0f to bg.copy(alpha = 0.96f),
+                        0.48f to bg.copy(alpha = 0.84f),
+                        0.78f to bg.copy(alpha = 0.36f),
                         1f to Color.Transparent,
                     ),
                 ),

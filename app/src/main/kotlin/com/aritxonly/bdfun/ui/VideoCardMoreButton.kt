@@ -31,6 +31,9 @@ internal fun VideoCardMoreButton(
     onCover: Boolean = false,
     touchSize: Dp = 24.dp,
     iconSize: Dp = 16.dp,
+    touchWidth: Dp = touchSize,
+    touchHeight: Dp = touchSize,
+    tintAlpha: Float = 1f,
     morphState: TeakMorphMenuState? = null,
     onMorphTrigger: (() -> Unit)? = null,
     morphAutoOpen: Boolean = true,
@@ -39,22 +42,24 @@ internal fun VideoCardMoreButton(
         TeakMorphMenuAnchor(
             state = morphState,
             modifier = modifier,
-            cornerRadius = touchSize / 2,
+            cornerRadius = minOf(touchWidth, touchHeight) / 2,
             onClick = onMorphTrigger,
             autoOpen = morphAutoOpen,
         ) { open ->
-            MoreButtonContent(onCover, touchSize, iconSize, open)
+            MoreButtonContent(onCover, touchWidth, touchHeight, iconSize, tintAlpha, open)
         }
         return
     }
-    MoreButtonContent(onCover, touchSize, iconSize, onClick, modifier)
+    MoreButtonContent(onCover, touchWidth, touchHeight, iconSize, tintAlpha, onClick, modifier)
 }
 
 @Composable
 private fun MoreButtonContent(
     onCover: Boolean,
-    touchSize: Dp,
+    touchWidth: Dp,
+    touchHeight: Dp,
     iconSize: Dp,
+    tintAlpha: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,7 +67,7 @@ private fun MoreButtonContent(
     val haptics = rememberTeakHaptics()
     Box(
         modifier = modifier
-            .size(touchSize)
+            .size(width = touchWidth, height = touchHeight)
             .clip(CircleShape)
             .then(
                 if (onCover) {
@@ -80,7 +85,7 @@ private fun MoreButtonContent(
         top.yukonga.miuix.kmp.basic.Icon(
             imageVector = teakIcons.More,
             contentDescription = "更多",
-            tint = if (onCover) Color.White else colors.onBackgroundVariant,
+            tint = if (onCover) Color.White else colors.onBackgroundVariant.copy(alpha = tintAlpha),
             modifier = Modifier.size(iconSize),
         )
     }

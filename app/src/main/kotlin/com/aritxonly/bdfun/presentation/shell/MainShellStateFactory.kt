@@ -74,8 +74,13 @@ internal fun rememberMainShellState(background: Color): MainShellState {
     val backdrop = rememberLayerBackdrop(backgroundColor = background)
     val searchBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(background) })
     val tabItems = rememberMainTabItems(destinations, unreadDynamicCount)
-    val windowWidthDp = LocalWindowInfo.current.containerSize.width / LocalDensity.current.density
-    val wideNavigation = isWideFoldTopBar() && windowWidthDp >= 600f
+    val windowSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current.density
+    val wideNavigation = usesSplitWideNavigation(
+        wideFoldTopBar = isWideFoldTopBar(),
+        widthDp = windowSize.width / density,
+        heightDp = windowSize.height / density,
+    )
     val chrome = remember(dynamicChrome, searchChrome, mineChrome, mineList) {
         MainShellChrome(dynamicChrome, searchChrome, mineChrome, mineList)
     }
@@ -95,6 +100,10 @@ internal fun rememberMainShellState(background: Color): MainShellState {
         )
     }
 }
+
+/** 仅在横屏或超宽窗口（≥840dp）下把底栏与搜索按钮拆到左右两端；平板竖屏保持居中收拢与顶部胶囊对称。 */
+internal fun usesSplitWideNavigation(wideFoldTopBar: Boolean, widthDp: Float, heightDp: Float): Boolean =
+    wideFoldTopBar && widthDp >= 600f && (widthDp >= heightDp || widthDp >= 840f)
 
 @Composable
 private fun rememberMainSearchSessions(

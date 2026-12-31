@@ -42,7 +42,7 @@ internal fun HomeFeedFooter(state: HomeFeedState, scope: kotlinx.coroutines.Coro
                 TeakLoadingIndicator()
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "正在刷新…",
+                    text = "正在加载更多…",
                     color = colors.onBackgroundVariant,
                     fontSize = 12.sp,
                 )

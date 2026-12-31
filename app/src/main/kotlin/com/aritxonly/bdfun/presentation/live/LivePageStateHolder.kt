@@ -44,6 +44,10 @@ internal class LivePageStateHolder(
         private set
     var loading by mutableStateOf(false)
         private set
+    var loadingMore by mutableStateOf(false)
+        private set
+    private var hasMore by mutableStateOf(true)
+    val endReached: Boolean get() = !hasMore
     var refreshing by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -70,6 +74,7 @@ internal class LivePageStateHolder(
         page = 1
         hasMore = true
         loading = false
+        loadingMore = false
         refreshing = false
         error = null
         loadMoreError = null
@@ -78,7 +83,6 @@ internal class LivePageStateHolder(
     private var selectedParent = 0L
     private var selectedSub = 0L
     private var page = 1
-    private var hasMore = true
     private var token = 0
 
     suspend fun ensureLoaded() {
@@ -101,14 +105,15 @@ internal class LivePageStateHolder(
         cards = emptyList()
         page = 1
         hasMore = true
+        loadingMore = false
         loadMoreError = null
         load()
     }
 
     suspend fun loadMore() {
-        if (loading || refreshing || !hasMore) return
+        if (loading || loadingMore || refreshing || !hasMore) return
         val current = token
-        loading = true
+        loadingMore = true
         loadMoreError = null
         try {
             // 全重复页不会改变可见索引，须主动跨页；限制次数以免接口持续重复时无限请求。
@@ -149,7 +154,7 @@ internal class LivePageStateHolder(
                 if (!hasMore) return
             }
         } finally {
-            if (current == token) loading = false
+            if (current == token) loadingMore = false
         }
     }
 
@@ -161,6 +166,8 @@ internal class LivePageStateHolder(
     private suspend fun load() {
         token++
         val current = token
+        // 新刷新/切分区使旧翻页代际失效，立即复位 loadingMore，避免旧协程 finally 跳过而永久卡死。
+        loadingMore = false
         if (cards.isEmpty()) loading = true
         try {
             // 首页、关注直播、分区列表互不依赖，并行拉，首屏只等最慢的一条。

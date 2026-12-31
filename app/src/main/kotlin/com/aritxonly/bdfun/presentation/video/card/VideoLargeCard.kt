@@ -1,25 +1,23 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.teakui.teakContainerShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.teakui.navigation.TeakMorphMenuState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -31,7 +29,7 @@ internal fun VideoLargeCard(
     onLongClick: (() -> Unit)? = null,
     onLongPressRect: ((Rect) -> Unit)? = null,
     onMoreClick: ((Rect) -> Unit)? = null,
-    moreMorphState: com.aritxonly.teakui.navigation.TeakMorphMenuState? = null,
+    moreMorphState: TeakMorphMenuState? = null,
     onMoreMorphTrigger: (() -> Unit)? = null,
     /** 大卡自动播放的内嵌画面与静音入口；不播放时用默认空对象。 */
     autoPlayUi: LargeCardAutoPlayUi = LargeCardAutoPlayUi(),
@@ -39,22 +37,22 @@ internal fun VideoLargeCard(
     undo: VideoCardUndo = VideoCardUndo(),
 ) {
     val colors = MiuixTheme.colorScheme
+    val haptics = rememberTeakHaptics()
     val bounds = remember { CardBoundsHolder() }
     // 长按起点只在指针事件和长按回调里读写，用普通字段，避免滚动时写快照状态。
     val press = remember { CardPressPoint() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(interactionSource, pressedScale = 0.982f, enabled = !undo.undoOnly)
     val localMorph = LocalVideoCardMorphMenu.current.takeUnless { video.recommendationEpisodeId > 0L }
-    val morphState = moreMorphState ?: if (localMorph != null) {
-        remember(video.bvid) { com.aritxonly.teakui.navigation.TeakMorphMenuState() }
-    } else null
+    val morphState = moreMorphState ?: if (localMorph != null) remember(video.bvid) { TeakMorphMenuState() } else null
     val morphTrigger = onMoreMorphTrigger ?: if (localMorph != null && morphState != null) {
         { localMorph.show(video, morphState, null) }
     } else null
-    val pointState = if (localMorph != null && moreMorphState == null) {
-        remember(video.bvid) { com.aritxonly.teakui.navigation.TeakMorphMenuState() }
-    } else null
+    val pointState = if (localMorph != null && moreMorphState == null) remember(video.bvid) { TeakMorphMenuState() } else null
     val longPressRect = onLongPressRect ?: if (localMorph != null && pointState != null) {
-        { rect -> localMorph.show(video, pointState, androidx.compose.ui.geometry.Offset(rect.left, rect.top)) }
+        { rect -> localMorph.show(video, pointState, Offset(rect.left, rect.top)) }
     } else null
+    val cardBorder = rememberFeedCardHairline()
 
     Box(
         modifier = modifier.fillMaxWidth().reuseMediaCardLayer(enabled = autoPlayUi.media == null)
@@ -63,23 +61,21 @@ internal fun VideoLargeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                            event.changes.firstOrNull { it.pressed }?.let { press.value = it.position }
-                        }
-                    }
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
                 }
+                .clip(FeedCardShape)
+                .background(colors.surfaceContainer)
+                .border(0.5.dp, cardBorder, FeedCardShape)
+                .trackCardPressPoint(press)
                 .combinedClickable(
-                    interactionSource = null,
+                    interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
                     onLongClick = {
-                        when {
-                            longPressRect != null -> run { val b = bounds.value; val p = androidx.compose.ui.geometry.Offset(b.left + press.value.x, b.top + press.value.y); longPressRect(androidx.compose.ui.geometry.Rect(p.x, p.y, p.x, p.y)) }
-                            else -> onLongClick?.invoke()
-                        }
+                        haptics.longPress()
+                        dispatchCardLongClick(bounds, press, longPressRect, onLongClick)
                     },
                 ),
         ) {

@@ -31,7 +31,15 @@ internal fun LargeVideoCover(
     muted: Boolean = true,
     onToggleMute: (() -> Unit)? = null,
 ) {
-    VideoCoverFrame(video, imageSize = 1080, blurred = blurred, undoMessage = undoMessage, media = media) {
+    VideoCoverFrame(
+        video,
+        imageSize = 1080,
+        blurred = blurred,
+        undoMessage = undoMessage,
+        media = media,
+        shape = FeedCardTopCoverShape,
+        drawBorder = false,
+    ) {
         LargeCoverMetrics(video, shiftLeft = onToggleMute != null)
         VideoCoverBadges(video)
         if (onToggleMute != null) {
