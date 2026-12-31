@@ -1,6 +1,8 @@
 package com.aritxonly.bdfun.feature.video.presentation
 
+import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.ui.videoCommentTabLabel
+import com.aritxonly.bdfun.ui.videoDetailTabItemWidth
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,5 +28,13 @@ class VideoCommentTabLabelTest {
         // formatCount 在 10000 处进位，「评论 1万」不能出现空格或 .0。
         assertEquals("评论 1万", videoCommentTabLabel(10_000L))
         assertEquals("评论 9999", videoCommentTabLabel(9_999L))
+    }
+
+    @Test fun tabItemWidthScalesGentlyForLargerFontScaleInPortrait() {
+        assertEquals(80.dp, videoDetailTabItemWidth(splitPanes = false, detailsWidthDp = 392f, fontScale = 1.0f))
+        assertEquals(80.dp, videoDetailTabItemWidth(splitPanes = false, detailsWidthDp = 392f, fontScale = 0.85f))
+        assertEquals(86.4f, videoDetailTabItemWidth(splitPanes = false, detailsWidthDp = 392f, fontScale = 1.2f).value, 0.01f)
+        assertEquals(64.dp, videoDetailTabItemWidth(splitPanes = true, detailsWidthDp = 310f, fontScale = 1.2f))
+        assertEquals(70.dp, videoDetailTabItemWidth(splitPanes = true, detailsWidthDp = 360f, fontScale = 1.2f))
     }
 }

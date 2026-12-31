@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,11 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+internal fun gridVideoOwnerRowMinHeightDp(textScale: Float, fontScale: Float): Float {
+    val scaledLineHeightDp = 15f * textScale.coerceAtLeast(0.5f) * fontScale.coerceAtLeast(0.5f)
+    return maxOf(20f, scaledLineHeightDp + 4f)
+}
+
 @Composable
 internal fun GridVideoContent(
     video: VideoItem,
@@ -53,7 +59,7 @@ internal fun GridVideoContent(
     }
 
     val density = LocalDensity.current
-    val ownerHeight = with(density) { maxOf(18.dp, 16.sp.toDp()) }
+    val ownerHeight = gridVideoOwnerRowMinHeightDp(gridStyle.textScale, density.fontScale).dp
     Column(modifier = Modifier.padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 2.dp)) {
         Box(Modifier.fillMaxWidth()) {
             // 撤销态保留整块正常文字（透明）占位，卡片高度和正常态逐像素一致，
@@ -71,7 +77,7 @@ internal fun GridVideoContent(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
-                        fontSize = 13.5.sp * gridStyle.textScale, lineHeight = 18.5.sp,
+                        fontSize = 13.5.sp * gridStyle.textScale, lineHeight = 18.5.sp * gridStyle.textScale,
                         letterSpacing = (-0.15).sp, fontWeight = FontWeight.Medium,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
@@ -80,9 +86,16 @@ internal fun GridVideoContent(
 
                 if (showPublishDate && video.pubdate > 0L) {
                     Spacer(Modifier.height(4.dp))
-                    Text(com.aritxonly.bdfun.core.common.formatDate(video.pubdate),
+                    Text(
+                        text = com.aritxonly.bdfun.core.common.formatDate(video.pubdate),
                         color = colors.onBackgroundVariant,
-                        fontSize = 11.sp * gridStyle.textScale, maxLines = 1)
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 11.sp * gridStyle.textScale,
+                            lineHeight = 14.5.sp * gridStyle.textScale,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
                 }
                 if (showOwner) {
                     Spacer(Modifier.height(4.dp))
@@ -90,32 +103,38 @@ internal fun GridVideoContent(
                 }
             }
             // 淡出结束前保留撤销层；只有撤销态才接管点击。
-            if (showUndo) Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = undoAlpha.value }
-                    .then(
-                        if (undoOnly) {
-                            Modifier.clickable(interactionSource = null, indication = null) { onUndo?.invoke() }
-                        } else Modifier,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppGlyph(teakIcons.Undo, tint = colors.primary, size = 15.dp)
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "撤销",
-                            color = colors.primary,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = 13.5.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                        )
-                }
-            }
+            if (showUndo) GridVideoUndoOverlay(undoAlpha.value, undoOnly, onUndo, colors)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.GridVideoUndoOverlay(
+    alpha: Float,
+    undoOnly: Boolean,
+    onUndo: (() -> Unit)?,
+    colors: top.yukonga.miuix.kmp.theme.Colors,
+) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .graphicsLayer { this.alpha = alpha }
+            .then(
+                if (undoOnly) {
+                    Modifier.clickable(interactionSource = null, indication = null) { onUndo?.invoke() }
+                } else Modifier,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppGlyph(teakIcons.Undo, tint = colors.primary, size = 15.dp)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "撤销",
+                color = colors.primary,
+                maxLines = 1,
+                style = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal),
+            )
         }
     }
 }
@@ -132,7 +151,7 @@ private fun GridVideoOwnerRow(
     val gridStyle = LocalGridCardStyle.current
     val context = LocalContext.current
     Row(
-        modifier = Modifier.fillMaxWidth().height(height),
+        modifier = Modifier.fillMaxWidth().heightIn(min = height),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 外层占满剩余宽度，保证省略号始终贴最右；只有内层徽标+名字可点。
@@ -151,7 +170,7 @@ private fun GridVideoOwnerRow(
             ) {
                 val metaStyle = TextStyle(
                     fontSize = 11.5.sp * gridStyle.textScale,
-                    lineHeight = 15.sp,
+                    lineHeight = 15.sp * gridStyle.textScale,
                     fontFeatureSettings = "tnum",
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 )

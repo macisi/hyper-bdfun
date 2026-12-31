@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,7 +69,7 @@ internal fun VideoActionVisual(
 ) {
     Column(
         modifier = modifier
-            .width(58.dp)
+            .widthIn(min = 52.dp)
             // 不要 clip：外扩的圆环需要画出 36dp 图标框之外
             .videoActionPressInput(state, onClick)
             .padding(vertical = 2.dp),
@@ -103,6 +105,8 @@ internal fun VideoActionVisual(
             text = if (value > 0) formatCount(value) else label,
             color = animatedTint,
             fontSize = 11.sp,
+            lineHeight = 14.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -144,7 +144,7 @@ private fun FullscreenPanelBody(
         FullscreenPanel.Speed -> SpeedPanel(playback, actions, onClose, accentColor, portrait)
         FullscreenPanel.Quality -> QualityPanel(playback, actions, onClose, accentColor)
         FullscreenPanel.Cache -> CachePanel(playback, actions, onClose, accentColor)
-        FullscreenPanel.Subtitles -> SubtitlesPanel(info, actions, onClose, accentColor)
+        FullscreenPanel.Subtitles -> SubtitlesPanel(info, actions, onClose, accentColor, playback.pipSubtitles)
         FullscreenPanel.AudioQueue -> AudioQueuePanel(
             info, playback, accentColor, slots.cover, actions.onPageSelected, actions.onReloadDetail, onClose,
         )

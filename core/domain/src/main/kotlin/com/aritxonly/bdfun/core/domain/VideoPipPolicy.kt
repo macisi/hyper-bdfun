@@ -43,3 +43,21 @@ fun shouldAutoEnterVideoPip(
  * 系统会跟手把小窗缩到角落，手动调用会打断这段一镜到底转场。
  */
 fun shouldDeferPipToSystemAutoEnter(autoEnterEnabled: Boolean): Boolean = autoEnterEnabled
+
+/**
+ * 画中画小窗内是否继续展示字幕：未处于小窗模式时始终受常规字幕开关控制；
+ * 进入画中画小窗后仅在 [pipSubtitlesEnabled] 为 true 时渲染字幕，关闭时不改动原字幕轨选择。
+ */
+fun shouldShowSubtitlesInPlayer(
+    pictureInPicture: Boolean,
+    pipSubtitlesEnabled: Boolean,
+): Boolean = !pictureInPicture || pipSubtitlesEnabled
+
+/**
+ * 画中画小窗内是否继续展示弹幕：未处于小窗模式时始终受常规弹幕开关控制；
+ * 进入画中画小窗后仅在 [pipDanmakuEnabled] 为 true 时渲染弹幕，关闭时不改动原弹幕开关状态。
+ */
+fun shouldShowDanmakuInPlayer(
+    pictureInPicture: Boolean,
+    pipDanmakuEnabled: Boolean,
+): Boolean = !pictureInPicture || pipDanmakuEnabled

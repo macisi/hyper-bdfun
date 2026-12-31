@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -207,6 +209,7 @@ private fun SearchResultInfo(
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
+    val compactStyle = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
     Column(modifier = modifier, verticalArrangement = Arrangement.SpaceBetween) {
         Column {
             Text(
@@ -214,6 +217,7 @@ private fun SearchResultInfo(
                 color = colors.onBackground,
                 fontSize = 13.sp,
                 lineHeight = 17.sp,
+                style = compactStyle,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -223,7 +227,7 @@ private fun SearchResultInfo(
                 else com.aritxonly.bdfun.core.common.formatVideoPublishTime(timestamp) else ""
             if (label.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = colors.onBackgroundVariant, fontSize = 10.sp, maxLines = 1)
+                Text(label, color = colors.onBackgroundVariant, fontSize = 10.sp, lineHeight = 13.sp, style = compactStyle, maxLines = 1)
             }
         }
         if (isSubmission) {
@@ -250,7 +254,7 @@ private fun SearchResultInfo(
                     UpBadge()
                     Spacer(Modifier.width(5.dp))
                     Text(video.ownerName, color = colors.onBackgroundVariant, fontSize = 11.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        lineHeight = 14.sp, style = compactStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

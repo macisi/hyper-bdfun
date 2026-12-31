@@ -88,6 +88,8 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("liveBlockGift", false, true, { it.liveBlockGift }, { s, v -> s.liveBlockGift = v }),
             SettingCase("backgroundPlay", false, true, { it.backgroundPlay }, { s, v -> s.backgroundPlay = v }),
             SettingCase("backgroundPip", false, true, { it.backgroundPip }, { s, v -> s.backgroundPip = v }),
+            SettingCase("pipSubtitles", true, false, { it.pipSubtitles }, { s, v -> s.pipSubtitles = v }),
+            SettingCase("pipDanmaku", true, false, { it.pipDanmaku }, { s, v -> s.pipDanmaku = v }),
             SettingCase("continueAfterVideoExit", false, true, { it.continueAfterVideoExit }, { s, v -> s.continueAfterVideoExit = v }),
             SettingCase("stopOnVideoPageExit", true, false, { it.stopOnVideoPageExit }, { s, v -> s.stopOnVideoPageExit = v }),
             SettingCase("showDiscAfterVideo", false, true, { it.showDiscAfterVideo }, { s, v -> s.showDiscAfterVideo = v }),

@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.core.application
 
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.AccountRepository
+import com.aritxonly.bdfun.core.domain.SessionProfileCache
 import com.aritxonly.bdfun.core.model.user.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,11 +14,16 @@ data class SessionState(
 )
 
 /** 登录/退出使在途资料请求过期；瞬时网络失败不能抹掉已有登录资料。 */
-class SessionStateHolder(private val repository: AccountRepository) : SessionStore {
-    private val mutable = MutableStateFlow(SessionState())
+class SessionStateHolder(
+    private val repository: AccountRepository,
+    private val profileCache: SessionProfileCache? = null,
+    initialUser: UserProfile? = null,
+) : SessionStore {
+    private val mutable = MutableStateFlow(SessionState(user = initialUser))
     override val state = mutable.asStateFlow()
     override fun update(user: UserProfile?) {
         mutable.update { SessionState(user = user, revision = it.revision + 1, resolved = true) }
+        profileCache?.write(user)
     }
     fun logout() { repository.logout(); update(null) }
 
@@ -25,11 +31,26 @@ class SessionStateHolder(private val repository: AccountRepository) : SessionSto
         val initial = mutable.value
         if (initial.refreshing) return
         mutable.update { it.copy(refreshing = true, error = null) }
+        var shouldPersist = false
+        var persistedUser: UserProfile? = null
         try {
             val result = repository.profile()
             mutable.update { current ->
-                if (current.revision != initial.revision) current else current.withProfile(result)
+                shouldPersist = false
+                if (current.revision != initial.revision) {
+                    current
+                } else {
+                    val confirmed = result is Outcome.Success ||
+                        (result as? Outcome.Failure)?.error == AppError.LoginExpired
+                    current.withProfile(result).also { next ->
+                        if (confirmed) {
+                            shouldPersist = true
+                            persistedUser = next.user
+                        }
+                    }
+                }
             }
+            if (shouldPersist) profileCache?.write(persistedUser)
         } finally { mutable.update { if (it.revision == initial.revision) it.copy(refreshing = false) else it } }
     }
     private fun SessionState.withProfile(result: Outcome<UserProfile?>): SessionState {
@@ -43,4 +64,21 @@ class SessionStateHolder(private val repository: AccountRepository) : SessionSto
             revision = revision + if (changed) 1 else 0,
             refreshing = if (changed) false else refreshing, resolved = resolved || confirmed)
     }
+}
+
+fun restoreCachedSessionProfile(
+    cache: SessionProfileCache,
+    isLoggedIn: Boolean,
+    cookieMid: Long,
+): UserProfile? {
+    if (!isLoggedIn) {
+        cache.write(null)
+        return null
+    }
+    val cached = cache.read() ?: return null
+    if (cached.mid <= 0L || (cookieMid > 0L && cached.mid != cookieMid)) {
+        cache.write(null)
+        return null
+    }
+    return cached
 }

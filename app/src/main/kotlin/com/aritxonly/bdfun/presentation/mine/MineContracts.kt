@@ -8,10 +8,14 @@ import com.aritxonly.bdfun.feature.mine.application.*
 
 internal data class MineScreenRequest(
     val profile: UserProfile?, val showSentHistory: Boolean, val sessionRevision: Long = 0,
-    /** 登录态资料仍在刷新：我的页显示骨架屏，避免先闪游客卡再切换。 */
+    /** 登录态资料仍在刷新：我的页显示加载态，避免先闪游客卡再切换。 */
     val sessionLoading: Boolean = false,
-    /** 已登录（cookie 还在）但资料未回来；游客不能显示骨架屏。 */
+    /** 已登录（cookie 还在）但资料未回来；游客不能显示加载态。 */
     val loggedIn: Boolean = false,
+    /** 冷启动/恢复登录资料失败且尚未解析完成：允许用户点击重试，避免永久卡在加载中。 */
+    val sessionRestoreFailed: Boolean = false,
+    /** 当前是否停留在「我的」页，用于在冷启动失败后进入该页时自动补拉一次资料。 */
+    val visibleInShell: Boolean = true,
 )
 internal class MineDependencies(val createData: (UserProfile?) -> MineStateHolder, val recent: kotlinx.coroutines.flow.StateFlow<List<SentRecord>>,
     val layout: com.aritxonly.bdfun.core.application.MineLayoutStateHolder,
@@ -25,6 +29,7 @@ internal class MineNavigation(
     val onOpenSentHistory: () -> Unit, val onOpenSpace: (Long) -> Unit,
     val onOpenRelation: (Long, Boolean) -> Unit, val onOpenVideo: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit,
     val onOpenPgcFollow: (Int) -> Unit = {},
+    val onRetrySession: () -> Unit = {},
 ) {
     fun openRecord(record: SentRecord) {
         if (record.bvid.isNotBlank()) onOpenVideo(com.aritxonly.bdfun.core.model.video.VideoItem(

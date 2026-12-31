@@ -21,6 +21,7 @@ class PlayerEngineSettings(
     val loopModeChanged: (Int) -> Unit,
     val defaultAudioPreference: () -> com.aritxonly.bdfun.core.domain.PlaybackAudioPreference =
         { com.aritxonly.bdfun.core.domain.PlaybackAudioPreference.Auto },
+    val pipDanmaku: () -> Boolean = { true },
 )
 class PlayerEnginePorts(
     val page: PlayerPageHost,

@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -34,6 +36,14 @@ fun UserStatValue(
     Row(modifier.clearAndSetSemantics { contentDescription = "${kind.label} $value" }, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         AppGlyph(if (kind == UserStatKind.Fans) LucideIcons.UserRoundPlus else LucideIcons.FilePlay,
             tint = color, size = iconSize)
-        Text(value, color = color, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight, maxLines = 1)
+        Text(
+            text = value,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            lineHeight = lineHeight,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            maxLines = 1,
+        )
     }
 }

@@ -27,6 +27,7 @@ internal fun rememberPlayerEntryPorts(forceAutoPlay: Boolean): PlayerEntryPorts 
             { settings.boostDefaultSpeed }, { forceAutoPlay || settings.autoPlay }, { settings.resumePlayback },
             { settings.autoPlayNext = it }, { settings.loopMode = it },
             { com.aritxonly.bdfun.core.domain.playbackAudioPreferenceFromCode(settings.audioQualityPreference) },
+            { settings.pipDanmaku },
         ),
         listen = com.aritxonly.bdfun.AppGraph.listenMusic.createPlayerListenPorts { context.showToast(it) },
         reclaim = dependencies.background::reclaim,

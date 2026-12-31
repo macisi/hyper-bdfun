@@ -64,6 +64,11 @@ internal class LocalTrackActions(
     val onPickSubtitle: () -> Unit,
 )
 
+internal data class LocalPipSubtitlesConfig(
+    val enabled: Boolean = true,
+    val onEnabledChanged: (Boolean) -> Unit = {},
+)
+
 internal class LocalPanelActions(
     val onDismiss: () -> Unit,
     val onOpenPanel: (LocalPlayerPanel) -> Unit,
@@ -75,6 +80,7 @@ internal class LocalPanelActions(
     val onToggleLoop: () -> Unit,
     val onSelectSpeed: (Float) -> Unit,
     val tracks: LocalTrackActions,
+    val pipSubtitles: LocalPipSubtitlesConfig = LocalPipSubtitlesConfig(),
 )
 
 @Composable
@@ -175,6 +181,12 @@ private fun SpeedPanelContent(state: LocalVideoPlaybackState, actions: LocalPane
 @Composable
 private fun SubtitlesPanelContent(state: LocalVideoPlaybackState, actions: LocalPanelActions) {
     PanelTitle("字幕", actions.onDismiss)
+    SettingRow(
+        label = "画中画显示字幕",
+        value = if (actions.pipSubtitles.enabled) "开启" else "关闭",
+        highlight = actions.pipSubtitles.enabled,
+        onClick = { actions.pipSubtitles.onEnabledChanged(!actions.pipSubtitles.enabled) },
+    )
     TrackRow("关闭字幕", state.subtitlesDisabled) { actions.tracks.onDisableSubtitles(); actions.onDismiss() }
     state.subtitleTracks.forEach { track ->
         TrackRow(track.label, !state.subtitlesDisabled && track.selected) {

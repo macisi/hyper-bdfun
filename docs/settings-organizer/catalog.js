@@ -659,14 +659,6 @@ window.SETTINGS_CATALOG = [
             "default": false
           },
           {
-            "pref_name": "background_pip",
-            "type": "switch",
-            "title": "后台播放默认开启画中画",
-            "subtitle": "退出 App 时自动进入画中画",
-            "default": false,
-            "visible_when": "background_play"
-          },
-          {
             "pref_name": "show_disc_after_video",
             "type": "switch",
             "title": "退出播放页后继续播放",
@@ -704,6 +696,33 @@ window.SETTINGS_CATALOG = [
             "title": "呼吸灯颜色跟随封面",
             "default": false,
             "visible_when": "show_disc_after_video&&exit_video_control=1&&disc_breath_enabled"
+          }
+        ]
+      },
+      {
+        "title": "画中画",
+        "settings": [
+          {
+            "pref_name": "background_pip",
+            "type": "switch",
+            "title": "后台播放默认开启画中画",
+            "subtitle": "退出 App 时自动进入画中画",
+            "default": false,
+            "visible_when": "background_play"
+          },
+          {
+            "pref_name": "pip_danmaku",
+            "type": "switch",
+            "title": "画中画显示弹幕",
+            "subtitle": "关闭后进入画中画小窗时自动隐藏弹幕",
+            "default": true
+          },
+          {
+            "pref_name": "pip_subtitles",
+            "type": "switch",
+            "title": "画中画显示字幕",
+            "subtitle": "关闭后进入画中画小窗时自动隐藏字幕",
+            "default": true
           }
         ]
       }

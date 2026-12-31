@@ -77,6 +77,8 @@ internal class PlaybackSettingsStateHolder(
     )
 
     private val backgroundPipState = stateCell("backgroundPipState", prefs.getBoolean("background_pip", false))
+    private val pipSubtitlesState = stateCell("pipSubtitlesState", prefs.getBoolean("pip_subtitles", true))
+    private val pipDanmakuState = stateCell("pipDanmakuState", prefs.getBoolean("pip_danmaku", true))
     private val backgroundPlayState = stateCell("backgroundPlayState", prefs.getBoolean("background_play", false))
     private val showDiscAfterVideoState =
         stateCell("showDiscAfterVideoState", prefs.getBoolean("show_disc_after_video", false))
@@ -169,6 +171,14 @@ internal class PlaybackSettingsStateHolder(
     override var backgroundPip: Boolean
         get() = backgroundPipState.value
         set(value) { backgroundPipState.value = value; prefs.edit().putBoolean("background_pip", value).apply() }
+
+    override var pipSubtitles: Boolean
+        get() = pipSubtitlesState.value
+        set(value) { pipSubtitlesState.value = value; prefs.edit().putBoolean("pip_subtitles", value).apply() }
+
+    override var pipDanmaku: Boolean
+        get() = pipDanmakuState.value
+        set(value) { pipDanmakuState.value = value; prefs.edit().putBoolean("pip_danmaku", value).apply() }
 
     override var stopOnVideoPageExit: Boolean
         get() = !showDiscAfterVideo

@@ -120,6 +120,10 @@ class LocalVideoActivity : BdFunActivity() {
                     onEnterPip = ::tryEnterLocalPip,
                     onOpenCast = ::openCastDialog,
                     onStopCast = { stopCasting(resumeLocal = true) },
+                    pipSubtitles = com.aritxonly.bdfun.presentation.localvideo.LocalPipSubtitlesConfig(
+                        enabled = settings.pipSubtitles,
+                        onEnabledChanged = { settings.pipSubtitles = it },
+                    ),
                 )
                 CastDialog(
                     visible = session.castDialogVisible,

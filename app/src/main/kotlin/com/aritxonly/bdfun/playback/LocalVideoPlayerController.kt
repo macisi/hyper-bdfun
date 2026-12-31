@@ -126,18 +126,19 @@ internal class LocalVideoPlayerController(
         return view
     }
 
-    fun syncPlayerView(view: View) {
+    fun syncPlayerView(view: View, hideSubtitles: Boolean = false) {
         val playerView = view as? PlayerView ?: return
         if (playerView.player !== exoPlayer) playerView.player = exoPlayer
         val desiredResize = aspectMode(mutableState.value.resizeMode)
         if (playerView.resizeMode != desiredResize) playerView.resizeMode = desiredResize
-        configureLocalSubtitleView(playerView)
+        configureLocalSubtitleView(playerView, hideSubtitles)
         playerViewRef = WeakReference(playerView)
         frameRateAdapter.attach(playerView.videoSurfaceView as? android.view.SurfaceView)
     }
 
-    private fun configureLocalSubtitleView(playerView: PlayerView) {
+    private fun configureLocalSubtitleView(playerView: PlayerView, hideSubtitles: Boolean = false) {
         val subtitleView = playerView.subtitleView ?: return
+        subtitleView.visibility = if (hideSubtitles) View.GONE else View.VISIBLE
         subtitleView.setApplyEmbeddedStyles(false)
         subtitleView.setApplyEmbeddedFontSizes(false)
         subtitleView.setBottomPaddingFraction(0.10f)

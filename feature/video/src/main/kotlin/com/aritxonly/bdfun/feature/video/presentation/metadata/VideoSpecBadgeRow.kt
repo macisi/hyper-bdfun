@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,13 +67,15 @@ private fun SpecBadgePill(
         modifier = Modifier
             .clip(shape)
             .background(bg)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = badge.label,
             color = textColor,
             fontSize = 10.5.sp,
+            lineHeight = 13.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             fontWeight = if (badge.tone == VideoSpecBadgeTone.Gold) FontWeight.SemiBold else FontWeight.Medium,
             letterSpacing = 0.2.sp,
             maxLines = 1,

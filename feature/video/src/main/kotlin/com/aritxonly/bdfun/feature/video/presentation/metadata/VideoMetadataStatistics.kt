@@ -17,7 +17,11 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -39,7 +43,11 @@ internal fun VideoMetadataTitle(content: VideoMetadataContent) {
     }
     if (video.isCharge || detail?.isCharge == true) {
         Text(
-            text = "充电", color = Color.Black, fontSize = 10.sp,
+            text = "充电",
+            color = Color.Black,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             modifier = Modifier.padding(top = 4.dp)
                 .background(Color(0xFFFFC107).copy(alpha = 0.92f), HyperCornerShape(4.dp))
                 .padding(horizontal = 5.dp, vertical = 2.dp),
@@ -58,27 +66,28 @@ internal fun VideoMetadataStatistics(content: VideoMetadataContent, slots: Video
     VideoStatisticsLine(
         detail?.play ?: video.play, detail?.danmaku ?: video.danmaku, detail?.pubdate ?: 0L,
         colors.onBackgroundVariant, online = online,
-    ) { play -> slots.metric(play, colors.onBackgroundVariant, 13.dp) }
+    ) { play, iconSize -> slots.metric(play, colors.onBackgroundVariant, iconSize) }
 }
 
 @Composable
 internal fun VideoStatisticsLine(
     views: Long, danmaku: Long, pubdate: Long, tint: Color, modifier: Modifier = Modifier,
-    online: String? = null, maxLines: Int = Int.MAX_VALUE, metric: @Composable (Boolean) -> Unit,
+    online: String? = null, maxLines: Int = Int.MAX_VALUE, metric: @Composable (Boolean, Dp) -> Unit,
 ) {
-    val iconSize = with(androidx.compose.ui.platform.LocalDensity.current) { 13.dp.toSp() }
+    val iconTextSize = 13.sp
+    val iconDp = with(LocalDensity.current) { iconTextSize.toDp() }
     val placeholder = androidx.compose.ui.text.Placeholder(
-        iconSize, iconSize, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter,
+        iconTextSize, iconTextSize, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter,
     )
     val inlineContent = mapOf(
         "play" to androidx.compose.foundation.text.InlineTextContent(placeholder) {
-            metric(true)
+            metric(true, iconDp)
         },
         "danmaku" to androidx.compose.foundation.text.InlineTextContent(placeholder) {
-            metric(false)
+            metric(false, iconDp)
         },
         "online" to androidx.compose.foundation.text.InlineTextContent(placeholder) {
-            AppGlyph(teakIcons.drawables.Users, tint, size = 13.dp)
+            AppGlyph(teakIcons.drawables.Users, tint, size = iconDp)
         },
     )
     val text = androidx.compose.ui.text.buildAnnotatedString {
@@ -94,7 +103,15 @@ internal fun VideoStatisticsLine(
             append("\u00a0" + online)
         }
     }
-    Text(text = text, inlineContent = inlineContent, color = tint,
-        modifier = modifier, fontSize = 12.sp, lineHeight = 18.sp, maxLines = maxLines,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Text(
+        text = text,
+        inlineContent = inlineContent,
+        color = tint,
+        modifier = modifier,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        maxLines = maxLines,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
 }

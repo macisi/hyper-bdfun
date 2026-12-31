@@ -55,4 +55,20 @@ class VideoPipPolicyTest {
         assertTrue(shouldDeferPipToSystemAutoEnter(autoEnterEnabled = true))
         assertFalse(shouldDeferPipToSystemAutoEnter(autoEnterEnabled = false))
     }
+
+    @Test
+    fun subtitleVisibilityFollowsPipSubtitlesSetting() {
+        assertTrue(shouldShowSubtitlesInPlayer(pictureInPicture = false, pipSubtitlesEnabled = true))
+        assertTrue(shouldShowSubtitlesInPlayer(pictureInPicture = false, pipSubtitlesEnabled = false))
+        assertTrue(shouldShowSubtitlesInPlayer(pictureInPicture = true, pipSubtitlesEnabled = true))
+        assertFalse(shouldShowSubtitlesInPlayer(pictureInPicture = true, pipSubtitlesEnabled = false))
+    }
+
+    @Test
+    fun danmakuVisibilityFollowsPipDanmakuSetting() {
+        assertTrue(shouldShowDanmakuInPlayer(pictureInPicture = false, pipDanmakuEnabled = true))
+        assertTrue(shouldShowDanmakuInPlayer(pictureInPicture = false, pipDanmakuEnabled = false))
+        assertTrue(shouldShowDanmakuInPlayer(pictureInPicture = true, pipDanmakuEnabled = true))
+        assertFalse(shouldShowDanmakuInPlayer(pictureInPicture = true, pipDanmakuEnabled = false))
+    }
 }

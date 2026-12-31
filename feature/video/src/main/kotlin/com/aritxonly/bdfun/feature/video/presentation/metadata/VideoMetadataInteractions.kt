@@ -45,7 +45,7 @@ internal fun VideoMetadataInteractions(interaction: com.aritxonly.bdfun.feature.
             onLongPress = { actions.tripleAction() },
         )
         ActionStat(
-            modifier = Modifier.weight(0.75f),
+            modifier = Modifier.weight(1f),
             label = "不喜欢",
             value = 0,
             kind = ActionKind.ThumbDown,

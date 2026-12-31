@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,12 +67,14 @@ fun RoleBadge(
             .clip(Capsule())
             .background(color.copy(alpha = backgroundAlpha))
             .padding(horizontal = 4.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = textColor,
             fontSize = fontSize,
             lineHeight = if (fontSize == 9.sp) 10.sp else fontSize * 1.2f,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,

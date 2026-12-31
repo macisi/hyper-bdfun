@@ -27,4 +27,5 @@ data class VideoPictureSettings(
     /** 播放/暂停按钮那颗三角（drawable 资源）；长按倍速提示复用它，不再自绘。 */
     val playIcon: Int = 0,
     val chapterProgressAlwaysVisible: Boolean = true,
+    val pipSubtitles: Boolean = true,
 )

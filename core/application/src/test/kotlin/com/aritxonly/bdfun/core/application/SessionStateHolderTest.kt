@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.core.application
 
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.AccountRepository
+import com.aritxonly.bdfun.core.domain.SessionProfileCache
 import com.aritxonly.bdfun.core.model.user.*
 import kotlinx.coroutines.*
 import org.junit.Assert.*
@@ -104,6 +105,85 @@ class SessionStateHolderTest {
         assertEquals(initial, holder.state.value.revision); assertFalse(holder.state.value.refreshing)
     }
 
+    private class FakeCache(initial: UserProfile? = null) : SessionProfileCache {
+        var value: UserProfile? = initial
+        var writeCount = 0
+        override fun read(): UserProfile? = value
+        override fun write(profile: UserProfile?) {
+            value = profile
+            writeCount++
+        }
+    }
+    @Test fun hydratedInitialUserVerifiesSilentlyAndKeepsCacheOnNetworkError() = runBlocking {
+        val repository = Fake(); val cached = user(1).copy(name = "旧缓存")
+        val cache = FakeCache(cached)
+        val holder = SessionStateHolder(repository, cache, cached)
+        assertEquals(1L, holder.currentUser?.mid)
+        assertFalse(holder.state.value.resolved)
+
+        repository.profile = Outcome.Failure(AppError.Network("offline"))
+        holder.refresh()
+        assertEquals(1L, holder.currentUser?.mid)
+        assertEquals(0L, holder.state.value.revision)
+        assertEquals(0, cache.writeCount)
+
+        repository.profile = Outcome.Success(user(1).copy(name = "最新资料"))
+        holder.refresh()
+        assertTrue(holder.state.value.resolved)
+        assertEquals(0L, holder.state.value.revision)
+        assertEquals("最新资料", holder.currentUser?.name)
+        assertEquals("最新资料", cache.value?.name)
+        assertEquals(1, cache.writeCount)
+    }
+    @Test fun refreshExpiredOrNullClearsHydratedUserAndCache() = runBlocking {
+        val repository = Fake(); val cache = FakeCache(user(1))
+        val holder = SessionStateHolder(repository, cache, user(1))
+        repository.profile = Outcome.Failure(AppError.LoginExpired)
+        holder.refresh()
+        assertNull(holder.currentUser)
+        assertNull(cache.value)
+        assertTrue(holder.state.value.resolved)
+
+        val holder2 = SessionStateHolder(repository, cache, user(2))
+        cache.write(user(2))
+        repository.profile = Outcome.Success(null)
+        holder2.refresh()
+        assertNull(holder2.currentUser)
+        assertNull(cache.value)
+    }
+    @Test fun updateAndStaleRefreshRespectProfileCacheOwnership() = runBlocking {
+        val repository = Fake().apply {
+            profile = Outcome.Success(user(1))
+            gate = CompletableDeferred()
+        }
+        val cache = FakeCache()
+        val holder = SessionStateHolder(repository, cache)
+        val request = launch(start = CoroutineStart.UNDISPATCHED) { holder.refresh() }
+        holder.update(user(2))
+        assertEquals(2L, cache.value?.mid)
+        repository.gate!!.complete(Unit)
+        request.join()
+        assertEquals(2L, holder.currentUser?.mid)
+        assertEquals(2L, cache.value?.mid)
+        holder.logout()
+        assertNull(cache.value)
+    }
+    @Test fun restoreCachedSessionProfileValidatesLoginAndCookieMid() {
+        val cache = FakeCache(user(100))
+        assertEquals(100L, restoreCachedSessionProfile(cache, isLoggedIn = true, cookieMid = 100L)?.mid)
+        assertEquals(100L, restoreCachedSessionProfile(cache, isLoggedIn = true, cookieMid = 0L)?.mid)
+
+        assertNull(restoreCachedSessionProfile(cache, isLoggedIn = true, cookieMid = 200L))
+        assertNull(cache.value)
+
+        cache.write(user(100))
+        assertNull(restoreCachedSessionProfile(cache, isLoggedIn = false, cookieMid = 100L))
+        assertNull(cache.value)
+
+        cache.write(user(0))
+        assertNull(restoreCachedSessionProfile(cache, isLoggedIn = true, cookieMid = 0L))
+        assertNull(cache.value)
+    }
     @Test fun resourceSlotUsesActualSessionRevisionAcrossConflatedIdentityChanges() = runBlocking {
         val repository = Fake(); val holder = SessionStateHolder(repository); holder.update(user(1))
         var released = 0

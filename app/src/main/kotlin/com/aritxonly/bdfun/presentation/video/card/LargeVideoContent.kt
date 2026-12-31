@@ -66,14 +66,23 @@ internal fun LargeVideoContent(
                         lineHeight = 20.5.sp,
                         letterSpacing = (-0.2).sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.heightIn(min = 21.dp),
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val metaStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum")
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val metaStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontFeatureSettings = "tnum",
+                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                    )
                     Row(
                         modifier = Modifier.weight(1f).clickable(interactionSource = null, indication = null) {
                             navigateToSpace(context, video.ownerMid)

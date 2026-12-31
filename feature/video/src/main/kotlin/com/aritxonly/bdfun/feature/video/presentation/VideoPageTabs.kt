@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.navigation.TeakPagerTabs
 import com.aritxonly.teakui.navigation.TeakTabIndicatorStyle
@@ -46,13 +48,8 @@ fun androidx.compose.foundation.layout.BoxScope.VideoPageTabs(
     val tabs = androidx.compose.runtime.remember(commentCount) {
         listOf("简介", videoCommentTabLabel(commentCount))
     }
-    // 78/68 是按「评论 9999.9万」这类最坏文案量出来的：单格 80dp 留一点余量，
-    // 大平板分栏 (>=360dp) 用 70dp；K Pad 小平板分栏 (296dp~329dp) 收紧到 64dp 以免挤掉弹幕控件。
-    val tabItemWidth = when {
-        !splitPanes -> 80.dp
-        paneLayout.detailsWidthDp < 330f -> 64.dp
-        else -> 70.dp
-    }
+    val fontScale = LocalDensity.current.fontScale
+    val tabItemWidth = videoDetailTabItemWidth(splitPanes, paneLayout.detailsWidthDp, fontScale)
     val tabsModifier = Modifier
         .align(if (splitPanes) Alignment.TopEnd else Alignment.TopStart)
         .then(if (splitPanes) Modifier.width(paneLayout.detailsWidthDp.dp) else Modifier.fillMaxWidth())
@@ -81,6 +78,18 @@ private fun RowScope.VideoDanmakuActions(
 ) {
     Spacer(Modifier.weight(1f))
     VideoDanmakuControl(compact, danmakuOn, onOpenInput, onToggleDanmaku)
+}
+
+/**
+ * Tab 单格宽度：竖屏 1.0x 为 80dp，字号放大到 1.2x 时温和扩展至 ~86dp，避免「评论 1.2万」被裁切或挤压；
+ * 大平板分栏 (>=330dp) 用 70dp；小平板分栏 (<330dp) 收紧到 64dp 以免挤掉右侧弹幕控件。
+ */
+internal fun videoDetailTabItemWidth(splitPanes: Boolean, detailsWidthDp: Float, fontScale: Float): Dp {
+    if (splitPanes) {
+        return if (detailsWidthDp < 330f) 64.dp else 70.dp
+    }
+    val extraScale = (fontScale.coerceIn(1f, 1.2f) - 1f) * 0.4f
+    return (80f * (1f + extraScale)).dp
 }
 
 /**

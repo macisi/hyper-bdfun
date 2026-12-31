@@ -37,16 +37,11 @@ internal fun PlayerInlineMore(
     var cachePickerOpen by remember { mutableStateOf(false) }
     var pendingPip by remember { mutableStateOf(false) }
     // 「更多」不能高过播放器底部：和收藏/投屏共用同一条高度上限。
-    val sheetMaxHeight = rememberVideoSheetMaxHeight(
-        playerBottomPx = page.playerBottomPx,
-        fullscreen = false,
-    )
+    val sheetMaxHeight = rememberVideoSheetMaxHeight(playerBottomPx = page.playerBottomPx, fullscreen = false)
     // 选集缓存：面板里先切到“全部”，再点画质就把所有分 P / 单集一起排队。
     var cacheAll by remember { mutableStateOf(false) }
     LaunchedEffect(fullscreen) { if (fullscreen) { danmakuSheetOpen = false; cdnSheetOpen = false; cachePickerOpen = false; cacheAll = false } }
-    val cacheQualities = media.info?.qualities.orEmpty().let { list ->
-        list.filter { quality -> quality.id >= 64 }.ifEmpty { list }
-    }
+    val cacheQualities = media.info?.qualities.orEmpty().let { list -> list.filter { it.id >= 64 }.ifEmpty { list } }
     val listenUi = LocalAudioListenUi.current
     // 半屏「更多」：与全屏 MorePanel 同一套设置项，复用评论区同款底部弹簧面板。
     if (!fullscreen) {
@@ -57,18 +52,14 @@ internal fun PlayerInlineMore(
             visible = halfMoreOpen,
             accentColor = com.aritxonly.bdfun.BrandPink,
             onDismiss = { halfMoreOpen = false },
-            onDismissFinished = {
-                if (pendingPip) {
-                    pendingPip = false
-                    fsActions.onPictureInPicture()
-                }
-            },
+            onDismissFinished = { if (pendingPip) { pendingPip = false; fsActions.onPictureInPicture() } },
             maxBodyHeight = sheetMaxHeight,
-            quality = remember(media, confirmedQualityId, viewerVip) {
-                videoQualitySelection(media, confirmedQualityId, viewerVip)
-            },
+            quality = remember(media, confirmedQualityId, viewerVip) { videoQualitySelection(media, confirmedQualityId, viewerVip) },
             onQualitySelected = fsActions.onQualitySelected,
-            subtitlePicker = HalfMoreSubtitlePicker(subtitles, selectedSubtitle, fsActions.onSubtitleSelected),
+            subtitlePicker = HalfMoreSubtitlePicker(
+                subtitles, selectedSubtitle, fsActions.onSubtitleSelected,
+                pipSubtitles = settings.pipSubtitles, onPipSubtitlesChanged = { settings.pipSubtitles = it },
+            ),
             state = inlineMoreState(ui, settings.backgroundPlay, listenUi.sleepTimer.summaryLabel(), subtitles, selectedSubtitle),
             quick = inlineMoreQuickActions(
                 context, cacheQualities.isNotEmpty(), actions, fsActions, ui,

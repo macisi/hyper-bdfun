@@ -62,7 +62,8 @@ fun VideoPlayerEntry(
         statsBridge.fallbackActive.value = sourceState.usingFallback
     }
     val sheetOpen = story && (LocalPortraitMode.current?.detailTab != null || LocalPortraitSheetHeight.current > 0f)
-    val danmakuVisible = !sheetOpen && !audioOnly && ports.danmakuOn() && media.danmaku.isNotEmpty()
+    val pipAllowsDanmaku = com.aritxonly.bdfun.core.domain.shouldShowDanmakuInPlayer(presentation.pictureInPicture, ports.engine.settings.pipDanmaku())
+    val danmakuVisible = !sheetOpen && !audioOnly && ports.danmakuOn() && pipAllowsDanmaku && media.danmaku.isNotEmpty()
     val playing by observed.playing
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
     BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)

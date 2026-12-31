@@ -35,6 +35,13 @@ internal fun DanmakuPanelTools(runtime: DanmakuPanelRuntime) {
     val danmakuItems = runtime.items
     DmGroup(title = "更多工具") {
         DmSwitchRow(
+            title = "画中画显示弹幕",
+            description = "关闭后小窗播放时自动隐藏弹幕",
+            checked = settings.pipDanmaku,
+            onInteract = onInteract,
+        ) { settings.pipDanmaku = it }
+
+        DmSwitchRow(
             title = "弹幕观看屏蔽词",
             description = "仅对我不展示特定弹幕",
             checked = settings.danmakuKeywordFilter,

@@ -91,10 +91,12 @@ private fun LiveRoomRender.LivePipStageContent() {
         if (audioOnly) {
             LiveAudioOnlyBackdrop(room, Modifier.fillMaxSize())
         }
+        val pipDanmaku = LocalSettingsBindings.current.pipDanmaku
         LiveDanmakuOverlay(
             messages = messages,
             playing = isPlaying,
-            enabled = danmakuEnabled && !roomOffline,
+            enabled = danmakuEnabled && !roomOffline &&
+                com.aritxonly.bdfun.core.domain.shouldShowDanmakuInPlayer(pictureInPicture = true, pipDanmakuEnabled = pipDanmaku),
             fullscreen = true,
             roomEmotes = roomEmotes,
             sessionMuteFilter = ui.sessionMute::isMuted,

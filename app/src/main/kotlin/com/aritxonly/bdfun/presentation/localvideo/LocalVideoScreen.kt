@@ -59,6 +59,7 @@ internal fun LocalVideoScreen(
     onEnterPip: () -> Unit,
     onOpenCast: () -> Unit,
     onStopCast: () -> Unit,
+    pipSubtitles: LocalPipSubtitlesConfig = LocalPipSubtitlesConfig(),
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val uiHolder = remember { LocalVideoUiStateHolder() }
@@ -69,17 +70,11 @@ internal fun LocalVideoScreen(
     BindLocalPlayerWindow(activity, state.playing && castingDeviceName == null)
     BindPlaybackWindowDisplay(
         spec = PlaybackDisplaySpec(
-            enabled = smartRefreshEnabled,
-            fullscreen = !pipMode,
-            playing = state.playing,
+            enabled = smartRefreshEnabled, fullscreen = !pipMode, playing = state.playing,
             controlsOpen = ui.controlsVisible || ui.scrubbing || ui.panel != LocalPlayerPanel.None,
-            audioOnly = false,
-            videoFps = state.videoFrameRate,
-            highRefreshDanmaku = false,
-            outputMode = state.outputMode,
+            audioOnly = false, videoFps = state.videoFrameRate, highRefreshDanmaku = false, outputMode = state.outputMode,
         ),
-        interactionTick = ui.interactionTick,
-        surfacePort = controller.surfaceFrameRatePort,
+        interactionTick = ui.interactionTick, surfacePort = controller.surfaceFrameRatePort,
     )
     LocalPlayerTimers(controller, ui, state.hasMedia, state.playing, pipMode, state.resumedFromMs, uiHolder::hideControls)
 
@@ -99,12 +94,14 @@ internal fun LocalVideoScreen(
             onDisableSubtitles = controller::disableSubtitles,
             onPickSubtitle = onPickSubtitle,
         ),
+        pipSubtitles = pipSubtitles,
     )
+    val hideSubtitlesForPip = !com.aritxonly.bdfun.core.domain.shouldShowSubtitlesInPlayer(pipMode, pipSubtitles.enabled)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = controller::createPlayerView,
-            update = controller::syncPlayerView,
+            update = { controller.syncPlayerView(it, hideSubtitles = hideSubtitlesForPip) },
             modifier = Modifier.fillMaxSize().then(if (state.mirrored) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
         )
         if (castingDeviceName != null) {
@@ -131,8 +128,7 @@ internal fun LocalVideoScreen(
                     onOpenPanel = uiHolder::openPanel, onToggleLock = uiHolder::toggleLock,
                     onTogglePlayPause = { controller.togglePlayPause(); uiHolder.bumpInteraction() },
                     onToggleOrientation = { onToggleOrientation(); uiHolder.bumpInteraction() },
-                    onScrubChange = uiHolder::setScrubbing,
-                    onSeekCommit = { controller.seekTo(it); uiHolder.bumpInteraction() },
+                    onScrubChange = uiHolder::setScrubbing, onSeekCommit = { controller.seekTo(it); uiHolder.bumpInteraction() },
                 ),
             )
             LocalVideoOptionsSheet(ui.panel, state, panelActions)

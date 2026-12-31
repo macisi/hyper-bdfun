@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,13 +85,21 @@ internal fun VideoCollectionCard(
 private fun CollectionSubscriptionButton(subscription: VideoCollectionSubscription) {
     val colors = MiuixTheme.colorScheme
     val foreground = if (subscription.subscribed) colors.onBackgroundVariant else colors.primary
+    val iconSize = with(LocalDensity.current) { 13.sp.toDp() }
     Row(
         Modifier.heightIn(min = 29.dp)
             .clickable(enabled = subscription.enabled, interactionSource = null, indication = null, onClick = subscription.onToggle)
             .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppGlyph(if (subscription.subscribed) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Add, foreground, size = 13.dp)
-        Text(if (subscription.subscribed) "已订阅" else "订阅", color = foreground, fontSize = 12.sp, maxLines = 1)
+        AppGlyph(if (subscription.subscribed) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Add, foreground, size = iconSize)
+        Text(
+            text = if (subscription.subscribed) "已订阅" else "订阅",
+            color = foreground,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            maxLines = 1,
+        )
     }
 }

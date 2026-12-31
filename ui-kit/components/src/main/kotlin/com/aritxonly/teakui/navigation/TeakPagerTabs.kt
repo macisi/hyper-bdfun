@@ -36,7 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.chrome.TeakMotion
@@ -196,9 +199,14 @@ fun TeakPagerTabs(
                                 colors.onBackground.copy(alpha = 0.88f)
                             } else colors.onBackgroundVariant,
                             fontSize = TeakPagerTabDefaults.LabelFontSize,
+                            lineHeight = 16.sp,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             fontWeight = if (com.aritxonly.teakui.theme.LocalTeakControlEmphasis.current) {
                                 FontWeight.Medium
                             } else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

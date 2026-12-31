@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,12 +39,14 @@ internal fun FansMedal(name: String, level: Int, rgb: Int) {
             .clip(Capsule())
             .background(tint.copy(alpha = 0.16f))
             .padding(horizontal = 5.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = if (level > 0) "$name Lv.$level" else name,
             color = tint,
             fontSize = 9.sp,
             lineHeight = 10.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             maxLines = 1,
         )
@@ -58,12 +62,14 @@ internal fun AccountVipBadge(text: String, active: Boolean = true, modifier: Mod
             .clip(CircleShape)
             .background(if (active) BrandPink else colors.onBackground.copy(alpha = 0.10f))
             .padding(horizontal = 5.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = if (active) Color.White else colors.onBackgroundVariant,
             fontSize = 8.5.sp,
             lineHeight = 11.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             maxLines = 1,
         )
     }

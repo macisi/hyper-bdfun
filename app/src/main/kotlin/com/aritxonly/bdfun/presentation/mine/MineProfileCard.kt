@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -32,6 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,10 +89,23 @@ internal fun MineProfileCard(shown: UserProfile, cardShape: androidx.compose.ui.
                 AvatarAccent(outerSize = 76.dp)
             }
             Spacer(Modifier.weight(1f))
-            TeakSlotButton(onClick = { navigation.onOpenSpace(shown.mid) }, modifier = Modifier.height(32.dp), cornerRadius = 16.dp, minWidth = 0.dp,
+            TeakSlotButton(
+                onClick = { navigation.onOpenSpace(shown.mid) },
+                modifier = Modifier.heightIn(min = 32.dp),
+                cornerRadius = 16.dp,
+                minWidth = 0.dp,
                 colors = ButtonDefaults.buttonColors(color = colors.surfaceContainerHigh, contentColor = colors.onBackground),
-                minHeight = 32.dp, insideMargin = PaddingValues(horizontal = 16.dp)) {
-                Text("个人空间 ↗", fontSize = 11.7.sp, maxLines = 1, color = colors.onBackground)
+                minHeight = 32.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = "个人空间 ↗",
+                    fontSize = 11.7.sp,
+                    lineHeight = 15.sp,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    maxLines = 1,
+                    color = colors.onBackground,
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -116,7 +132,13 @@ private fun androidx.compose.foundation.layout.RowScope.MineIdentity(shown: User
                 AccountVipBadge(text = shown.vipLabel.ifBlank { "大会员" })
                 Spacer(Modifier.width(9.dp))
             }
-            Text("硬币 ${"%.1f".format(shown.coins)}", color = colors.onBackgroundVariant, fontSize = 11.sp)
+            Text(
+                text = "硬币 ${"%.1f".format(shown.coins)}",
+                color = colors.onBackgroundVariant,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            )
         }
     }
 }

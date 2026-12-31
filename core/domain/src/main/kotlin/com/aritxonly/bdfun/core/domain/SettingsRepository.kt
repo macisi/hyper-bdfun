@@ -69,6 +69,10 @@ interface PlaybackSettings {
     var backgroundPlay: Boolean
     /** 后台播放（退出 App/锁屏）时自动进入画中画；只在 [backgroundPlay] 开启时出现。 */
     var backgroundPip: Boolean
+    /** 进入画中画小窗时是否显示字幕（默认开启；关闭后小窗隐藏字幕，退出小窗自动恢复）。 */
+    var pipSubtitles: Boolean
+    /** 进入画中画小窗时是否显示弹幕（默认开启；关闭后小窗隐藏弹幕，退出小窗自动恢复）。 */
+    var pipDanmaku: Boolean
     /** 旧开关：退出视频页停止。现在只是 continueAfterVideoExit 的反向别名。 */
     var stopOnVideoPageExit: Boolean
     /** 退出视频页后是否继续播放（默认关）。开始页和设置页是同一个设置。 */

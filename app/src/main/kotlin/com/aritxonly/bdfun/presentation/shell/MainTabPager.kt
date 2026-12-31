@@ -19,6 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import com.aritxonly.bdfun.core.model.home.HomeChannel
@@ -97,22 +98,15 @@ internal fun MainTabPager(
                 )
             }
 
-            1 -> FeedScreen(
-                loggedIn = session != null,
-                sessionLoading = AppGraph.loginStatus.isLoggedIn() && (!AppGraph.session.resolved || AppGraph.session.refreshing),
-                onNeedLogin = { navigateToLogin(context) },
-                onOpenVideo = { navigateToVideo(context, it) },
-                onOpenFeed = { navigateToFeed(context, it) },
-                refreshTick = dynamicRefreshTick,
-                initialTab = dynamic.tab,
-                tabClickTick = dynamic.clickTick,
-                onTabChange = dynamic.onTabChange,
-                onTabPositionChange = dynamic.onPositionChange,
-                onUpProgress = { if (pager.currentPage == 1) onDynamicUpProgress(it) },
+            1 -> MainFeedTab(
+                session = session,
+                dynamicRefreshTick = dynamicRefreshTick,
+                dynamic = dynamic,
+                onDynamicUpProgress = { if (pager.currentPage == 1) onDynamicUpProgress(it) },
                 visibleInShell = pager.settledPage == 1,
             )
 
-            else -> MainMineTab(session, settings, mineList)
+            else -> MainMineTab(session, settings, mineList, visibleInShell = pager.settledPage == 2)
         }
     }
 }
@@ -233,19 +227,58 @@ private suspend fun awaitHomeIdle() = suspendCancellableCoroutine { continuation
 }
 
 @Composable
+private fun MainFeedTab(
+    session: UserProfile?,
+    dynamicRefreshTick: Int,
+    dynamic: DynamicTabPagerBindings,
+    onDynamicUpProgress: (Float) -> Unit,
+    visibleInShell: Boolean,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val loggedIn = AppGraph.loginStatus.isLoggedIn()
+    val restoreFailed = loggedIn && AppGraph.session.restoreFailed
+    val sessionLoading = loggedIn && (AppGraph.session.refreshing || (!AppGraph.session.resolved && !restoreFailed))
+    FeedScreen(
+        loggedIn = session != null,
+        onNeedLogin = { navigateToLogin(context) },
+        onOpenVideo = { navigateToVideo(context, it) },
+        onOpenFeed = { navigateToFeed(context, it) },
+        refreshTick = dynamicRefreshTick,
+        initialTab = dynamic.tab,
+        tabClickTick = dynamic.clickTick,
+        onTabChange = dynamic.onTabChange,
+        onTabPositionChange = dynamic.onPositionChange,
+        onUpProgress = onDynamicUpProgress,
+        sessionPending = com.aritxonly.bdfun.ui.SessionPendingBindings(
+            loading = sessionLoading,
+            restoreFailed = restoreFailed,
+            onRetry = { scope.launch { AppGraph.refreshSession() } },
+        ),
+        visibleInShell = visibleInShell,
+    )
+}
+
+@Composable
 private fun MainMineTab(
     session: UserProfile?,
     settings: SettingsBindings,
     mineList: androidx.compose.foundation.lazy.LazyListState,
+    visibleInShell: Boolean,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val restoreFailed = AppGraph.session.restoreFailed
+    val sessionLoading = AppGraph.session.refreshing || (!AppGraph.session.resolved && !restoreFailed)
     MineScreen(
         com.aritxonly.bdfun.ui.MineScreenRequest(
-            session,
-            settings.sentHistoryEntry,
-            AppGraph.session.identity.revision,
-            !AppGraph.session.resolved || AppGraph.session.refreshing,
-            AppGraph.loginStatus.isLoggedIn(),
+            profile = session,
+            showSentHistory = settings.sentHistoryEntry,
+            sessionRevision = AppGraph.session.identity.revision,
+            sessionLoading = sessionLoading,
+            loggedIn = AppGraph.loginStatus.isLoggedIn(),
+            sessionRestoreFailed = restoreFailed,
+            visibleInShell = visibleInShell,
         ),
         com.aritxonly.bdfun.ui.MineNavigation(
             { navigateToLogin(context) }, { navigateToSettings(context) },
@@ -254,6 +287,7 @@ private fun MainMineTab(
             { navigateToMySent(context) }, { navigateToSpace(context, it) },
             { mid, fans -> RelationActivity.open(context, mid, fans) }, { navigateToVideo(context, it) },
             { initialTab -> navigateToPgcFollow(context, initialTab) },
+            { scope.launch { AppGraph.refreshSession() } },
         ),
         AppGraph.mineDependencies,
         mineList,

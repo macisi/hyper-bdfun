@@ -126,9 +126,9 @@ internal fun PortraitTitle(title: String, views: Long, danmaku: Long, pubdate: L
         mode?.detailTab = 0
     }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         val tint = Color.White.copy(alpha = .85f)
-        VideoStatisticsLine(views, danmaku, pubdate, tint, Modifier.weight(1f), maxLines = 1) { play ->
+        VideoStatisticsLine(views, danmaku, pubdate, tint, Modifier.weight(1f), maxLines = 1) { play, iconSize ->
             val icons = teakIcons.drawables
-            AppGlyph(if (play) icons.SquarePlay else icons.SquareText, tint, size = 13.dp)
+            AppGlyph(if (play) icons.SquarePlay else icons.SquareText, tint, size = iconSize)
         }
         VideoDescriptionChevron(Color.White) { 1f }
     }

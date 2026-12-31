@@ -56,8 +56,15 @@ internal fun VideoDanmakuControl(
                     .padding(start = if (compact) 12.dp else 14.dp, end = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("点我发弹幕", color = colors.onBackground.copy(alpha = 0.88f),
-                    fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(
+                    text = "点我发弹幕",
+                    color = colors.onBackground.copy(alpha = 0.88f),
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
             }
             DanmakuInlineToggle(enabled, onToggle)
         }

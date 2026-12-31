@@ -203,8 +203,14 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         onSelectSubtitle = actions.transport.onSubtitleSelected,
     )
     val hasChapters = presentation.fullscreenInfo.chapters.isNotEmpty() && ports.picture.chapterProgressAlwaysVisible
-    PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio,
-        playback, playing, story, hasChapters, Modifier.zIndex(10.5f))
+    if (com.aritxonly.bdfun.core.domain.shouldShowSubtitlesInPlayer(
+            presentation.pictureInPicture,
+            ports.picture.pipSubtitles,
+        )
+    ) {
+        PlayerSubtitleLayer(presentation.fullscreenInfo, fullscreen, ui, positionMs, subtitleAspectRatio,
+            playback, playing, story, hasChapters, Modifier.zIndex(10.5f))
+    }
     PlayerStatsOverlay(
         visible = ui.statsBridge.statsVisible.value && !presentation.pictureInPicture,
         fullscreen = fullscreen,

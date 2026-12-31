@@ -86,7 +86,7 @@ internal fun VideoAuthorRow(
         ) {
             avatar(identity.face, Modifier.size(40.dp).clip(CircleShape).background(palette.surface))
             Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f, fill = !compact).offset(y = 1.dp)) {
+            Column(modifier = Modifier.weight(1f, fill = !compact)) {
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     Text(
                         text = identity.name,

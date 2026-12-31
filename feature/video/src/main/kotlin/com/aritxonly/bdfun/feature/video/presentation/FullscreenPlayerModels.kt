@@ -154,6 +154,7 @@ data class FullscreenPlaybackState(
     val transport: FullscreenTransport,
     val options: FullscreenPlaybackOptions,
     val chapterProgress: FullscreenChapterProgress = FullscreenChapterProgress(),
+    val pipSubtitles: FullscreenPipSubtitles = FullscreenPipSubtitles(),
     val qualitySelection: VideoQualitySelection = VideoQualitySelection(0, "自动", emptyList()),
     val audioTrackInfo: com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo =
         com.aritxonly.bdfun.core.application.PlaybackAudioTrackInfo(),
@@ -199,6 +200,11 @@ data class ListenPlayModeControl(
 data class FullscreenChapterProgress(
     val alwaysVisible: Boolean = true,
     val onAlwaysVisibleChanged: (Boolean) -> Unit = {},
+)
+
+data class FullscreenPipSubtitles(
+    val enabled: Boolean = true,
+    val onEnabledChanged: (Boolean) -> Unit = {},
 )
 
 data class FullscreenTransport(

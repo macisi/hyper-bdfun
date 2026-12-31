@@ -69,8 +69,15 @@ internal class AppContainer(
             { !closed && sessionController.identity == identity })
     }
     fun createQrLogin() = com.aritxonly.bdfun.feature.login.application.QrLoginStateHolder(bili.qrLogin)
-    val sessionController = com.aritxonly.bdfun.core.application.SessionStateHolder(accountRepository)
+    val sessionController = createSessionController(context)
     val session = com.aritxonly.bdfun.presentation.SessionPresentationStateHolder(sessionController, presentationScope)
+    private fun createSessionController(context: Context?): com.aritxonly.bdfun.core.application.SessionStateHolder {
+        val cache = context?.let { com.aritxonly.bdfun.infra.storage.AndroidSessionProfileCache(it) }
+        val cached = cache?.let {
+            com.aritxonly.bdfun.core.application.restoreCachedSessionProfile(it, bili.isLoggedIn, bili.mid)
+        }
+        return com.aritxonly.bdfun.core.application.SessionStateHolder(accountRepository, cache, cached)
+    }
     val videoReadCache = com.aritxonly.bdfun.feature.video.application.VideoReadCache {
         sessionController.state.value.let {
             com.aritxonly.bdfun.feature.video.application.VideoReadCacheOwner(it.user?.mid, it.revision)

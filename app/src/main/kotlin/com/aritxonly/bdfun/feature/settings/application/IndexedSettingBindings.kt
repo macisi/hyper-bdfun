@@ -132,6 +132,10 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
 )
 
 private fun playbackExtraBindings(repository: SettingsRepository) = mapOf(
+    "pip_subtitles" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.pipSubtitles) },
+        { repository.playback.pipSubtitles = (it as SettingValue.Flag).value }),
+    "pip_danmaku" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.pipDanmaku) },
+        { repository.playback.pipDanmaku = (it as SettingValue.Flag).value }),
     "portrait_video_fullscreen_portrait" to IndexedSettingBinding(
         { SettingValue.Flag(repository.playback.portraitVideoFullscreenPortrait) },
         { repository.playback.portraitVideoFullscreenPortrait = (it as SettingValue.Flag).value }),

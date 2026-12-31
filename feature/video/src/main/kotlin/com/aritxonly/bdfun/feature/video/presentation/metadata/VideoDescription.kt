@@ -66,7 +66,7 @@ internal fun CollapsibleDescription(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val widthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         // 只量高度：不再像旧实现那样把正文切成两段分别绘制。
-        val measured = remember(annotatedText, style, widthPx, text != null) {
+        val measured = remember(annotatedText, style, widthPx, density.fontScale, text != null) {
             if (text == null) {
                 Triple(0f, 0f, false)
             } else {

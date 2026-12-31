@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FeedScreen(
+internal fun FeedScreen(
     loggedIn: Boolean, onNeedLogin: () -> Unit,
     onOpenVideo: (VideoItem) -> Unit, onOpenFeed: (FeedItem) -> Unit, refreshTick: Int = 0,
     initialTab: String = "all",
@@ -53,9 +53,22 @@ fun FeedScreen(
     onTabPositionChange: (Float) -> Unit = {},
     /** UP 页一镜到底进度：主壳顶部「全部/视频/番剧」分段要跟同一条时间线淡出。 */
     onUpProgress: (Float) -> Unit = {},
-    sessionLoading: Boolean = false,
+    sessionPending: SessionPendingBindings = SessionPendingBindings(),
     visibleInShell: Boolean = true,
 ) {
+    LaunchedEffect(visibleInShell, loggedIn, sessionPending.restoreFailed, sessionPending.loading) {
+        if (visibleInShell && !loggedIn && sessionPending.restoreFailed && !sessionPending.loading) {
+            sessionPending.onRetry()
+        }
+    }
+    if (!loggedIn && (sessionPending.loading || sessionPending.restoreFailed)) {
+        SessionPendingState(
+            loading = sessionPending.loading,
+            statusBarTop = rememberStatusBarTop(),
+            onRetry = sessionPending.onRetry,
+        )
+        return
+    }
     val settings = LocalSettingsBindings.current
     val tabs = remember(settings.dynamicFeedTabs, settings.dynamicFeedTabOrder) {
         DynamicTabPolicy.ordered(settings.dynamicFeedTabs, settings.dynamicFeedTabOrder)
@@ -92,7 +105,6 @@ fun FeedScreen(
                 tabKey = tab.key,
                 state = AppGraph.dynamicFeedStateFor(tab.key),
                 loggedIn = loggedIn,
-                sessionLoading = sessionLoading,
                 onNeedLogin = onNeedLogin,
                 onOpenVideo = onOpenVideo,
                 onOpenFeed = onOpenFeed,
@@ -174,7 +186,6 @@ private fun FeedTabPage(
     onOpenVideo: (VideoItem) -> Unit, onOpenFeed: (FeedItem) -> Unit, refreshTick: Int,
     onUpProgress: (Float) -> Unit,
     active: Boolean,
-    sessionLoading: Boolean,
 ) {
     val scope = rememberFeedTaskScope(state)
     val context = LocalContext.current
@@ -193,14 +204,14 @@ private fun FeedTabPage(
     val up = rememberFeedUpTransition(state, tabKey, loggedIn, scope, onUpProgress)
     Box(Modifier.fillMaxSize()) {
         FeedCardMenuAnchorHost(menuUi)
-        if (!loggedIn && !sessionLoading) {
+        if (!loggedIn) {
             EmptyHint(
                 title = "动态",
                 subtitle = "登录后可查看关注 UP 主的动态",
                 action = "登录",
                 onAction = onNeedLogin,
             )
-        } else if (loggedIn) {
+        } else {
             // 底层列表 + UP 页两层的转场（退让 / 上移 / 淡入）都在 FeedUpTransition.kt。
             LivePulseHost(active) {
                 FeedUpLayers(state, statusTop, actions, media, up, loggedIn, showRefresh)

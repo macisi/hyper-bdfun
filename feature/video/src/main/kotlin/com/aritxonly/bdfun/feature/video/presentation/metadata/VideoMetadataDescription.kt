@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +72,14 @@ internal fun VideoMetadataIdentifier(
                 .padding(end = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(text = bvid, color = colors.onBackgroundVariant, fontSize = 12.sp)
+            Text(
+                text = bvid,
+                color = colors.onBackgroundVariant,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                maxLines = 1,
+            )
         }
         Spacer(Modifier.weight(1f))
         if (onOpenAiSummary != null) {
@@ -79,7 +89,8 @@ internal fun VideoMetadataIdentifier(
         if (description.expandable) {
             Box(
                 modifier = Modifier
-                    .size(width = 34.dp, height = 24.dp)
+                    .width(34.dp)
+                    .heightIn(min = 24.dp)
                     .clip(Capsule())
                     .clickable(
                         interactionSource = null,
@@ -96,21 +107,24 @@ internal fun VideoMetadataIdentifier(
 @Composable
 private fun AiSummaryEntryPill(onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
+    val iconSize = with(LocalDensity.current) { 12.sp.toDp() }
     Row(
         modifier = Modifier
-            .height(24.dp)
+            .heightIn(min = 24.dp)
             .clip(Capsule())
             .background(colors.surfaceContainerHigh)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 9.dp),
+            .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        AppGlyph(LucideIcons.GraphStar, tint = colors.primary, size = 12.dp)
+        AppGlyph(LucideIcons.GraphStar, tint = colors.primary, size = iconSize)
         Text(
             text = "AI 总结",
             color = colors.onBackgroundVariant,
             fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
@@ -225,16 +239,18 @@ private fun VideoTagFlow(labels: List<String>) {
         labels.forEach { label ->
             Box(
                 modifier = Modifier
-                    .height(32.dp)
+                    .heightIn(min = 32.dp)
                     .clip(Capsule())
                     .background(colors.surfaceContainerHigh)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     color = colors.onBackgroundVariant,
                     fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -271,16 +287,18 @@ internal fun VideoMetadataCategory(content: VideoMetadataContent) {
         tags.forEach { label ->
             Box(
                 modifier = Modifier
-                    .height(32.dp)
+                    .heightIn(min = 32.dp)
                     .clip(Capsule())
                     .background(colors.surfaceContainerHigh)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     color = colors.onBackgroundVariant,
                     fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

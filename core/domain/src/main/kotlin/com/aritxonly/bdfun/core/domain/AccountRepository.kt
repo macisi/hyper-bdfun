@@ -15,3 +15,9 @@ interface AccountRepository {
 
 /** 即时登录凭据判断；资料尚未加载时也不能等同于未登录。 */
 fun interface LoginStatus { fun isLoggedIn(): Boolean }
+
+/** 最近一次已确认账号资料的本地快照；仅用于冷启动秒开，后台仍需与服务端校验。 */
+interface SessionProfileCache {
+    fun read(): UserProfile?
+    fun write(profile: UserProfile?)
+}

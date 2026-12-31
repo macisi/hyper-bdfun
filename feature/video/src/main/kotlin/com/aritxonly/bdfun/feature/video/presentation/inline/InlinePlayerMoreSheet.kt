@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.bdfun.design.HyperActionSheet
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -119,6 +120,18 @@ private fun HalfMoreOptionPickers(
     if (subtitlePicker != null) {
         HyperActionSheet(visible = subtitleOpen, onDismiss = onSubtitleDismiss, title = "字幕", maxBodyHeight = maxBodyHeight) {
             val colors = MiuixTheme.colorScheme
+            val onPipChanged = subtitlePicker.onPipSubtitlesChanged
+            if (onPipChanged != null) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                    HalfMoreSwitchRow(
+                        label = "画中画显示字幕",
+                        checked = subtitlePicker.pipSubtitles,
+                        accentColor = accentColor,
+                        glyph = { PipGlyphSmall(colors.onBackground) },
+                        onToggle = { onPipChanged(!subtitlePicker.pipSubtitles) },
+                    )
+                }
+            }
             HalfMoreSubtitleRows(subtitlePicker.tracks, subtitlePicker.selected, colors.onSurface, accentColor) {
                 subtitlePicker.onSelect(it); onSubtitleDismiss()
             }
@@ -130,6 +143,8 @@ data class HalfMoreSubtitlePicker(
     val tracks: List<com.aritxonly.bdfun.core.model.video.SubtitleTrack>,
     val selected: com.aritxonly.bdfun.core.model.video.SubtitleTrack?,
     val onSelect: (com.aritxonly.bdfun.core.model.video.SubtitleTrack?) -> Unit,
+    val pipSubtitles: Boolean = true,
+    val onPipSubtitlesChanged: ((Boolean) -> Unit)? = null,
 )
 
 @Composable

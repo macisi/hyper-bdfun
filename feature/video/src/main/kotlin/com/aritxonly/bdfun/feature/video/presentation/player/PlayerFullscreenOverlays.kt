@@ -178,6 +178,7 @@ private fun fullscreenPlaybackProjection(
         listenPlayMode = ListenPlayModeControl(ui.currentListenPlayMode(), scopeLabel, modeInput) { ui.cycleListenPlayMode() },
         listenUi = extras.listenUi,
         chapterProgress = FullscreenChapterProgress(settings.chapterProgressAlwaysVisible, settings.onChapterProgressAlwaysVisibleChanged),
+        pipSubtitles = FullscreenPipSubtitles(settings.pipSubtitles, settings.onPipSubtitlesChanged),
         transport = FullscreenTransport(
             playing = playing,
             positionMs = if (controlsVisible) {

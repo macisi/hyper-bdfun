@@ -18,6 +18,8 @@ class PlayerFullscreenVisuals(
     val danmakuOn: Boolean, val backgroundPlay: Boolean,
     val chapterProgressAlwaysVisible: Boolean = true,
     val onChapterProgressAlwaysVisibleChanged: (Boolean) -> Unit = {},
+    val pipSubtitles: Boolean = true,
+    val onPipSubtitlesChanged: (Boolean) -> Unit = {},
     val chapterSheetMaxHeight: androidx.compose.ui.unit.Dp? = null,
     val viewerVip: Boolean = false,
 )

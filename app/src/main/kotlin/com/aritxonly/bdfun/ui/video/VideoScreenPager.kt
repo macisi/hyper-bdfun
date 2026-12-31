@@ -19,7 +19,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoScreenPager(
             actions::giveCoin, actions::toggleFavorite, actions::shareVideo, actions::tripleAction,
             onOpenSpace = {
                 page.pauseAll()
-                navigateToSpace(context, content.read.detail?.ownerMid ?: content.video.ownerMid)
+                val mid = content.read.detail?.ownerMid?.takeIf { it > 0L } ?: content.video.ownerMid
+                navigateToSpace(context, mid)
             },
             onSpecBadgesClick = { pageUi.statsBridge.statsVisible.value = !pageUi.statsBridge.statsVisible.value },
             onOpenAiSummary = { pageUi.aiSummarySheet.value = true }),

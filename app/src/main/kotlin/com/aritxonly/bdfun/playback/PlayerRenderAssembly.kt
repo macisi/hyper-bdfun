@@ -33,11 +33,8 @@ internal fun rememberPlayerRenderPorts(
     val page = LocalVideoPageState.current
     val settings = page.settings
     val hdrDanmakuScale = bindPlayerDisplayAndPlaybackPolicies(
-        playback = playback,
-        media = media,
-        fullscreen = presentation.fullscreen,
-        ui = ui,
-        settings = settings,
+        playback = playback, media = media, fullscreen = presentation.fullscreen,
+        ui = ui, settings = settings, pictureInPicture = presentation.pictureInPicture,
     )
     val viewer = AppGraph.session.value
     val currentCid = presentation.fullscreenInfo.currentCid
@@ -74,7 +71,8 @@ internal fun rememberPlayerRenderPorts(
         picture = VideoPictureSettings(settings.progressBarMode, settings.hotDanmakuEnabled, BrandPink, settings.danmakuStroke,
             hotDanmakuTextScale = if (presentation.fullscreen) settings.danmakuScaleFullscreen else settings.danmakuScaleInline,
             danmakuOpacity = effectiveDanmakuOpacity, playIcon = TeakIcon.PlayerPlay,
-            chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible),
+            chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible,
+            pipSubtitles = settings.pipSubtitles),
         surface = rememberPlayerSurfaceSlots(hdrDanmakuScale),
         feedback = playerFeedbackSlots(playback, media.bvid, currentCid, chapterThumbnailFrame) {
             settings.showFullscreenRecommendations
@@ -82,11 +80,11 @@ internal fun rememberPlayerRenderPorts(
         cover = { cover, modifier -> InlinePlayerCover(cover, modifier) },
         inlineAppearance = ::inlinePlayerAppearance,
         fullscreenVisuals = {
-            PlayerFullscreenVisuals(fullscreenChrome.appearance, fullscreenChrome.slots, settings.danmakuOn, settings.backgroundPlay,
-                chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible,
-                onChapterProgressAlwaysVisibleChanged = { settings.chapterProgressAlwaysVisible = it },
-                chapterSheetMaxHeight = castMaxHeight,
-                viewerVip = viewer?.vip == true)
+            PlayerFullscreenVisuals(
+                fullscreenChrome.appearance, fullscreenChrome.slots, settings.danmakuOn, settings.backgroundPlay,
+                settings.chapterProgressAlwaysVisible, { settings.chapterProgressAlwaysVisible = it },
+                settings.pipSubtitles, { settings.pipSubtitles = it }, castMaxHeight, viewer?.vip == true,
+            )
         },
         danmakuComposer = PlayerDanmakuComposePorts(
             { page.styledDanmakuSender },
@@ -115,6 +113,7 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
     fullscreen: Boolean,
     ui: VideoPlayerUiStateHolder,
     settings: SettingsRepository,
+    pictureInPicture: Boolean = false,
 ): Float {
     val tunneledPlayback = settings.tunneledPlayback
     LaunchedEffect(playback, tunneledPlayback) {
@@ -123,7 +122,8 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
     val outputTarget by playback.videoOutputTarget.collectAsStateWithLifecycle()
     val telemetry by playback.telemetry.collectAsStateWithLifecycle()
     val outputMode = resolveEffectiveVideoOutputMode(outputTarget?.mode, telemetry.dynamicRange)
-    val danmakuActive = settings.danmakuOn && !ui.fsAudioOnly.value && media.danmaku.isNotEmpty()
+    val pipAllowsDanmaku = com.aritxonly.bdfun.core.domain.shouldShowDanmakuInPlayer(pictureInPicture, settings.pipDanmaku)
+    val danmakuActive = settings.danmakuOn && pipAllowsDanmaku && !ui.fsAudioOnly.value && media.danmaku.isNotEmpty()
     val highRefreshDanmaku = danmakuActive && !settings.danmakuLowRefresh
     val fallbackVideoFps = remember(media.quality?.frameRate) {
         parseVideoFrameRate(media.quality?.frameRate)
