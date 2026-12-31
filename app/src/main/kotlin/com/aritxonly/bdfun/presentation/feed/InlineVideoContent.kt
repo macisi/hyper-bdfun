@@ -24,6 +24,7 @@ internal fun InlineVideoContent(bvid: String, loaded: PlayInfo, muted: Boolean, 
         onDispose { onController(null) }
     }
     val videoAspect by runtime.controller.aspectRatio.collectAsStateWithLifecycle()
+    val firstFrame by runtime.controller.firstFrameRendered.collectAsStateWithLifecycle()
     InlineVideoEffects(loaded, muted, runtime, textureView)
-    InlineVideoSurface(textureView, videoAspect, modifier)
+    InlineVideoSurface(textureView, videoAspect, firstFrame, modifier)
 }

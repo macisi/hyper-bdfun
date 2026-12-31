@@ -35,10 +35,14 @@ internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentS
     val threadState = sessionState.thread
     val density = LocalDensity.current
     val statusTop = rememberStatusBarTop()
-    // 动态没有播放器，面板顶边最多停在返回键下面。
-    val threadMinTopPx = if (layout.threadPaneWidth != null && layout.threadPlayerBottom != null) {
-        with(density) { layout.threadPlayerBottom.toPx() }
-    } else if (layout.bare) with(density) { (statusTop + 56.dp).toPx() } else 0f
+    // 动态详情这类无播放器沉浸页：楼中楼顶边只需避开状态栏并盖住原页顶栏，宽屏与居中列等宽。
+    val immersiveDetailThread = layout.immersiveStatusBar && layout.bare && layout.threadPaneWidth == null
+    val threadMinTopPx = when {
+        layout.threadPaneWidth != null && layout.threadPlayerBottom != null -> with(density) { layout.threadPlayerBottom.toPx() }
+        immersiveDetailThread -> with(density) { statusTop.toPx() }
+        layout.bare -> with(density) { (statusTop + 56.dp).toPx() }
+        else -> 0f
+    }
     val sheetTarget = threadState.target
     if (sheetTarget != null && !layout.playerFullscreen) {
         CommentThreadSheet(
@@ -49,6 +53,7 @@ internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentS
                 minTopPx = threadMinTopPx,
                 playerBottomDp = layout.threadPlayerBottom,
                 paneWidth = layout.threadPaneWidth,
+                centerContentWidth = immersiveDetailThread,
             ),
             navigation = CommentThreadNavigation(
                 onToggleSort = runtime.session::toggleThreadSort,

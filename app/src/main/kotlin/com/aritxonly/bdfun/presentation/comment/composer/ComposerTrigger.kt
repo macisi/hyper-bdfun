@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.material.GlassMaterialRecipe
 import com.aritxonly.teakui.material.TeakGlassSurface
@@ -68,5 +69,5 @@ private fun Modifier.composerTriggerClick(onClick: () -> Unit): Modifier {
 @Composable
 private fun ComposerTriggerLabel(label: String) {
     Text(label, modifier = Modifier.padding(horizontal = 16.dp), style = ComposerTextStyle,
-        color = MiuixTheme.colorScheme.onBackgroundVariant, maxLines = 1)
+        color = MiuixTheme.colorScheme.onBackgroundVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

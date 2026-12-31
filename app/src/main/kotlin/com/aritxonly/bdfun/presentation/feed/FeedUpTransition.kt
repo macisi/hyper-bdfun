@@ -284,7 +284,8 @@ internal fun FeedUpLayers(
             val content: @Composable () -> Unit = {
                 FeedContent(state, statusTop, actions, underlayMedia, up.cardRing, up.enterUp, up.exitUp,
                     items = if (up.upFocus) up.underlayItems else state.items,
-                    listState = if (up.upFocus) up.underlayList else state.listState)
+                    listState = if (up.upFocus) up.underlayList else state.listState,
+                    showAuthors = up.tabKey != com.aritxonly.bdfun.core.domain.DynamicFeedTab.Pgc.key)
             }
             if (up.upFocus) {
                 content()

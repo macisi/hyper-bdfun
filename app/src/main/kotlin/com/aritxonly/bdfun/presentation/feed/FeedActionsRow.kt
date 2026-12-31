@@ -31,6 +31,7 @@ internal fun FeedActionsRow(
             count = item.forward,
             tint = tint,
             onClick = onRepost,
+            emptyLabel = "转发",
         )
         FeedAction(
             modifier = Modifier.weight(1f),
@@ -38,6 +39,7 @@ internal fun FeedActionsRow(
             count = item.comment,
             tint = tint,
             onClick = onComment,
+            emptyLabel = "评论",
         )
         FeedAction(
             modifier = Modifier.weight(1f),
@@ -49,6 +51,7 @@ internal fun FeedActionsRow(
             tint = likeTint,
             animatePress = true,
             onClick = onLike,
+            emptyLabel = "赞",
         )
     }
 }

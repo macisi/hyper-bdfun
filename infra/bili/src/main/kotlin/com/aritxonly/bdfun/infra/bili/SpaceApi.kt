@@ -117,19 +117,22 @@ internal suspend fun BiliApiContext.spaceChargeCount(mid: Long): Long = withCont
     readSpaceCharge(payload)
 }
 
+/** 空间 WBI 接口共用的 WebGL 指纹与来源参数。 */
+internal fun spaceWbiAntiRiskParams(vararg extra: Pair<String, String>): Map<String, String> = buildMap {
+    putAll(extra)
+    put("web_location", "1550101")
+    put("dm_img_list", "[]")
+    put("dm_img_str", "V2ViR0wgMS4wIChPcGVuR0wgRVMgMi4wIENocm9taXVtKQ")
+    put("dm_cover_img_str", "QU5HTEUgKE5WSURJQSwgTlZJRElBIEdlRm9yY2UgR1RYIDEwNjAgNkdCIERpcmVjdDNEMTEp")
+    put("dm_img_inter", "{\"ds\":[],\"wh\":[0,0,0],\"of\":[0,0,0]}")
+}
+
 internal suspend fun BiliApiContext.space(mid: Long): SpaceInfo = withContext(Dispatchers.IO) {
     // 资料、关系、投稿、导航数互不依赖，并行拉取；页面总耗时从“四次相加”变成“最慢的一次”。
     val infoDeferred = async {
         dataRequest(
             "/x/space/wbi/acc/info",
-            mapOf(
-                "mid" to mid.toString(),
-                "web_location" to "1550101",
-                "dm_img_list" to "[]",
-                "dm_img_str" to "V2ViR0wgMS4wIChPcGVuR0wgRVMgMi4wIENocm9taXVtKQ",
-                "dm_cover_img_str" to "QU5HTEUgKE5WSURJQSwgTlZJRElBIEdlRm9yY2UgR1RYIDEwNjAgNkdCIERpcmVjdDNEMTEp",
-                "dm_img_inter" to "{\"ds\":[],\"wh\":[0,0,0],\"of\":[0,0,0]}",
-            ),
+            spaceWbiAntiRiskParams("mid" to mid.toString()),
             signed = true,
             referer = "https://space.bilibili.com/$mid",
         )

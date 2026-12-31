@@ -4,6 +4,9 @@ import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.navigateToFeed
 import android.content.Context
 import androidx.compose.runtime.*
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.common.messageOr
+import com.aritxonly.bdfun.core.domain.DynamicReportReason
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.feature.feed.application.FeedDetailStateHolder
@@ -33,6 +36,20 @@ internal class FeedDetailActions(
     }
     fun favorite() {
         scope.launch { controller.toggleFavorite()?.let { context.showToast(it) } }
+    }
+    fun follow() {
+        scope.launch { controller.toggleFollow()?.let { context.showToast(it) } }
+    }
+    suspend fun unfollow(): String? = controller.unfollow()
+    fun report(item: FeedItem, reason: DynamicReportReason, onDone: () -> Unit) {
+        scope.launch {
+            when (val result = controller.reportDynamic(item, reason)) {
+                is Outcome.Success -> context.showToast("举报已提交")
+                is Outcome.Failure -> context.showToast(result.error.messageOr("举报失败"))
+                null -> Unit
+            }
+            onDone()
+        }
     }
     fun repost(message: String, onSuccess: () -> Unit) {
         if (controller.state.value.repostBusy) return

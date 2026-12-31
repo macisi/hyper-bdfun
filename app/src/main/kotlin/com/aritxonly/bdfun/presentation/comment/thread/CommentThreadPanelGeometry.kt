@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** 楼中楼面板在页面里的矩形（px）。 */
 internal data class CommentThreadPanelRect(
@@ -32,13 +33,18 @@ internal fun resolveCommentThreadPanelRect(
     paneWidthPx: Int?,
     safeRightPx: Int,
     overlapPx: Float = 0f,
+    centeredWidthPx: Int? = null,
 ): CommentThreadPanelRect {
     if (containerWidthPx <= 0 || containerHeightPx <= 0) return CommentThreadPanelRect()
     val topPx = maxOf(playerBottomPx - overlapPx, minTopPx)
         .coerceIn(0f, containerHeightPx.toFloat())
-    val width = (paneWidthPx ?: containerWidthPx).coerceIn(1, containerWidthPx)
-    // 分栏时面板贴右；整宽时从左边开始。
-    val x = if (paneWidthPx == null) 0 else (containerWidthPx - width - safeRightPx).coerceAtLeast(0)
+    val width = (paneWidthPx ?: centeredWidthPx ?: containerWidthPx).coerceIn(1, containerWidthPx)
+    // 分栏时贴右；动态详情宽屏对齐居中列；其余整宽从左边开始。
+    val x = when {
+        paneWidthPx != null -> (containerWidthPx - width - safeRightPx).coerceAtLeast(0)
+        centeredWidthPx != null -> ((containerWidthPx - width) / 2).coerceAtLeast(0)
+        else -> 0
+    }
     // 顶边取整后按同一整数算高度，保证底边正好落在容器底（原来窗口按浮点算会少 1px）。
     val y = topPx.toInt()
     return CommentThreadPanelRect(
@@ -67,7 +73,10 @@ internal fun rememberCommentThreadPanelRect(
     // 与播放器底边不再重叠：半屏常显进度条就画在画面最底部 2dp，
     // 保留重叠会把那条进度条盖掉（只在边缘留一条让位，不改变面板其他几何）。
     val overlapPx = 0f
-    return remember(layout, containerWidthPx, containerHeightPx, playerBottomPx, safeRightPx) {
+    val centeredWidthPx = if (layout.centerContentWidth && layout.paneWidth == null) {
+        com.aritxonly.teakui.chrome.teakCenteredListWidthPx(containerWidthPx, density)
+    } else null
+    return remember(layout, containerWidthPx, containerHeightPx, playerBottomPx, safeRightPx, centeredWidthPx) {
         resolveCommentThreadPanelRect(
             containerWidthPx = containerWidthPx,
             containerHeightPx = containerHeightPx,
@@ -76,6 +85,7 @@ internal fun rememberCommentThreadPanelRect(
             paneWidthPx = layout.paneWidth?.let { with(density) { it.roundToPx() } },
             safeRightPx = safeRightPx,
             overlapPx = overlapPx,
+            centeredWidthPx = centeredWidthPx,
         )
     }
 }

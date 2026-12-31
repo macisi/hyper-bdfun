@@ -95,16 +95,11 @@ internal suspend fun BiliApiContext.spaceVideos(
     cancellableCatching {
         val data = dataRequest(
             "/x/space/wbi/arc/search",
-            mapOf(
+            spaceWbiAntiRiskParams(
                 "mid" to mid.toString(),
                 "pn" to page.toString(),
                 "ps" to "30",
                 "order" to spaceVideoOrder(byPlay),
-                "web_location" to "1550101",
-                "dm_img_list" to "[]",
-                "dm_img_str" to "V2ViR0wgMS4wIChPcGVuR0wgRVMgMi4wIENocm9taXVtKQ",
-                "dm_cover_img_str" to "QU5HTEUgKE5WSURJQSwgTlZJRElBIEdlRm9yY2UgR1RYIDEwNjAgNkdCIERpcmVjdDNEMTEp",
-                "dm_img_inter" to "{\"ds\":[],\"wh\":[0,0,0],\"of\":[0,0,0]}",
             ),
             signed = true,
             referer = "https://space.bilibili.com/$mid",
@@ -209,16 +204,16 @@ internal suspend fun BiliApiContext.userBrief(mid: Long): Pair<String, String>? 
 }
 
 internal suspend fun BiliApiContext.userIpLocation(mid: Long): String = withContext(Dispatchers.IO) {
-    cancellableCatching {
-        val data = dataRequest(
+    val info = cancellableCatching {
+        dataRequest(
             "/x/space/wbi/acc/info",
-            mapOf(
-                "mid" to mid.toString(),
-                "web_location" to "1550101",
-            ),
+            spaceWbiAntiRiskParams("mid" to mid.toString()),
             signed = true,
             referer = "https://space.bilibili.com/$mid",
         )
-        readSpaceIpLocation(data)
-    }.getOrDefault("")
+    }.getOrNull() ?: JSONObject()
+    val infoIp = readSpaceIpLocation(info)
+    if (infoIp.isNotBlank()) return@withContext infoIp
+    val appSpace = spaceAppPayload(mid)
+    readSpaceProfileIpLocation(appSpace, info)
 }

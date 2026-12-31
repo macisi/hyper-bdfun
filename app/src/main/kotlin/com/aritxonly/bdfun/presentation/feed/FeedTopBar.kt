@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.domain.DynamicFeedTab
 import com.aritxonly.teakui.TeakTopBarSurface
@@ -27,6 +28,8 @@ fun FeedTopBar(
     modifier: Modifier = Modifier,
     /** 跟手的连续位置（和首页同一套胶囊指示器）；null 时只按选中项动画。 */
     position: androidx.compose.runtime.State<Float>? = null,
+    /** 宽屏显示左侧 UP 栏时，让分段胶囊相对右侧内容区居中而非压过中缝。 */
+    startInset: Dp = 0.dp,
 ) {
     val statusTop = rememberStatusBarTop()
     TeakTopBarSurface(
@@ -38,7 +41,7 @@ fun FeedTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(vertical = 8.dp),
+                .padding(start = startInset, top = 8.dp, bottom = 8.dp),
         ) {
             val options = remember(tabs) { tabs.map { it.title } }
             val materialSpec = com.aritxonly.teakui.material.LocalTeakMaterialSpec.current
@@ -52,6 +55,7 @@ fun FeedTopBar(
                 recipe = recipe,
                 backdrop = com.aritxonly.teakui.material.LocalTeakBackdrop.current,
                 itemHorizontalPadding = 16.dp,
+                position = position,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }

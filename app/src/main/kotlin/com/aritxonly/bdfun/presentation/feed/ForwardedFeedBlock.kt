@@ -87,6 +87,7 @@ internal fun ForwardedFeedBlock(
                 muted = muted,
                 onOpenVideo = onOpenVideo,
                 onToggleMute = onToggleMute,
+                emotes = item.emotes,
             )
         }
     }

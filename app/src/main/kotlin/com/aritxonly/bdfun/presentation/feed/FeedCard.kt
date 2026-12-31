@@ -57,6 +57,9 @@ internal fun FeedCard(
             live = live,
             moreMorphState = actions.moreMorphState,
             onMore = actions.onMore,
+            following = presentation.following,
+            followBusy = presentation.followBusy,
+            onFollow = actions.onFollow,
         )
         FeedCardText(item, presentation.expanded)
         FeedCardMedia(item, actions, presentation, photo, oneTake, cardRadiusPx, settings.photoViewerDynamicInfo)

@@ -137,7 +137,7 @@ private fun CommentListBody(
             layout.header?.invoke(this)
             item(key = "comment-count", contentType = "comment_sort") {
                 CommentSortRow(
-                    total = state.total.takeIf { layout.showCommentCount },
+                    total = state.total.takeIf { layout.showCommentCount && (!state.loading || it > 0) },
                     sortHot = state.sortHot,
                     onSort = actions.onSort,
                     flatList = layout.flatList,

@@ -7,6 +7,7 @@ import com.aritxonly.bdfun.core.model.feed.FeedCounts
 import com.aritxonly.bdfun.core.model.feed.FeedAuthor
 
 import com.aritxonly.bdfun.core.common.*
+import com.aritxonly.bdfun.core.domain.DynamicReportReason
 import com.aritxonly.bdfun.core.domain.FeedDetailRepository
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import kotlinx.coroutines.*
@@ -35,14 +36,29 @@ class FeedDetailStateHolderTest {
         var full: Outcome<FeedItem?> = Outcome.Success(null)
         var ip: Outcome<String> = Outcome.Success("")
         var liked: Outcome<Boolean> = Outcome.Success(true)
+        var relationValue: Outcome<Boolean?> = Outcome.Success(null)
+        var followResult: Outcome<Boolean> = Outcome.Success(true)
+        var reportResult: Outcome<Unit> = Outcome.Success(Unit)
         var detailGate: CompletableDeferred<Unit>? = null
         var ipGate: CompletableDeferred<Unit>? = null
         var likeGate: CompletableDeferred<Unit>? = null
         var detailIds = mutableListOf<String>()
         var ipMids = mutableListOf<Long>()
         var likes = mutableListOf<Pair<String, Boolean>>()
+        var relationMids = mutableListOf<Long>()
+        var follows = mutableListOf<Pair<Long, Boolean>>()
+        var reports = mutableListOf<Triple<String, Long, DynamicReportReason>>()
         override suspend fun favorite(id: String, saved: Boolean) = Outcome.Success(Unit)
         override suspend fun repost(id: String, message: String) = Outcome.Success(Unit)
+        override suspend fun isFollowing(mid: Long): Outcome<Boolean?> {
+            relationMids += mid; return relationValue
+        }
+        override suspend fun follow(mid: Long, followed: Boolean): Outcome<Boolean> {
+            follows += mid to followed; return followResult
+        }
+        override suspend fun reportDynamic(dynamicId: String, accusedMid: Long, reason: DynamicReportReason): Outcome<Unit> {
+            reports += Triple(dynamicId, accusedMid, reason); return reportResult
+        }
         override suspend fun detail(id: String): Outcome<FeedItem?> {
             detailIds += id; val result = full; detailGate?.await(); return result
         }
@@ -225,5 +241,42 @@ class FeedDetailStateHolderTest {
         val gate = source.detailGate!!; source.detailGate = null
         val latest = initial.copy(text = "新"); source.full = Outcome.Success(latest); holder.load()
         gate.complete(Unit); job.join(); assertEquals(latest, holder.state.value.detail)
+    }
+
+    @Test fun followSkipsSelfOrLoggedOutAndPreservesAcrossDetailLoad() = runBlocking {
+        val source = Fake(); source.relationValue = Outcome.Success(true)
+        val holder = FeedDetailStateHolder(source, initial)
+        holder.loadFollow(null); holder.loadFollow(initial.mid)
+        assertTrue(source.relationMids.isEmpty()); assertNull(holder.state.value.following)
+        holder.loadFollow(99L)
+        assertEquals(listOf(1L), source.relationMids); assertEquals(true, holder.state.value.following)
+        source.full = Outcome.Success(initial.copy(text = "更新正文")); holder.load()
+        assertEquals(true, holder.state.value.following)
+        val unfollowed = FeedDetailStateHolder(source, initial); source.relationValue = Outcome.Success(false)
+        unfollowed.loadFollow(99L); assertEquals(false, unfollowed.state.value.following)
+    }
+
+    @Test fun toggleFollowUpdatesOptimisticallyAndRollsBackOnFailure() = runBlocking {
+        val source = Fake(); source.relationValue = Outcome.Success(true)
+        val holder = FeedDetailStateHolder(source, initial); holder.loadFollow(99L)
+        assertEquals(true, holder.state.value.following)
+        assertEquals("已取消关注", holder.toggleFollow())
+        assertEquals(false, holder.state.value.following); assertEquals(listOf(1L to false), source.follows)
+        source.followResult = Outcome.Failure(AppError.Network("offline"))
+        assertEquals("offline", holder.toggleFollow())
+        assertEquals(false, holder.state.value.following)
+    }
+
+    @Test fun unfollowAndReportDelegateThroughRepositoryAndRespectClose() = runBlocking {
+        val source = Fake(); source.relationValue = Outcome.Success(true)
+        val holder = FeedDetailStateHolder(source, initial); holder.loadFollow(99L)
+        assertEquals("已取消关注", holder.unfollow())
+        assertEquals(false, holder.state.value.following)
+        assertNull(holder.unfollow())
+        val reason = DynamicReportReason.entries.first()
+        assertEquals(Outcome.Success(Unit), holder.reportDynamic(initial, reason))
+        assertEquals(listOf(Triple(initial.id, initial.mid, reason)), source.reports)
+        holder.close()
+        assertNull(holder.reportDynamic(initial, reason))
     }
 }

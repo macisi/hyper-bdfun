@@ -38,7 +38,7 @@ internal fun FeedCardText(item: FeedItem, expanded: Boolean) {
         )
     }
 
-    if (item.text.isNotBlank()) {
+    if (item.text.isNotBlank() && !isRedundantVideoCaption(item)) {
         Spacer(Modifier.height(8.dp))
         EmoteText(
             content = EmoteTextContent(
@@ -59,4 +59,19 @@ internal fun FeedCardText(item: FeedItem, expanded: Boolean) {
         )
     }
 
+}
+
+private val whitespaceCollapse = Regex("\\s+")
+
+private fun normalizeFeedCaption(raw: String): String =
+    raw.trim().replace(whitespaceCollapse, " ")
+
+/** 正文与视频标题完全一致（且无图文混排/转发/@ 提及）时隐藏重复正文，只留下方标题。 */
+internal fun isRedundantVideoCaption(item: FeedItem): Boolean {
+    val videoTitle = item.video?.title?.trim().orEmpty()
+    if (videoTitle.isEmpty()) return false
+    if (item.images.isNotEmpty() || item.orig != null || item.mentions.isNotEmpty() || item.title.isNotBlank()) {
+        return false
+    }
+    return normalizeFeedCaption(item.text) == normalizeFeedCaption(videoTitle)
 }

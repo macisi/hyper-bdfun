@@ -69,7 +69,8 @@ internal fun FeedContent(
     onExitUp: () -> Unit,
     items: List<com.aritxonly.bdfun.core.model.feed.FeedItem> = state.items,
     listState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState = state.listState,
+    showAuthors: Boolean = true,
 ) {
     FeedGrid(state, statusTop, actions, media, ring, onSelectUp, onExitUp,
-        items, listState)
+        items, listState, showAuthors)
 }

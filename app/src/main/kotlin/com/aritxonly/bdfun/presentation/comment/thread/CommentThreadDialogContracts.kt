@@ -11,6 +11,7 @@ internal data class ThreadSheetLayout(
     val paneWidth: androidx.compose.ui.unit.Dp?, val imeVisible: Boolean, val navBottom: androidx.compose.ui.unit.Dp,
     /** 主评论区是否是「视频详情平铺」布局；展开页左右留白要跟着它走。 */
     val flatList: Boolean = false,
+    val centerContentWidth: Boolean = false,
 )
 internal class ThreadSheetCallbacks(
     val onDismiss: () -> Unit, val onToggleSort: () -> Unit,

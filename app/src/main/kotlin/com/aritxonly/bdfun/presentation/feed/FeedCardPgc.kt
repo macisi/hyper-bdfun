@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.teakui.teakContainerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -37,7 +38,7 @@ internal fun FeedCardPgc(item: FeedItem, onOpen: () -> Unit, onOpenVideo: (() ->
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .reuseMediaCardLayer()
-                .clip(ContinuousCornerShape(12.dp))
+                .clip(teakContainerShape(12.dp))
                 .background(colors.surfaceContainerHigh)
                 .clickable(interactionSource = null, indication = null, onClick = open),
         ) {
@@ -51,18 +52,18 @@ internal fun FeedCardPgc(item: FeedItem, onOpen: () -> Unit, onOpenVideo: (() ->
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 8.dp)
-                    .width(42.dp)
                     .clip(Capsule())
-                    .background(colors.primary.copy(alpha = 0.92f))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                    .background(BrandPink.copy(alpha = 0.92f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = item.pgcLabel.ifBlank { "剧集" },
-                    color = colors.onPrimary,
-                    fontSize = 9.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Normal,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
                 )
             }
         }

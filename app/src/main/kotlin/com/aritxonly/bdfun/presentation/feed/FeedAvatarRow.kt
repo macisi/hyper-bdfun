@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -44,13 +45,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+internal data class FeedAvatarRowOptions(
+    val includeLive: Boolean = true,
+    val includeAll: Boolean = true,
+    val ringAnimated: Boolean = true,
+    val snapRingOnEnter: Boolean = false,
+)
+
 /**
  * 头像行本体（无卡片底）。
  *
- * [includeLive] = false 时是 UP 页的顶栏：不再把直播头像排在「全部动态」前面，
- * 「全部动态」退化成退出键；没有卡片底，头像本身就是这一页的顶栏。
+ * [FeedAvatarRowOptions.includeLive] = false 时是 UP 页的顶栏：不再把直播头像排在前面，
+ * 没有卡片底，头像本身就是这一页的顶栏；窄屏 UP 页将「全部动态」固定在外部左侧时可设
+ * [FeedAvatarRowOptions.includeAll] = false，避免退出入口被滑出左屏。
  *
- * [ringAnimated] = false 时环固定在「全部动态」上（动态页）；
+ * [FeedAvatarRowOptions.ringAnimated] = false 时环固定在「全部动态」上（动态页）；
  * UP 页用 `snapRingOnEnter` 在进场第一帧直接把环套在选中的 UP 上，之后才播环绕动画。
  */
 @Composable
@@ -60,12 +69,9 @@ internal fun FeedAvatarRow(
     selectedMid: Long?,
     onSelectUp: (Long) -> Unit,
     onExitUp: () -> Unit,
-    includeLive: Boolean,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(14.dp),
-    horizontalSpacing: Dp = 12.dp,
-    ringAnimated: Boolean = true,
-    snapRingOnEnter: Boolean = false,
+    options: FeedAvatarRowOptions = FeedAvatarRowOptions(),
     upAuthors: List<com.aritxonly.bdfun.core.model.feed.FeedAuthor>? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -82,8 +88,8 @@ internal fun FeedAvatarRow(
     // 直播 UP 比动态列表晚到：它们插到最前面时 LazyRow 会按原来的锚点停在「全部动态」，
     // 看起来就像直播头像没排到最前。第一次从无到有时主动回到行首。
     var hadLiveUsers by remember { mutableStateOf(false) }
-    val allLiveUsers = if (includeLive) state.liveUsers else emptyList()
-    LaunchedEffect(allLiveUsers.isNotEmpty(), includeLive, liveUpVisible) {
+    val allLiveUsers = if (options.includeLive) state.liveUsers else emptyList()
+    LaunchedEffect(allLiveUsers.isNotEmpty(), options.includeLive, liveUpVisible) {
         val hasLive = liveUpVisible && allLiveUsers.isNotEmpty()
         if (hasLive && !hadLiveUsers) authorScroll.scrollToItem(0)
         hadLiveUsers = hasLive
@@ -103,13 +109,15 @@ internal fun FeedAvatarRow(
         state.authors.filterNot { it.mid in liveMids }
     }
 
-    val avatarKeys = remember(liveUsers, profile?.mid, authors) {
-        liveUsers.map { it.mid } + listOf(FeedAllAvatarKey) +
-            listOfNotNull(profile?.mid?.takeIf { it !in liveMids }) + authors.map { it.mid }
+    val avatarKeys = remember(liveUsers, options.includeAll, profile?.mid, authors) {
+        liveUsers.map { it.mid } +
+            (if (options.includeAll) listOf(FeedAllAvatarKey) else emptyList()) +
+            listOfNotNull(profile?.mid?.takeIf { it !in liveMids }) +
+            authors.map { it.mid }
     }
     // 环只在 UP 页参与动画：动态页让它停在「全部动态」，不跟着点选移动。
-    var ringPrimed by remember { mutableStateOf(!snapRingOnEnter) }
-    if (!ringAnimated) {
+    var ringPrimed by remember { mutableStateOf(!options.snapRingOnEnter) }
+    if (!options.ringAnimated) {
         // 不做任何环绕动作，静态环由 FeedAvatarRingOverlay 按当前 selectedKey 画。
     } else if (!ringPrimed) {
         // 进 UP 页第一帧：直接把环套在这一颗上，并把头像行滚到它附近。
@@ -123,16 +131,16 @@ internal fun FeedAvatarRow(
         FeedAvatarRingEffect(ring, authorScroll, selectedKey, avatarKeys)
     }
 
-    Box(modifier) {
+    Box(if (options.includeLive) modifier else modifier.clipToBounds()) {
         LazyRow(
             state = authorScroll,
             verticalAlignment = Alignment.CenterVertically,
             contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             dynamicAvatarItems(
                 state, liveUsers, authors, liveMids, profile, haptics, scope, context, ring,
-                rowScroll, onSelectUp, onExitUp,
+                rowScroll, onSelectUp, if (options.includeAll) onExitUp else null,
             )
         }
         FeedAvatarRingOverlay(
@@ -157,7 +165,7 @@ private fun LazyListScope.dynamicAvatarItems(
     ring: FeedAvatarRingState,
     rowScroll: AvatarRowScrollState,
     onSelectUp: (Long) -> Unit,
-    onExitUp: () -> Unit,
+    onExitUp: (() -> Unit)?,
 ) {
     items(liveUsers, key = { "live-${it.mid}" }) { user ->
         LiveAvatar(
@@ -174,10 +182,12 @@ private fun LazyListScope.dynamicAvatarItems(
             },
         )
     }
-    item(key = "all-dynamics") {
-        AllFeedAvatar(avatarModifier = rememberAvatarAnchor(ring, FeedAllAvatarKey, rowScroll)) {
-            haptics.tap()
-            onExitUp()
+    if (onExitUp != null) {
+        item(key = "all-dynamics") {
+            AllFeedAvatar(avatarModifier = rememberAvatarAnchor(ring, FeedAllAvatarKey, rowScroll)) {
+                haptics.tap()
+                onExitUp()
+            }
         }
     }
     profile?.takeIf { it.mid !in liveMids }?.let { me ->

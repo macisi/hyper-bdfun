@@ -17,7 +17,7 @@ internal fun FeedCardFooter(item: FeedItem, presentation: FeedCardPresentation, 
 
     if (item.ipLocation.isNotBlank()) {
         Text(
-            text = "IP属地：${item.ipLocation}",
+            text = if (item.ipLocation.startsWith("IP属地")) item.ipLocation else "IP属地：${item.ipLocation}",
             modifier = Modifier.padding(top = 8.dp),
             color = colors.onBackgroundVariant.copy(alpha = 0.72f),
             fontSize = 11.sp,

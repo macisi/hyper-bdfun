@@ -71,6 +71,8 @@ internal fun FeedCardMenuHost(
     onDismiss: () -> Unit,
     onReport: (FeedItem) -> Unit,
     onMessage: (String) -> Unit,
+    canUnfollowOverride: Boolean? = null,
+    onUnfollowOverride: (suspend () -> String?)? = null,
 ) {
     var activeState by remember { mutableStateOf<TeakMorphMenuState?>(null) }
     var lastItem by remember { mutableStateOf<FeedItem?>(null) }
@@ -107,7 +109,9 @@ internal fun FeedCardMenuHost(
         FeedCardMenuRows(panel,
             item = shownItem,
             autoplayOn = autoplayOn,
-            canUnfollow = shownItem != null && shownItem.mid > 0L && shownItem.mid != selfMid,
+            canUnfollow = canUnfollowOverride
+                ?: (shownItem != null && selfMid != null && shownItem.mid > 0L && shownItem.mid != selfMid),
+            onUnfollowOverride = onUnfollowOverride,
             onReport = onReport,
             context = context,
             onMessage = onMessage,
@@ -130,6 +134,7 @@ private fun FeedCardMenuRows(
     item: FeedItem?,
     autoplayOn: Boolean,
     canUnfollow: Boolean,
+    onUnfollowOverride: (suspend () -> String?)?,
     onReport: (FeedItem) -> Unit,
     context: android.content.Context,
     onMessage: (String) -> Unit,
@@ -140,7 +145,7 @@ private fun FeedCardMenuRows(
         copyRow(item, context, closeThen, onMessage),
         autoplayRow(autoplayOn, closeThen, onMessage),
         shareRow(item, panel, closeThen),
-        unfollowRow(item, canUnfollow, closeThen, onMessage),
+        unfollowRow(item, canUnfollow, onUnfollowOverride, closeThen, onMessage),
         reportRow(item, onReport, closeThen),
     )
     rows.forEach { row ->
@@ -190,12 +195,12 @@ private fun autoplayRow(
     closeThen: (suspend () -> Unit) -> Unit,
     onMessage: (String) -> Unit,
 ) = FeedMenuRow(
-    label = if (autoplayOn) "关闭自动播放" else "自动播放已关闭",
-    enabled = autoplayOn,
+    label = if (autoplayOn) "关闭自动播放" else "开启自动播放",
+    enabled = true,
 ) {
     closeThen {
-        AppGraph.settings.dynamicAutoPlay = false
-        onMessage("已关闭动态自动播放")
+        AppGraph.settings.dynamicAutoPlay = !autoplayOn
+        onMessage(if (autoplayOn) "已关闭动态自动播放" else "已开启动态自动播放")
     }
 }
 
@@ -213,10 +218,15 @@ private fun shareRow(
 private fun unfollowRow(
     item: FeedItem?,
     canUnfollow: Boolean,
+    onUnfollowOverride: (suspend () -> String?)?,
     closeThen: (suspend () -> Unit) -> Unit,
     onMessage: (String) -> Unit,
 ) = FeedMenuRow(label = "取消关注", enabled = canUnfollow, danger = true) {
     closeThen {
+        if (onUnfollowOverride != null) {
+            onUnfollowOverride()?.let(onMessage)
+            return@closeThen
+        }
         val mid = item?.mid ?: return@closeThen
         when (val result = AppGraph.videoActions.follow(mid, false)) {
             is Outcome.Success -> onMessage("已取消关注")

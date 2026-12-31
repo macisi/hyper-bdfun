@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,11 +37,12 @@ internal fun FeedVideoCard(
     muted: Boolean,
     onOpenVideo: (VideoItem) -> Unit,
     onToggleMute: () -> Unit,
+    emotes: Map<String, String> = emptyMap(),
 ) {
     var inlineController by remember(video.bvid) { mutableStateOf<com.aritxonly.bdfun.core.application.InlinePlaybackController?>(null) }
     val colors = MiuixTheme.colorScheme
     val metricsGradient = remember {
-        Brush.verticalGradient(listOf(Color.Transparent, Color(0x66000000)))
+        Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D000000), Color(0xA6000000)))
     }
     Box(
         modifier = Modifier
@@ -77,19 +77,23 @@ internal fun FeedVideoCard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(58.dp)
                 .background(metricsGradient),
         )
-        FeedVideoMetrics(video, muted, onToggleMute)
+        FeedVideoMetrics(video, muted, showMuteButton = autoPlay, onToggleMute = onToggleMute)
     }
-    Text(
-        text = video.title,
-        color = colors.onBackground,
-        fontSize = 14.sp,
-        lineHeight = 19.sp,
-        fontWeight = FontWeight.Normal,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
+    EmoteText(
+        content = EmoteTextContent(
+            text = video.title,
+            extraEmotes = emotes,
+        ),
+        style = EmoteTextStyle(
+            color = colors.onBackground,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            maxLines = 2,
+        ),
+        decorations = EmoteTextDecorations(overflow = TextOverflow.Ellipsis),
         modifier = Modifier.padding(top = 8.dp),
     )
 }

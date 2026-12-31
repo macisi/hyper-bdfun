@@ -1,27 +1,41 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.teakui.teakContainerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val SingleImageMaxHeight = 380.dp
+private const val LongImageAspectThreshold = 0.55
 
 @Composable
 internal fun FeedImageGrid(
@@ -31,43 +45,91 @@ internal fun FeedImageGrid(
     onOpen: (Int, PhotoOrigin, Float, List<PhotoOrigin?>) -> Unit,
 ) {
     if (images.isEmpty()) return
-    val colors = MiuixTheme.colorScheme
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val singleRadiusPx = with(density) { 12.dp.toPx() }
-    val gridRadiusPx = with(density) { 10.dp.toPx() }
     // 点击时从坐标对象取实时边界，无需监听所有祖先的位置变化。
     val coords = remember(images) { arrayOfNulls<LayoutCoordinates>(images.size) }
     if (images.size == 1) {
-        val url = images.first()
-        val originalRatio = imageAspectRatios[url]
-        var measuredRatio by remember(url) { mutableFloatStateOf(0f) }
-        val aspect = feedSingleImageAspect(originalRatio ?: measuredRatio.toDouble())
-        AsyncImage(
-            // 列表里只要一张裁好的缩略图；交给查看器的是原始 url（不裁切）。
-            model = rememberImageRequest(biliImageGridUrl(url)),
-            contentDescription = "查看图片 1/1",
-            contentScale = ContentScale.Crop,
-            onSuccess = { result ->
-                val image = result.result.image
-                PhotoThumbCache.put(url, image.toPhotoBitmapOrNull())
-                if (originalRatio == null && image.height > 0) {
-                    measuredRatio = image.width.toFloat() / image.height
-                }
-            },
+        FeedSingleImage(images, imageAspectRatios, coords, onOpen)
+    } else {
+        FeedMultiImageGrid(images, imageAspectRatios, coords, onOpen)
+    }
+}
+
+@Composable
+private fun FeedSingleImage(
+    images: List<String>,
+    imageAspectRatios: Map<String, Double?>,
+    coords: Array<LayoutCoordinates?>,
+    onOpen: (Int, PhotoOrigin, Float, List<PhotoOrigin?>) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val singleRadiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    val url = images.first()
+    val originalRatio = imageAspectRatios[url]
+    var measuredRatio by remember(url) { mutableFloatStateOf(0f) }
+    val effectiveRatio = originalRatio ?: measuredRatio.toDouble()
+    val aspect = feedSingleImageAspect(effectiveRatio)
+    val isLongImage = effectiveRatio.isFinite() && effectiveRatio > 0.0 && effectiveRatio < LongImageAspectThreshold
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // 宽屏瀑布流单张竖长图限制最大高度，避免一图撑满整列。
+        val targetHeight = (maxWidth / aspect).coerceAtMost(SingleImageMaxHeight)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(aspect)
+                .height(targetHeight)
                 .photoViewerThumb(images, index = 0)
-                .clip(ContinuousCornerShape(12.dp))
+                .clip(teakContainerShape(12.dp))
                 .background(colors.surfaceContainerHigh)
                 .onPlaced { coords[0] = it }
                 .clickable(interactionSource = null, indication = null) {
                     val tapped = coords[0]?.toPhotoOrigin() ?: PhotoOrigin(Rect.Zero)
                     onOpen(0, tapped, singleRadiusPx, listOf(tapped))
                 },
-        )
-        return
+        ) {
+            AsyncImage(
+                // 列表里只要一张裁好的缩略图；交给查看器的是原始 url（不裁切）。
+                model = rememberImageRequest(biliImageGridUrl(url)),
+                contentDescription = "查看图片 1/1",
+                contentScale = ContentScale.Crop,
+                onSuccess = { result ->
+                    val image = result.result.image
+                    PhotoThumbCache.put(url, image.toPhotoBitmapOrNull())
+                    if (originalRatio == null && image.height > 0) {
+                        measuredRatio = image.width.toFloat() / image.height
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isLongImage) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0x99000000))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "长图",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun FeedMultiImageGrid(
+    images: List<String>,
+    imageAspectRatios: Map<String, Double?>,
+    coords: Array<LayoutCoordinates?>,
+    onOpen: (Int, PhotoOrigin, Float, List<PhotoOrigin?>) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val gridRadiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     val rows = remember(images) { images.take(9).chunked(3) }
     rows.forEachIndexed { rowIndex, row ->
         Row(
@@ -87,7 +149,7 @@ internal fun FeedImageGrid(
                         .weight(1f)
                         .aspectRatio(1f)
                         .photoViewerThumb(images, index)
-                        .clip(ContinuousCornerShape(10.dp))
+                        .clip(teakContainerShape(10.dp))
                         .background(colors.surfaceContainerHigh)
                         .onPlaced { coords[index] = it }
                         .clickable(interactionSource = null, indication = null) {

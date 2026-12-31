@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -118,10 +119,12 @@ private fun FeedPagePreviewSurface(dark: Boolean) {
                         onSelectUp = {},
                         onExitUp = {},
                     )
+                    val sidebarInset = dynamicSidebarWidth(LocalConfiguration.current.screenWidthDp.toFloat()).dp
                     FeedTopBar(
                         tabs = DynamicFeedTab.entries,
                         selectedIndex = 0,
                         onSelect = {},
+                        startInset = sidebarInset,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }

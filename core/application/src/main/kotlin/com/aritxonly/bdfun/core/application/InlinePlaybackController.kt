@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 /** 预览与详情播放器使用不同的原生参数；此契约只表达预览实际需要的命令。 */
 interface InlinePlaybackController {
     val aspectRatio: StateFlow<Float>
+    val firstFrameRendered: StateFlow<Boolean>
     fun takePlayingPositionMs(): Long?
     fun setMuted(muted: Boolean)
     fun prepare(media: InlineVideoMedia)

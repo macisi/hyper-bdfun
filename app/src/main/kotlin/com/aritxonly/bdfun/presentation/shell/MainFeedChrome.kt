@@ -6,10 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.DynamicFeedTab
 import com.aritxonly.bdfun.core.domain.DynamicTabPolicy
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.ui.FeedCardMenuHost
 import com.aritxonly.bdfun.ui.FeedTopBar
+import com.aritxonly.bdfun.ui.dynamicSidebarWidth
 import com.aritxonly.bdfun.ui.showToast
 
 /**
@@ -60,6 +64,12 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainFeedChrome(
                         transformOrigin = TransformOrigin(0.5f, 0.35f)
                     },
             ) {
+                val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+                val sidebarInset = if (shell.ui.dynamicTab == DynamicFeedTab.Pgc.key) {
+                    0.dp
+                } else {
+                    dynamicSidebarWidth(screenWidthDp).dp
+                }
                 FeedTopBar(
                     tabs = tabs,
                     selectedIndex = selected,
@@ -72,6 +82,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainFeedChrome(
                     },
                     modifier = androidx.compose.ui.Modifier,
                     position = shell.ui.dynamicTabPosition,
+                    startInset = sidebarInset,
                 )
             }
         }

@@ -13,5 +13,6 @@ internal fun CommentThreadSortRow(
         sortHot = content.sortHot,
         onSort = onToggleSort,
         flatList = flatList,
+        countUnit = "回复",
     )
 }

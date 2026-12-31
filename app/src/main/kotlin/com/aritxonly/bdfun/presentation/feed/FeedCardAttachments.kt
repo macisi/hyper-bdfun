@@ -28,6 +28,7 @@ internal fun FeedCardAttachments(
             muted = presentation.muted,
             onOpenVideo = onOpenVideo,
             onToggleMute = actions.onToggleMute,
+            emotes = item.emotes,
         )
     }
 

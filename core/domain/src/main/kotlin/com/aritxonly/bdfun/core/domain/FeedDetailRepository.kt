@@ -9,4 +9,7 @@ interface FeedDetailRepository {
     suspend fun like(id: String, liked: Boolean): Outcome<Boolean>
     suspend fun favorite(id: String, saved: Boolean): Outcome<Unit>
     suspend fun repost(id: String, message: String): Outcome<Unit>
+    suspend fun isFollowing(mid: Long): Outcome<Boolean?>
+    suspend fun follow(mid: Long, followed: Boolean): Outcome<Boolean>
+    suspend fun reportDynamic(dynamicId: String, accusedMid: Long, reason: DynamicReportReason): Outcome<Unit>
 }

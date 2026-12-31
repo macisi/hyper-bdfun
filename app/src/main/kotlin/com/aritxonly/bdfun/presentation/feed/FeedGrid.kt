@@ -41,25 +41,29 @@ internal fun FeedGrid(
      */
     items: List<FeedItem> = state.items,
     listState: LazyStaggeredGridState = state.listState,
+    /** 番剧分段不展示关注 UP 头像行与侧栏，避免点开普通 UP 看到空页。 */
+    showAuthors: Boolean = true,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 736.dp
+        val showSidebar = showAuthors && maxWidth >= 736.dp
+        val multiColumn = maxWidth >= 600.dp
         // 直播 UP 集合在重组之间复用：动态列表每次分页/点赞都会重建 item 范围，
         // 每重建一次就 new 一个 HashSet 是白花。
         val liveMids = remember(state.liveUsers) {
             state.liveUsers.mapTo(HashSet()) { it.mid }
         }
-        val columns = remember(wide) {
-            if (wide) BoundedVideoStaggeredGridCells(FeedCardMinWidth.dp, FeedCardMaxWidth.dp)
+        val columns = remember(multiColumn) {
+            if (multiColumn) BoundedVideoStaggeredGridCells(FeedCardMinWidth.dp, FeedCardMaxWidth.dp)
             else StaggeredGridCells.Fixed(1)
         }
         val sidebarWidth = dynamicSidebarWidth(maxWidth.value).dp
         Row(Modifier.fillMaxSize()) {
-            if (wide) FeedAuthorSidebar(
+            if (showSidebar) FeedAuthorSidebar(
                 state,
                 modifier = Modifier.width(sidebarWidth),
                 topPadding = statusTop + FeedTopBarHeight,
-                bottomPadding = 100.dp,
+                // 宽屏左下悬浮底栏会压住侧栏末尾 UP，多留底部避让空间让全部条目可滚出。
+                bottomPadding = 136.dp,
                 onSelectUp = onSelectUp,
                 onExitUp = onExitUp,
             )
@@ -84,7 +88,7 @@ internal fun FeedGrid(
                 showSkeleton = state.items.isEmpty() && state.loading,
                 showFooter = true,
             ) {
-                if (!wide) item(key = "avatar-card", span = StaggeredGridItemSpan.FullLine, contentType = "avatar_card") {
+                if (showAuthors && !showSidebar) item(key = "avatar-card", span = StaggeredGridItemSpan.FullLine, contentType = "avatar_card") {
                     FeedAvatarCard(
                         state = state,
                         ring = ring,

@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.feature.feed.application
 
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.common.messageOr
+import com.aritxonly.bdfun.core.domain.DynamicReportReason
 import com.aritxonly.bdfun.core.domain.FeedDetailRepository
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +16,10 @@ internal data class FeedDetailUiState(
     val favorited: Boolean = detail.counts.favorited,
     val favoriteCount: Int? = detail.counts.favoriteCount,
     val repostCount: Int = detail.forward,
+    val following: Boolean? = null,
     val favoriteBusy: Boolean = false,
     val repostBusy: Boolean = false,
+    val followBusy: Boolean = false,
 )
 
 internal class FeedDetailStateHolder(private val repository: FeedDetailRepository, initial: FeedItem) {
@@ -40,8 +43,10 @@ internal class FeedDetailStateHolder(private val repository: FeedDetailRepositor
                     favorited = if (favoriteChanged || current.favoriteBusy) current.favorited else detail.counts.favorited,
                     favoriteCount = if (favoriteChanged || current.favoriteBusy) current.favoriteCount else detail.counts.favoriteCount,
                     repostCount = maxOf(current.repostCount, detail.forward),
+                    following = current.following,
                     favoriteBusy = current.favoriteBusy,
                     repostBusy = current.repostBusy,
+                    followBusy = current.followBusy,
                 )
             }
         }
@@ -119,6 +124,52 @@ internal class FeedDetailStateHolder(private val repository: FeedDetailRepositor
             return (result as? Outcome.Failure)?.error?.messageOr("转发失败")
         } finally {
             if (!closed) mutable.update { it.copy(repostBusy = false) }
+        }
+    }
+
+    suspend fun loadFollow(selfMid: Long?) {
+        val current = mutable.value
+        val mid = current.detail.mid
+        if (closed || mid <= 0L || selfMid == null || mid == selfMid || current.following != null) return
+        val result = repository.isFollowing(mid)
+        if (closed) return
+        if (result is Outcome.Success) result.value?.let { followed ->
+            mutable.update { latest ->
+                if (latest.detail.mid == mid && latest.following == null) latest.copy(following = followed) else latest
+            }
+        }
+    }
+
+    suspend fun toggleFollow(): String? {
+        val current = mutable.value.following ?: return null
+        return setFollow(!current)
+    }
+
+    suspend fun unfollow(): String? = setFollow(false)
+
+    suspend fun reportDynamic(item: FeedItem, reason: DynamicReportReason): Outcome<Unit>? {
+        if (closed) return null
+        return repository.reportDynamic(item.id, item.mid, reason)
+    }
+
+    private suspend fun setFollow(next: Boolean): String? {
+        val current = mutable.value
+        val mid = current.detail.mid
+        if (closed || current.followBusy || mid <= 0L) return null
+        val previous = current.following ?: return null
+        if (previous == next) return null
+        mutable.update { it.copy(following = next, followBusy = true) }
+        try {
+            val result = repository.follow(mid, next)
+            if (closed) return null
+            if (result is Outcome.Success && result.value) {
+                return if (next) "已关注" else "已取消关注"
+            }
+            mutable.update { it.copy(following = previous) }
+            return (result as? Outcome.Failure)?.error?.messageOr(if (next) "关注失败" else "取消关注失败")
+                ?: if (next) "关注失败" else "取消关注失败"
+        } finally {
+            if (!closed) mutable.update { it.copy(followBusy = false) }
         }
     }
 }

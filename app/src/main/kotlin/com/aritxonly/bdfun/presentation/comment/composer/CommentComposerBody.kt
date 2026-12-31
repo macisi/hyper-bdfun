@@ -34,10 +34,11 @@ internal fun CommentComposerBody(
     if (expandedVideoStyle) {
         val raise = if (com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.bottomBarRaise)
             TeakChromeDefaults.RaisedBottomBarExtra else 0.dp
+        val triggerLabel = content.replyName?.takeIf { it.isNotBlank() }?.let { "回复 @$it" } ?: "发一条友善的评论"
         CommentEditorSheet(
             expanded = content.snapshot.editing, showEmoji = content.snapshot.showEmoji, bottomRaise = raise,
             modifier = modifier,
-            trigger = { ComposerTrigger("发一条友善的评论", actions::openEditor) },
+            trigger = { ComposerTrigger(triggerLabel, actions::openEditor) },
             field = { field(true) },
             header = {
                 val query = content.snapshot.inlineMentionQuery
@@ -76,9 +77,7 @@ internal fun CommentComposerBody(
     val navDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().value
     val raiseDp = if (com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.bottomBarRaise) {
         TeakChromeDefaults.RaisedBottomBarExtra.value
-    } else {
-        0f
-    }
+    } else 0f
     // 跟随系统 IME inset（不做自定义动画）；未开导航条时按设置额外抬高。
     val animatedBottom = if (imeDp > navDp) imeDp else navDp + raiseDp
 

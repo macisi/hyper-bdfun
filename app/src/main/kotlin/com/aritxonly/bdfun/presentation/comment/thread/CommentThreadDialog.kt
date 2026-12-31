@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Dialog
@@ -41,6 +42,21 @@ internal fun CommentThreadDialog(
                     containerWidthPx = with(density) { maxWidth.roundToPx() },
                     containerHeightPx = with(density) { maxHeight.roundToPx() },
                 )
+                // 宽屏居中楼中楼时吞掉左右留白的点击与滚动，避免穿透到底层主评论列表。
+                if (layout.centerContentWidth && layout.paneWidth == null) {
+                    Box(
+                        Modifier
+                            .offset { IntOffset(0, rect.y) }
+                            .size(width = maxWidth, height = with(density) { rect.height.toDp() })
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        awaitPointerEvent().changes.forEach { it.consume() }
+                                    }
+                                }
+                            },
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(rect.x, rect.y) }

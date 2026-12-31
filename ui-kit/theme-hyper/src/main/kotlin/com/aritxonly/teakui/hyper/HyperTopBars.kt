@@ -2,6 +2,7 @@ package com.aritxonly.teakui.hyper
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -98,7 +99,7 @@ private fun WideBar(bar: TeakRootBar, transition: TeakRootTransition) {
     WideFoldTopAppBar(title = bar.title.orEmpty(), overlayTitle = transition.searchTitle,
         overlayTitleProgress = transition.searchTitleProgress, titleColor = bar.glyphColor ?: MiuixTheme.colorScheme.onSurface,
         navigationIcon = {
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (bar.showBack) TeakGlassBackButton(onClick = bar.onBack, glyphColor = bar.glyphColor)
                 bar.slots.leading(this)
             }

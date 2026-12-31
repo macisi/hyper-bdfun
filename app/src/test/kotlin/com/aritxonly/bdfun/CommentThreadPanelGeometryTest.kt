@@ -17,10 +17,12 @@ class CommentThreadPanelGeometryTest {
         paneWidth: Int? = null,
         safeRight: Int = 0,
         overlap: Float = 0f,
+        centeredWidth: Int? = null,
     ) = resolveCommentThreadPanelRect(
         containerWidthPx = width, containerHeightPx = height,
         playerBottomPx = playerBottom, minTopPx = minTop,
         paneWidthPx = paneWidth, safeRightPx = safeRight, overlapPx = overlap,
+        centeredWidthPx = centeredWidth,
     )
 
     @Test
@@ -81,5 +83,17 @@ class CommentThreadPanelGeometryTest {
             playerBottomPx = 0f, minTopPx = 0f, paneWidthPx = null, safeRightPx = 0,
         )
         assertEquals(CommentThreadPanelRect(), r)
+    }
+
+    @Test
+    fun centeredWidthCentersPanelHorizontallyAndClamps() {
+        val r = rect(width = 3000, height = 1880, playerBottom = 0f, minTop = 90f, centeredWidth = 1912)
+        assertEquals((3000 - 1912) / 2, r.x)
+        assertEquals(1912, r.width)
+        assertEquals(90, r.y)
+        assertEquals(1880 - 90, r.height)
+        val clamped = rect(width = 1000, centeredWidth = 1500)
+        assertEquals(0, clamped.x)
+        assertEquals(1000, clamped.width)
     }
 }

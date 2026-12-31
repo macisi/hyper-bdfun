@@ -18,6 +18,7 @@ internal data class FeedCardActions(
     /** 省略号触发：先记录当前条目，再交给形变锚点自己展开。 */
     val onOriginalMore: ((FeedItem, TeakMorphMenuState) -> Unit)? = null,
     val onMore: (() -> Unit)? = null,
+    val onFollow: (() -> Unit)? = null,
     /** 长按卡片：入参是按压点（窗口坐标），菜单从手指位置展开。 */
     val onLongPressRect: ((Rect) -> Unit)? = null,
 )
@@ -29,4 +30,6 @@ internal data class FeedCardPresentation(
     val expanded: Boolean = false,
     val animatedOpen: Boolean = true,
     val showActions: Boolean = true,
+    val following: Boolean? = null,
+    val followBusy: Boolean = false,
 )

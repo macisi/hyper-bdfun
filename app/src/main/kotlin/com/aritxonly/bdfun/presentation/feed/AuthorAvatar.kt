@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,11 +17,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,7 +60,7 @@ internal fun AuthorAvatar(
             )
             FeedAvatarHighlight()
             if (hasUpdate) {
-                Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(colors.primary, CircleShape))
+                FeedAvatarUpdateDot(colors.surfaceContainer)
             }
             if (badge != null) {
                 Text(badge, color = colors.onPrimary, fontSize = 9.sp,
@@ -78,4 +81,17 @@ internal fun AuthorAvatar(
                 .feedAvatarLabelFade(LocalFeedAvatarScrollProgress.current),
         )
     }
+}
+
+/** 头像右上角带底色描边的更新粉点，供横排头像与宽屏侧栏共用。 */
+@Composable
+internal fun BoxScope.FeedAvatarUpdateDot(borderColor: Color) {
+    Box(
+        Modifier
+            .align(Alignment.TopEnd)
+            .size(11.dp)
+            .background(borderColor, CircleShape)
+            .padding(1.5.dp)
+            .background(BrandPink, CircleShape),
+    )
 }

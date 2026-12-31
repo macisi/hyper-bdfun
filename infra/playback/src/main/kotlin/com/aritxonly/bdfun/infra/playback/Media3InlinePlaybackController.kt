@@ -29,11 +29,17 @@ class Media3InlinePlaybackController(
     }
     private val mutableAspect = MutableStateFlow(16f / 9f)
     override val aspectRatio = mutableAspect.asStateFlow()
+    private val mutableFirstFrame = MutableStateFlow(false)
+    override val firstFrameRendered = mutableFirstFrame.asStateFlow()
     private var released = false
     private val listener = object : Player.Listener {
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             mutableAspect.value = inlinePlaybackAspect(videoSize.width, videoSize.height,
                 videoSize.pixelWidthHeightRatio, mutableAspect.value)
+        }
+
+        override fun onRenderedFirstFrame() {
+            mutableFirstFrame.value = true
         }
     }
     init { player.addListener(listener) }
@@ -51,6 +57,7 @@ class Media3InlinePlaybackController(
 
     override fun prepare(media: InlineVideoMedia) {
         if (released) return
+        mutableFirstFrame.value = false
         val dataSource = HyperHttpEngineFactory.createFactory(
             context = appContext,
             userAgent = userAgent,

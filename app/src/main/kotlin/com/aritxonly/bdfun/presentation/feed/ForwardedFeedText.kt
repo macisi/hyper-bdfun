@@ -31,7 +31,7 @@ internal fun ForwardedFeedText(item: FeedItem) {
             overflow = TextOverflow.Ellipsis,
         )
     }
-    if (item.text.isNotBlank()) {
+    if (item.text.isNotBlank() && !isRedundantVideoCaption(item)) {
         Spacer(Modifier.height(6.dp))
         EmoteText(
             content = EmoteTextContent(

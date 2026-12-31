@@ -69,6 +69,7 @@ internal fun CommentSortRow(
     compactSpacing: Boolean = false,
     repliesCollapsed: Boolean = false,
     onToggleReplies: (() -> Unit)? = null,
+    countUnit: String = "评论",
 ) {
     val colors = MiuixTheme.colorScheme
     // 外层列表留白因样式而异。平铺时两侧文字都从列表容器边缘留 24dp。
@@ -84,7 +85,7 @@ internal fun CommentSortRow(
     ) {
         if (total != null) {
             Text(
-                text = "共 ${formatCount(total.toLong())} 条评论",
+                text = "共 ${formatCount(total.toLong())} 条$countUnit",
                 color = colors.onBackgroundVariant,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 8.dp),

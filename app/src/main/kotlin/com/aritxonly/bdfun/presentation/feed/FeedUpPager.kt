@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -16,45 +14,32 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.core.model.feed.FeedAuthor
-import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
-import com.aritxonly.teakui.chrome.TeakGrabberStripHeight
-import com.aritxonly.teakui.TeakOverlayTopBarMaterial
-import com.aritxonly.teakui.chrome.TeakRootLayerPage
-import com.aritxonly.teakui.chrome.TeakPageSourceBox
-import com.aritxonly.teakui.chrome.teakPageCapture
-import com.aritxonly.teakui.chrome.teakProgressiveBarBlur
 import com.aritxonly.teakui.interaction.blockTouches
 import com.aritxonly.teakui.theme.TeakUiStyle
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val FeedUpWideBreakpoint = 736
+private const val FeedUpMultiColumnBreakpoint = 600
 
 /** UP 页里「内容 + pager」的一组依赖，打包后悬浮页与两栏页都不用铺十几个参数。 */
-private class FeedUpFeedContext(
+internal class FeedUpFeedContext(
     val state: FeedState,
     val navigation: FeedUpPagerHandle,
     val authors: List<FeedAuthor>,
@@ -108,11 +93,12 @@ internal fun FeedUpPagerLayout(
 ) {
     val configuration = LocalConfiguration.current
     val wide = configuration.screenWidthDp >= FeedUpWideBreakpoint
+    val multiColumn = configuration.screenWidthDp >= FeedUpMultiColumnBreakpoint
     val selfMid = AppGraph.session.value?.mid
     val authors = rememberFeedUpAuthors(state, selfMid, entryMid)
     val order = remember(selfMid, authors) { listOfNotNull(selfMid) + authors.map { it.mid } }
     val handle = rememberFeedUpPagerHandle(state, order, entryMid, interactive)
-    val grid = remember(state.liveUsers, wide) { feedUpGrid(state.liveUsers, wide) }
+    val grid = remember(state.liveUsers, multiColumn) { feedUpGrid(state.liveUsers, multiColumn) }
     // 退场时整页还在淡出：吃掉点击，避免用户点到正在消失的头像/卡片。
     val rootModifier = Modifier.fillMaxSize().then(
         if (interactive) Modifier else Modifier.blockTouches(true),
@@ -120,7 +106,8 @@ internal fun FeedUpPagerLayout(
     if (wide) {
         val contentPadding = PaddingValues(
             start = TeakUiStyle.design.contentInset(8.dp),
-            top = statusTop + 8.dp,
+            // 宽屏保持与普通列表相同的顶部基准，进入/退出 UP 模式时左右两栏不发生 56dp 跳动。
+            top = statusTop + FeedTopBarHeight + 8.dp,
             end = TeakUiStyle.design.contentInset(8.dp),
             bottom = 100.dp,
         )
@@ -128,8 +115,8 @@ internal fun FeedUpPagerLayout(
             FeedAuthorSidebar(
                 state,
                 modifier = Modifier.width(dynamicSidebarWidth(configuration.screenWidthDp.toFloat()).dp),
-                topPadding = statusTop + 8.dp,
-                bottomPadding = 100.dp,
+                topPadding = statusTop + FeedTopBarHeight,
+                bottomPadding = 136.dp,
                 onSelectUp = handle.selectUp,
                 onExitUp = onExitUp,
                 upAuthors = authors,
@@ -163,98 +150,7 @@ internal fun FeedUpPagerLayout(
     }
 }
 
-/**
- * 窄屏 UP 页：全屏内容 + 悬浮头像顶栏。
- *
- * 顶栏背后是这一页自己的 backdrop 采样出的渐进模糊（和首页顶栏同一套材质参数），
- * 所以卡片会从模糊下面穿过去；顶栏高度用测量值决定列表的顶部留白，不写死。
- */
-@Composable
-private fun FeedUpFloatingPage(
-    feed: FeedUpFeedContext,
-    ring: FeedAvatarRingState,
-    statusTop: Dp,
-    onExitUp: () -> Unit,
-    pull: FeedUpPullController,
-    interactive: Boolean,
-    rootModifier: Modifier,
-) {
-    val density = LocalDensity.current
-    var barHeightPx by remember { mutableIntStateOf(0) }
-    val barContentTop = with(density) { barHeightPx.toDp() } + 8.dp
-    val atTop by rememberFeedUpAtTop(feed.state)
-    val headerProgress = rememberFeedUpHeaderProgress(atTop, LocalSettingsBindings.current.animationsEnabled)
-    val pageBackground = MiuixTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(pageBackground) })
-    val materialVisible by remember(headerProgress) {
-        androidx.compose.runtime.derivedStateOf { headerProgress.value > 0f }
-    }
-    TeakRootLayerPage(rootModifier, backdrop) {
-        val capture = if (materialVisible) Modifier.layerBackdrop(backdrop) else Modifier
-        TeakPageSourceBox(Modifier.fillMaxSize().teakPageCapture().then(capture)) {
-            UpPager(
-                navigation = feed.navigation, state = feed.state, actions = feed.actions,
-                media = feed.media, liveMids = feed.liveMids, columns = feed.columns,
-                contentPadding = PaddingValues(
-                    start = TeakUiStyle.design.contentInset(8.dp),
-                    // 拖拽条固定在顶栏下沿，占一行高度，列表内容从它下面开始。
-                    top = barContentTop + TeakGrabberStripHeight,
-                    end = TeakUiStyle.design.contentInset(8.dp),
-                    bottom = 100.dp,
-                ),
-                tabKey = feed.tabKey, loggedIn = feed.loggedIn,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Box(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter).onSizeChanged { barHeightPx = it.height },
-        ) {
-            CompositionLocalProvider(LocalFeedAvatarScrollProgress provides headerProgress) {
-                TeakOverlayTopBarMaterial(scrollProgress = headerProgress.value, fallback = {
-                    if (materialVisible) {
-                        Box(Modifier.matchParentSize().teakProgressiveBarBlur(
-                            backdropOverride = backdrop, materialProgress = headerProgress,
-                        ))
-                    }
-                }) {
-                    FeedAvatarRow(
-                        state = feed.state,
-                        ring = ring,
-                        selectedMid = feed.navigation.avatarMid,
-                        onSelectUp = feed.navigation.selectUp,
-                        upAuthors = feed.authors,
-                        onExitUp = onExitUp,
-                        includeLive = false,
-                        modifier = Modifier.padding(
-                            top = statusTop + 4.dp,
-                            bottom = 4.dp,
-                        ),
-                        contentPadding = PaddingValues(
-                            horizontal = TeakUiStyle.design.contentInset(8.dp) + 2.dp,
-                            vertical = 6.dp,
-                        ),
-                        // 环进场直接套在当前 UP 上，之后切换（左右滑 / 点头像）才播环绕动画。
-                        snapRingOnEnter = true,
-                    )
-                }
-            }
-        }
-        // 拖拽条挂在顶栏下沿，属于这一页的固定顶栏而不是某个 UP 的列表：
-        // 切换 UP 时它原地不动，也不会跟着旧页离开；整页退场时随一镜到底一起下移。
-        if (interactive) {
-            FeedUpExitGrabber(
-                pull = pull,
-                headerProgress = headerProgress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = barContentTop)
-                    .height(TeakGrabberStripHeight),
-            )
-        }
-    }
-}
-
-private class FeedUpPagerHandle(
+internal class FeedUpPagerHandle(
     val pager: PagerState,
     val order: List<Long>,
     val avatarMid: Long,
@@ -328,7 +224,7 @@ private fun rememberFeedUpPagerHandle(
 
 /** pager 本体：当前页用常驻列表状态，邻页用首屏预览 + 独立滚动状态。 */
 @Composable
-private fun UpPager(
+internal fun UpPager(
     navigation: FeedUpPagerHandle,
     state: FeedState,
     actions: FeedActions,

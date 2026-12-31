@@ -29,10 +29,12 @@ internal fun FeedAction(
     modifier: Modifier = Modifier,
     tint: Color? = null,
     animatePress: Boolean = false,
+    emptyLabel: String = "",
 ) {
     val interaction = remember { MutableInteractionSource() }
     val press = if (animatePress) rememberTeakReactionPress(interaction) else null
     val colors = MiuixTheme.colorScheme
+    val countText = if (count > 0) formatCount(count.toLong()) else emptyLabel
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -45,10 +47,10 @@ internal fun FeedAction(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(press?.visual ?: Modifier) { icon() }
-            if (count > 0) {
+            if (countText.isNotEmpty()) {
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = formatCount(count.toLong()),
+                    text = countText,
                     color = tint ?: colors.onBackgroundVariant,
                     fontSize = 12.sp,
                     modifier = Modifier.offset(y = 1.dp),

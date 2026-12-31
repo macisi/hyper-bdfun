@@ -99,7 +99,7 @@ internal fun CommentThreadSheet(
                 sortHot = thread.sortHot,
             ),
             layout = ThreadSheetLayout(progress, viewport.minTopPx, viewport.playerBottomDp, viewport.paneWidth,
-                imeVisible, navBottom, flatList),
+                imeVisible, navBottom, flatList, viewport.centerContentWidth),
             transient = transient,
             listState = listState,
             playerCollapseConnection = connection,

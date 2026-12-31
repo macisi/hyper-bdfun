@@ -2,14 +2,17 @@ package com.aritxonly.bdfun
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.aritxonly.bdfun.feature.feed.application.FeedDetailUiState
 import com.aritxonly.bdfun.ui.CommentScreen
 import com.aritxonly.bdfun.ui.CommentScreenRequest
 import com.aritxonly.bdfun.ui.CommentScreenLayout
+import com.aritxonly.teakui.navigation.TeakMorphMenuState
 
 @Composable
 internal fun FeedDetailScreen(
     snapshot: FeedDetailUiState, actions: FeedDetailActions, onBack: () -> Unit,
+    onMore: (FeedItem, TeakMorphMenuState) -> Unit,
     commentRoot: Long = 0L, commentTarget: Long = 0L, commentScrollRequest: Int = 0,
 ) {
     val detail = snapshot.detail
@@ -27,7 +30,7 @@ internal fun FeedDetailScreen(
                 focusTargetRpid = commentTarget,
             ),
             onBack = onBack,
-            showCommentCount = false,
+            showCommentCount = true,
             commentSectionIndex = 2,
             scrollToSectionRequest = commentScrollRequest,
             // 和视频页评论区完全同一套：平铺、无圆角卡片、同样的间距和骨架屏。
@@ -42,6 +45,6 @@ internal fun FeedDetailScreen(
                 // 动态详情要沉浸：列表滚到状态栏下面，不留下一条挡住内容的空白。
                 immersiveStatusBar = true,
             ),
-            header = { dynamicDetailHeader(snapshot, actions) },
+            header = { dynamicDetailHeader(snapshot, actions, onMore) },
         )
 }

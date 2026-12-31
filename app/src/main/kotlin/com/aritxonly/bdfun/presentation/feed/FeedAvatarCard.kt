@@ -45,10 +45,9 @@ internal fun FeedAvatarCard(
             selectedMid = selectedMid,
             onSelectUp = onSelectUp,
             onExitUp = onExitUp,
-            includeLive = true,
             contentPadding = PaddingValues(14.dp),
             // 动态页的环固定在「全部动态」上：点 UP 是直接开新页，环不跟着走。
-            ringAnimated = false,
+            options = FeedAvatarRowOptions(includeLive = true, includeAll = true, ringAnimated = false),
         )
     }
 }
