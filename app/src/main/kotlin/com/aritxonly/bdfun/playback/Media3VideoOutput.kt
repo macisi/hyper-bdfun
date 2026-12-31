@@ -136,6 +136,16 @@ internal class Media3VideoOutput(
         return copySurfaceBitmap(surfaceView, width, height)
     }
 
+    override fun captureFrame(maxWidthPx: Int): Bitmap? {
+        if (visibleMode != PlaybackVideoOutputMode.Standard) return null
+        val surfaceView = visible?.videoSurfaceView as? SurfaceView ?: return null
+        if (surfaceView.width <= 0 || surfaceView.height <= 0) return null
+        if (!surfaceView.holder.surface.isValid) return null
+        val targetW = surfaceView.width.coerceAtMost(maxWidthPx.coerceAtLeast(64))
+        val targetH = (surfaceView.height.toLong() * targetW / surfaceView.width).toInt().coerceAtLeast(1)
+        return copySurfaceBitmap(surfaceView, targetW, targetH, timeoutMs = 250L)
+    }
+
     override fun release() {
         view.removeOnLayoutChangeListener(hostLayoutListener)
         frameRateAdapter.detach()
@@ -243,7 +253,12 @@ private val pixelCopyHandler: Handler by lazy {
     HandlerThread("teak-surface-copy").apply { isDaemon = true; start() }.let { Handler(it.looper) }
 }
 
-private fun copySurfaceBitmap(surfaceView: SurfaceView, width: Int, height: Int): Bitmap? = runCatching {
+private fun copySurfaceBitmap(
+    surfaceView: SurfaceView,
+    width: Int,
+    height: Int,
+    timeoutMs: Long = 45L,
+): Bitmap? = runCatching {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val status = AtomicInteger(PixelCopy.ERROR_UNKNOWN)
     val finished = AtomicBoolean(false)
@@ -260,7 +275,7 @@ private fun copySurfaceBitmap(surfaceView: SurfaceView, width: Int, height: Int)
         },
         pixelCopyHandler,
     )
-    if (latch.await(45L, TimeUnit.MILLISECONDS) && status.get() == PixelCopy.SUCCESS) {
+    if (latch.await(timeoutMs, TimeUnit.MILLISECONDS) && status.get() == PixelCopy.SUCCESS) {
         bitmap
     } else {
         if (!finished.compareAndSet(false, true)) {

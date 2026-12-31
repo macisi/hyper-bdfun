@@ -2,8 +2,11 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.icons.LucideIcons
 import com.aritxonly.teakui.theme.LocalTeakContentColors
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AiSummary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -11,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,13 +88,13 @@ internal fun VideoMetadataIdentifier(
         Spacer(Modifier.weight(1f))
         if (onOpenAiSummary != null) {
             AiSummaryEntryPill { tapFeedback(); onOpenAiSummary() }
-            if (description.expandable) Spacer(Modifier.width(4.dp))
+            if (description.expandable) Spacer(Modifier.width(8.dp))
         }
         if (description.expandable) {
             Box(
                 modifier = Modifier
                     .width(34.dp)
-                    .heightIn(min = 24.dp)
+                    .heightIn(min = 32.dp)
                     .clip(Capsule())
                     .clickable(
                         interactionSource = null,
@@ -108,26 +112,33 @@ internal fun VideoMetadataIdentifier(
 private fun AiSummaryEntryPill(onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val iconSize = with(LocalDensity.current) { 12.sp.toDp() }
-    Row(
-        modifier = Modifier
-            .heightIn(min = 24.dp)
-            .clip(Capsule())
-            .background(colors.surfaceContainerHigh)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    Box(
+        modifier = Modifier.heightIn(min = 32.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        AppGlyph(LucideIcons.GraphStar, tint = colors.primary, size = iconSize)
-        Text(
-            text = "AI 总结",
-            color = colors.onBackgroundVariant,
-            fontSize = 11.5.sp,
-            lineHeight = 14.sp,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
+        Button(
+            onClick = onClick,
+            minWidth = 0.dp,
+            minHeight = 28.dp,
+            cornerRadius = 14.dp,
+            colors = ButtonDefaults.buttonColors(
+                color = colors.surfaceContainerHigh,
+                contentColor = colors.onBackgroundVariant,
+            ),
+            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            AppGlyph(MiuixIcons.Symbol.AiSummary, tint = colors.primary, size = iconSize)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "AI 总结",
+                color = colors.onBackgroundVariant,
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
     }
 }
 

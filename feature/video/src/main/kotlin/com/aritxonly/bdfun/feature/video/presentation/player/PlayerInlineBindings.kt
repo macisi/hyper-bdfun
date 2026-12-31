@@ -47,10 +47,14 @@ internal fun PlayerInlineControls(
     }
     val chapters = presentation.fullscreenInfo.chapters
     val visuals = ports.fullscreenVisuals()
+    val externalChapterStrip = LocalInlineExternalChapterStrip.current
     if (!fullscreen && !fsAudioOnly && !pictureInPicture && !controlsVisible &&
         visuals.chapterProgressAlwaysVisible && chapters.isNotEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            AlwaysVisibleChapterProgress(chapters, positionMs, durationMs, Modifier, { fsActions.onSeek(it) })
+            AlwaysVisibleChapterProgress(
+                chapters, positionMs, durationMs, Modifier, { fsActions.onSeek(it) },
+                solidBackground = externalChapterStrip,
+            )
         }
     }
     InlineChaptersSheet(show = chaptersOpen && !fullscreen && !pictureInPicture,

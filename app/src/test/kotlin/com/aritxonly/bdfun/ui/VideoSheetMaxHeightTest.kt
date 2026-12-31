@@ -17,6 +17,10 @@ class VideoSheetMaxHeightTest {
     }
 
     @Test fun shortWindowsKeepAUsableMinimum() {
-        assertEquals(12.dp, resolveVideoSheetMaxHeight(400.dp, 380.dp, 600.dp))
+        assertEquals(224.dp, resolveVideoSheetMaxHeight(400.dp, 380.dp, 600.dp))
+    }
+
+    @Test fun portraitVideoSheetExpandsToPreventNavigationClipping() {
+        assertEquals(440.dp, resolveVideoSheetMaxHeight(853.dp, 460.dp, 600.dp))
     }
 }

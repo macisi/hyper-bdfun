@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.icons.AppGlyph
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.HomeButton
 
 private val InlineTopGlyphSize = 22.dp
 
@@ -17,7 +19,7 @@ internal fun InlineBackGlyph() {
 /** 半屏播放器与评论收起态共用首页图标。 */
 @Composable
 internal fun InlineHomeGlyph(tint: Color = Color.White) {
-    AppGlyph(teakIcons.Home, tint, size = InlineTopGlyphSize, contentDescription = "返回首页")
+    AppGlyph(MiuixIcons.Symbol.HomeButton, tint, size = InlineTopGlyphSize, contentDescription = "返回首页")
 }
 
 /** 相同耳机语义共用同一 Lucide 资源。 */

@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.common.formatCount
 import com.aritxonly.bdfun.design.PlayGlyph
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import com.kyant.shapes.Capsule
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -204,11 +206,28 @@ internal fun PortraitToolbar(
 
 @Composable
 internal fun PortraitModeButton(toDetail: Boolean, onClick: () -> Unit) {
-    val label = if (toDetail) "详情页" else "竖屏"
-    val symbol = if (toDetail) MiuixIcons.Symbol.ExpandLess else MiuixIcons.Symbol.CallOutMenu
-    Box(Modifier.size(if (toDetail) 46.dp else 38.dp, if (toDetail) 44.dp else 30.dp)
+    if (!toDetail) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 28.dp)
+                .clip(Capsule())
+                .clickable(interactionSource = null, indication = null, onClick = onClick)
+                .background(Color.White.copy(alpha = 0.14f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "竖屏",
+                color = Color.White,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
+        }
+        return
+    }
+    Box(Modifier.size(46.dp, 44.dp)
         .clickable(interactionSource = null, indication = null, onClick = onClick), contentAlignment = Alignment.Center) {
-        AppGlyph(symbol, Color.White, size = if (toDetail) 24.dp else 18.dp, contentDescription = label)
-        QualityBadge(label, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = if (toDetail) 0.dp else (-4).dp).wrapContentWidth(unbounded = true))
+        AppGlyph(MiuixIcons.Symbol.ExpandLess, Color.White, size = 24.dp, contentDescription = "详情页")
+        QualityBadge("详情页", Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = 0.dp).wrapContentWidth(unbounded = true))
     }
 }

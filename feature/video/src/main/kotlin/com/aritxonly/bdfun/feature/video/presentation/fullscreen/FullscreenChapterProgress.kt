@@ -213,11 +213,12 @@ private val ChapterProgressShade: Brush = run {
 internal fun AlwaysVisibleChapterProgress(
     chapters: List<VideoChapter>, positionMs: Long, durationMs: Long, modifier: Modifier,
     onSelect: (Long) -> Unit,
+    solidBackground: Boolean = false,
 ) {
     if (durationMs <= 0L) return
     val intervals = remember(chapters, durationMs) { chapterIntervals(chapters, durationMs) }
     val segments = LocalSponsorSegments.current
-    Box(modifier.fillMaxWidth().background(ChapterProgressShade)) {
+    Box(modifier.fillMaxWidth().let { if (solidBackground) it.background(Color.Black) else it.background(ChapterProgressShade) }) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)) {
             ChapterProgressLabels(chapters, durationMs, positionMs, Modifier.fillMaxWidth())

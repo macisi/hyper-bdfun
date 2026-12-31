@@ -73,7 +73,9 @@ internal fun resolveVideoSheetMaxHeight(
 ): Dp = if (playerBottom == null || playerBottom <= 0.dp) {
     fallback
 } else {
-    (windowHeight - playerBottom - 8.dp).coerceAtLeast(0.dp)
+    val belowPlayer = (windowHeight - playerBottom - 8.dp).coerceAtLeast(0.dp)
+    val minUsable = minOf(windowHeight * 0.56f, 440.dp)
+    maxOf(belowPlayer, minUsable).coerceAtMost((windowHeight - 48.dp).coerceAtLeast(0.dp))
 }
 
 /** 导航栏高度（dp）：Dialog 里 `navigationBarsPadding()` 偶尔读不到 insets，用系统资源兜底。 */

@@ -53,6 +53,9 @@ interface VideoOutput {
     /** 零拷贝 SurfaceView 下通过 PixelCopy 按需抓 1/3 缩略帧；受保护或未就绪表面安全返回 null。 */
     fun captureThirdSize(): Bitmap?
 
+    /** 按指定最大宽度截取清晰视频帧（受保护 HDR/DV 表面返回 null）；需在后台线程调用。 */
+    fun captureFrame(maxWidthPx: Int = 1280): Bitmap? = captureThirdSize()
+
     /** 视频 Surface 帧率投票端口（由统一显示协调器驱使 FIXED_SOURCE / 清除锁频）。 */
     val surfaceFrameRatePort: com.aritxonly.bdfun.core.application.VideoSurfaceFrameRatePort?
         get() = null

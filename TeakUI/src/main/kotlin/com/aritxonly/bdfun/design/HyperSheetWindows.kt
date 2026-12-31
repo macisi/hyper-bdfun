@@ -139,6 +139,7 @@ fun HyperWindowBottomSheet(
     contentFadeHeight: Dp = 24.dp,
     enableWindowDim: Boolean = (maxBodyHeight == null),
     enableWindowBlur: Boolean = true,
+    wrapContent: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val systemTop = maxOf(
@@ -185,6 +186,7 @@ fun HyperWindowBottomSheet(
         HyperSheetDialogBody(
             title = title, innerHeight = innerHeight, navBottom = navBottom,
             contentColor = scheme.onSurface, contentFadeHeight = contentFadeHeight,
+            wrapContent = wrapContent,
             headerContent = headerContent, bottomBar = bottomBar, content = content,
         )
     }
@@ -204,6 +206,7 @@ private fun HyperSheetDialogBody(
     navBottom: Dp,
     contentColor: Color,
     contentFadeHeight: Dp,
+    wrapContent: Boolean = false,
     headerContent: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
     content: @Composable (PaddingValues) -> Unit,
@@ -218,9 +221,9 @@ private fun HyperSheetDialogBody(
         MiuixContentColor provides contentColor,
         LocalHyperSheetTitle provides title,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().height(innerHeight)) {
+        Column(modifier = Modifier.fillMaxWidth().then(if (wrapContent) Modifier.heightIn(max = innerHeight) else Modifier.height(innerHeight))) {
             headerContent()
-            Box(Modifier.weight(1f).fillMaxWidth().hyperTopContentFade(contentFadeHeight)) {
+            Box(Modifier.weight(1f, fill = !wrapContent).fillMaxWidth().hyperContentEdgeFade(contentFadeHeight, if (hasBottomBar) 14.dp else 0.dp)) {
                 content(PaddingValues(top = contentFadeHeight, bottom = contentBottom))
             }
             Box(if (hasBottomBar && missingDialogNav > 0.dp) Modifier.padding(bottom = missingDialogNav) else Modifier) {
@@ -296,15 +299,18 @@ private fun Modifier.hyperSheetBoundaryEdge(
     }
 }
 
-private fun Modifier.hyperTopContentFade(fadeHeight: Dp): Modifier {
-    if (fadeHeight <= 0.dp) return this
+private fun Modifier.hyperContentEdgeFade(topFade: Dp, bottomFade: Dp): Modifier {
+    if (topFade <= 0.dp && bottomFade <= 0.dp) return this
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
-            val mask = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color.White),
-                startY = 0f,
-                endY = fadeHeight.toPx(),
-            )
+            val h = size.height.coerceAtLeast(1f)
+            val topStop = (topFade.toPx() / h).coerceIn(0f, 0.45f)
+            val bottomStop = (1f - bottomFade.toPx() / h).coerceIn(maxOf(topStop, 0.55f), 1f)
+            val stops = buildList {
+                if (topStop > 0f) { add(0f to Color.Transparent); add(topStop to Color.White) } else add(0f to Color.White)
+                if (bottomStop < 1f) { add(bottomStop to Color.White); add(1f to Color.Transparent) } else add(1f to Color.White)
+            }
+            val mask = Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = h)
             onDrawWithContent {
                 drawContent()
                 drawRect(mask, blendMode = BlendMode.DstIn)
@@ -321,7 +327,11 @@ fun HyperActionSheet(
     allowDismiss: Boolean = true,
     maxBodyHeight: Dp? = null,
     enableWindowDim: Boolean = (maxBodyHeight == null),
+    enableWindowBlur: Boolean = true,
     onDismissFinished: (() -> Unit)? = null,
+    wrapContent: Boolean = false,
+    contentFadeHeight: Dp = 24.dp,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     HyperWindowBottomSheet(
@@ -332,6 +342,10 @@ fun HyperActionSheet(
         allowDismiss = allowDismiss,
         maxBodyHeight = maxBodyHeight,
         enableWindowDim = enableWindowDim,
+        enableWindowBlur = enableWindowBlur,
+        wrapContent = wrapContent,
+        contentFadeHeight = contentFadeHeight,
+        bottomBar = bottomBar,
         startAction = {
             TeakIconButton(onClick = onDismiss, enabled = allowDismiss) {
                 Icon(AdaptiveTeakUIIcons.current.Close, contentDescription = "关闭")
@@ -340,7 +354,7 @@ fun HyperActionSheet(
     ) { padding ->
         Column(
             Modifier
-                .fillMaxSize()
+                .then(if (wrapContent) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(horizontal = 20.dp)

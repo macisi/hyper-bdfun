@@ -142,8 +142,8 @@ fun VideoDetailSession.selectSubtitle(track: SubtitleTrack?) {
 }
 
 /** 加载当前分 P 的 AI 视频总结。 */
-fun VideoDetailSession.loadAiSummary(bvid: String, cid: Long, upMid: Long) {
-    sessionScope.launch { metadataHolder.loadAiSummary(bvid = bvid, cid = cid, upMid = upMid) }
+fun VideoDetailSession.loadAiSummary(bvid: String, cid: Long, upMid: Long, force: Boolean = false) {
+    sessionScope.launch { metadataHolder.loadAiSummary(bvid = bvid, cid = cid, upMid = upMid, force = force) }
 }
 
 /** 导出当前视频最优先字幕文本与语言名称。 */

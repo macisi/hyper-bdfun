@@ -211,15 +211,15 @@ internal fun commandCardPlacement(
     val maxWidthPx = contentLeft + contentWidth - widthPx - safeInsetPx
     val rawX = contentLeft + contentWidth * (command.x ?: 0.5f) - widthPx / 2f
     val rawY = command.y?.let { contentTop + contentHeight * it }
-    val vote = command.kind == DanmakuCommandKind.Vote
     val topClearance = if (chrome.fullscreen) 54.dp else 38.dp
-    val bottomClearance = if (chrome.fullscreen) 116.dp else 52.dp
-    val avoidControls = vote && chrome.controlsVisible
+    val bottomClearance = if (chrome.fullscreen) 116.dp else 72.dp
+    val avoidControls = chrome.controlsVisible
     val topLimit = maxOf(contentTop + safeInsetPx, if (avoidControls) topClearance.value * density else 0f)
     val bottomLimit = minOf(
         contentTop + contentHeight - safeInsetPx,
         if (avoidControls) containerHeightPx - bottomClearance.value * density else containerHeightPx,
     ).coerceAtLeast(topLimit)
+    val defaultY = (contentTop + contentHeight - bottomClearance.value * density).coerceIn(topLimit, bottomLimit)
     return CommandCardPlacement(
         width = (widthPx / density).dp,
         // 投票/评分卡要一次完整展示所有选项，允许用满播放器高度；其它卡片仍限制在一半。
@@ -230,8 +230,7 @@ internal fun commandCardPlacement(
             (contentHeight * 0.5f).coerceAtLeast(1f)
         } / density).dp,
         x = rawX.coerceIn(contentLeft + safeInsetPx, maxWidthPx.coerceAtLeast(contentLeft + safeInsetPx)),
-        y = if (rawY != null) rawY.coerceIn(topLimit, bottomLimit) else
-            contentTop + contentHeight - 52.dp.value * density,
+        y = if (rawY != null) rawY.coerceIn(topLimit, bottomLimit) else defaultY,
         minX = contentLeft + safeInsetPx,
         maxX = maxWidthPx.coerceAtLeast(contentLeft + safeInsetPx),
         topLimit = topLimit,

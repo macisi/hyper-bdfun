@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.video.application.VideoDetailSession
 import com.aritxonly.bdfun.feature.video.application.VideoDetailSessionEffect
 import com.aritxonly.bdfun.feature.video.application.VideoDetailSessionState
@@ -92,6 +93,10 @@ private fun VideoDetailSessionHost(
 ) {
     val playing by holders.ui.playing
     val videoAspectRatio = resolveVideoAspectRatio(sessionState.quality, sessionState.read.detail, request.video)
+    val hasExternalChapterStrip = !presentation.paneLayout.isSplit && !presentation.paneLayout.isTheaterWindow &&
+        presentation.chapterProgressAlwaysVisible &&
+        sessionState.metadata.chapterCid == sessionState.selection.cid &&
+        sessionState.metadata.chapters.isNotEmpty()
     val inlineLayout = rememberVideoInlineLayout(
         sessionState.selection.bvid,
         playing,
@@ -101,6 +106,7 @@ private fun VideoDetailSessionHost(
         presentation.statusBarTop,
         ports.collapse,
         videoAspectRatio,
+        extraBottomHeight = if (hasExternalChapterStrip) 26.dp else 0.dp,
     )
     val scope = rememberCoroutineScope()
     val actions = rememberVideoDetailActions(request, holders, events.onBack, ports.actionHost)

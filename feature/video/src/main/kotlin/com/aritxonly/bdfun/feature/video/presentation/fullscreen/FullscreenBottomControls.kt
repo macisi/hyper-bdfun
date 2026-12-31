@@ -177,7 +177,8 @@ internal fun androidx.compose.foundation.layout.RowScope.FullscreenSendDanmakuAc
                     .height(30.dp)
                     .padding(horizontal = if (portrait) 4.dp else 0.dp)
                     .clip(Capsule())
-                    .background(Color.White.copy(alpha = 0.8f))
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .border(0.6.dp, Color.White.copy(alpha = 0.22f), Capsule())
                     .clickable(interactionSource = null, indication = null) {
                         onSend()
                     }
@@ -186,7 +187,7 @@ internal fun androidx.compose.foundation.layout.RowScope.FullscreenSendDanmakuAc
             ) {
                 Text(
                     text = "发送弹幕",
-                    color = Color.Black.copy(alpha = 0.62f),
+                    color = Color.White.copy(alpha = 0.82f),
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

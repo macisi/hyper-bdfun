@@ -41,7 +41,7 @@ fun resolveInlineVideoHeightDp(
     val portrait = videoAspectRatio != null && videoAspectRatio in 0.05f..0.999f
     if (!portrait) return widthDp * 9f / 16f
     val tallBlock = widthDp * 4f / 3f
-    val heightCap = windowHeightDp * 0.60f
+    val heightCap = windowHeightDp * 0.50f
     return if (heightCap > 0f) minOf(tallBlock, heightCap) else tallBlock
 }
 
@@ -51,6 +51,8 @@ fun rememberVideoInlineLayout(
     immersiveStatusBar: Boolean, statusBarTop: androidx.compose.ui.unit.Dp, host: VideoCollapseHost,
     /** 当前清晰度画面的宽高比（宽/高）；竖屏视频 < 1，用于把半屏播放器按更满的比例铺开。 */
     videoAspectRatio: Float? = null,
+    /** 半屏播放器下方额外预留区域高度（例如外置 26dp 章节条）。 */
+    extraBottomHeight: Dp = 0.dp,
 ): VideoInlineLayout {
     // ---- 播放器随浏览收起：完全照搬 BiliPai 的共享位移模型 ----
     // offsetPx 是唯一的状态，播放器高度、缩放、页面内边距都由它推导。
@@ -82,7 +84,7 @@ fun rememberVideoInlineLayout(
     ))
     // 整块播放器区域（含状态栏）在展开时的下边界。
     val expandedTopInset = if (immersiveStatusBar) 0.dp else statusBarTop
-    val expandedPlayerHeight = videoAspectHeight + expandedTopInset
+    val expandedPlayerHeight = videoAspectHeight + expandedTopInset + extraBottomHeight
     // 最小时保留「状态栏 + 56dp 立即播放条」。
     val collapsedViewportHeightDp = resolveInlinePlayerCollapsedViewportHeightDp(
         standardCollapsedHeightDp = 56f,

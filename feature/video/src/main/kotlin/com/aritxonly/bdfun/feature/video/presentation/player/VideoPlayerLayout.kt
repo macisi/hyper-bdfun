@@ -8,8 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -38,7 +40,6 @@ fun VideoPlayerLayout(
 ) {
     val fullscreen = presentation.fullscreen
     val fullscreenInfo = presentation.fullscreenInfo
-    val danmaku = media.danmaku
     val onToggleFullscreen = actions.navigation.onToggleFullscreen
     val playing by observed.playing
     val positionMs by observed.positionMs
@@ -56,6 +57,9 @@ fun VideoPlayerLayout(
     rememberStoryBoostActions(playback, ui, ports, storyMode, story)
     if (!story && !freeformCanvas) BindRelatedWait(ui, actions.navigation)
     val playerViewRef by ui.playerViewRef
+    BindVideoFrameCapture(playerViewRef)
+    val externalChapterStrip = !fullscreen && !presentation.pictureInPicture &&
+        !freeformCanvas && !ui.fsAudioOnly.value && LocalInlineExternalChapterStrip.current
     val outputTarget by playback.videoOutputTarget.collectAsState()
     val effectiveOutputMode = resolveEffectiveVideoOutputMode(outputTarget?.mode, telemetry.dynamicRange)
     val disableSurfaceBlur = effectiveOutputMode != PlaybackVideoOutputMode.Standard
@@ -75,11 +79,9 @@ fun VideoPlayerLayout(
                     ) { fromMs, toMs -> onPlayerRewindSeek(ui, fullscreenInfo, actions, fromMs, toMs) },
                 ),
         ) {
-            PlayerSurface(
+            VideoPlayerSurfaceBox(
                 playback, media, presentation, ui, danmakuVisible && !freeformCanvas, btLatencyMs,
-                if (freeformCanvas) null else sponsor.prompt,
-                picture = ports.picture,
-                slots = ports.surface,
+                if (freeformCanvas) null else sponsor.prompt, ports, externalChapterStrip,
             ) { segment ->
                 playback.seekTo(segment.endMs)
                 sponsor.dismiss(segment)
@@ -113,6 +115,37 @@ fun VideoPlayerLayout(
                 danmakuVisible, sponsor, ports, continuing, story,
             )
         }
+    }
+}
+
+@Composable
+private fun BindVideoFrameCapture(output: com.aritxonly.bdfun.feature.video.presentation.VideoOutput?) {
+    val registerFrameCapture = LocalVideoFrameCapture.current
+    DisposableEffect(registerFrameCapture, output) {
+        registerFrameCapture(if (output != null) ({ output.captureFrame(1280) }) else null)
+        onDispose { registerFrameCapture(null) }
+    }
+}
+
+@Composable
+private fun VideoPlayerSurfaceBox(
+    playback: VideoPlaybackPlatform,
+    media: VideoMediaInput,
+    presentation: VideoPlayerPresentation,
+    ui: VideoPlayerUiStateHolder,
+    danmakuVisible: Boolean,
+    btLatencyMs: Int,
+    sponsor: com.aritxonly.bdfun.core.model.video.SponsorSegment?,
+    ports: PlayerRenderPorts,
+    externalChapterStrip: Boolean,
+    onSkip: (com.aritxonly.bdfun.core.model.video.SponsorSegment) -> Unit,
+) {
+    // 固定节点只调 bottom padding，避免拆建 PlayerSurface / SurfaceView 导致黑屏闪烁。
+    Box(Modifier.fillMaxSize().padding(bottom = if (externalChapterStrip) 26.dp else 0.dp)) {
+        PlayerSurface(
+            playback, media, presentation, ui, danmakuVisible, btLatencyMs, sponsor,
+            picture = ports.picture, slots = ports.surface, onSkip = onSkip,
+        )
     }
 }
 

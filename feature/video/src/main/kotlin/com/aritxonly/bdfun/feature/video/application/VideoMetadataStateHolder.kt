@@ -14,6 +14,7 @@ data class VideoAiSummaryLoadState(
     val cid: Long = 0L,
     val summary: VideoAiSummary? = null,
     val loading: Boolean = false,
+    val error: String? = null,
 )
 
 data class VideoMetadataState(
@@ -28,6 +29,7 @@ data class VideoMetadataState(
     val aiSummaryCid: Long get() = aiSummaryState.cid
     val aiSummary: VideoAiSummary? get() = aiSummaryState.summary
     val aiSummaryLoading: Boolean get() = aiSummaryState.loading
+    val aiSummaryError: String? get() = aiSummaryState.error
 }
 
 internal class VideoMetadataStateHolder(private val repository: VideoMetadataRepository) {
@@ -115,19 +117,31 @@ internal class VideoMetadataStateHolder(private val repository: VideoMetadataRep
         aiSummaryLoadingCid = cid
         mutableState.update {
             val nextAi = if (it.aiSummaryCid == cid) {
-                it.aiSummaryState.copy(loading = true)
+                it.aiSummaryState.copy(loading = true, error = null)
             } else {
                 VideoAiSummaryLoadState(loading = true)
             }
             it.copy(aiSummaryState = nextAi)
         }
         try {
-            val summary = repository.aiSummary(bvid, cid, upMid).valueOr(VideoAiSummary(available = false))
+            val outcome = repository.aiSummary(bvid, cid, upMid)
             if (version == aiSummaryRevision) {
                 aiSummaryLoadingCid = 0L
-                mutableState.update {
-                    it.copy(aiSummaryState = VideoAiSummaryLoadState(cid = cid, summary = summary, loading = false))
+                val nextState = when (outcome) {
+                    is Outcome.Success -> VideoAiSummaryLoadState(
+                        cid = cid,
+                        summary = outcome.value,
+                        loading = false,
+                        error = null,
+                    )
+                    is Outcome.Failure -> VideoAiSummaryLoadState(
+                        cid = cid,
+                        summary = null,
+                        loading = false,
+                        error = outcome.error.messageOr("AI 总结加载失败"),
+                    )
                 }
+                mutableState.update { it.copy(aiSummaryState = nextState) }
             }
         } finally {
             if (version == aiSummaryRevision && state.value.aiSummaryLoading) {
@@ -227,5 +241,13 @@ internal class VideoMetadataStateHolder(private val repository: VideoMetadataRep
     private fun <T> Outcome<T>.valueOr(fallback: T): T = when (this) {
         is Outcome.Success -> value
         is Outcome.Failure -> fallback
+    }
+
+    private fun AppError.messageOr(fallback: String): String = when (this) {
+        is AppError.Network -> message.ifBlank { fallback }
+        is AppError.LoginExpired -> "登录已过期，请重新登录"
+        is AppError.RiskControl -> message.ifBlank { fallback }
+        is AppError.Parsing -> message.ifBlank { fallback }
+        is AppError.Unknown -> message.ifBlank { fallback }
     }
 }

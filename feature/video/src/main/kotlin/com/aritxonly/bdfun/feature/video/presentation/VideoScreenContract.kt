@@ -31,6 +31,7 @@ data class VideoScreenPresentation(
     val fullscreen: Boolean = false,
     val freeform: HyperFreeformWindowState = HyperFreeformWindowState(),
     val observedPortraitVideo: Boolean = false,
+    val chapterProgressAlwaysVisible: Boolean = true,
 )
 
 class VideoScreenEvents(

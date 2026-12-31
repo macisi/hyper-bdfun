@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AiSummary
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.Show
 
@@ -103,6 +104,12 @@ private fun FullscreenMoreSettings(
         }
         MoreIconSwitchRow("详细统计信息", playback.statsVisible, accentColor, { StatsGlyph() }) {
             actions.onStatsVisibleChanged(!playback.statsVisible)
+        }
+        LocalOpenAiSummary.current?.let { openAiSummary ->
+            MoreIconChoiceRow("AI 总结", "", { AppGlyph(MiuixIcons.Symbol.AiSummary, Color.White, size = 22.dp) }) {
+                onClose()
+                openAiSummary()
+            }
         }
     }
 }

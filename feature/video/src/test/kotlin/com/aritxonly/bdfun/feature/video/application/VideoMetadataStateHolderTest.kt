@@ -50,6 +50,12 @@ class VideoMetadataStateHolderTest {
         override suspend fun addDanmakuRule(kind: DanmakuRuleKind, value: String) =
             Outcome.Success(DanmakuCloudRule(1, kind, value))
         override suspend fun syncDanmakuConfig(config: DanmakuCloudConfig) = send()
+        var aiSummaryResult: suspend () -> Outcome<VideoAiSummary> = { Outcome.Success(VideoAiSummary(available = false)) }
+        var aiSummaryCalls = 0
+        override suspend fun aiSummary(bvid: String, cid: Long, upMid: Long): Outcome<VideoAiSummary> {
+            aiSummaryCalls++
+            return aiSummaryResult()
+        }
         override suspend fun deleteDanmakuRule(id: Long) = send()
     }
 
@@ -170,5 +176,39 @@ class VideoMetadataStateHolderTest {
             holder.sendDanmaku(DanmakuPost(1, "one", "text", 0, 1, 25, 0))
             fail("取消必须传播")
         } catch (_: CancellationException) { }
+    }
+
+    @Test fun aiSummaryFailureRecordsErrorAndCanRetry() = runBlocking {
+        val fake = Fake().apply {
+            aiSummaryResult = { Outcome.Failure(AppError.Network("timeout")) }
+        }
+        val holder = VideoMetadataStateHolder(fake)
+        holder.loadAiSummary("BV1xx", 10L, 1L)
+        assertNull(holder.state.value.aiSummary)
+        assertNotNull(holder.state.value.aiSummaryError)
+        assertEquals(1, fake.aiSummaryCalls)
+
+        fake.aiSummaryResult = { Outcome.Success(VideoAiSummary(available = true, summary = "ok")) }
+        holder.loadAiSummary("BV1xx", 10L, 1L)
+        assertEquals("ok", holder.state.value.aiSummary?.summary)
+        assertNull(holder.state.value.aiSummaryError)
+        assertEquals(2, fake.aiSummaryCalls)
+    }
+
+    @Test fun aiSummaryUnavailableCachesWithoutErrorUnlessForced() = runBlocking {
+        val fake = Fake().apply {
+            aiSummaryResult = { Outcome.Success(VideoAiSummary(available = false)) }
+        }
+        val holder = VideoMetadataStateHolder(fake)
+        holder.loadAiSummary("BV1xx", 10L, 1L)
+        assertEquals(false, holder.state.value.aiSummary?.available)
+        assertNull(holder.state.value.aiSummaryError)
+        assertEquals(1, fake.aiSummaryCalls)
+
+        holder.loadAiSummary("BV1xx", 10L, 1L, force = false)
+        assertEquals(1, fake.aiSummaryCalls)
+
+        holder.loadAiSummary("BV1xx", 10L, 1L, force = true)
+        assertEquals(2, fake.aiSummaryCalls)
     }
 }

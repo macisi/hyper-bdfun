@@ -176,8 +176,7 @@ private fun FullscreenRecommendationDrawer(
                 cover = related.first().cover,
                 image = ports.cover,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(bottom = if (maxWidth < 530.dp) 136.dp else 92.dp)
-                    .offset(x = 25.dp)
+                    .padding(bottom = if (maxWidth < 530.dp) 136.dp else 92.dp, end = 14.dp)
                     .graphicsLayer { alpha = 1f - motion.fraction }
                     .clickable(
                         interactionSource = null, indication = null,

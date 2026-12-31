@@ -4,6 +4,7 @@ import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakI
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +39,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,7 +102,7 @@ internal fun FullscreenHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 36.dp, end = 24.dp, top = 12.dp)
+            .padding(start = 36.dp, end = 24.dp, top = 20.dp)
             .height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -229,13 +232,13 @@ internal fun FullscreenHeaderActions(info: FullscreenPlayerInfo, actions: Fullsc
     }
     Box(
         modifier = Modifier
-            .size(width = 30.dp, height = 40.dp)
-            .offset(y = (-7).dp)
+            .size(width = 34.dp, height = 40.dp)
+            .semantics { contentDescription = "更多" }
             .clickable(interactionSource = null, indication = null) {
                 tapFeedback()
                 onPanelChanged(FullscreenPanel.More)
             },
-        contentAlignment = Alignment.BottomStart,
+        contentAlignment = Alignment.Center,
     ) {
         MoreGlyph()
     }
@@ -251,30 +254,40 @@ internal fun BoxScope.FullscreenAuthor(
     Column(
         modifier = Modifier
             .align(if (portrait) Alignment.BottomStart else Alignment.TopStart)
-            .padding(start = if (portrait) 14.dp else 50.dp, top = if (portrait) 0.dp else 55.dp, bottom = if (portrait) 158.dp else 0.dp),
+            .padding(start = if (portrait) 14.dp else 50.dp, top = if (portrait) 0.dp else 60.dp, bottom = if (portrait) 158.dp else 0.dp),
     ) {
-        if (appearance.showViewerCount && !portrait) {
+        if (!portrait) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.offset(x = 29.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ViewerGlyph()
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = viewerText(info),
-                    color = Color.White.copy(alpha = 0.86f),
-                    fontSize = 11.sp,
-                )
+                UpFollowChip(
+                    authorFace = info.authorFace,
+                    followed = info.followed,
+                    avatar = slots.avatar,
+                    consistentColors = true,
+                    onAvatarClick = actions.onAuthorClick,
+                ) { actions.onOpenSpace() }
+                if (appearance.showViewerCount) {
+                    val text = viewerText(info)
+                    if (text.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ViewerGlyph()
+                            Spacer(Modifier.width(4.dp))
+                            Text(text = text, color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(10.dp))
+        } else {
+            UpFollowChip(
+                authorFace = info.authorFace,
+                followed = info.followed,
+                avatar = slots.avatar,
+                consistentColors = true,
+                onAvatarClick = actions.onAuthorClick,
+            ) { actions.onOpenSpace() }
         }
-        UpFollowChip(
-            authorFace = info.authorFace,
-            followed = info.followed,
-            avatar = slots.avatar,
-            consistentColors = true,
-            onAvatarClick = actions.onAuthorClick,
-        ) { actions.onOpenSpace() }
     }
 
 }
