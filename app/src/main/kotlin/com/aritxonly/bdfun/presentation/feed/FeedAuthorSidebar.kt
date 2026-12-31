@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.AppGraph
@@ -39,6 +40,7 @@ internal fun FeedAuthorSidebar(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val authorState = rememberLazyListState()
+    val meProfile = if (LocalInspectionMode.current) null else AppGraph.session.value
     LaunchedEffect(state, authorState) {
         snapshotFlow {
             authorState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to authorState.layoutInfo.totalItemsCount
@@ -57,7 +59,7 @@ internal fun FeedAuthorSidebar(
             }
         }
         // 正在直播一行已按产品要求整体移除，侧栏只保留全部动态 / 我 / 关注的 UP。
-        AppGraph.session.value?.let { me ->
+        meProfile?.let { me ->
             item(key = "me") {
                 FeedAuthorRow("我", me.face, state.filterMid == me.mid, false) {
                     if (onSelectUp != null) onSelectUp(me.mid) else scope.launch { state.filterTo(me.mid) }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +72,7 @@ internal fun FeedAvatarRow(
     val context = LocalContext.current
     val haptics = rememberTeakHaptics()
     val authorScroll = rememberLazyListState()
-    val profile = AppGraph.session.value
+    val profile = if (LocalInspectionMode.current) null else AppGraph.session.value
     val liveUpVisible = LocalSettingsBindings.current.liveUpDisplay
     // 头像行此刻往哪边滚：头像被回收时用它兜底判断是从左边还是右边滑出去的。
     val rowScroll = rememberAvatarRowScroll(authorScroll)
