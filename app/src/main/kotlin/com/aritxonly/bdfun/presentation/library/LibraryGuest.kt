@@ -24,7 +24,10 @@ import com.aritxonly.bdfun.feature.library.application.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun LibraryGuest(onNeedLogin: () -> Unit) {
+internal fun LibraryGuest(
+    onNeedLogin: () -> Unit,
+    message: String = "登录后可查看收藏与历史",
+) {
     val colors = MiuixTheme.colorScheme
     Column(
         modifier = Modifier
@@ -35,7 +38,7 @@ internal fun LibraryGuest(onNeedLogin: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "登录后可查看收藏与历史",
+            text = message,
             color = colors.onBackgroundVariant,
             fontSize = 13.sp,
         )

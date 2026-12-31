@@ -18,7 +18,9 @@ data class PgcFollowTabState(
     val loaded: Boolean = false,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val refreshing: Boolean = false,
     val error: String? = null,
+    val lastFailedAppend: Boolean = false,
 )
 
 data class PgcFollowUiState(
@@ -42,7 +44,7 @@ class PgcFollowStateHolder(
     suspend fun ensureLoaded() {
         val current = mutable.value.active
         if (!current.loaded && !current.loading) {
-            loadPage(mutable.value.activeType, mutable.value.activeStatus, page = 1, append = false)
+            loadPage(mutable.value.activeType, mutable.value.activeStatus, page = 1, append = false, isRefresh = false)
         }
     }
 
@@ -59,14 +61,23 @@ class PgcFollowStateHolder(
     }
 
     suspend fun refresh() {
-        loadPage(mutable.value.activeType, mutable.value.activeStatus, page = 1, append = false)
+        loadPage(mutable.value.activeType, mutable.value.activeStatus, page = 1, append = false, isRefresh = true)
+    }
+
+    suspend fun retry() {
+        val active = mutable.value.active
+        if (active.items.isNotEmpty() && active.lastFailedAppend && active.hasMore) {
+            loadMore()
+        } else {
+            refresh()
+        }
     }
 
     suspend fun loadMore() {
         val key = mutable.value.activeType to mutable.value.activeStatus
         val current = mutable.value.tabs[key] ?: return
-        if (!current.hasMore || current.loading || current.loadingMore) return
-        loadPage(key.first, key.second, page = current.page + 1, append = true)
+        if (!current.hasMore || current.loading || current.loadingMore || current.refreshing) return
+        loadPage(key.first, key.second, page = current.page + 1, append = true, isRefresh = false)
     }
 
     private suspend fun loadPage(
@@ -74,6 +85,7 @@ class PgcFollowStateHolder(
         status: PgcFollowStatus,
         page: Int,
         append: Boolean,
+        isRefresh: Boolean,
     ) {
         val key = type to status
         loadGuard.run(
@@ -81,7 +93,13 @@ class PgcFollowStateHolder(
             isOwnerValid = currentOwner,
             onStart = {
                 updateTab(key) {
-                    it.copy(loading = !append, loadingMore = append, error = if (append) it.error else null)
+                    val keepListForRefresh = isRefresh && it.items.isNotEmpty()
+                    it.copy(
+                        loading = !append && !keepListForRefresh,
+                        loadingMore = append,
+                        refreshing = keepListForRefresh,
+                        error = null,
+                    )
                 }
             },
             fetch = { repository.followingPage(type = type, status = status, page = page, pageSize = 30) },
@@ -100,17 +118,25 @@ class PgcFollowStateHolder(
                         loaded = true,
                         loading = false,
                         loadingMore = false,
+                        refreshing = false,
                         error = null,
+                        lastFailedAppend = false,
                     )
                 }
             },
             onFailure = { error ->
                 updateTab(key) {
-                    it.copy(loading = false, loadingMore = false, error = error.messageOr("追番列表加载失败"))
+                    it.copy(
+                        loading = false,
+                        loadingMore = false,
+                        refreshing = false,
+                        error = error.messageOr("追番列表加载失败"),
+                        lastFailedAppend = append,
+                    )
                 }
             },
             onFinish = {
-                updateTab(key) { it.copy(loading = false, loadingMore = false) }
+                updateTab(key) { it.copy(loading = false, loadingMore = false, refreshing = false) }
             },
         )
     }

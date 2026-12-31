@@ -322,8 +322,11 @@ internal suspend fun BiliApiContext.ranking(rid: Int = 0): List<VideoItem> = wit
     val data = dataRequest(
         "/x/web-interface/ranking/v2",
         mapOf("rid" to rid.toString(), "type" to "all"),
+        signed = true,
     )
-    mapFeedVideos(data, "list", this@ranking::parseFeedVideo)
+    val videos = mapFeedVideos(data, "list", this@ranking::parseFeedVideo)
+    prefetchVideoDimensions(videos)
+    videos
 }
 
 // ---------------------------------------------------------------- video

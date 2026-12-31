@@ -5,6 +5,7 @@ import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.PgcRankRepository
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankEntry
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankTab
+import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 
-/** 排行榜的一节：榜名 + 一个或两个榜单（首节「热门动画榜」是番剧+国创合并）。 */
+/** 排行榜的一节：榜名 + 对应榜单 Tab。 */
 internal data class BangumiRankSection(
     val title: String,
     val tabs: List<BangumiRankTab>,
@@ -27,22 +28,21 @@ internal data class BangumiRankSection(
     val loaded: Boolean = false,
     val error: String? = null,
 ) {
-    val key: String get() = tabs.joinToString("-") { it.rankId.toString() }
+    val key: String get() = "${title}-${tabs.joinToString("-") { it.rankId.toString() }}"
+    val primaryTab: BangumiRankTab? get() = tabs.firstOrNull()?.copy(title = title)
 }
 
 /** 页面一次性需要的状态；展示层只读。 */
 internal data class BangumiRankUiState(
     val sections: List<BangumiRankSection> = emptyList(),
+    val selectedIndex: Int = 0,
     val loading: Boolean = false,
     val error: String? = null,
-)
+) {
+    val activeSection: BangumiRankSection?
+        get() = sections.getOrNull(selectedIndex) ?: sections.firstOrNull()
+}
 
-/**
- * 番剧/影视页「排行榜」状态。
- *
- * 目录是若干 index（番剧 1 / 国创 4；影视 2/5/3/7），首屏只取前 3 个榜，
- * 其余等滚到再取，避免一次打十几个请求。单榜失败只影响那一节，不整页报错。
- */
 /** 影视榜的一节：从某个 index 的榜单里挑一条，换成更直观的大类标题。 */
 internal data class BangumiRankSectionSpec(
     val title: String,
@@ -51,13 +51,15 @@ internal data class BangumiRankSectionSpec(
     val tabTitlePart: String? = null,
 )
 
+/**
+ * 番剧/影视页「热门排行榜」状态。
+ *
+ * 目录是若干 index（番剧 1 / 国创 4；影视 2/5/3/7），通过顶部胶囊按需切换并懒加载单个子榜，
+ * 避免纵向展开多条榜单导致同名剧集重复刷屏并压低推荐流首屏露出。
+ */
 internal class BangumiRankStateHolder(
     private val repository: PgcRankRepository,
-    private val indexIds: List<Int> = listOf(1, 4),
-    private val seasonTypes: List<Int> = listOf(1, 4),
-    private val mergedTitle: String = "热门动画榜",
-    /** 影视：按策划好的大类挑榜，避免细分榜过多或过少；番剧保持原有逐榜展开。 */
-    private val sectionSpecs: List<BangumiRankSectionSpec> = emptyList(),
+    private val channelSpec: PgcRankChannelSpec = PgcRankChannel.Bangumi.toSpec(),
     sectionDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
 
@@ -77,6 +79,11 @@ internal class BangumiRankStateHolder(
     /** 需要大会员的 season_id；榜单接口没有，靠网页榜单对照补。 */
     private var vipSeasons: Set<Long> = emptySet()
 
+    fun cachedVipSeasons(): Set<Long> = vipSeasons
+
+    fun currentTabs(): List<BangumiRankTab> =
+        mutableState.value.sections.mapNotNull { it.primaryTab }
+
     suspend fun ensureLoaded() {
         if (!mutableState.value.loading) load()
     }
@@ -86,12 +93,21 @@ internal class BangumiRankStateHolder(
         load(force = true)
     }
 
+    fun selectSection(index: Int) {
+        val sections = mutableState.value.sections
+        if (index !in sections.indices) return
+        if (mutableState.value.selectedIndex != index) {
+            mutableState.update { it.copy(selectedIndex = index) }
+        }
+        ensureSection(index)
+    }
+
     fun close() {
         token++
         sectionScope.cancel()
     }
 
-    /** 滚到哪一节就取哪一节；重复调用会被 loaded/loading 挡掉。 */
+    /** 切到哪一节就取哪一节；重复调用会被 loaded/loading 挡掉。 */
     fun ensureSection(index: Int) {
         val section = mutableState.value.sections.getOrNull(index) ?: return
         if (section.loaded || section.loading) return
@@ -118,8 +134,6 @@ internal class BangumiRankStateHolder(
             }
             if (current != token) return
 
-            // 合并榜（番剧热门 + 国创热门）两边的名次各自从 1 开始，直接拼会出现两个 1/2/3，
-            // 所以统一按合并后的顺序重编号。
             val merged = collected
                 .distinctBy { it.seasonId }
                 .sortedBy { it.rank }
@@ -143,10 +157,11 @@ internal class BangumiRankStateHolder(
         token++
         val current = token
         mutableState.update { it.copy(loading = true, error = null) }
+        var activeIndex = 0
         try {
             val (results, fetchedVip) = kotlinx.coroutines.coroutineScope {
-                val tabDeferreds = indexIds.map { async { repository.tabs(it) } }
-                val vipDeferred = async { loadVipSeasons() }
+                val tabDeferreds = channelSpec.indexIds.map { async { repository.tabs(it) } }
+                val vipDeferred = async { repository.fetchVipSeasons(channelSpec.seasonTypes) }
                 tabDeferreds.awaitAll() to vipDeferred.await()
             }
             if (current != token) return
@@ -159,66 +174,25 @@ internal class BangumiRankStateHolder(
             }
             if (tabLists.all { it.isEmpty() }) {
                 mutableState.update {
-                    it.copy(sections = emptyList(), error = failure?.readable() ?: "暂无榜单")
+                    it.copy(sections = emptyList(), selectedIndex = 0, error = failure?.readable() ?: "暂无榜单")
                 }
                 return
             }
             // 先写入大会员对照表再发布 sections，确保首屏节请求也能拿到最新 VIP 标记且旧请求不回写。
-            vipSeasons = fetchedVip
-            mutableState.update { it.copy(sections = buildSections(tabLists)) }
+            vipSeasons = fetchedVip.mergeInto(vipSeasons)
+            val newSections = buildPgcRankSections(tabLists, channelSpec.indexIds, channelSpec.sectionSpecs)
+            mutableState.update { currentUi ->
+                val clampedIndex = if (newSections.isEmpty()) 0 else currentUi.selectedIndex.coerceIn(newSections.indices)
+                activeIndex = clampedIndex
+                currentUi.copy(sections = newSections, selectedIndex = clampedIndex)
+            }
         } finally {
             if (current == token) mutableState.update { it.copy(loading = false) }
         }
 
         if (current != token) return
-
-        // 首屏三节；后面的由列表滚到再取。
-        for (index in 0 until minOf(FIRST_SCREEN_SECTIONS, mutableState.value.sections.size)) {
-            ensureSection(index)
-        }
+        ensureSection(activeIndex)
     }
-
-    private suspend fun loadVipSeasons(): Set<Long> {
-        val result = HashSet<Long>()
-        seasonTypes.forEach { seasonType ->
-            when (val vip = repository.vipSeasons(seasonType)) {
-                is Outcome.Success -> result += vip.value
-                is Outcome.Failure -> Unit
-            }
-        }
-        return result
-    }
-
-    private fun buildSections(tabLists: List<List<BangumiRankTab>>): List<BangumiRankSection> {
-        if (sectionSpecs.isNotEmpty()) return buildSpecifiedSections(tabLists)
-        val result = ArrayList<BangumiRankSection>(tabLists.sumOf { it.size } + 1)
-        val hotTabs = tabLists.mapNotNull { it.firstOrNull() }
-        if (hotTabs.isNotEmpty()) {
-            result += BangumiRankSection(
-                title = mergedTitle,
-                tabs = hotTabs,
-            )
-        }
-        // 各 index 都有「搞笑/热血/奇幻」等同名榜；同名只保留先出现的那个，
-        // 否则页面上会出现第二个热血榜、奇幻榜、搞笑榜。
-        val seen = HashSet<String>()
-        tabLists.forEach { tabs ->
-            tabs.drop(1).forEach { tab ->
-                if (seen.add(tab.title)) result += BangumiRankSection(tab.title, listOf(tab))
-            }
-        }
-        return result
-    }
-
-    /** 影视：按策划列表从各 index 挑榜；找不到就跳过，不整页失败。 */
-    private fun buildSpecifiedSections(tabLists: List<List<BangumiRankTab>>): List<BangumiRankSection> =
-        sectionSpecs.mapNotNull { spec ->
-            val listIndex = indexIds.indexOf(spec.indexId)
-            val tabs = tabLists.getOrNull(listIndex).orEmpty()
-            val tab = spec.tabTitlePart?.let { part -> tabs.firstOrNull { it.title.contains(part) } }
-                ?: tabs.firstOrNull()
-            tab?.let { BangumiRankSection(spec.title, listOf(it)) }
-        }
 
     private fun updateSection(index: Int, block: (BangumiRankSection) -> BangumiRankSection) {
         mutableState.update { current ->
@@ -229,10 +203,49 @@ internal class BangumiRankStateHolder(
             )
         }
     }
+}
 
-    private companion object {
-        const val FIRST_SCREEN_SECTIONS = 3
+internal fun buildPgcRankSections(
+    tabLists: List<List<BangumiRankTab>>,
+    indexIds: List<Int>,
+    sectionSpecs: List<BangumiRankSectionSpec> = emptyList(),
+): List<BangumiRankSection> {
+    if (sectionSpecs.isNotEmpty()) {
+        return sectionSpecs.mapNotNull { spec ->
+            val listIndex = indexIds.indexOf(spec.indexId)
+            val tabs = tabLists.getOrNull(listIndex).orEmpty()
+            val tab = spec.tabTitlePart?.let { part -> tabs.firstOrNull { it.title.contains(part) } }
+                ?: tabs.firstOrNull()
+            tab?.let { BangumiRankSection(spec.title, listOf(it)) }
+        }
     }
+    if (tabLists.size == 1) {
+        val tabs = tabLists[0]
+        return tabs.distinctBy { it.title }.map { tab ->
+            BangumiRankSection(title = tab.title, tabs = listOf(tab))
+        }
+    }
+    val result = ArrayList<BangumiRankSection>(tabLists.sumOf { it.size })
+    val seen = HashSet<String>()
+    tabLists.forEachIndexed { idx, tabs ->
+        val first = tabs.firstOrNull() ?: return@forEachIndexed
+        val label = when (indexIds.getOrNull(idx)) {
+            1 -> "番剧榜"
+            4 -> "国创榜"
+            else -> first.title
+        }
+        if (seen.add(label)) {
+            result += BangumiRankSection(title = label, tabs = listOf(first))
+        }
+    }
+    tabLists.forEach { tabs ->
+        tabs.drop(1).forEach { tab ->
+            if (seen.add(tab.title)) {
+                result += BangumiRankSection(title = tab.title, tabs = listOf(tab))
+            }
+        }
+    }
+    return result
 }
 
 /**

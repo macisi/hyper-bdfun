@@ -1,47 +1,63 @@
 package com.aritxonly.bdfun.presentation.popular
 
-import androidx.compose.foundation.clickable
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import com.aritxonly.bdfun.ui.stableVideoKeys
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.AppGraph
+import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
+import com.aritxonly.bdfun.feature.home.presentation.AppPullToRefresh
+import com.aritxonly.bdfun.feature.home.presentation.NativeRefreshToTopEffect
 import com.aritxonly.bdfun.navigateToVideo
-import com.aritxonly.bdfun.ui.BoundedVideoGridCells
+import com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState
 import com.aritxonly.bdfun.ui.HomeTopBarHeight
+import com.aritxonly.bdfun.ui.LocalContentSwitch
 import com.aritxonly.bdfun.ui.LocalVideoCardMorphMenu
+import com.aritxonly.bdfun.ui.contentSwitchItem
+import com.aritxonly.bdfun.ui.openVideoReport
+import com.aritxonly.bdfun.ui.rememberContentSwitch
+import com.aritxonly.bdfun.ui.rememberStatusBarTop
 import com.aritxonly.bdfun.ui.rememberVideoCardMorphMenuHandler
-import com.aritxonly.bdfun.ui.videoResultFooter
-import com.aritxonly.bdfun.ui.videoResultRows
-import com.aritxonly.bdfun.ui.videoResultSkeleton
-import com.aritxonly.teakui.chrome.TeakScrollContainer
+import com.aritxonly.bdfun.ui.saveVideoCover
+import com.aritxonly.bdfun.ui.showToast
+import com.aritxonly.bdfun.ui.stableVideoKeys
+import com.aritxonly.teakui.navigation.TeakMorphMenuItem
+import com.aritxonly.teakui.navigation.TeakMorphMenuItemStyle
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Blocklist
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Report
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /**
  * 首页第二段「热门」。
  *
- * 列表外观复用搜索结果的视频行，下拉刷新使用原生 Miuix 组件。
+ * 采用 HyperOS 4 1A 卡片、播放量/热门理由左图右文横卡与宽屏双列排布，支持「综合热门 / 全站排行榜」切换。
  */
 @Composable
 internal fun PopularPage(
@@ -50,170 +66,194 @@ internal fun PopularPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // 省略号 / 长按统一走 Activity 根部的形变菜单，和首页同一套动画；菜单内容与首页一致，只是没有发布日期。
     val morphMenu = rememberVideoCardMorphMenuHandler(rememberPopularVideoMorphItems(state))
-    val colors = MiuixTheme.colorScheme
-    val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val statusBarTop = rememberStatusBarTop()
     val gridState = state.gridState
     val videos = state.videos
-    val loading = state.loading
-    val error = state.error
-    val loadingMore = state.loadingMore
-    val end = state.end
-    val loadedOnce = state.loadedOnce
-    val videoKeys = remember(videos) { stableVideoKeys(videos, "popular-") }
+    val activeTab = state.activeTab
+    val videoKeys = remember(videos, activeTab) { stableVideoKeys(videos, "popular-${activeTab.key}-") }
+    val contentSwitch = rememberContentSwitch(activeTab.key, state.contentDirection)
     PopularPageEffects(state)
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalVideoCardMorphMenu provides morphMenu) {
-        com.aritxonly.bdfun.feature.home.presentation.AppPullToRefresh(
+    CompositionLocalProvider(
+        LocalContentSwitch provides contentSwitch,
+        LocalVideoCardMorphMenu provides morphMenu,
+    ) {
+        AppPullToRefresh(
             isRefreshing = state.refreshing,
             onRefresh = { scope.launch { state.refresh() } },
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = statusBarTop + topBarHeight),
         ) {
-            TeakScrollContainer(gridState, Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val columnCount = remember(maxWidth) { resolvePopularGridColumnCount(maxWidth.value) }
+                BindLazyScrollLimitFeedback(gridState, isVertical = true)
                 LazyVerticalGrid(
-                    columns = if (wide) BoundedVideoGridCells(280.dp, 420.dp) else GridCells.Fixed(1),
+                    columns = GridCells.Fixed(columnCount),
                     state = gridState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().overScrollVertical(),
+                    overscrollEffect = null,
                     contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = statusBarTop + topBarHeight + 6.dp,
-                        bottom = 100.dp,
+                        start = PopularGridHorizontalPadding,
+                        end = PopularGridHorizontalPadding,
+                        top = statusBarTop + topBarHeight + 10.dp,
+                        bottom = 104.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (loading && videos.isEmpty()) {
-                        videoResultSkeleton(keyPrefix = "popular-skeleton")
-                    }
-                    error?.let { message ->
-                        if (videos.isEmpty()) {
-                            item(key = "popular-error", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_error") {
-                                PopularStatus("$message · 点击重试", colors.onBackgroundVariant) {
-                                    scope.launch { state.retry() }
-                                }
-                            }
-                        }
-                    }
-                    videoResultRows(
-                        videos, "popular-",
-                        onOpenVideo = { navigateToVideo(context, it) },
-                        precomputedKeys = videoKeys,
-                    )
-                    if (loadedOnce && !loading && videos.isEmpty() && error == null) {
-                        item(key = "popular-empty", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_empty") {
-                            PopularStatus("暂时没有热门内容", colors.onBackgroundVariant)
-                        }
-                    }
-                    videoResultFooter(loadingMore = loadingMore, end = end, colors = colors)
-                    error?.let { message ->
-                        if (videos.isNotEmpty() && !loadingMore) {
-                            item(key = "popular-load-more-error", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_error") {
-                                PopularStatus("$message · 点击重试", colors.onBackgroundVariant) {
-                                    scope.launch { state.retry() }
-                                }
-                            }
-                        }
-                    }
+                    popularGridItems(state, scope, context, columnCount, videos, activeTab, videoKeys)
                 }
             }
         }
     }
 }
 
-@Composable
-private fun PopularStatus(
-    text: String,
-    color: androidx.compose.ui.graphics.Color,
-    onClick: (() -> Unit)? = null,
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.popularGridItems(
+    state: PopularPageStateHolder,
+    scope: kotlinx.coroutines.CoroutineScope,
+    context: android.content.Context,
+    columnCount: Int,
+    videos: List<VideoItem>,
+    activeTab: PopularTab,
+    videoKeys: List<String>,
 ) {
-    Text(
-        text = text,
-        color = color,
-        fontSize = 13.sp,
-        modifier = Modifier
-            .padding(top = 24.dp)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-    )
+    // 必须使用与 videoKeys 同一次组合快照捕获的 videos，避免 state.videos 先于外层重组变化导致下标越界。
+    val resolvedKeys = if (videoKeys.size == videos.size) {
+        videoKeys
+    } else {
+        stableVideoKeys(videos, "popular-${activeTab.key}-")
+    }
+    val loading = state.loading
+    val error = state.error
+    val loadedOnce = state.loadedOnce
+    item(key = "popular-mode-chips", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_mode_chips") {
+        PopularModeChips(state, scope, PopularGridHorizontalPadding)
+    }
+    if (loading && videos.isEmpty()) {
+        item(key = "popular-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_skeleton") {
+            PopularSkeletonGrid(columnCount)
+        }
+    }
+    error?.let { message ->
+        if (videos.isEmpty()) {
+            item(key = "popular-error", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_error") {
+                DiscoverErrorState(message) { scope.launch { state.retry() } }
+            }
+        }
+    }
+    itemsIndexed(items = videos, key = { index, _ -> resolvedKeys[index] }, contentType = { _, _ -> "popular_card" }) { _, video ->
+        PopularVideoCard(
+            video = video,
+            columnCount = columnCount,
+            rank = state.rankOf(video.bvid),
+            onOpenVideo = { navigateToVideo(context, video) },
+            modifier = Modifier.contentSwitchItem(),
+        )
+    }
+    if (loadedOnce && !loading && videos.isEmpty() && error == null) {
+        item(key = "popular-empty", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_empty") {
+            DiscoverErrorState("暂时没有热门内容") { scope.launch { state.retry() } }
+        }
+    }
+    if (videos.isNotEmpty()) {
+        item(key = "popular-footer", span = { GridItemSpan(maxLineSpan) }, contentType = "popular_footer") {
+            PopularFeedFooter(state) { scope.launch { state.retry() } }
+        }
+    }
 }
 
 @Composable
 private fun PopularPageEffects(state: PopularPageStateHolder) {
     LaunchedEffect(state) { state.ensureLoaded() }
-    com.aritxonly.bdfun.feature.home.presentation.NativeRefreshToTopEffect(
+    NativeRefreshToTopEffect(
         request = state.refreshRequest,
         isBusy = { state.refreshing || state.loading },
         scrollToTop = { state.gridState.animateScrollToItem(0) },
         refresh = { state.refresh() },
     )
-    // 滑到底部预取下一页；用 rememberUpdatedState 读最新数量，避免 effect 停在首屏。
-    val size by rememberUpdatedState(state.videos.size)
-    val canLoadMore by rememberUpdatedState(!state.end && !state.loadingMore && !state.loading && state.error == null)
+    // 使用 layoutInfo.totalItemsCount（包含顶部分类胶囊）判断触底，避免与视频数量混淆。
+    val canLoadMore by rememberUpdatedState(
+        state.activeTab == PopularTab.Comprehensive &&
+            state.videos.isNotEmpty() &&
+            !state.end &&
+            !state.loadingMore &&
+            !state.loading &&
+            !state.refreshing &&
+            state.error == null,
+    )
     LaunchedEffect(state.gridState) {
-        snapshotFlow { state.gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+        snapshotFlow {
+            val info = state.gridState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+        }
             .drop(1)
-            .collect { last ->
-                if (canLoadMore && size > 0 && last >= size - 4) state.loadMore()
+            .collect { (last, total) ->
+                if (canLoadMore && total > 0 && last >= total - 4) state.loadMore()
             }
     }
 }
 
-/**
- * 「热门」卡片的更多菜单：和推荐页同步（BV 复制、稍后再看、不感兴趣），
- * 但不显示发布日期；热门接口没有反馈原因，不感兴趣只从本次列表移除。
- */
+/** 「热门」卡片形变菜单：复用推荐页紧凑图标排版，并补齐「不感兴趣（本次移除）」。 */
 @Composable
 private fun rememberPopularVideoMorphItems(
     state: PopularPageStateHolder,
-): (com.aritxonly.bdfun.core.model.video.VideoItem) -> List<com.aritxonly.teakui.navigation.TeakMorphMenuItem> {
+): (VideoItem) -> List<TeakMorphMenuItem> {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(context, scope, state) {
         { video ->
+            val date = popularPublishDate(video.pubdate)
+            val header = if (date.isNotBlank()) "${video.bvid} · $date" else video.bvid
             listOf(
-                com.aritxonly.teakui.navigation.TeakMorphMenuItem(text = video.bvid) {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(
-                        android.content.ClipData.newPlainText("BV 号", video.bvid),
-                    )
-                    android.widget.Toast.makeText(context, "已复制 BV 号", android.widget.Toast.LENGTH_SHORT).show()
+                TeakMorphMenuItem(
+                    text = header,
+                    icon = MiuixIcons.Symbol.Copy,
+                    style = TeakMorphMenuItemStyle.Header,
+                ) {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("BV 号", video.bvid))
+                    context.showToast("已复制 BV 号")
                 },
-                com.aritxonly.teakui.navigation.TeakMorphMenuItem(text = "添加至稍后再看") {
+                TeakMorphMenuItem(text = "添加至稍后再看", icon = MiuixIcons.Symbol.Playlist, dividerBefore = true) {
                     scope.launch {
-                        val result = com.aritxonly.bdfun.AppGraph.videoActions.watchLater(video.aid)
-                        val message = if (result is com.aritxonly.bdfun.core.common.Outcome.Failure) {
-                            "添加失败，请稍后重试"
-                        } else {
-                            "已添加至稍后再看"
-                        }
-                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                        val result = AppGraph.videoActions.watchLater(video.aid)
+                        context.showToast(if (result is Outcome.Failure) "添加失败，请稍后重试" else "已添加至稍后再看")
                     }
                 },
-                com.aritxonly.teakui.navigation.TeakMorphMenuItem(text = "保存封面", enabled = video.cover.isNotBlank()) {
-                    com.aritxonly.bdfun.ui.saveVideoCover(context, scope, video.cover)
+                TeakMorphMenuItem(text = "保存封面", enabled = video.cover.isNotBlank(), icon = MiuixIcons.Symbol.Image) {
+                    saveVideoCover(context, scope, video.cover)
                 },
-                com.aritxonly.teakui.navigation.TeakMorphMenuItem(
+                TeakMorphMenuItem(text = "不感兴趣", icon = MiuixIcons.Symbol.Hide, dividerBefore = true) {
+                    state.dismiss(video)
+                    context.showToast("已从当前列表移除")
+                },
+                TeakMorphMenuItem(
                     text = "拉黑 ${video.ownerName}",
                     enabled = video.ownerMid > 0L,
                     danger = true,
+                    icon = MiuixIcons.Symbol.Blocklist,
+                    dividerBefore = true,
                 ) {
                     scope.launch {
-                        val result = com.aritxonly.bdfun.AppGraph.blockUser(video.ownerMid)
-                        val message = if (result is com.aritxonly.bdfun.core.common.Outcome.Failure) {
-                            "拉黑失败，请稍后重试"
-                        } else {
-                            "已拉黑 ${video.ownerName}"
-                        }
-                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                        val result = AppGraph.blockUser(video.ownerMid)
+                        context.showToast(if (result is Outcome.Failure) "拉黑失败，请稍后重试" else "已拉黑 ${video.ownerName}")
                     }
                 },
-                com.aritxonly.teakui.navigation.TeakMorphMenuItem(text = "举报", enabled = video.aid > 0, danger = true) {
-                    com.aritxonly.bdfun.ui.openVideoReport(context, video.aid)
+                TeakMorphMenuItem(text = "举报", enabled = video.aid > 0L, danger = true, icon = MiuixIcons.Symbol.Report) {
+                    openVideoReport(context, video.aid)
                 },
             )
         }
     }
+}
+
+private fun popularPublishDate(seconds: Long): String {
+    if (seconds <= 0L) return ""
+    return runCatching {
+        java.time.Instant.ofEpochSecond(seconds)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .toString()
+    }.getOrDefault("")
 }

@@ -1,7 +1,17 @@
 package com.aritxonly.teakui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -13,19 +23,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.aritxonly.teakui.TeakMenuItem
+import com.aritxonly.teakui.icons.AppGlyph
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 形变菜单项渲染形态。 */
+enum class TeakMorphMenuItemStyle {
+    Action,
+    Header,
+}
 
 /** 一条玻璃形变菜单项（与具体业务无关）。 */
 data class TeakMorphMenuItem(
     val text: String,
     val enabled: Boolean = true,
     val danger: Boolean = false,
+    val icon: VariableSymbol? = null,
+    val dividerBefore: Boolean = false,
+    val style: TeakMorphMenuItemStyle = TeakMorphMenuItemStyle.Action,
     val onClick: () -> Unit,
-)
+) {
+    internal val isRich: Boolean
+        get() = style == TeakMorphMenuItemStyle.Header || icon != null || dividerBefore
+}
 
 /** 收起弹簧要等它真正落回锚点后再卸载；提前拆宿主会让超出回弹瞬间卡回原位。 */
 private const val OverlayReleaseDelayMillis = 1200L
@@ -120,25 +153,116 @@ fun TeakMorphMenuOverlay(controller: TeakMorphMenuController) {
             if (controller.state === state && !state.open) controller.clear()
         }
     }
+    val styled = items.any { it.isRich }
     TeakMorphMenuHost(
         state = state,
+        minWidth = if (styled) 252.dp else GlassPopupDefaults.MinWidth,
+        maxWidth = if (styled) 312.dp else GlassPopupDefaults.MaxWidth,
+        maxHeight = if (styled) 440.dp else GlassPopupDefaults.MaxHeight,
         onDismiss = {
             dismiss?.invoke()
             controller.hide()
         },
     ) { close ->
-        items.forEach { item ->
-            TeakMenuItem(
-                text = item.text,
-                enabled = item.enabled,
-                contentColor = if (item.danger) Color(0xFFE5484D) else null,
-                onClick = {
-                    if (!item.enabled) return@TeakMenuItem
+        // GlassPopupColumn 的固有高度探测只统计前 8 个直接子节点；统一包进一个 Column，避免菜单项加分隔线触发滚动条。
+        Column(modifier = Modifier.fillMaxWidth()) {
+            items.forEach { item ->
+                MorphOverlayMenuEntry(item = item) {
                     close { item.onClick() }
                     dismiss?.invoke()
                     controller.hide()
-                },
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MorphOverlayMenuEntry(
+    item: TeakMorphMenuItem,
+    onTrigger: () -> Unit,
+) {
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val dangerColor = if (isDark) Color(0xFFFF5C61) else Color(0xFFD93036)
+    if (item.dividerBefore) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .height(0.5.dp)
+                .background(MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.11f)),
+        )
+    }
+    when (item.style) {
+        TeakMorphMenuItemStyle.Header -> MorphOverlayHeaderRow(item, onTrigger)
+        TeakMorphMenuItemStyle.Action -> if (item.icon != null) {
+            MorphOverlayIconRow(item, dangerColor, onTrigger)
+        } else {
+            TeakMenuItem(
+                text = item.text,
+                enabled = item.enabled,
+                contentColor = if (item.danger) dangerColor else null,
+                onClick = { if (item.enabled) onTrigger() },
             )
         }
+    }
+}
+
+@Composable
+private fun MorphOverlayHeaderRow(
+    item: TeakMorphMenuItem,
+    onTrigger: () -> Unit,
+) {
+    val baseColor = MiuixTheme.colorScheme.onSurfaceContainer
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = item.enabled, onClick = onTrigger)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = item.text,
+            color = baseColor.copy(alpha = 0.62f),
+            style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        item.icon?.let { symbol ->
+            AppGlyph(symbol, tint = baseColor.copy(alpha = 0.6f), size = 14.dp)
+        }
+    }
+}
+
+@Composable
+private fun MorphOverlayIconRow(
+    item: TeakMorphMenuItem,
+    dangerColor: Color,
+    onTrigger: () -> Unit,
+) {
+    val baseColor = if (item.danger) dangerColor else MiuixTheme.colorScheme.onSurfaceContainer
+    val activeColor = if (item.enabled) baseColor else baseColor.copy(alpha = 0.42f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 38.dp)
+            .clickable(enabled = item.enabled, onClick = onTrigger)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item.icon?.let { symbol ->
+            AppGlyph(symbol, tint = activeColor, size = 17.dp)
+        }
+        Text(
+            text = item.text,
+            color = activeColor,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

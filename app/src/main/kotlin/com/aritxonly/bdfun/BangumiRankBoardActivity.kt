@@ -2,7 +2,10 @@ package com.aritxonly.bdfun
 
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankTab
+import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.navigation.createRouteIntent
@@ -28,20 +31,31 @@ class BangumiRankBoardActivity : BdFunActivity() {
             }
         val title = route.title.ifBlank { "排行榜" }
         val settings = AppGraph.settings
-        val holder = AppGraph.bangumiRankBoardState(route.rankId, route.oid, title)
+        val holder = AppGraph.bangumiRankBoardState(route.rankId, route.oid, title, route.channel)
         setContent {
+            val boardUi by holder.state.collectAsStateWithLifecycle()
+            val activeTitle = boardUi.activeTab?.title?.takeIf { it.isNotBlank() } ?: title
             TeakActivityScaffold(
                 settings = settings,
                 onBack = { finish() },
-                options = ActivityPageOptions(title = title),
+                options = ActivityPageOptions(title = activeTitle, limitContentWidth = false),
             ) {
-                BangumiRankBoardScreen(holder, onOpenSeason = rememberBangumiOpener(this))
+                BangumiRankBoardScreen(
+                    holder = holder,
+                    fallbackTitle = title,
+                    onOpenSeason = rememberBangumiOpener(this),
+                )
             }
         }
     }
 
     companion object {
-        fun open(context: Context, tab: BangumiRankTab, title: String = tab.title) {
+        fun open(
+            context: Context,
+            tab: BangumiRankTab,
+            title: String = tab.title,
+            channel: PgcRankChannel = PgcRankChannel.None,
+        ) {
             context.startActivity(
                 createRouteIntent(
                     context,
@@ -49,6 +63,7 @@ class BangumiRankBoardActivity : BdFunActivity() {
                         rankId = tab.rankId,
                         oid = tab.oid,
                         title = title,
+                        channel = channel,
                     ),
                 ),
             )

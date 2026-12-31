@@ -9,20 +9,22 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -34,33 +36,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.runtime.derivedStateOf
-import kotlin.math.floor
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.ui.rememberImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
-import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 顶部头图的一张：横版封面 + 标题 + 一句推荐语。 */
 internal data class BangumiBannerItem(
@@ -79,8 +71,8 @@ private const val CARD_WIDTH_RATIO = 0.72f * FAN_SCALE
 /** 相邻槽位的水平间距，相对卡片宽度；两侧各露出一小条且整排不超出屏幕。 */
 private const val SPACING_TO_CARD = 0.15f
 
-/** 宽屏上限，避免平板上头图高得离谱。 */
-private val MaxCardWidth = 360.dp * FAN_SCALE
+/** 宽屏上限，兼顾平板竖屏与横屏时的头图张力，不至两侧偏空或高得离谱。 */
+private val MaxCardWidth = 440.dp
 
 /** 卡片高度之外的舞台余量，给透视倾斜留一点呼吸空间。 */
 private val StageExtraHeight = 40.dp * FAN_SCALE
@@ -113,11 +105,35 @@ internal fun BangumiBanner(
     items: List<BangumiBannerItem>,
     onOpen: (Long) -> Unit,
 ) {
-    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
-        android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    // 竖屏 5 张可见，横屏 9 张可见；多留一张停在隐藏位等待入场。
-    val visibleRadius = if (landscape) 4f else 2f
-    val slotCount = if (landscape) 10 else BANGUMI_FAN_SLOT_COUNT
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val visibleRadius = when {
+            maxWidth >= 840.dp -> 4f
+            maxWidth >= 600.dp -> 3f
+            else -> 2f
+        }
+        val slotCount = when {
+            maxWidth >= 840.dp -> 10
+            maxWidth >= 600.dp -> 8
+            else -> BANGUMI_FAN_SLOT_COUNT
+        }
+        BangumiBannerContent(
+            items = items,
+            maxStageWidth = maxWidth,
+            visibleRadius = visibleRadius,
+            slotCount = slotCount,
+            onOpen = onOpen,
+        )
+    }
+}
+
+@Composable
+private fun BangumiBannerContent(
+    items: List<BangumiBannerItem>,
+    maxStageWidth: Dp,
+    visibleRadius: Float,
+    slotCount: Int,
+    onOpen: (Long) -> Unit,
+) {
     val fan = remember(items, slotCount) { items.distinctBy { it.seasonId }.take(slotCount) }
     if (fan.isEmpty()) {
         BangumiBannerPlaceholder()
@@ -126,13 +142,63 @@ internal fun BangumiBanner(
     // 简介是后补的：用 seasonId 作为焦点状态的 key，标题/简介更新时不重置轮播位置。
     val fanIds = remember(fan) { fan.map { it.seasonId } }
     val count = fan.size
-    // 只有卡数刚好等于槽位数时两端才各有一张隐藏卡，能无缝环绕；不够时退化成静态扇形。
     val canCycle = count == slotCount
     val focus = remember(fanIds) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // 手动操作后暂停自动轮播；每次点卡/划动都重新计时 8 秒。
     var pausedUntil by remember(fanIds) { mutableLongStateOf(0L) }
+    BangumiBannerAutoCycle(fanIds, canCycle, focus, pausedUntil)
 
+    fun pauseAuto() {
+        pausedUntil = SystemClock.elapsedRealtime() + MANUAL_PAUSE_MS
+    }
+
+    val activeDot by remember(focus, count, canCycle) {
+        derivedStateOf {
+            if (count <= 0) 0
+            else if (canCycle) Math.floorMod(focus.value.roundToInt(), count)
+            else ((count - 1) / 2).coerceIn(0, count - 1)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BangumiFanStage(
+            maxStageWidth = maxStageWidth,
+            fan = fan,
+            canCycle = canCycle,
+            focus = focus,
+            visibleRadius = visibleRadius,
+            onSelect = { index ->
+                val item = fan[index]
+                val target = focus.targetValue
+                val targetSlot = bangumiFanSlot(index, target, count, visibleRadius)
+                if (!canCycle || abs(targetSlot) < 0.5f) {
+                    onOpen(item.seasonId)
+                } else {
+                    pauseAuto()
+                    scope.launch { focus.animateTo(target + targetSlot, fanTween(targetSlot)) }
+                }
+            },
+            onSwipe = { direction ->
+                if (canCycle) {
+                    pauseAuto()
+                    scope.launch { focus.animateTo(focus.targetValue + direction, fanTween(1f)) }
+                }
+            },
+        )
+        if (count > 1) BangumiBannerDots(count = count, activeIndex = activeDot)
+    }
+}
+
+@Composable
+private fun BangumiBannerAutoCycle(
+    fanIds: List<Long>,
+    canCycle: Boolean,
+    focus: Animatable<Float, AnimationVector1D>,
+    pausedUntil: Long,
+) {
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(fanIds, canCycle, focused, pausedUntil) {
         if (!canCycle || !focused) return@LaunchedEffect
@@ -144,42 +210,32 @@ internal fun BangumiBanner(
             focus.animateTo(focus.targetValue + 1f, fanTween(1f))
         }
     }
+}
 
-    fun pauseAuto() {
-        pausedUntil = SystemClock.elapsedRealtime() + MANUAL_PAUSE_MS
+@Composable
+private fun BangumiBannerDots(count: Int, activeIndex: Int) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { index ->
+            val selected = index == activeIndex
+            Box(
+                modifier = Modifier
+                    .width(if (selected) 14.dp else 4.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) colors.primary else colors.onBackground.copy(alpha = 0.18f)),
+            )
+        }
     }
-
-    BangumiFanStage(
-        fan = fan,
-        canCycle = canCycle,
-        focus = focus,
-        visibleRadius = visibleRadius,
-        onSelect = { index ->
-            val item = fan[index]
-            val target = focus.targetValue
-            val targetSlot = bangumiFanSlot(index, target, count)
-            when {
-                !canCycle -> onOpen(item.seasonId)
-                abs(targetSlot) < 0.5f -> onOpen(item.seasonId)
-                else -> {
-                    pauseAuto()
-                    scope.launch {
-                        focus.animateTo(target + targetSlot, fanTween(targetSlot))
-                    }
-                }
-            }
-        },
-        onSwipe = { direction ->
-            if (canCycle) {
-                pauseAuto()
-                scope.launch { focus.animateTo(focus.targetValue + direction, fanTween(1f)) }
-            }
-        },
-    )
 }
 
 @Composable
 private fun BangumiFanStage(
+    maxStageWidth: Dp,
     fan: List<BangumiBannerItem>,
     canCycle: Boolean,
     focus: Animatable<Float, AnimationVector1D>,
@@ -187,24 +243,22 @@ private fun BangumiFanStage(
     onSelect: (Int) -> Unit,
     onSwipe: (Int) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // 卡片保持原有大小；横屏只是把更多卡延伸到屏幕外，不缩小。
-        val cardWidth = (maxWidth * CARD_WIDTH_RATIO).coerceAtMost(MaxCardWidth)
-        val cardHeight = cardWidth * 9f / 16f
-        val stageHeight = cardHeight + StageExtraHeight
-        val density = LocalDensity.current
-        val spacingPx = with(density) { (cardWidth * SPACING_TO_CARD).toPx() }
-        val swipeThresholdPx = with(density) { 42.dp.toPx() }
+    // 卡片保持原有大小；宽屏只是把更多卡延伸到左右两侧，不缩小。
+    val cardWidth = (maxStageWidth * CARD_WIDTH_RATIO).coerceAtMost(MaxCardWidth)
+    val cardHeight = cardWidth * 9f / 16f
+    val stageHeight = cardHeight + StageExtraHeight
+    val density = LocalDensity.current
+    val spacingPx = with(density) { (cardWidth * SPACING_TO_CARD).toPx() }
+    val swipeThresholdPx = with(density) { 42.dp.toPx() }
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(stageHeight)
-                .bangumiFanSwipe(canCycle, swipeThresholdPx, onSwipe),
-            contentAlignment = Alignment.Center,
-        ) {
-            BangumiFanCards(fan, canCycle, focus, visibleRadius, cardWidth, cardHeight, spacingPx, onSelect)
-        }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(stageHeight)
+            .bangumiFanSwipe(canCycle, swipeThresholdPx, onSwipe),
+        contentAlignment = Alignment.Center,
+    ) {
+        BangumiFanCards(fan, canCycle, focus, visibleRadius, cardWidth, cardHeight, spacingPx, onSelect)
     }
 }
 
@@ -280,47 +334,6 @@ private fun BangumiFanCards(
                 },
         )
     }
-}
-
-@Composable
-internal fun BangumiFanCardLabels(
-    item: BangumiBannerItem,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier.padding(start = 13.dp, end = 13.dp, bottom = 11.dp),
-    ) {
-        Text(
-            text = item.title,
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item.subtitle.isNotBlank()) {
-            Text(
-                text = item.subtitle,
-                color = Color(0xCCFFFFFF),
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BangumiBannerPlaceholder() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(218.dp)
-            .padding(top = 4.dp)
-            .clip(HyperCornerShape(14.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainer),
-    )
 }
 
 /** 位移越大动画越长，点两张之外的卡时不会显得急停。 */

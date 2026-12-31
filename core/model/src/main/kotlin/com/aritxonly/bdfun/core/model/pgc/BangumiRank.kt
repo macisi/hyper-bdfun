@@ -34,6 +34,19 @@ data class BangumiRankEntry(
     val vip: Boolean = false,
 )
 
+/** 排行榜频道类型：用于区分番剧页、影视页或单榜无频道上下文。 */
+enum class PgcRankChannel(val wireName: String) {
+    None(""),
+    Bangumi("bangumi"),
+    Cinema("cinema"),
+    ;
+
+    companion object {
+        fun fromWireName(raw: String): PgcRankChannel =
+            entries.firstOrNull { it.wireName == raw } ?: None
+    }
+}
+
 /** 一个榜单的完整内容；接口一次性返回整榜，不分页。 */
 data class BangumiRankBoard(
     val note: String = "",

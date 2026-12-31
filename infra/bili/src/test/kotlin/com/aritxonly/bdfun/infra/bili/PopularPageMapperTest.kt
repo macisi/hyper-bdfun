@@ -1,11 +1,15 @@
 package com.aritxonly.bdfun.infra.bili
 
+import com.aritxonly.bdfun.core.common.AppError
+import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.infra.bili.mapper.readPopularPage
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /**
  * 样本来源：2026-11-19 匿名请求 `https://api.bilibili.com/x/web-interface/popular?pn=1&ps=5`，
@@ -46,5 +50,77 @@ class PopularPageMapperTest {
     @Test fun emptyPageStopsPagingEvenWithoutNoMore() {
         val empty = JSONObject("""{"list":[],"no_more":false}""")
         assertFalse(readPopularPage(empty).hasMore)
+    }
+
+    @Test fun rankingRequestUsesWbiSignatureAndMapsRealSample() = runBlocking {
+        // 样本按 `/x/web-interface/ranking/v2?rid=0&type=all` 真实返回结构裁剪，保留 rcmd_reason、dimension 与脏数据项。
+        val rankingJson = """
+            {
+              "code": 0,
+              "message": "0",
+              "data": {
+                "note": "根据稿件内容质量等综合得分排名",
+                "list": [
+                  {
+                    "aid": 117637157751172,
+                    "cid": 43721230307,
+                    "bvid": "BV1RankSample1",
+                    "pic": "http://i1.hdslb.com/bfs/archive/rank1.jpg",
+                    "title": "全站榜首样片",
+                    "pubdate": 1795000925,
+                    "duration": 145,
+                    "tname": "动画",
+                    "rcmd_reason": {"content": "百万播放"},
+                    "owner": {"mid": 360046931, "name": "榜首UP", "face": "https://i2.hdslb.com/bfs/face/rank.jpg"},
+                    "stat": {"view": 3264000, "danmaku": 12000, "like": 250000},
+                    "dimension": {"width": 1920, "height": 1080}
+                  },
+                  {"aid": 2, "bvid": "", "title": "缺失 bvid 脏数据"}
+                ]
+              }
+            }
+        """.trimIndent()
+        var capturedPath = ""
+        var capturedRid: String? = null
+        var capturedType: String? = null
+        var capturedWrid: String? = null
+        var capturedWts: String? = null
+        val (bili, _) = biliDataForTest { request ->
+            when (request.url.encodedPath) {
+                "/x/web-interface/ranking/v2" -> {
+                    capturedPath = request.url.encodedPath
+                    capturedRid = request.url.queryParameter("rid")
+                    capturedType = request.url.queryParameter("type")
+                    capturedWrid = request.url.queryParameter("w_rid")
+                    capturedWts = request.url.queryParameter("wts")
+                    jsonResponse(request, rankingJson)
+                }
+                "/x/player/pagelist" -> jsonResponse(request, """{"code":0,"data":[]}""")
+                else -> error("unexpected ${request.url}")
+            }
+        }
+
+        val outcome = bili.popular.ranking(0)
+        assertEquals("/x/web-interface/ranking/v2", capturedPath)
+        assertEquals("0", capturedRid)
+        assertEquals("all", capturedType)
+        assertFalse(capturedWrid.isNullOrBlank())
+        assertFalse(capturedWts.isNullOrBlank())
+        assertTrue(outcome is Outcome.Success)
+        val videos = (outcome as Outcome.Success).value
+        assertEquals(1, videos.size)
+        val top = videos.single()
+        assertEquals("BV1RankSample1", top.bvid)
+        assertEquals("全站榜首样片", top.title)
+        assertEquals("百万播放", top.reason)
+        assertEquals(3264000L, top.play)
+        assertEquals(1795000925L, top.pubdate)
+        assertEquals("榜首UP", top.ownerName)
+    }
+
+    @Test fun rankingNetworkFailureMapsToNetworkOutcome() = runBlocking {
+        val (bili, _) = biliDataForTest { throw IOException("offline") }
+        val outcome = bili.popular.ranking(0)
+        assertTrue(outcome is Outcome.Failure && outcome.error is AppError.Network)
     }
 }

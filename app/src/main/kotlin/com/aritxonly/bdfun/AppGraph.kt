@@ -44,8 +44,12 @@ object AppGraph {
     internal fun dynamicFeedStateFor(type: String) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.dynamicFeedStateFor(type)
     internal val bangumiRankState get() = checkNotNull(container) { "AppGraph 尚未初始化" }.bangumiRankState
-    internal fun bangumiRankBoardState(rankId: Long, oid: String, title: String) =
-        checkNotNull(container) { "AppGraph 尚未初始化" }.bangumiRankBoardState(rankId, oid, title)
+    internal fun bangumiRankBoardState(
+        rankId: Long,
+        oid: String,
+        title: String,
+        channel: com.aritxonly.bdfun.core.model.pgc.PgcRankChannel = com.aritxonly.bdfun.core.model.pgc.PgcRankChannel.None,
+    ) = checkNotNull(container) { "AppGraph 尚未初始化" }.bangumiRankBoardState(rankId, oid, title, channel)
     internal fun onboardingStateHolder(scope: kotlinx.coroutines.CoroutineScope, step: Int) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.onboardingStateHolder(scope, step)
     internal fun inlineVideoStateHolder(bvid: String, quality: Int) =

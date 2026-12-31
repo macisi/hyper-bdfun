@@ -16,7 +16,9 @@ import com.aritxonly.bdfun.infra.bili.BiliData
 import com.aritxonly.bdfun.BuildConfig
 import com.aritxonly.bdfun.AppThemePalette
 import com.aritxonly.bdfun.core.application.rollout.RemoteSettingsController
+import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import com.aritxonly.bdfun.data.*
+import com.aritxonly.bdfun.feature.pgc.application.toSpec
 import com.aritxonly.teakui.settings.TeakDebugLog
 
 /** 使用 applicationContext，避免进程级依赖持有 Activity。 */
@@ -210,7 +212,10 @@ internal class AppContainer(
         com.aritxonly.bdfun.presentation.popular.PopularPageStateHolder(bili.popular)
     }
     val bangumiRankState by lazy {
-        com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(bili.pgcRank).also { closeables += it::close }
+        com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(
+            repository = bili.pgcRank,
+            channelSpec = PgcRankChannel.Bangumi.toSpec(),
+        ).also { closeables += it::close }
     }
     // 首页「影视」段：界面与番剧页完全同构，只是数据换成电影/电视剧/纪录片/综艺。
     val cinemaPageState by sessionResets.lazy({
@@ -218,25 +223,31 @@ internal class AppContainer(
     }, { it.clear() })
     val cinemaRankState by lazy {
         com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder(
-            bili.pgcRank,
-            indexIds = listOf(2, 5, 3, 7),
-            seasonTypes = listOf(2, 5, 3, 7),
-            mergedTitle = "热门影视榜",
-            sectionSpecs = listOf(
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("电影榜", 2),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("动画榜", 2, "动画"),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("喜剧榜", 2, "喜剧"),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("动作榜", 2, "动作"),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("电视剧榜", 5),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("纪录片榜", 3),
-                com.aritxonly.bdfun.feature.pgc.application.BangumiRankSectionSpec("综艺榜", 7),
-            ),
+            repository = bili.pgcRank,
+            channelSpec = PgcRankChannel.Cinema.toSpec(),
         ).also { closeables += it::close }
     }
     /** 单榜全量页用：每次进页面建一个，退出即丢，不占进程缓存。 */
-    fun bangumiRankBoardState(rankId: Long, oid: String, title: String) = com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder(
-        bili.pgcRank,
-        com.aritxonly.bdfun.core.model.pgc.BangumiRankTab(rankId, title, oid))
+    fun bangumiRankBoardState(
+        rankId: Long,
+        oid: String,
+        title: String,
+        channel: PgcRankChannel = PgcRankChannel.None,
+    ): com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder {
+        val initialTab = com.aritxonly.bdfun.core.model.pgc.BangumiRankTab(rankId, title, oid)
+        val sourceHolder = when (channel) {
+            PgcRankChannel.Bangumi -> bangumiRankState
+            PgcRankChannel.Cinema -> cinemaRankState
+            PgcRankChannel.None -> null
+        }
+        return com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder(
+            repository = bili.pgcRank,
+            initialTab = initialTab,
+            initialTabs = sourceHolder?.currentTabs().orEmpty(),
+            initialVipSeasons = sourceHolder?.cachedVipSeasons().orEmpty(),
+            channelSpec = channel.toSpec(),
+        )
+    }
 
     private val dynamicFeedSlots by sessionResets.lazy({ DynamicFeedSlots(bili.feedPage, { sessionController.identity },
         { sessionController.identity.mid != null }, presentationScope, liveUpdateNotifier::publishFeedLiveUsers) }, { it.clearStale() })

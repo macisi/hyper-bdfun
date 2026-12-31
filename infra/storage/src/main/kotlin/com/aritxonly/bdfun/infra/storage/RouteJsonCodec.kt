@@ -10,6 +10,7 @@ import com.aritxonly.bdfun.core.model.feed.FeedAttachments
 
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 
+import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.core.model.video.*
 import com.aritxonly.bdfun.core.model.feed.*
@@ -50,7 +51,7 @@ class RouteJsonCodec {
             is Route.Relation -> { put("type", "relation"); put("mid", route.mid); put("fans", route.fans) }
             is Route.BangumiRankBoard -> {
                 put("type", "bangumi-rank-board"); put("rankId", route.rankId)
-                put("oid", route.oid); put("title", route.title)
+                put("oid", route.oid); put("title", route.title); put("channel", route.channel.wireName)
             }
             is Route.MessageDetail -> { put("type", "message-detail"); put("kind", route.kind) }
             is Route.Terms -> { put("type", "terms"); put("replay", route.replay) }
@@ -80,7 +81,10 @@ class RouteJsonCodec {
             "pgc-follow" -> Route.PgcFollow(value.optInt("initialTab"))
             "relation" -> Route.Relation(value.getLong("mid"), value.optBoolean("fans"))
             "bangumi-rank-board" -> Route.BangumiRankBoard(
-                value.getLong("rankId"), value.getString("oid"), value.optString("title").ifBlank { "排行榜" },
+                value.getLong("rankId"),
+                value.getString("oid"),
+                value.optString("title").ifBlank { "排行榜" },
+                PgcRankChannel.fromWireName(value.optString("channel")),
             )
             "message-detail" -> Route.MessageDetail(value.optString("kind"))
             "terms" -> Route.Terms(value.optBoolean("replay"))

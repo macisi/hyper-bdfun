@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.navigation
 
+import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 
@@ -27,7 +28,12 @@ sealed interface Route {
     data class LiveRoom(val roomId: Long = 0L, val restoreAudioOnly: Boolean = false) : Route
     data class PgcFollow(val initialTab: Int = 0) : Route
     data class Relation(val mid: Long, val fans: Boolean = false) : Route
-    data class BangumiRankBoard(val rankId: Long, val oid: String, val title: String = "排行榜") : Route
+    data class BangumiRankBoard(
+        val rankId: Long,
+        val oid: String,
+        val title: String = "排行榜",
+        val channel: PgcRankChannel = PgcRankChannel.None,
+    ) : Route
     data class MessageDetail(val kind: String) : Route
     data class Terms(val replay: Boolean = false) : Route
     data class Update(val forced: Boolean = false, val forceMessage: String = "") : Route

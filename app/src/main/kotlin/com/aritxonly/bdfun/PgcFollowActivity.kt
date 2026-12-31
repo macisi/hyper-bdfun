@@ -22,7 +22,7 @@ class PgcFollowActivity : BdFunActivity() {
             TeakActivityScaffold(
                 settings = AppGraph.settings,
                 onBack = ::finish,
-                options = ActivityPageOptions(title = "追番与追剧"),
+                options = ActivityPageOptions(title = "追番与追剧", limitContentWidth = false),
             ) {
                 PgcFollowScreen(
                     holder = holder,

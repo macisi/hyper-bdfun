@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.feature.pgc.application
 
+import com.aritxonly.bdfun.core.common.AppError
 import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.PgcFollowRepository
 import com.aritxonly.bdfun.core.model.pgc.BangumiCard
@@ -115,5 +116,72 @@ class PgcFollowStateHolderTest {
         block = true
         holder2.loadMore()
         assertEquals(listOf(1L, 2L), holder2.state.value.active.items.map { it.seasonId })
+    }
+
+    @Test fun refreshFailureAndLoadMoreFailurePreserveExistingItemsForRetry() = runBlocking {
+        var failNext = false
+        val repo = object : PgcFollowRepository {
+            override suspend fun followingPage(
+                type: PgcFollowType,
+                status: PgcFollowStatus,
+                page: Int,
+                pageSize: Int,
+            ): Outcome<PgcFollowPage> = if (failNext) {
+                Outcome.Failure(AppError.Network("分页失败"))
+            } else {
+                Outcome.Success(PgcFollowPage(listOf(card(page.toLong())), total = 2, page = page, pageSize = 30, hasMore = true))
+            }
+        }
+        val holder = PgcFollowStateHolder(repo, { true })
+        holder.ensureLoaded()
+        assertEquals(listOf(1L), holder.state.value.active.items.map { it.seasonId })
+
+        failNext = true
+        holder.loadMore()
+        assertEquals(listOf(1L), holder.state.value.active.items.map { it.seasonId })
+        assertEquals("分页失败", holder.state.value.active.error)
+
+        // 翻页失败后 retry() 应继续拉取下一页，而非刷新回第 1 页。
+        failNext = false
+        holder.retry()
+        assertEquals(listOf(1L, 2L), holder.state.value.active.items.map { it.seasonId })
+        assertEquals(null, holder.state.value.active.error)
+
+        failNext = true
+        holder.refresh()
+        assertEquals(listOf(1L, 2L), holder.state.value.active.items.map { it.seasonId })
+        assertEquals("分页失败", holder.state.value.active.error)
+        assertFalse(holder.state.value.active.refreshing)
+
+        // 刷新失败后即使 hasMore 变为 false，retry() 也应重新刷新第 1 页而不是短路。
+        val singlePageRepo = object : PgcFollowRepository {
+            var failRefresh = false
+            val requestedPages = mutableListOf<Int>()
+            override suspend fun followingPage(
+                type: PgcFollowType,
+                status: PgcFollowStatus,
+                page: Int,
+                pageSize: Int,
+            ): Outcome<PgcFollowPage> {
+                requestedPages += page
+                return if (failRefresh) {
+                    Outcome.Failure(AppError.Network("刷新失败"))
+                } else {
+                    Outcome.Success(PgcFollowPage(listOf(card(99L)), total = 1, page = page, pageSize = 30, hasMore = false))
+                }
+            }
+        }
+        val singleHolder = PgcFollowStateHolder(singlePageRepo, { true })
+        singleHolder.ensureLoaded()
+        assertFalse(singleHolder.state.value.active.hasMore)
+
+        singlePageRepo.failRefresh = true
+        singleHolder.refresh()
+        assertEquals("刷新失败", singleHolder.state.value.active.error)
+
+        singlePageRepo.failRefresh = false
+        singleHolder.retry()
+        assertEquals(null, singleHolder.state.value.active.error)
+        assertEquals(listOf(1, 1, 1), singlePageRepo.requestedPages)
     }
 }

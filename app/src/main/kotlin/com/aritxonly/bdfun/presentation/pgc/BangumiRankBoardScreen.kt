@@ -1,165 +1,224 @@
 package com.aritxonly.bdfun.presentation.pgc
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder
-import com.aritxonly.bdfun.ui.FeedCardShape
-import com.aritxonly.bdfun.ui.rememberImageRequest
-import com.aritxonly.teakui.chrome.TrackTeakPageScroll
-import com.aritxonly.teakui.teakOverlayTitleBarInset
-import kotlinx.coroutines.launch
-import com.aritxonly.bdfun.ui.reuseMediaCardLayer
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.feature.home.presentation.AppPullToRefresh
+import com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardStateHolder
+import com.aritxonly.bdfun.presentation.common.fullBleedHorizontal
+import com.aritxonly.bdfun.ui.rememberStatusBarTop
+import com.aritxonly.teakui.chrome.TeakChromeDefaults
+import com.aritxonly.teakui.chrome.TeakLargeTitle
+import com.aritxonly.teakui.chrome.TrackTeakPageScroll
+import com.aritxonly.teakui.navigation.TeakChip
+import com.aritxonly.teakui.navigation.TeakSlidingChipRow
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+
+internal fun resolveRankBoardColumnCount(maxWidthDp: Float): Int = if (maxWidthDp >= 600f) 2 else 1
 
 /**
- * 单榜全量页：官方是进独立页面（RankFragment），这里用独立 Activity 对齐。
- * 接口一次给整榜，所以只有「加载中 / 空 / 出错 + 重试」三态，没有分页。
+ * 单榜全量页：与热门页统一「手机单列横卡 + 平板 2 列横卡」，顶部支持同频道胶囊切榜与下拉刷新。
  */
 @Composable
 internal fun BangumiRankBoardScreen(
     holder: BangumiRankBoardStateHolder,
+    fallbackTitle: String = "排行榜",
     onOpenSeason: (Long) -> Unit,
 ) {
     val ui by holder.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    // 榜单是独立 Activity：登记滚动状态，页面壳的状态栏点击才能回顶。
-    TrackTeakPageScroll(listState)
+    val gridState = rememberLazyGridState()
+    val statusBarTop = rememberStatusBarTop()
+    val horizontalPadding = 12.dp
+
+    TrackTeakPageScroll(gridState)
+    BindLazyScrollLimitFeedback(gridState, isVertical = true)
     LaunchedEffect(holder) { holder.ensureLoaded() }
-    val colors = MiuixTheme.colorScheme
-    val topInset = teakOverlayTitleBarInset()
 
-    when {
-        ui.entries.isEmpty() && ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 40.dp)
+    var lastSelectedTab by remember(holder) { mutableIntStateOf(ui.selectedIndex) }
+    LaunchedEffect(ui.selectedIndex) {
+        if (lastSelectedTab != ui.selectedIndex) {
+            lastSelectedTab = ui.selectedIndex
+            gridState.scrollToItem(0)
         }
+    }
 
-        ui.entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(ui.error ?: "暂无内容", color = colors.onBackgroundVariant, fontSize = 13.sp)
-                Text(
-                    text = "点击重试",
-                    color = colors.primary,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(HyperCornerShape(8.dp))
-                        .clickable { scope.launch { holder.retry() } }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        else -> LazyColumn(
-            state = listState,
+    val activeTitle = ui.activeTab?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = resolveRankBoardColumnCount(maxWidth.value)
+        AppPullToRefresh(
+            isRefreshing = ui.refreshing,
+            onRefresh = { scope.launch { holder.refresh() } },
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = statusBarTop + TeakChromeDefaults.TopBarHeight),
         ) {
-            if (ui.note.isNotBlank()) {
-                item(key = "note") {
-                    Text(
-                        text = ui.note,
-                        color = colors.onBackgroundVariant,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
+            RankBoardGrid(
+                ui = ui,
+                activeTitle = activeTitle,
+                columns = columns,
+                gridState = gridState,
+                horizontalPadding = horizontalPadding,
+                statusBarTop = statusBarTop,
+                onSelectTab = { index -> scope.launch { holder.selectTab(index) } },
+                onRetry = { scope.launch { holder.retry() } },
+                onRefresh = { scope.launch { holder.refresh() } },
+                onOpenSeason = onOpenSeason,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RankBoardGrid(
+    ui: com.aritxonly.bdfun.feature.pgc.application.BangumiRankBoardUiState,
+    activeTitle: String,
+    columns: Int,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    horizontalPadding: Dp,
+    statusBarTop: Dp,
+    onSelectTab: (Int) -> Unit,
+    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenSeason: (Long) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Fixed(columns),
+        modifier = Modifier.fillMaxSize().overScrollVertical(),
+        overscrollEffect = null,
+        contentPadding = PaddingValues(
+            start = horizontalPadding,
+            end = horizontalPadding,
+            top = statusBarTop + TeakChromeDefaults.ContentTopPadding,
+            bottom = TeakChromeDefaults.ContentBottomPadding,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "rank-board-header", span = { GridItemSpan(maxLineSpan) }, contentType = "rank_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TeakLargeTitle(title = activeTitle)
+                if (ui.tabs.size > 1) {
+                    RankBoardTabRow(ui.tabs, ui.selectedIndex, horizontalPadding, onSelectTab)
+                }
+                if (ui.note.isNotBlank()) {
+                    Text(ui.note, color = colors.onBackgroundVariant, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
-            items(ui.entries, key = { it.seasonId }) { entry ->
-                RankBoardRow(entry) { onOpenSeason(entry.seasonId) }
+        }
+        when {
+            ui.entries.isEmpty() && ui.loading -> {
+                item(key = "rank-board-skeleton", span = { GridItemSpan(maxLineSpan) }) {
+                    RankBoardSkeletonGrid(columns)
+                }
+            }
+            ui.entries.isEmpty() -> {
+                item(key = "rank-board-empty", span = { GridItemSpan(maxLineSpan) }) {
+                    RankBoardErrorBox(message = ui.error ?: "暂无内容", onRetry = onRetry)
+                }
+            }
+            else -> {
+                items(ui.entries, key = { "${ui.selectedIndex}-${it.seasonId}" }, contentType = { "rank_row" }) { entry ->
+                    RankBoardRow(entry = entry, columns = columns, onClick = { onOpenSeason(entry.seasonId) })
+                }
+                item(key = "rank-board-footer", span = { GridItemSpan(maxLineSpan) }) {
+                    RankBoardFooter(entryCount = ui.entries.size, error = ui.error, onRefresh = onRefresh)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RankBoardRow(entry: com.aritxonly.bdfun.core.model.pgc.BangumiRankEntry, onClick: () -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    Row(
+private fun RankBoardFooter(entryCount: Int, error: String?, onRefresh: () -> Unit) {
+    val footerText = error?.let { "$it · 下拉或点击重试" } ?: "已展示当前榜单前 $entryCount 名"
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .reuseMediaCardLayer()
-            .clip(FeedCardShape)
-            .background(colors.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = 12.dp)
+            .then(if (error != null) Modifier.clickable(onClick = onRefresh) else Modifier),
+        contentAlignment = Alignment.Center,
     ) {
+        Text(footerText, color = MiuixTheme.colorScheme.onBackgroundVariant, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun RankBoardTabRow(
+    tabs: List<com.aritxonly.bdfun.core.model.pgc.BangumiRankTab>,
+    selectedIndex: Int,
+    horizontalBleed: Dp,
+    onSelect: (Int) -> Unit,
+) {
+    val chips = remember(tabs) {
+        tabs.mapIndexed { index, tab -> TeakChip(index, tab.title) }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fullBleedHorizontal(horizontalBleed),
+    ) {
+        TeakSlidingChipRow(
+            chips = chips,
+            selectedKey = selectedIndex.coerceIn(tabs.indices),
+            onSelect = { chip -> (chip.key as? Int)?.let(onSelect) },
+            contentStartPadding = horizontalBleed,
+            verticalPadding = 2.dp,
+            elasticTravel = true,
+        )
+    }
+}
+
+@Composable
+private fun RankBoardErrorBox(message: String, onRetry: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 84.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(message, color = colors.onBackgroundVariant, fontSize = 13.sp)
         Text(
-            text = entry.rank.takeIf { it > 0 }?.toString().orEmpty(),
-            color = if (entry.rank in 1..3) Color(0xFFFF7A45) else colors.onBackgroundVariant,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.width(28.dp),
-        )
-        AsyncImage(
-            model = rememberImageRequest(entry.cover),
-            contentDescription = entry.title,
-            contentScale = ContentScale.Crop,
+            text = "点击重试",
+            color = colors.primary,
+            fontSize = 13.sp,
             modifier = Modifier
-                .width(64.dp)
-                .aspectRatio(3f / 4f)
-                .clip(HyperCornerShape(6.dp))
-                .background(colors.surfaceContainerHigh),
+                .clip(HyperCornerShape(8.dp))
+                .clickable(onClick = onRetry)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = entry.title,
-                color = colors.onBackground,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = listOf(entry.subtitle, entry.indexShow)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · "),
-                color = colors.onBackgroundVariant,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (entry.rating.isNotBlank()) {
-            Spacer(Modifier.width(8.dp))
-            Text(entry.rating, color = Color(0xFFFF7A45), fontSize = 12.sp, maxLines = 1)
-        }
     }
 }

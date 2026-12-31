@@ -28,7 +28,11 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         private set
     var loading by mutableStateOf(false)
         private set
+    var loadingMore by mutableStateOf(false)
+        private set
     var refreshing by mutableStateOf(false)
+        private set
+    var end by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -51,7 +55,9 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
         page = 1
         hasMore = true
         loading = false
+        loadingMore = false
         refreshing = false
+        end = false
         error = null
         loadMoreError = null
     }
@@ -71,17 +77,20 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
     }
 
     suspend fun loadMore() {
-        if (loading || refreshing || !hasMore) return
+        if (loading || loadingMore || refreshing || !hasMore) return
         val next = page + 1
         val current = token
-        loading = true
+        loadingMore = true
         loadMoreError = null
         try {
             when (val result = repository.recommend(next)) {
                 is Outcome.Success -> if (current == token) {
                     val existing = cards.mapTo(HashSet()) { it.seasonId }
                     val incoming = result.value.filter { it.seasonId !in existing }.distinctBy { it.seasonId }
-                    if (incoming.isEmpty()) hasMore = false else {
+                    if (incoming.isEmpty()) {
+                        hasMore = false
+                        end = true
+                    } else {
                         cards = cards + incoming
                         page = next
                     }
@@ -91,7 +100,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                 }
             }
         } finally {
-            if (current == token) loading = false
+            if (current == token) loadingMore = false
         }
     }
 
@@ -124,6 +133,8 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
     private suspend fun load() {
         token++
         val current = token
+        // 刷新作废旧分页请求时同步复位 loadingMore，防止旧 loadMore 跳过 finally 复位导致后续分页卡死。
+        loadingMore = false
         if (cards.isEmpty()) loading = true
         try {
             // 三条线并行：头图时间表最先出，最近追番/推荐各自完成就上屏，互不等待。
@@ -157,6 +168,7 @@ internal class BangumiPageStateHolder(private val repository: PgcDiscoverReposit
                         cards = list.distinctBy { it.seasonId }
                         page = 1
                         hasMore = list.isNotEmpty()
+                        end = list.isEmpty()
                         error = null
                         loadMoreError = null
                     } finally {
