@@ -44,7 +44,6 @@ import com.aritxonly.bdfun.core.common.formatRelativeTime
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.navigateToSpace
-import com.aritxonly.bdfun.presentation.common.AccentTagChip
 import com.aritxonly.bdfun.presentation.common.RankMedalBadge
 import com.aritxonly.bdfun.ui.CardBoundsHolder
 import com.aritxonly.bdfun.ui.CardPressPoint
@@ -68,10 +67,13 @@ import com.aritxonly.teakui.navigation.TeakMorphMenuState
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal fun resolvePopularGridColumnCount(maxWidthDp: Float): Int =
-    if (maxWidthDp >= 600f) 2 else 1
+internal fun resolvePopularGridColumnCount(maxWidthDp: Float): Int = when {
+    maxWidthDp >= 900f -> 4
+    maxWidthDp >= 600f -> 3
+    else -> 1
+}
 
-internal fun popularCoverWidthDp(columnCount: Int): Float = if (columnCount <= 1) 150f else 132f
+internal const val POPULAR_HORIZONTAL_COVER_WIDTH_DP = 156f
 
 internal fun popularMetaRowMinHeightDp(fontScale: Float): Float =
     maxOf(24f, 15f * fontScale.coerceAtLeast(0.5f) + 6f)
@@ -102,6 +104,10 @@ internal fun PopularVideoCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    if (columnCount > 1) {
+        PopularVerticalCard(video = video, rank = rank, onOpenVideo = onOpenVideo, modifier = modifier)
+        return
+    }
     val colors = MiuixTheme.colorScheme
     val haptics = rememberTeakHaptics()
     val cardBorder = rememberFeedCardHairline()
@@ -114,7 +120,7 @@ internal fun PopularVideoCard(
     val localMorph = LocalVideoCardMorphMenu.current
     val moreState = if (localMorph != null) remember(video.bvid) { TeakMorphMenuState() } else null
     val pointState = if (localMorph != null) remember(video.bvid) { TeakMorphMenuState() } else null
-    val coverWidth = popularCoverWidthDp(columnCount).dp
+    val coverWidth = POPULAR_HORIZONTAL_COVER_WIDTH_DP.dp
     val coverHeight = coverWidth * 9f / 16f
 
     Row(
@@ -151,7 +157,6 @@ internal fun PopularVideoCard(
         Spacer(Modifier.width(10.dp))
         PopularVideoCardInfo(
             video = video,
-            columnCount = columnCount,
             coverHeight = coverHeight,
             moreState = moreState,
             onMoreOpen = if (localMorph != null && moreState != null) {
@@ -209,7 +214,16 @@ private fun PopularVideoCover(
                     .padding(end = 6.dp, bottom = 5.dp),
             )
         }
-        rank?.let { RankMedalBadge(it, Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 5.dp)) }
+        if (rank != null || video.reason.isNotBlank()) {
+            Row(
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                rank?.let { RankMedalBadge(it) }
+                video.reason.takeIf { it.isNotBlank() }?.let { PopularCoverReasonBadge(it) }
+            }
+        }
         VideoChargeBadge(video.isCharge)
     }
 }
@@ -217,7 +231,6 @@ private fun PopularVideoCover(
 @Composable
 private fun PopularVideoCardInfo(
     video: VideoItem,
-    columnCount: Int,
     coverHeight: androidx.compose.ui.unit.Dp,
     moreState: TeakMorphMenuState?,
     onMoreOpen: (() -> Unit)?,
@@ -230,28 +243,27 @@ private fun PopularVideoCardInfo(
         modifier = modifier.heightIn(min = coverHeight),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
+        Text(
+            text = video.title,
+            color = colors.onBackground,
+            style = compactStyle.copy(
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                letterSpacing = (-0.15).sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            minLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         Column {
-            Text(
-                text = video.title,
-                color = colors.onBackground,
-                style = compactStyle.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = (-0.15).sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                minLines = if (columnCount > 1) 2 else 1,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (video.reason.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                AccentTagChip(video.reason)
-            }
-        }
-        Column(modifier = Modifier.padding(top = 4.dp)) {
             if (video.ownerName.isNotBlank()) {
-                PopularAuthorChip(video.ownerName, video.ownerMid > 0L, onOpenAuthor, compactStyle)
+                PopularAuthorChip(
+                    ownerName = video.ownerName,
+                    clickable = video.ownerMid > 0L,
+                    onOpenAuthor = onOpenAuthor,
+                    compactStyle = compactStyle,
+                )
             }
             PopularMetricsRow(video, moreState, onMoreOpen, compactStyle)
         }
@@ -259,15 +271,17 @@ private fun PopularVideoCardInfo(
 }
 
 @Composable
-private fun PopularAuthorChip(
+internal fun PopularAuthorChip(
     ownerName: String,
     clickable: Boolean,
     onOpenAuthor: () -> Unit,
     compactStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    minHeight: androidx.compose.ui.unit.Dp = 28.dp,
 ) {
     Row(
-        modifier = Modifier
-            .heightIn(min = 28.dp)
+        modifier = modifier
+            .heightIn(min = minHeight)
             .clip(Capsule())
             .then(if (clickable) Modifier.clickable(interactionSource = null, indication = null, onClick = onOpenAuthor) else Modifier)
             .padding(vertical = 2.dp),

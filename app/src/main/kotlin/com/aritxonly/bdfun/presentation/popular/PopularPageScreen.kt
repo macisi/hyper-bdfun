@@ -99,7 +99,7 @@ internal fun PopularPage(
                         top = statusBarTop + topBarHeight + 10.dp,
                         bottom = 104.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (columnCount > 1) 10.dp else 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     popularGridItems(state, scope, context, columnCount, videos, activeTab, videoKeys)

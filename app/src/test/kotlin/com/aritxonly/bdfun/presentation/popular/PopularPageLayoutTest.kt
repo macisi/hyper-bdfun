@@ -6,18 +6,16 @@ import org.junit.Test
 
 class PopularPageLayoutTest {
     @Test fun columnCountMatchesPhoneAndTabletBreakpoints() {
-        // 手机竖屏 1 列，平板及宽屏（>= 600dp）统一 2 列横卡。
+        // 手机竖屏 1 列横卡；平板竖屏（>= 600dp）3 列竖卡，横屏（>= 900dp）4 列竖卡。
         assertEquals(1, resolvePopularGridColumnCount(392f))
-        assertEquals(2, resolvePopularGridColumnCount(600f))
-        assertEquals(2, resolvePopularGridColumnCount(668f))
-        assertEquals(2, resolvePopularGridColumnCount(960f))
-        assertEquals(2, resolvePopularGridColumnCount(1069f))
+        assertEquals(3, resolvePopularGridColumnCount(600f))
+        assertEquals(3, resolvePopularGridColumnCount(668f))
+        assertEquals(4, resolvePopularGridColumnCount(960f))
+        assertEquals(4, resolvePopularGridColumnCount(1069f))
     }
 
     @Test fun coverWidthAdaptsBetweenSingleAndMultiColumn() {
-        assertEquals(150f, popularCoverWidthDp(1), 0.01f)
-        assertEquals(132f, popularCoverWidthDp(2), 0.01f)
-        assertEquals(132f, popularCoverWidthDp(3), 0.01f)
+        assertEquals(156f, POPULAR_HORIZONTAL_COVER_WIDTH_DP, 0.01f)
     }
 
     @Test fun metaRowHeightExpandsWithLargeFontScale() {

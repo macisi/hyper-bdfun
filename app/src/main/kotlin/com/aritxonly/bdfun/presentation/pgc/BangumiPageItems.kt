@@ -245,6 +245,7 @@ private fun BangumiCardCoverFooter(item: BangumiCard, modifier: Modifier = Modif
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.followText.isNotBlank()) {
@@ -255,10 +256,11 @@ private fun BangumiCardCoverFooter(item: BangumiCard, modifier: Modifier = Modif
                 lineHeight = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
+        } else if (showRightIndex) {
+            Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
         if (showRightIndex) {
             Text(
                 text = item.indexShow,

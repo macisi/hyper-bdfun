@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -85,7 +86,25 @@ internal fun PopularSkeletonGrid(columnCount: Int) {
 private fun PopularSkeletonCard(columnCount: Int, pulse: Float, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
     val barShape = RoundedCornerShape(4.dp)
-    val coverWidth = popularCoverWidthDp(columnCount).dp
+    if (columnCount > 1) {
+        Column(
+            modifier = modifier
+                .clip(FeedCardShape)
+                .background(colors.surfaceContainer)
+                .graphicsLayer { alpha = pulse },
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(colors.surfaceContainerHigh))
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
+                Box(Modifier.fillMaxWidth(0.92f).height(13.dp).clip(barShape).background(colors.surfaceContainerHigh))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth(0.62f).height(13.dp).clip(barShape).background(colors.surfaceContainerHigh))
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth(0.45f).height(11.dp).clip(barShape).background(colors.surfaceContainerHigh))
+            }
+        }
+        return
+    }
+    val coverWidth = POPULAR_HORIZONTAL_COVER_WIDTH_DP.dp
     val coverHeight = coverWidth * 9f / 16f
     Row(
         modifier = modifier
