@@ -16,8 +16,8 @@ const val DOLBY_VISION_DANMAKU_ALPHA_SCALE = 0.78f
 /** HyperOS 4 专版默认开启硬解隧道播放（倍速/响度均衡/异常时自动平滑回退）。 */
 const val DEFAULT_TUNNELED_PLAYBACK = true
 
-/** HyperOS 4 专版默认开启 120Hz 自适应高刷弹幕（即 `dm_low_refresh = false`）。 */
-const val DEFAULT_DANMAKU_LOW_REFRESH = false
+/** 默认启用 60Hz 弹幕限帧（即 `dm_low_refresh = true`）以降低功耗；用户可在弹幕设置中手动开启 120Hz 高刷弹幕。 */
+const val DEFAULT_DANMAKU_LOW_REFRESH = true
 
 data class HdrWindowDecision(
     val hdrColorMode: Boolean,

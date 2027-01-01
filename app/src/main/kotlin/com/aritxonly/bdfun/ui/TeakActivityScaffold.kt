@@ -42,6 +42,7 @@ internal fun TeakActivityScaffold(
     options: ActivityPageOptions = ActivityPageOptions(),
     disc: ActivityDiscOptions = ActivityDiscOptions(),
     slots: ActivityPageSlots = ActivityPageSlots(), pageState: TeakPageScrollState? = null,
+    captureContentBackdrop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val backRevealed = options.backRevealed
@@ -115,6 +116,7 @@ internal fun TeakActivityScaffold(
             backgroundColor = materialColors.background,
             contentModifier = Modifier.background(materialColors.background).smartRefresh(settings.smartRefresh),
             limitContentWidth = limitContentWidth,
+            captureContentBackdrop = captureContentBackdrop,
             content = content,
         )
     }

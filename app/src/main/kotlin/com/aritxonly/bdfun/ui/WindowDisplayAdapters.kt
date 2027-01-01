@@ -24,6 +24,26 @@ import com.aritxonly.bdfun.core.application.WindowVrrSpec
 import com.aritxonly.bdfun.core.domain.HDR_HEADROOM_SYSTEM_DEFAULT
 import com.aritxonly.bdfun.core.domain.INTERACTION_REFRESH_HZ
 import com.aritxonly.bdfun.core.domain.sanitizeDesiredHdrHeadroom
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** 将期望帧率映射到当前屏幕支持的窗口 `preferredRefreshRate`（0f 表示交还系统默认调度）。 */
+internal fun resolvePreferredWindowRefreshRateHz(requestedHz: Float, supportedRates: FloatArray): Float {
+    if (!requestedHz.isFinite() || requestedHz <= 0f) return 0f
+    val validRates = supportedRates.filter { it.isFinite() && it > 0f }.sorted()
+    if (validRates.isEmpty()) return requestedHz
+    val exactMatch = validRates
+        .filter { abs(it - requestedHz) <= 1f }
+        .minByOrNull { abs(it - requestedHz) }
+    if (exactMatch != null) return exactMatch
+    val lowPowerMultiple = validRates.firstOrNull { rate ->
+        if (rate < requestedHz || rate > 60.5f) return@firstOrNull false
+        val factor = (rate / requestedHz).roundToInt()
+        factor >= 2 && abs(rate - requestedHz * factor) <= 1f
+    }
+    if (lowPowerMultiple != null) return lowPowerMultiple
+    return validRates.firstOrNull { it >= requestedHz - 0.5f } ?: validRates.last()
+}
 
 /** 提供当前宿主窗口唯一 [WindowDisplayCoordinator] 的 Compose 局部上下文。 */
 internal val LocalWindowDisplayCoordinator = staticCompositionLocalOf<WindowDisplayCoordinator?> { null }
@@ -43,6 +63,8 @@ internal class AndroidWindowDisplayAdapter(
 
     private var hdrBaseline: HdrBaseline? = null
     private var appliedPowerSavingsBalanced: Boolean? = null
+    private var appliedDecorRequestedHz: Float? = null
+    private var appliedPreferredRefreshRate: Float? = null
 
     override val isAlive: Boolean
         get() = isAliveCheck()
@@ -57,6 +79,12 @@ internal class AndroidWindowDisplayAdapter(
         if (maxSupported.isFinite() && maxSupported > 0f) maxSupported else INTERACTION_REFRESH_HZ
     }.getOrDefault(INTERACTION_REFRESH_HZ)
 
+    override fun resetVrrCache() {
+        appliedPowerSavingsBalanced = null
+        appliedDecorRequestedHz = null
+        appliedPreferredRefreshRate = null
+    }
+
     override fun applyVrr(spec: WindowVrrSpec) {
         if (appliedPowerSavingsBalanced != spec.powerSavingsBalanced) {
             appliedPowerSavingsBalanced = spec.powerSavingsBalanced
@@ -67,9 +95,34 @@ internal class AndroidWindowDisplayAdapter(
         } else {
             View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
         }
-        runCatching {
-            window.decorView.setRequestedFrameRate(value)
-            window.decorView.invalidate()
+        if (appliedDecorRequestedHz != value) {
+            appliedDecorRequestedHz = value
+            runCatching {
+                window.decorView.setRequestedFrameRate(value)
+                window.decorView.invalidate()
+            }
+        }
+        val currentAttrsHz = runCatching { window.attributes.preferredRefreshRate }.getOrDefault(0f)
+        val targetPreferredHz: Float? = when {
+            spec.powerSavingsBalanced && spec.windowHz.isFinite() && spec.windowHz > 0f -> {
+                val modes = runCatching {
+                    (window.decorView.display ?: window.context.display)?.supportedModes
+                }.getOrNull()
+                val rates = modes?.map { it.refreshRate }?.toFloatArray() ?: FloatArray(0)
+                resolvePreferredWindowRefreshRateHz(spec.windowHz, rates)
+            }
+            (appliedPreferredRefreshRate != null && appliedPreferredRefreshRate != 0f) || currentAttrsHz != 0f -> 0f
+            else -> null
+        }
+        if (targetPreferredHz != null && appliedPreferredRefreshRate != targetPreferredHz) {
+            appliedPreferredRefreshRate = targetPreferredHz
+            runCatching {
+                val attrs = window.attributes
+                if (attrs.preferredRefreshRate != targetPreferredHz) {
+                    attrs.preferredRefreshRate = targetPreferredHz
+                    window.attributes = attrs
+                }
+            }
         }
     }
 

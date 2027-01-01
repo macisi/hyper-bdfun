@@ -31,10 +31,10 @@ fun TeakRootPage(
     bar: TeakRootBar, transition: TeakRootTransition, overlays: TeakRootOverlays,
     pageState: TeakPageScrollState, contentModifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.background, limitContentWidth: Boolean = true,
-    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+    modifier: Modifier = Modifier, captureContentBackdrop: Boolean = true, content: @Composable () -> Unit,
 ) {
     TeakRootPageLayout(bar, transition, overlays, pageState, contentModifier, backgroundColor, limitContentWidth,
-        modifier, background = {}, content = content)
+        modifier, background = {}, content = content, captureContentBackdrop = captureContentBackdrop)
 }
 
 @Composable
@@ -42,6 +42,7 @@ internal fun TeakRootPageLayout(
     bar: TeakRootBar, transition: TeakRootTransition, overlays: TeakRootOverlays, pageState: TeakPageScrollState,
     contentModifier: Modifier, backgroundColor: Color, limitContentWidth: Boolean, modifier: Modifier,
     background: @Composable () -> Unit, content: @Composable () -> Unit,
+    captureContentBackdrop: Boolean = true,
 ) {
     val wide = isWideFoldTopBar()
     val backdrop = rememberLayerBackdrop(backgroundColor = backgroundColor)
@@ -63,7 +64,10 @@ internal fun TeakRootPageLayout(
                 TeakPageSourceBox(
                     modifier = Modifier
                         .fillMaxSize()
-                        .teakPageCapture().layerBackdrop(backdrop)
+                        .then(
+                            if (captureContentBackdrop) Modifier.teakPageCapture().layerBackdrop(backdrop)
+                            else Modifier,
+                        )
                         .teakSearchUnderlay(transition.progress, transition.alpha, transition.blur)
                         .then(if (transition.progress > 0.001f) Modifier.blockTouches(true) else Modifier),
                 ) {

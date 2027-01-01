@@ -129,13 +129,37 @@ class RefreshRatePolicyTest {
         assertEquals(0f, playerWindowRefreshRateHz(playing = false, interacting = false, fullscreen = true, videoFrameRate = 24f, highRefreshDanmaku = true))
     }
 
-    /** 半屏详情页要刷评论：无论播放、高刷弹幕还是操作，都不锁窗口或视频 Surface 帧率。 */
-    @Test fun halfScreenNeverRequestsAFrameRate() {
+    /** 半屏详情页交互期间交还 0f 保证评论 120Hz 滚动；静止播放且收起控件后允许按视频帧率/60Hz 弹幕保底节能落档。 */
+    @Test fun halfScreenDropsWhenIdleAndReleasesRateWhileInteracting() {
         assertEquals(
-            PlayerFrameRateDecision(0f, 0f, false),
+            PlayerFrameRateDecision(24f, 24f, true),
             decidePlayerFrameRate(playing = true, interacting = false, fullscreen = false, videoFrameRate = 24f),
         )
-        assertEquals(0f, playerWindowRefreshRateHz(playing = true, interacting = true, fullscreen = false))
+        assertEquals(
+            PlayerFrameRateDecision(60f, 24f, true),
+            decidePlayerFrameRate(
+                playing = true,
+                interacting = false,
+                fullscreen = false,
+                videoFrameRate = 24f,
+                danmakuActive = true,
+            ),
+        )
+        assertEquals(
+            PlayerFrameRateDecision(120f, 0f, false),
+            decidePlayerFrameRate(
+                playing = true,
+                interacting = false,
+                fullscreen = false,
+                videoFrameRate = 24f,
+                danmakuActive = true,
+                highRefreshDanmaku = true,
+            ),
+        )
+        assertEquals(
+            PlayerFrameRateDecision(0f, 0f, false),
+            decidePlayerFrameRate(playing = true, interacting = true, fullscreen = false, videoFrameRate = 24f),
+        )
         assertEquals(0f, playerWindowRefreshRateHz(playing = false, interacting = true, fullscreen = false))
     }
 

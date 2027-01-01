@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.core.application
 
+import com.aritxonly.bdfun.core.domain.INLINE_INTERACTION_LINGER_MS
 import com.aritxonly.bdfun.core.domain.INTERACTION_LINGER_MS
 import com.aritxonly.bdfun.core.domain.INTERACTION_REFRESH_HZ
 import com.aritxonly.bdfun.core.domain.decideHdrWindow
@@ -91,7 +92,9 @@ class WindowDisplayCoordinator(
         initial: PlaybackDisplaySpec = PlaybackDisplaySpec(),
         surface: VideoSurfaceFrameRatePort? = null,
     ): PlaybackDisplayLease {
-        val entry = PlaybackEntry(initial, surface)
+        val entry = PlaybackEntry(initial, surface).apply {
+            if (!initial.fullscreen) lingerUntilMs = clock() + INLINE_INTERACTION_LINGER_MS
+        }
         if (!destroyed) {
             playbackLeases += entry
             reconcile()
@@ -101,13 +104,18 @@ class WindowDisplayCoordinator(
         return object : PlaybackDisplayLease {
             override fun update(spec: PlaybackDisplaySpec) {
                 if (destroyed || entry.closed || entry.spec == spec) return
+                val exitedFullscreen = entry.spec.fullscreen && !spec.fullscreen
                 entry.spec = spec
+                if (exitedFullscreen) {
+                    entry.lingerUntilMs = maxOf(entry.lingerUntilMs, clock() + INLINE_INTERACTION_LINGER_MS)
+                }
                 reconcile()
             }
 
             override fun bumpInteraction() {
                 if (destroyed || entry.closed) return
-                entry.lingerUntilMs = clock() + INTERACTION_LINGER_MS
+                val lingerMs = if (entry.spec.fullscreen) INTERACTION_LINGER_MS else INLINE_INTERACTION_LINGER_MS
+                entry.lingerUntilMs = clock() + lingerMs
                 reconcile()
             }
 
@@ -149,6 +157,26 @@ class WindowDisplayCoordinator(
         reconcile()
     }
 
+    /** 宿主窗口触摸唤醒：半屏播放时立即退出节能落档，保障评论区 120Hz 跟手，并节流连续 MOVE 事件。 */
+    fun recordWindowTouch() {
+        if (destroyed) return
+        val now = clock()
+        val winner = playbackLeases.lastOrNull()
+        if (winner != null && !winner.spec.fullscreen) {
+            val targetUntil = now + INLINE_INTERACTION_LINGER_MS
+            if (winner.lingerUntilMs >= targetUntil - 200L) return
+            scaffoldLastTouchMs = now
+            winner.lingerUntilMs = targetUntil
+            reconcile()
+        } else if (winner == null && scaffoldLeases.isNotEmpty()) {
+            if (lastAppliedVrr?.windowHz == 0f && now - scaffoldLastTouchMs in 0L until 200L) return
+            scaffoldLastTouchMs = now
+            reconcile()
+        } else {
+            scaffoldLastTouchMs = now
+        }
+    }
+
     /** 窗口重新获得焦点时刷新面板最大刷新率并强制重同步 VRR 状态。 */
     fun onWindowFocusChanged(hasFocus: Boolean) {
         if (destroyed || !hasFocus) return
@@ -158,6 +186,7 @@ class WindowDisplayCoordinator(
         }
         touchBoostConfigured = false
         lastAppliedVrr = null
+        window.resetVrrCache()
         reconcile()
     }
 
@@ -224,7 +253,7 @@ class WindowDisplayCoordinator(
         }
         if (winner != null) {
             val spec = winner.spec
-            if (spec.audioOnly || !spec.enabled || !env.allowLtpoVrr || !spec.fullscreen) {
+            if (spec.audioOnly || !spec.enabled || !env.allowLtpoVrr) {
                 return VrrArbitration(
                     owner = ActiveVrrOwner.Playback,
                     vrr = WindowVrrSpec.Default,
@@ -237,16 +266,17 @@ class WindowDisplayCoordinator(
             val decision = decidePlayerFrameRate(
                 playing = spec.playing,
                 interacting = spec.controlsOpen || lingering,
-                fullscreen = true,
+                fullscreen = spec.fullscreen,
                 videoFrameRate = spec.videoFps,
                 highRefreshDanmaku = spec.highRefreshDanmaku,
                 panelMaxRefreshHz = env.panelMaxRefreshHz,
                 enabled = true,
                 allowLtpoVrr = true,
+                danmakuActive = spec.danmakuActive,
             )
             return VrrArbitration(
                 owner = ActiveVrrOwner.Playback,
-                vrr = WindowVrrSpec(windowHz = decision.windowHz, powerSavingsBalanced = true),
+                vrr = WindowVrrSpec(windowHz = decision.windowHz, powerSavingsBalanced = decision.windowHz > 0f || spec.fullscreen),
                 surfacePort = winner.surface,
                 surfaceSpec = SurfaceFrameRateSpec(decision.surfaceFrameRateHz, decision.fixedSourceSurface),
                 nextDeadlineMs = if (lingering) winner.lingerUntilMs else null,

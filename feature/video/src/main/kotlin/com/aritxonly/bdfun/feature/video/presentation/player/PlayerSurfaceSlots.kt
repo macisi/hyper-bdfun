@@ -1,9 +1,12 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
+
+val LocalDanmakuUseSurfaceView = compositionLocalOf { false }
 
 /**
  * 保留原弹幕适配入口，视频模块不跨层读取app设置或构造弹幕引擎。

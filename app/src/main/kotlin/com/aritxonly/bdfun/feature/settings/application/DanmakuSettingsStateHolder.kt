@@ -29,7 +29,7 @@ internal class DanmakuSettingsStateHolder(
     private val dmSpeedState = stateCell("dmSpeedState", prefs.getFloat("dm_speed", 1f))
 
     private val dmAlphaState = stateCell("dmAlphaState", prefs.getFloat("dm_alpha", 1f))
-    /** 降低弹幕刷新率（HyperOS 4 专版默认关 = 默认开启 120Hz 自适应高刷弹幕）。 */
+    /** 降低弹幕刷新率（默认开 = 60Hz 节能弹幕；关闭后启用 120Hz 自适应高刷弹幕）。 */
     private val dmLowRefreshState = stateCell(
         "dmLowRefreshState",
         prefs.getBoolean("dm_low_refresh", DEFAULT_DANMAKU_LOW_REFRESH),

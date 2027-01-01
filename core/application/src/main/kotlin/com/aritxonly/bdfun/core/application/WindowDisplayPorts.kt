@@ -58,6 +58,7 @@ data class PlaybackDisplaySpec(
     val controlsOpen: Boolean = false,
     val audioOnly: Boolean = false,
     val videoFps: Float = 0f,
+    val danmakuActive: Boolean = false,
     val highRefreshDanmaku: Boolean = false,
     val outputMode: PlaybackVideoOutputMode = PlaybackVideoOutputMode.Standard,
 )
@@ -80,6 +81,8 @@ interface WindowDisplayPort {
     val isAlive: Boolean
     fun configureTouchBoost()
     fun readPanelMaxRefreshHz(): Float
+    /** 窗口重获焦点时清空平台适配器局部 VRR 缓存，确保下一次 [applyVrr] 真正重下发硬件。 */
+    fun resetVrrCache() {}
     fun applyVrr(spec: WindowVrrSpec)
     fun applyHdr(spec: WindowHdrSpec)
 }

@@ -26,6 +26,7 @@ internal fun BindOnlinePlayerWindowDisplay(
     fullscreen: Boolean,
     audioOnly: Boolean,
     outputMode: PlaybackVideoOutputMode,
+    danmakuActive: Boolean = false,
     highRefreshDanmaku: Boolean,
     fallbackVideoFps: Float,
     enabled: Boolean,
@@ -40,7 +41,7 @@ internal fun BindOnlinePlayerWindowDisplay(
     DisposableEffect(lease) { onDispose(lease::close) }
 
     LaunchedEffect(
-        lease, playback, ui, fullscreen, audioOnly, outputMode, highRefreshDanmaku, fallbackVideoFps, enabled,
+        lease, playback, ui, fullscreen, audioOnly, outputMode, danmakuActive, highRefreshDanmaku, fallbackVideoFps, enabled,
     ) {
         var lastTick = ui.interactionTick.intValue
         val uiFlow = snapshotFlow {
@@ -59,6 +60,7 @@ internal fun BindOnlinePlayerWindowDisplay(
                     controlsOpen = controlsOpen,
                     audioOnly = audioOnly,
                     videoFps = effectiveFps,
+                    danmakuActive = danmakuActive,
                     highRefreshDanmaku = highRefreshDanmaku,
                     outputMode = outputMode,
                 ),

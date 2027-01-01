@@ -1,10 +1,19 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.foundation.pager.PagerState
-import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.Modifier
 import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.teakui.chrome.teakPageCapture
+import com.aritxonly.teakui.material.LocalTeakBackdrop
+import com.aritxonly.teakui.theme.LocalTeakContentColors
+import kotlinx.coroutines.CoroutineScope
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 @Composable
 internal fun VideoScreenLayout(
@@ -24,14 +33,35 @@ internal fun VideoScreenLayout(
                         !presentation.freeform.isFreeformCanvas &&
                         !presentation.paneLayout.isSplit &&
                         !presentation.paneLayout.isTheaterWindow
-                    VideoAmbientGlow(
-                        coverUrl = coverUrl,
-                        playerBlockHeight = inlineLayout.playerBlockHeight,
-                        visible = ambientVisible,
-                    )
-                    key(request.video.bvid, request.video.aid) {
-                        VideoScreenPager(request, presentation, pager, inlineLayout, holders.ui,
-                            holders.description, content, actions, events.onBrowseRelated)
+                    val pageBg = LocalTeakContentColors.current.background
+                    val pageBackdrop = LocalTeakBackdrop.current as? LayerBackdrop
+                    val backdropState = LocalVideoBackdropState.current
+                    val captureBackdrop = !holders.ui.fullscreen.value &&
+                        !presentation.pictureInPicture &&
+                        !presentation.freeform.isFreeformCanvas &&
+                        !presentation.paneLayout.isTheaterWindow &&
+                        !backdropState.suppressCapture
+                    val backdropModifier = if (captureBackdrop && pageBackdrop != null) {
+                        Modifier.teakPageCapture().layerBackdrop(pageBackdrop)
+                    } else Modifier
+                    Box(Modifier.fillMaxSize().background(pageBg).then(backdropModifier)) {
+                        VideoAmbientGlow(
+                            coverUrl = coverUrl,
+                            playerBlockHeight = inlineLayout.playerBlockHeight,
+                            visible = ambientVisible,
+                        )
+                        key(request.video.bvid, request.video.aid) {
+                            VideoScreenPager(request, presentation, pager, inlineLayout, holders.ui,
+                                holders.description, content, actions, events.onBrowseRelated)
+                        }
+                        VideoDetailTopFades(
+                            paneLayout = presentation.paneLayout,
+                            statusBarTop = presentation.statusBarTop,
+                            pictureInPicture = presentation.pictureInPicture,
+                            freeformCanvas = presentation.freeform.isFreeformCanvas,
+                            overlayAlpha = backdropState.overlayAlpha,
+                            playerBottomPx = backdropState.playerBottomPx,
+                        )
                     }
                 },
                 player = { viewport -> VideoDetailPlayerWindow(content, presentation, events, inlineLayout,

@@ -51,11 +51,16 @@ internal fun migrateSettings0(prefs: SettingsPreferences) {
                 .putBoolean("decoder_mode_v2", true)
                 .apply()
         }
-        // HyperOS 4 专版：一次性将旧版软解档位(2)收敛为硬解(1)，并默认开启 120Hz 高刷弹幕（dm_low_refresh=false）。
+        // HyperOS 4 专版：一次性将旧版软解档位(2)收敛为硬解(1)。
         if (!prefs.getBoolean("hyperos4_media_v1", false)) {
             val editor = prefs.edit().putBoolean("hyperos4_media_v1", true)
             if (prefs.getInt("decoder_mode", 0) == 2) editor.putInt("decoder_mode", 1)
-            if (prefs.contains("dm_low_refresh")) editor.putBoolean("dm_low_refresh", false)
+            editor.apply()
+        }
+        // 默认弹幕刷新率回归 60Hz 以降低播放功耗；曾被旧迁移/默认写入的存量用户一次性切回 60Hz，后续手动开启高刷弹幕持久保留。
+        if (!prefs.getBoolean("dm_low_refresh_60hz_v1", false)) {
+            val editor = prefs.edit().putBoolean("dm_low_refresh_60hz_v1", true)
+            if (prefs.contains("dm_low_refresh")) editor.putBoolean("dm_low_refresh", true)
             editor.apply()
         }
         // preview-3.10.0：把旧版本遗留的「首页使用 Web 推荐」迁回 App 推荐一次。

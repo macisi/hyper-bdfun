@@ -52,13 +52,7 @@ class MainActivity : BdFunActivity() {
                 ),
             )
         }
-        // 手机端信息流固定请求 120Hz（「信息流帧率」设置项已移除）；静止降帧由「智能刷新率」单独处理。
-        // 平板端豁免 preferredRefreshRate，交由系统自适应刷新率调度（避免压制 144Hz 等面板）。
-        if (!com.aritxonly.bdfun.core.domain.isTabletDevice(resources.configuration.smallestScreenWidthDp)) {
-            window.attributes = window.attributes.apply {
-                preferredRefreshRate = com.aritxonly.bdfun.core.domain.DEFAULT_FEED_REFRESH_RATE.toFloat()
-            }
-        }
+        // 信息流 120Hz 投票随前后台生命周期切换：后台时归零，避免透明 VideoActivity 下残留 120Hz 投票。
         // 自动 CDN 测速只在用户打开 CDN 选择框时进行（与 PiliPlus 一致），
         // 冷启动不再静默下载十几个节点的测速样本。
         runStartupEntryFlow(savedInstanceState, intent)
@@ -144,6 +138,7 @@ class MainActivity : BdFunActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateFeedPreferredRefreshRate(active = true)
         UpdateEnforcementStore.readActive(this)?.let {
             openForcedUpdatePage(it.message)
             return
@@ -153,6 +148,19 @@ class MainActivity : BdFunActivity() {
         if (!clipboardChecked) {
             clipboardChecked = true
             handleClipboard()
+        }
+    }
+
+    override fun onPause() {
+        updateFeedPreferredRefreshRate(active = false)
+        super.onPause()
+    }
+
+    private fun updateFeedPreferredRefreshRate(active: Boolean) {
+        if (com.aritxonly.bdfun.core.domain.isTabletDevice(resources.configuration.smallestScreenWidthDp)) return
+        val target = if (active) com.aritxonly.bdfun.core.domain.DEFAULT_FEED_REFRESH_RATE.toFloat() else 0f
+        if (window.attributes.preferredRefreshRate != target) {
+            window.attributes = window.attributes.apply { preferredRefreshRate = target }
         }
     }
 

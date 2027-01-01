@@ -15,7 +15,9 @@
  */
 package com.bytedance.danmaku.render.engine.render.draw.text
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Shader
@@ -44,8 +46,14 @@ open class TextDrawItem: DrawItem<TextData>() {
     private val mUnderlinePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val mUpBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val mSelfPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val mBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val mUpBadgeRect = android.graphics.RectF()
     private val mUpBadgeMetrics = Paint.FontMetrics()
+
+    private var cachedBitmap: Bitmap? = null
+    private var cachedKey: TextBitmapCacheKey? = null
+    private var cacheOffsetX = 0f
+    private var cacheOffsetY = 0f
 
     // UP 徽章随文字缩放；宽度计入 measure，避免弹幕轨道排布时与后续弹幕重叠。
     private var upBadgeAdvance = 0f
@@ -79,6 +87,7 @@ open class TextDrawItem: DrawItem<TextData>() {
     }
 
     override fun onBindData(data: TextData) {
+        releaseCachedBitmap()
         mMetricsValid = false
         vipGradient = null
         vipGradientWidth = 0f
@@ -111,12 +120,38 @@ open class TextDrawItem: DrawItem<TextData>() {
     }
 
     override fun onDraw(canvas: Canvas, config: DanmakuConfig) {
-        if (data?.isSelf == true) {
-            // 自己发送的弹幕：粉色圆角底，和 bdFun 原来的自发送样式一致。
+        val item = data ?: return
+        val commonAlpha = config.common.alpha.coerceIn(0, 255)
+        if (commonAlpha <= 0) return
+
+        val bmp = ensureCachedBitmap(item, config)
+        if (bmp != null) {
+            mBitmapPaint.alpha = commonAlpha
+            canvas.drawBitmap(bmp, x - cacheOffsetX, y - cacheOffsetY, mBitmapPaint)
+        } else {
+            drawVectorContent(canvas, item, config, commonAlpha)
+        }
+        item.trailingAction?.draw(
+            canvas,
+            item.trailingActionId,
+            x + width,
+            y + height / 2f,
+            height,
+            alpha = commonAlpha,
+        )
+    }
+
+    private fun drawVectorContent(
+        canvas: Canvas,
+        item: TextData,
+        config: DanmakuConfig,
+        commonAlpha: Int,
+    ) {
+        if (item.isSelf) {
             val padH = height * 0.28f
             val padV = height * 0.06f
             mSelfPaint.style = Paint.Style.FILL
-            mSelfPaint.color = 0x99FB7299.toInt()
+            mSelfPaint.color = applyCommonAlpha(0x99FB7299.toInt(), commonAlpha)
             canvas.drawRoundRect(
                 x - padH,
                 y - padV,
@@ -128,13 +163,48 @@ open class TextDrawItem: DrawItem<TextData>() {
             )
         }
         if (upBadgeAdvance > 0f) {
-            drawUpBadge(canvas)
+            drawUpBadge(canvas, commonAlpha)
         }
-        drawText(canvas, mTextPaint, config)
-        drawUnderline(canvas, mTextPaint, mUnderlinePaint, config)
-        data?.let { item ->
-            item.trailingAction?.draw(canvas, item.trailingActionId, x + width, y + height / 2f, height)
+        drawText(canvas, mTextPaint, config, commonAlpha)
+        drawUnderline(canvas, mTextPaint, mUnderlinePaint, config, commonAlpha)
+    }
+
+    private fun ensureCachedBitmap(item: TextData, config: DanmakuConfig): Bitmap? {
+        val text = item.text
+        if (text.isNullOrEmpty() || item.isVipGradualColor || width <= 0f || height <= 0f) {
+            releaseCachedBitmap()
+            return null
         }
+        val key = TextBitmapCacheKey.from(item, text, config, width, height)
+        val existing = cachedBitmap
+        if (existing != null && !existing.isRecycled && cachedKey == key) return existing
+        releaseCachedBitmap()
+
+        val bounds = TextBitmapBounds.measure(key, upBadgeAdvance + textWidth, width, height)
+        val allocated = TextBitmapCache.shared.allocate(bounds.bitmapWidth, bounds.bitmapHeight) ?: return null
+        val savedX = x
+        val savedY = y
+        try {
+            x = bounds.leftPad.toFloat()
+            y = bounds.topPad.toFloat()
+            drawVectorContent(Canvas(allocated), item, config, commonAlpha = 255)
+        } finally {
+            x = savedX
+            y = savedY
+        }
+        cachedBitmap = allocated
+        cachedKey = key
+        cacheOffsetX = bounds.leftPad.toFloat()
+        cacheOffsetY = bounds.topPad.toFloat()
+        return allocated
+    }
+
+    private fun releaseCachedBitmap() {
+        cachedBitmap?.let(TextBitmapCache.shared::release)
+        cachedBitmap = null
+        cachedKey = null
+        cacheOffsetX = 0f
+        cacheOffsetY = 0f
     }
 
     private fun resolveUpBadgeAdvance(textHeight: Float): Float {
@@ -151,15 +221,15 @@ open class TextDrawItem: DrawItem<TextData>() {
         return badgeTextWidth + badgeHeight + UP_BADGE_TEXT_GAP_RATIO * textHeight
     }
 
-    private fun drawUpBadge(canvas: Canvas) {
+    private fun drawUpBadge(canvas: Canvas, commonAlpha: Int) {
         val badgeHeight = upBadgeHeight
         if (badgeHeight <= 0f) return
         // 徽章与文字在行内垂直居中
         val badgeTop = y + (height - badgeHeight) / 2f
-        mUpBadgePaint.color = UP_BADGE_COLOR
+        mUpBadgePaint.color = applyCommonAlpha(UP_BADGE_COLOR, commonAlpha)
         mUpBadgeRect.set(x, badgeTop, x + upBadgeWidth, badgeTop + badgeHeight)
         canvas.drawRoundRect(mUpBadgeRect, badgeHeight * 0.22f, badgeHeight * 0.22f, mUpBadgePaint)
-        mUpBadgePaint.color = UP_BADGE_TEXT_COLOR
+        mUpBadgePaint.color = applyCommonAlpha(UP_BADGE_TEXT_COLOR, commonAlpha)
         canvas.drawText(
             UP_BADGE_TEXT,
             x + (upBadgeWidth - upBadgeTextWidth) / 2f,
@@ -170,6 +240,7 @@ open class TextDrawItem: DrawItem<TextData>() {
 
     override fun recycle() {
         super.recycle()
+        releaseCachedBitmap()
         mMetricsValid = false
         mMetricsTypeface = null
         vipGradient = null
@@ -180,12 +251,14 @@ open class TextDrawItem: DrawItem<TextData>() {
         mTextPaint.reset()
         mUnderlinePaint.reset()
         mUpBadgePaint.reset()
+        mBitmapPaint.reset()
+        mBitmapPaint.flags = Paint.FILTER_BITMAP_FLAG
     }
 
     /**
      * Canvas.drawText() is positioning the text by baseline
      */
-    private fun drawText(canvas: Canvas, paint: Paint, config: DanmakuConfig) {
+    private fun drawText(canvas: Canvas, paint: Paint, config: DanmakuConfig, commonAlpha: Int) {
         data?.text?.let { text ->
             // UP 徽章占位在文字前方；渐变与描边按纯文字宽度计算。
             val textX = x + upBadgeAdvance
@@ -194,7 +267,7 @@ open class TextDrawItem: DrawItem<TextData>() {
             // draw stroke
             (data?.textStrokeWidth ?: config.text.strokeWidth).takeIf { it > 0 }?.let { width ->
                 paint.style = Paint.Style.STROKE
-                paint.color = data?.textStrokeColor ?: config.text.strokeColor
+                paint.color = applyCommonAlpha(data?.textStrokeColor ?: config.text.strokeColor, commonAlpha)
                 paint.typeface = data?.typeface ?: config.text.typeface
                 paint.textSize = data?.textSize ?: config.text.size
                 paint.strokeWidth = width
@@ -203,7 +276,7 @@ open class TextDrawItem: DrawItem<TextData>() {
             }
             // draw drawText
             paint.style = Paint.Style.FILL
-            paint.color = data?.textColor ?: config.text.color
+            paint.color = applyCommonAlpha(data?.textColor ?: config.text.color, commonAlpha)
             paint.typeface = data?.typeface ?: config.text.typeface
             paint.textSize = data?.textSize ?: config.text.size
             paint.strokeWidth = 0f
@@ -221,29 +294,43 @@ open class TextDrawItem: DrawItem<TextData>() {
                 gradientMatrix.setTranslate(x, 0f)
                 vipGradient?.setLocalMatrix(gradientMatrix)
                 paint.shader = vipGradient
+                paint.alpha = commonAlpha
             }
             canvas.drawText(text, textX, baseline, paint)
             paint.shader = null
+            paint.alpha = 255
         }
     }
 
-    private fun drawUnderline(canvas: Canvas, textPaint: Paint, underlinePaint: Paint,config: DanmakuConfig) {
+    private fun drawUnderline(
+        canvas: Canvas,
+        textPaint: Paint,
+        underlinePaint: Paint,
+        config: DanmakuConfig,
+        commonAlpha: Int,
+    ) {
         takeIf { data?.hasUnderline == true }?.let {
             val includeFontPadding = data?.includeFontPadding ?: config.text.includeFontPadding
             val underlineY = y + getFontHeight(includeFontPadding, textPaint) + config.underline.marginTop
             // draw underline stroke
-            takeIf {config.underline.strokeWidth > 0 }?.let {
+            takeIf { config.underline.strokeWidth > 0 }?.let {
                 underlinePaint.style = Paint.Style.STROKE
-                underlinePaint.color = config.underline.strokeColor
+                underlinePaint.color = applyCommonAlpha(config.underline.strokeColor, commonAlpha)
                 underlinePaint.strokeWidth = config.underline.strokeWidth
                 canvas.drawRect(x, underlineY, x + upBadgeAdvance + textWidth, underlineY + config.underline.width, underlinePaint)
             }
             // draw underline
             underlinePaint.style = Paint.Style.FILL
-            underlinePaint.color = data?.textColor ?: config.underline.color
+            underlinePaint.color = applyCommonAlpha(data?.textColor ?: config.underline.color, commonAlpha)
             underlinePaint.strokeWidth = 0f
             canvas.drawRect(x, underlineY, x + upBadgeAdvance + textWidth, underlineY + config.underline.width, underlinePaint)
         }
+    }
+
+    private fun applyCommonAlpha(color: Int, commonAlpha: Int): Int {
+        if (commonAlpha >= 255) return color
+        val scaledAlpha = (Color.alpha(color) * commonAlpha + 127) / 255
+        return (color and 0x00FFFFFF) or (scaledAlpha shl 24)
     }
 
     private companion object {

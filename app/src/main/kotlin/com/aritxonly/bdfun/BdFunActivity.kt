@@ -81,6 +81,18 @@ abstract class BdFunActivity : ComponentActivity() {
         if (displayCoordinatorInitialized) windowDisplayCoordinator.onWindowFocusChanged(hasFocus)
     }
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        if (displayCoordinatorInitialized && ev != null) {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE,
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_POINTER_DOWN -> windowDisplayCoordinator.recordWindowTouch()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!managesEdgeToEdge) applyHyperEdgeToEdge(config = newConfig)

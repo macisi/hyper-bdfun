@@ -55,13 +55,21 @@ fun BindPlayerDanmakuClock(
     danmakuVisible: Boolean,
     ui: VideoPlayerUiStateHolder,
     danmakuCid: Long = 0L,
+    highFrequencyClock: Boolean = false,
 ) {
     val boosting by ui.boosting
     val boostSpeed by ui.boostSpeed
     val speed by ui.speed
     // 换集要重启时钟：lastMs 还停在上一集进度时，新集弹幕会按旧时间铺进窗口。
-    LaunchedEffect(playing, danmakuVisible, danmakuCid) {
+    LaunchedEffect(playing, danmakuVisible, danmakuCid, highFrequencyClock) {
         if (!playing || !danmakuVisible) return@LaunchedEffect
+        if (!highFrequencyClock) {
+            // 普通弹幕层拥有独立的 RenderClock 与 Choreographer 节奏，每 200ms 同步一次进度纠偏即可，免去 120Hz 空转。
+            while (true) {
+                ui.frameMs.longValue = playback.currentPositionMs().coerceAtLeast(0L)
+                kotlinx.coroutines.delay(200L)
+            }
+        }
         var lastEmitNs = 0L
         val frameIntervalNs = 16_666_667L // 弹幕最多 60 帧，降低 120Hz 下的无效重绘
         // 只读播放器位置：不走 refresh()，不再每秒 60 次发布播放状态、惊动整棵界面。

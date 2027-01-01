@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -134,6 +133,7 @@ private fun bindPlayerDisplayAndPlaybackPolicies(
         fullscreen = fullscreen,
         audioOnly = ui.fsAudioOnly.value,
         outputMode = outputMode,
+        danmakuActive = danmakuActive,
         highRefreshDanmaku = highRefreshDanmaku,
         fallbackVideoFps = fallbackVideoFps,
         enabled = settings.smartRefresh,
@@ -204,21 +204,17 @@ private fun rememberPlayerSurfaceSlots(hdrDanmakuAlphaScale: Float = 1f): Player
     val clampedScale = hdrDanmakuAlphaScale.coerceIn(0.15f, 1f)
     return remember(clampedScale) {
         PlayerSurfaceSlots { items, position, playing, speed, modifier, fullscreen, hotPresentation, hit, ownedCid ->
-            val layerModifier = if (clampedScale < 0.999f) {
-                modifier.graphicsLayer { alpha = clampedScale }
-            } else {
-                modifier
-            }
             DanmakuLayer(
                 items = items,
                 positionMs = position,
                 playing = playing,
                 playbackSpeed = speed,
-                modifier = layerModifier,
+                modifier = modifier,
                 fullscreen = fullscreen,
                 hotPresentation = hotPresentation,
                 hit = hit,
                 ownedCid = ownedCid,
+                hdrAlphaScale = clampedScale,
             )
         }
     }

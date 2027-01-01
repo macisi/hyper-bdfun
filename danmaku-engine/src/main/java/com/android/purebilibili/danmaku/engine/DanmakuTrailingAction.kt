@@ -20,11 +20,19 @@ class DanmakuTrailingAction(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bounds = RectF()
 
-    internal fun draw(canvas: Canvas, id: Long, right: Float, centerY: Float, lineHeight: Float) {
+    internal fun draw(
+        canvas: Canvas,
+        id: Long,
+        right: Float,
+        centerY: Float,
+        lineHeight: Float,
+        alpha: Int = 255,
+    ) {
         val size = lineHeight * 0.72f
         val left = right - (advance(lineHeight) + size) / 2f
         val top = centerY - size / 2f
         bounds.set(left, top, left + size, top + size)
+        paint.alpha = alpha.coerceIn(0, 255)
         paint.colorFilter = if (isActive(id)) active else normal
         canvas.drawBitmap(icon, null, bounds, paint)
     }

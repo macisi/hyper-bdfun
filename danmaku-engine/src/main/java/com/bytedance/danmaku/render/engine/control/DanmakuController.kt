@@ -171,7 +171,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
     /** Reanchors the media clock while preserving the active render lines. */
     fun synchronizeTo(playTime: Long) {
         mDataManager.synchronizePlayTime(playTime)
-        mDanmakuView.postInvalidateCompat()
+        if (!mIsPlaying) mDanmakuView.postInvalidateCompat()
     }
 
     /**
@@ -250,7 +250,7 @@ class DanmakuController(private var mDanmakuView: View): ConfigChangeListener, I
         when (type) {
             DanmakuConfig.TYPE_COMMON_PLAY_SPEED -> mDataManager.onPlaySpeedChanged()
             DanmakuConfig.TYPE_TEXT_SIZE -> mRenderEngine.typesetting(mDataManager.queryPlayTime(), false, true)
-            DanmakuConfig.TYPE_COMMON_ALPHA -> mDanmakuView.alpha = config.common.alpha / 255f
+            DanmakuConfig.TYPE_COMMON_ALPHA -> Unit
             DanmakuConfig.TYPE_COMMON_TOP_CENTER_VISIBLE_CHANGE -> {
                 if (!config.common.topVisible) {
                     mRenderEngine.clear(LAYER_TYPE_TOP_CENTER)

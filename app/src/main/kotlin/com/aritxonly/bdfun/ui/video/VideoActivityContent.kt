@@ -291,6 +291,7 @@ private fun VideoBrowsingSceneScaffold(
                 overlay = { VideoActivityOverlay(layout, ui, pager, scope) },
                 topOverlay = topOverlay,
             ),
+            captureContentBackdrop = false,
         ) {
             body()
         }

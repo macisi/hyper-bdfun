@@ -15,6 +15,9 @@ const val INTERACTION_REFRESH_HZ = 120f
 /** 松手后继续保留操作帧率的时间，避免刚停手就切刷新率、动画正好卡在切换那一拍。 */
 const val INTERACTION_LINGER_MS = 1_200L
 
+/** 竖屏半屏触控停止后进入节能落档前的静止门槛，防止滑动评论区中途掉帧。 */
+const val INLINE_INTERACTION_LINGER_MS = 1_500L
+
 /** 解析 B 站元数据里的帧率字符串（如 "60"、"23.976"、"24000/1001"）；无法解析返回 0f。 */
 fun parseVideoFrameRate(raw: String?): Float {
     val text = raw?.trim().orEmpty()
@@ -95,11 +98,12 @@ data class PlayerFrameRateDecision(
 
 /**
  * 计算播放器 LTPO 动态刷新率（ARR/VRR）：
- * - 半屏 → 全部置 0（评论列表保持 120Hz 原生丝滑滚动，且不让视频 Surface 把整窗拉低）；
- * - 全屏触控/控件打开/拖动进度条 → 瞬间切回 120Hz（受面板上限约束），清除 Surface FIXED_SOURCE 锁频；
- * - 全屏暂停且静止 → 交还系统（0f）；
- * - 全屏静止播放 + 开启 120Hz 高刷弹幕（且面板支持 >60Hz）→ 维持高刷窗口，不锁低频 Surface；
- * - 全屏静止播放 + 未开启高刷弹幕 → 视频 Surface 锁 `FIXED_SOURCE` + 无缝切帧，窗口平滑落档至真实视频帧率。
+ * - 半屏触控/滑动评论或控件打开 → 交还系统（0f）+ 清除 Surface 锁频，保持 120Hz 原生丝滑滚动；
+ * - 全屏触控/控件打开/拖动进度条 → 瞬间切回面板上限（如 120Hz），清除 Surface FIXED_SOURCE 锁频；
+ * - 暂停且静止 → 交还系统（0f）；
+ * - 静止播放 + 开启 120Hz 高刷弹幕（且面板支持 >60Hz）→ 维持高刷窗口，不锁低频 Surface；
+ * - 静止播放 + 未开启高刷弹幕 → 视频 Surface 锁 `FIXED_SOURCE` + 无缝切帧至真实视频帧率，
+ *   窗口若当前有活跃 60Hz 弹幕则保底 60Hz，否则随真实视频帧率落档。
  */
 fun decidePlayerFrameRate(
     playing: Boolean,
@@ -110,8 +114,9 @@ fun decidePlayerFrameRate(
     panelMaxRefreshHz: Float = INTERACTION_REFRESH_HZ,
     enabled: Boolean = true,
     allowLtpoVrr: Boolean = true,
+    danmakuActive: Boolean = false,
 ): PlayerFrameRateDecision {
-    if (!enabled || !fullscreen || !allowLtpoVrr) {
+    if (!enabled || !allowLtpoVrr) {
         return PlayerFrameRateDecision(windowHz = 0f, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
     val maxHz = if (panelMaxRefreshHz.isFinite() && panelMaxRefreshHz > 0f) {
@@ -119,19 +124,20 @@ fun decidePlayerFrameRate(
     } else {
         INTERACTION_REFRESH_HZ
     }
-    val highHz = maxHz
     if (interacting) {
-        return PlayerFrameRateDecision(windowHz = highHz, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
+        val windowHz = if (fullscreen) maxHz else 0f
+        return PlayerFrameRateDecision(windowHz = windowHz, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
     if (!playing) {
         return PlayerFrameRateDecision(windowHz = 0f, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
     if (highRefreshDanmaku && maxHz > DEFAULT_VIDEO_REFRESH_HZ) {
-        return PlayerFrameRateDecision(windowHz = highHz, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
+        return PlayerFrameRateDecision(windowHz = maxHz, surfaceFrameRateHz = 0f, fixedSourceSurface = false)
     }
     val videoHz = minOf(normalizeVideoFrameRateHz(videoFrameRate), maxHz)
+    val windowHz = if (danmakuActive) minOf(maxOf(videoHz, DEFAULT_VIDEO_REFRESH_HZ), maxHz) else videoHz
     return PlayerFrameRateDecision(
-        windowHz = videoHz,
+        windowHz = windowHz,
         surfaceFrameRateHz = videoHz,
         fixedSourceSurface = true,
     )
@@ -146,6 +152,7 @@ fun playerWindowRefreshRateHz(
     panelMaxRefreshHz: Float = INTERACTION_REFRESH_HZ,
     enabled: Boolean = true,
     allowLtpoVrr: Boolean = true,
+    danmakuActive: Boolean = false,
 ): Float = decidePlayerFrameRate(
     playing = playing,
     interacting = interacting,
@@ -155,4 +162,5 @@ fun playerWindowRefreshRateHz(
     panelMaxRefreshHz = panelMaxRefreshHz,
     enabled = enabled,
     allowLtpoVrr = allowLtpoVrr,
+    danmakuActive = danmakuActive,
 ).windowHz

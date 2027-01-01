@@ -34,7 +34,7 @@ internal fun BindDanmakuClick(view: DanmakuRenderView, hit: PlayerDanmakuHit): M
     val scope = rememberCoroutineScope()
     val cid = page.cid
     val layout = remember(view, cid) { DanmakuClickLayout() }
-    LaunchedEffect(cid, page.danmakuVotes) {
+    LaunchedEffect(view, cid, page.danmakuVotes) {
         hit.votes.value = emptyMap()
         page.danmakuVotes?.collect { votes ->
             hit.votes.value = votes.filterKeys { it.first == cid }.mapKeys { it.key.second }

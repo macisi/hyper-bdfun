@@ -68,7 +68,8 @@ fun VideoPlayerEntry(
     val danmakuVisible = !sheetOpen && !audioOnly && ports.danmakuOn() && pipAllowsDanmaku && media.danmaku.isNotEmpty()
     val playing by observed.playing
     BindPlayerHotDanmaku(playback, danmakuVisible, ui)
-    BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid)
+    BindPlayerDanmakuClock(playback, playing, danmakuVisible, ui, media.danmakuCid,
+        highFrequencyClock = remember(media.danmaku) { media.danmaku.any { it.mode in 7..9 } })
     BindPlayerWindowBrightness(media.bvid, media.danmakuCid, presentation.pictureInPicture, presentation.fullscreen)
     val autoPlayEnabled = ports.engine.settings.autoPlay()
     val confirmedQualityId = rememberConfirmedVideoQuality(playback, media.bvid, presentation.fullscreenInfo.currentCid)

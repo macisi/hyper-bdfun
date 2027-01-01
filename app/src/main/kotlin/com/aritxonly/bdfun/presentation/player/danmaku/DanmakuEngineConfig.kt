@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.danmaku.engine.DanmakuRenderConfig
 import com.android.purebilibili.danmaku.engine.danmakuLineCount
+import kotlin.math.roundToInt
 
 
 internal const val BASE_TRAVEL_MS = 8_500f
@@ -45,7 +46,7 @@ internal fun danmakuEngineConfig(
         maxOf(baseBottomMarginDp, letterboxMarginDp).dp.toPx()
     }
     return DanmakuRenderConfig(
-        alpha = 255,
+        alpha = (drawing.opacity.coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255),
         textSizePx = baseTextPx,
         typeface = typeface,
         strokeWidthPx = strokePx,

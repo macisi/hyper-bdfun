@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,10 +28,14 @@ import com.aritxonly.bdfun.core.domain.filterDanmaku
 @Composable
 fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: Boolean,
     playbackSpeed: Float, modifier: Modifier = Modifier, fullscreen: Boolean = false,
-    hotPresentation: HotDanmakuPresentation, hit: PlayerDanmakuHit, ownedCid: Long = 0L) {
+    hotPresentation: HotDanmakuPresentation, hit: PlayerDanmakuHit, ownedCid: Long = 0L,
+    hdrAlphaScale: Float = 1f) {
     if (items.isEmpty()) return
     val context = LocalContext.current
-    val renderView = remember { DanmakuRenderView(context).apply { setRendererTouchable(false) } }
+    val useSurfaceView = LocalDanmakuUseSurfaceView.current
+    val renderView = remember(useSurfaceView) {
+        DanmakuRenderView(context, useSurfaceView = useSurfaceView).apply { setRendererTouchable(false) }
+    }
     DisposableEffect(renderView) { onDispose { renderView.releaseRenderer() } }
     val clickCoordinates = BindDanmakuClick(renderView, hit)
     val ui = remember { DanmakuLayerPresentationStateHolder() }
@@ -84,7 +89,10 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
     val window = rememberDanmakuEngineWindow(filtered, likeAction)
     // 只把本机发送的条目补进渲染器；服务端弹幕仍走正常时间线。
     val selfItems = remember(merged) { merged.filter { it.self } }
-    val config = danmakuEngineConfig(options.drawing, ui.viewSize, playbackSpeed, fullscreen)
+    val effectiveDrawing = remember(options.drawing, hdrAlphaScale) {
+        options.drawing.copy(opacity = (options.drawing.opacity * hdrAlphaScale).coerceIn(0f, 1f))
+    }
+    val config = danmakuEngineConfig(effectiveDrawing, ui.viewSize, playbackSpeed, fullscreen)
     val masks = rememberDanmakuMasks(options.drawing.portraitGuard, ui.viewSize)
     val leadMs = hotDanmakuReservationLeadMs(
         if (options.filters.blockScroll) 0 else config.scrollDurationMs,
@@ -92,9 +100,10 @@ fun DanmakuLayer(items: List<BiliDanmakuItem>, positionMs: () -> Long, playing: 
         playbackSpeed,
     )
     SideEffect { hit.hotReservationLeadMs.longValue = leadMs }
-    AndroidView(factory = { renderView }, modifier = modifier.then(clickCoordinates)
-        .onSizeChanged { ui.viewSize = it },
-        update = { view -> view.alpha = options.drawing.opacity.coerceIn(0f, 1f) })
+    key(renderView) {
+        AndroidView(factory = { renderView }, modifier = modifier.then(clickCoordinates)
+            .onSizeChanged { ui.viewSize = it })
+    }
     val cutoutTopPx = if (fullscreen) WindowInsets.displayCutout.getTop(LocalDensity.current) else 0
     BindDanmakuEffectsWithPhotoGuard(renderView, window, masks, config, playing, positionMs, options.drawing.lowRefresh,
         maxOf(hotPresentation.reservedTopPx, cutoutTopPx).toFloat(), selfItems, cid)

@@ -2,7 +2,7 @@ package com.android.purebilibili.danmaku.engine
 
 import android.os.Trace
 import com.bytedance.danmaku.render.engine.render.sortOnlyIfOutOfOrder
-import com.bytedance.danmaku.render.engine.DanmakuView
+import com.bytedance.danmaku.render.engine.DanmakuRenderHost
 import com.bytedance.danmaku.render.engine.data.DanmakuData
 import com.bytedance.danmaku.render.engine.render.draw.bitmap.BitmapData
 import com.bytedance.danmaku.render.engine.render.draw.mask.MaskData
@@ -13,9 +13,9 @@ import com.bytedance.danmaku.render.engine.utils.LAYER_TYPE_SCROLL
 import com.bytedance.danmaku.render.engine.utils.LAYER_TYPE_TOP_CENTER
 
 internal class ByteDanceDanmakuEngine(
-    private val view: DanmakuView
+    host: DanmakuRenderHost
 ) : DanmakuEngine {
-    private val controller = view.controller
+    private val controller = host.controller
     private val visibility = DanmakuVisibility()
     @Volatile
     private var closed = false

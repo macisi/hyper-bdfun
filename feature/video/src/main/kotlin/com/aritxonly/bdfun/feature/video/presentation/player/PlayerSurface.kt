@@ -72,10 +72,16 @@ fun PlayerSurface(
                     .padding(top = 32.dp, bottom = 90.dp).clipToBounds()
             } else Modifier.fillMaxSize()
             // 热门弹幕与普通轨道共用原点，避免热门行越过状态栏，也避免重复计算预留高度。
+            val mirroredTexture = ui.fsMirror.value && !directSurface
+            val useSurfaceDanmaku = !portraitFeed && !mirroredTexture
             Box(bounds) {
-                slots.danmaku(danmaku, { ui.frameMs.longValue - btLatencyMs }, playing,
-                    if (boosting) boostSpeed else speed, Modifier.fillMaxSize(), fullscreen, hot, ui.danmakuHit,
-                    media.danmakuCid)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalDanmakuUseSurfaceView provides useSurfaceDanmaku,
+                ) {
+                    slots.danmaku(danmaku, { ui.frameMs.longValue - btLatencyMs }, playing,
+                        if (boosting) boostSpeed else speed, Modifier.fillMaxSize(), fullscreen, hot, ui.danmakuHit,
+                        media.danmakuCid)
+                }
                 PlayerHotDanmakuOverlay(ui, fullscreen, picture, danmakuVisible)
             }
         }

@@ -61,4 +61,38 @@ class AndroidWindowDisplayAdapterTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun focusRegainResetsAdapterVrrCacheAndReappliesPreferredRefreshRate() {
+        val controller = Robolectric.buildActivity(Activity::class.java).create()
+        val activity = controller.get()
+        val window = activity.window
+        val adapter = AndroidWindowDisplayAdapter(window) { !activity.isFinishing && !activity.isDestroyed }
+        val noopScheduler = object : DisplaySchedulerPort {
+            override fun schedule(delayMs: Long, task: () -> Unit) = Unit
+            override fun cancel() = Unit
+        }
+        val coordinator = WindowDisplayCoordinator(
+            initialEnvironment = DisplayEnvironment(smallestWidthDp = 393),
+            window = adapter,
+            scheduler = noopScheduler,
+        )
+
+        coordinator.acquirePlaybackLease(
+            PlaybackDisplaySpec(fullscreen = true, playing = true, videoFps = 60f),
+        )
+        try {
+            assertEquals(60f, window.attributes.preferredRefreshRate, 0.01f)
+
+            // 模拟切窗/系统重置窗口 preferredRefreshRate；焦点恢复必须穿透适配器本地缓存重新下发
+            window.attributes = window.attributes.apply { preferredRefreshRate = 0f }
+            assertEquals(0f, window.attributes.preferredRefreshRate, 0.01f)
+
+            coordinator.onWindowFocusChanged(true)
+            assertEquals(60f, window.attributes.preferredRefreshRate, 0.01f)
+        } finally {
+            coordinator.onDestroy()
+            controller.destroy()
+        }
+    }
 }

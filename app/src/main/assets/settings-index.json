@@ -823,7 +823,7 @@
             "inverted": true,
             "title": "120Hz 自适应高刷弹幕",
             "subtitle": "跟随屏幕刷新率渲染弹幕；关闭时限制 60 帧并在全屏静止时按视频真实帧率落档",
-            "default": false
+            "default": true
           },
           {
             "pref_name": "video_interaction",

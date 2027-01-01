@@ -8,11 +8,17 @@ internal class FakeWindowDisplayPort(
 ) : WindowDisplayPort {
     var touchBoostCount: Int = 0
         private set
+    var vrrCacheResetCount: Int = 0
+        private set
     val vrrHistory = mutableListOf<WindowVrrSpec>()
     val hdrHistory = mutableListOf<WindowHdrSpec>()
 
     override fun configureTouchBoost() {
         touchBoostCount++
+    }
+
+    override fun resetVrrCache() {
+        vrrCacheResetCount++
     }
 
     override fun readPanelMaxRefreshHz(): Float = panelMaxHz

@@ -106,25 +106,25 @@ class SettingsMigrationTest {
         } finally { scope.cancel() }
     }
 
-    @Test fun hyperOs4MediaMigrationLocksHardwareDecodeAndEnablesHighRefreshDanmakuOnce() {
+    @Test fun hyperOs4MediaMigrationLocksHardwareDecodeAndConvergesDanmakuTo60HzOnce() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val prefs = MemorySettingsPreferences(linkedMapOf(
                 "decoder_mode_v2" to true,
                 "decoder_mode" to 2,
-                "dm_low_refresh" to true,
+                "dm_low_refresh" to false,
             ))
             val first = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
             assertEquals(1, first.decoderMode)
-            assertFalse(first.danmakuLowRefresh)
+            assertTrue(first.danmakuLowRefresh)
             assertTrue(first.tunneledPlayback)
 
-            // 用户后续主动关闭高刷弹幕应持久保留，不被二次覆盖。
-            first.danmakuLowRefresh = true
+            // 用户后续主动开启高刷弹幕应持久保留，不被二次覆盖。
+            first.danmakuLowRefresh = false
             first.decoderMode = 2
             assertEquals(1, first.decoderMode)
             val restored = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
-            assertTrue(restored.danmakuLowRefresh)
+            assertFalse(restored.danmakuLowRefresh)
             assertEquals(1, restored.decoderMode)
         } finally { scope.cancel() }
     }

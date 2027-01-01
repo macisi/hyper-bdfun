@@ -30,13 +30,16 @@ class WindowDisplayCoordinatorTest {
         assertEquals(WindowVrrSpec(1f, false), window.vrrHistory.last())
 
         val surface = FakeSurfaceFrameRatePort()
-        // 半屏内嵌播放器先于全屏也必须抢占 Scaffold，避免页面 1Hz 压制评论区 120Hz 滚动
+        // 半屏内嵌播放器先于全屏抢占 Scaffold：刚进入 1500ms 交互期内交还 0f 让评论 120Hz 丝滑滚动，静止后按视频+60Hz 弹幕落档
         val player = coordinator.acquirePlaybackLease(
-            PlaybackDisplaySpec(enabled = true, fullscreen = false, playing = true, videoFps = 24f),
+            PlaybackDisplaySpec(enabled = true, fullscreen = false, playing = true, videoFps = 24f, danmakuActive = true),
             surface = surface,
         )
         assertEquals(ActiveVrrOwner.Playback, coordinator.state.value.vrrOwner)
         assertEquals(WindowVrrSpec(0f, false), window.vrrHistory.last())
+        scheduler.advanceAndRun(1_500L)
+        assertEquals(WindowVrrSpec(60f, true), window.vrrHistory.last())
+        assertEquals(SurfaceFrameRateSpec(24f, true), surface.history.last())
 
         // 切入全屏后 Scaffold 的后台更新与触摸不得覆盖播放器 24Hz 与 Surface FIXED_SOURCE
         player.update(PlaybackDisplaySpec(enabled = true, fullscreen = true, playing = true, videoFps = 23.976f))
@@ -293,6 +296,7 @@ class WindowDisplayCoordinatorTest {
         window.panelMaxHz = 90f
         coordinator.onWindowFocusChanged(true)
         assertEquals(1, window.vrrHistory.size)
+        assertEquals(1, window.vrrCacheResetCount)
         assertEquals(2, window.touchBoostCount)
 
         // 窗口失活时不写硬件
@@ -315,5 +319,78 @@ class WindowDisplayCoordinatorTest {
         player.close()
         coordinator.onWindowFocusChanged(true)
         assertTrue(window.vrrHistory.isEmpty())
+    }
+
+    @Test fun inlineWindowTouchImmediatelyReleasesTo120HzThenRelocksAfter1500msIdle() {
+        val clock = FakeClock(5_000L)
+        val window = FakeWindowDisplayPort()
+        val scheduler = FakeDisplayScheduler(clock)
+        val surface = FakeSurfaceFrameRatePort()
+        val coordinator = WindowDisplayCoordinator(phoneEnv(), window, scheduler, clock)
+
+        coordinator.acquirePlaybackLease(
+            PlaybackDisplaySpec(
+                enabled = true,
+                fullscreen = false,
+                playing = true,
+                videoFps = 30f,
+                danmakuActive = true,
+            ),
+            surface = surface,
+        )
+        assertEquals(WindowVrrSpec(0f, false), coordinator.state.value.vrr)
+        scheduler.advanceAndRun(1_500L)
+        assertEquals(WindowVrrSpec(60f, true), coordinator.state.value.vrr)
+        assertEquals(SurfaceFrameRateSpec(30f, true), coordinator.state.value.surface)
+
+        // 触摸评论区瞬间释放窗口与 Surface 锁频
+        coordinator.recordWindowTouch()
+        assertEquals(WindowVrrSpec(0f, false), coordinator.state.value.vrr)
+        assertEquals(SurfaceFrameRateSpec.Clear, coordinator.state.value.surface)
+
+        // 200ms 内连续滑动节流不重复触发无效硬件写入，1500ms 后重新落回 60Hz + 30Hz Surface
+        window.clearHistory()
+        scheduler.advanceAndRun(100L)
+        coordinator.recordWindowTouch()
+        assertTrue(window.vrrHistory.isEmpty())
+
+        scheduler.advanceAndRun(1_500L)
+        assertEquals(WindowVrrSpec(60f, true), coordinator.state.value.vrr)
+        assertEquals(SurfaceFrameRateSpec(30f, true), coordinator.state.value.surface)
+    }
+
+    @Test fun scaffoldWindowTouchWakesImmediatelyFromIdleAndThrottlesRapidMovesWithin200ms() {
+        val clock = FakeClock(2_000L)
+        val window = FakeWindowDisplayPort()
+        val scheduler = FakeDisplayScheduler(clock)
+        val coordinator = WindowDisplayCoordinator(phoneEnv(), window, scheduler, clock)
+
+        coordinator.acquireScaffoldLease(ScaffoldDisplaySpec(enabled = true))
+        assertEquals(0f, coordinator.state.value.vrr.windowHz, 0f)
+        assertEquals(1, scheduler.scheduleCalls)
+        assertEquals(3_500L, coordinator.state.value.nextDeadlineMs)
+
+        // 200ms 内的连续 MOVE 触摸节流，不触发重复 reconcile 与调度器重排
+        scheduler.advanceAndRun(50L)
+        coordinator.recordWindowTouch()
+        scheduler.advanceAndRun(149L)
+        coordinator.recordWindowTouch()
+        assertEquals(1, scheduler.scheduleCalls)
+        assertEquals(3_500L, coordinator.state.value.nextDeadlineMs)
+
+        // 满 200ms 后触摸正常刷新 1500ms 空闲截止时间
+        scheduler.advanceAndRun(1L)
+        coordinator.recordWindowTouch()
+        assertEquals(2, scheduler.scheduleCalls)
+        assertEquals(3_700L, coordinator.state.value.nextDeadlineMs)
+
+        // 进入 1Hz 空闲后触摸立即唤醒并重新排程
+        scheduler.advanceAndRun(1_500L)
+        assertEquals(WindowVrrSpec(1f, false), coordinator.state.value.vrr)
+        scheduler.advanceAndRun(10L)
+        coordinator.recordWindowTouch()
+        assertEquals(WindowVrrSpec(0f, false), coordinator.state.value.vrr)
+        assertEquals(3, scheduler.scheduleCalls)
+        assertEquals(5_210L, coordinator.state.value.nextDeadlineMs)
     }
 }

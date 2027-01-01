@@ -53,14 +53,14 @@ class PlayerVrrAndHdrControllerTest {
             val controller = SettingsStateHolder.create(prefs, TestHistoryCodec, scope)
             val bindings = SettingsBindings(scope, controller)
             try {
-                // HyperOS 4 默认开启 120Hz 高刷弹幕与硬解隧道播放
-                assertTrue(bindings.danmakuHighRefresh)
-                assertFalse(bindings.danmakuLowRefresh)
+                // 默认启用 60Hz 节能弹幕与硬解隧道播放；可手动切到 120Hz 高刷弹幕
+                assertFalse(bindings.danmakuHighRefresh)
+                assertTrue(bindings.danmakuLowRefresh)
                 assertTrue(bindings.tunneledPlayback)
 
-                bindings.danmakuHighRefresh = false
-                assertTrue(bindings.danmakuLowRefresh)
-                assertTrue(controller.danmakuLowRefresh)
+                bindings.danmakuHighRefresh = true
+                assertFalse(bindings.danmakuLowRefresh)
+                assertFalse(controller.danmakuLowRefresh)
 
                 bindings.tunneledPlayback = false
                 assertFalse(controller.tunneledPlayback)

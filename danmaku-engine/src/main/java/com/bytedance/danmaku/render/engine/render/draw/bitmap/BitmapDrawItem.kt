@@ -55,6 +55,7 @@ open class BitmapDrawItem: DrawItem<BitmapData>() {
             if (bitmap.isRecycled) return@let
             mRectF.set(x, y, x + width, y + height)
             val tint = data?.tintColor
+            mBitmapPaint.alpha = config.common.alpha
             mBitmapPaint.colorFilter = if (tint == null) null else PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN)
             canvas.drawBitmap(bitmap, null, mRectF, mBitmapPaint)
         }

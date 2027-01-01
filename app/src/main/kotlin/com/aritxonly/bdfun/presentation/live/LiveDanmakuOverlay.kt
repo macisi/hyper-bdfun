@@ -52,14 +52,12 @@ fun LiveDanmakuOverlay(
     var viewSize by ui::viewSize
 
     val settings = LocalSettingsBindings.current
-    val opacity = settings.danmakuOpacity.coerceIn(0f, 1f)
     val config = liveDanmakuConfig(viewSize, fullscreen)
     val textSizePx = config.textSizePx
 
     AndroidView(
         factory = { renderView },
         modifier = modifier.onSizeChanged { viewSize = it },
-        update = { view -> view.alpha = opacity },
     )
 
     val lowRefresh = settings.danmakuLowRefresh

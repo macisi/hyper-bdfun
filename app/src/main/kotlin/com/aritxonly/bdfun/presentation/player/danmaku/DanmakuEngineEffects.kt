@@ -31,21 +31,21 @@ internal fun BindDanmakuEngineEffects(renderView: DanmakuRenderView, window: Dan
     // 记录窗口当前属于哪一集：换集时要连屏上条目一起换掉，不能只 replaceWindow。
     var lastCid by remember(engine) { mutableLongStateOf(0L) }
     // 降低弹幕刷新率：默认开启（60 帧），关闭后交给屏幕刷新率。
-    LaunchedEffect(lowRefresh) {
+    LaunchedEffect(renderView, lowRefresh) {
         renderView.setMaxFrameRate(if (lowRefresh) 60 else 0)
     }
     if (BuildConfig.DEBUG) BindDanmakuFrameRateLog(renderView, playing)
 
     // 顶部让位只影响后续新弹幕，不触发重新排版，也不移动屏上已有弹幕。
-    LaunchedEffect(reservedTopPx) {
+    LaunchedEffect(engine, reservedTopPx) {
         engine.setReservedTop(reservedTopPx)
     }
 
-    LaunchedEffect(config) {
+    LaunchedEffect(engine, config) {
         engine.updateConfig(config)
     }
 
-    LaunchedEffect(window, selfItems, danmakuCid) {
+    LaunchedEffect(engine, window, selfItems, danmakuCid) {
         // 换集先清引擎再换窗口：清在 replaceWindow 之后会把新一集的条目一起抹掉。
         if (danmakuCid != lastCid) {
             if (lastCid != 0L) engine.clear()
@@ -62,11 +62,11 @@ internal fun BindDanmakuEngineEffects(renderView: DanmakuRenderView, window: Dan
         }
     }
 
-    LaunchedEffect(masks) {
+    LaunchedEffect(engine, masks) {
         engine.replaceMaskFrames(masks, positionMs().coerceAtLeast(0L))
     }
 
-    LaunchedEffect(playing) {
+    LaunchedEffect(engine, playing) {
         if (playing) {
             engine.start(positionMs().coerceAtLeast(0L))
         } else {

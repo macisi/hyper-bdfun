@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.danmaku.engine.DanmakuRenderConfig
 import com.android.purebilibili.danmaku.engine.danmakuLineCount
+import kotlin.math.roundToInt
 
 private const val LIVE_DM_BASE_TRAVEL_MS = 8_500f
 internal class LiveDanmakuUiStateHolder(initialId: Long) {
@@ -44,7 +45,7 @@ internal fun liveDanmakuConfig(viewSize: IntSize, fullscreen: Boolean): DanmakuR
         (if (fullscreen) 44.dp else 42.dp).toPx()
     }
     return DanmakuRenderConfig(
-        alpha = 255,
+        alpha = (settings.danmakuOpacity.coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255),
         textSizePx = textSizePx,
         typeface = remember { Typeface.create("sans-serif-medium", Typeface.NORMAL) },
         strokeWidthPx = strokePx,

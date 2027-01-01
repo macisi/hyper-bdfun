@@ -52,5 +52,6 @@ bash tools/local-check.sh --apk            # --quick + :app:assembleDebug
 - 编写 UI/Miuix/Compose/播放器/HDR/媒体通知，或执行代码审查 → [`CODING_STANDARDS.md`](CODING_STANDARDS.md)
 - 整理 `CHANGELOG.md`、升版本或打 Tag 发版 → [`docs/RELEASING.md`](docs/RELEASING.md)
 - 修改播放器缓冲恢复、画中画或后台保活 → [`docs/PLAYBACK_BUFFER_RECOVERY.md`](docs/PLAYBACK_BUFFER_RECOVERY.md)
+- 查阅播放功耗诊断、分阶段优化与真机基准数据 → [`docs/PLAYBACK_POWER_OPTIMIZATION.md`](docs/PLAYBACK_POWER_OPTIMIZATION.md)
 - 首次初始化环境、排查 CI、16KB 对齐或签名构建 → [`docs/CI.md`](docs/CI.md)
 - 真机只读诊断（HDR / MediaSession / 日志 / 截图） → [`tools/adb-diag.sh`](tools/adb-diag.sh)
