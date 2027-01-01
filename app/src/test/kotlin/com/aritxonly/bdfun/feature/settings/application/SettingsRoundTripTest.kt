@@ -21,6 +21,8 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("smartRefresh", true, false, { it.smartRefresh }, { s, v -> s.smartRefresh = v }),
             SettingCase("tabClickRefresh", true, false, { it.tabClickRefresh }, { s, v -> s.tabClickRefresh = v }),
             SettingCase("bottomBarRaise", false, true, { it.bottomBarRaise }, { s, v -> s.bottomBarRaise = v }),
+            SettingCase("mainSwipeMode", 0, 2, { it.mainSwipeMode }, { s, v -> s.mainSwipeMode = v }),
+            SettingCase("wideDockAlignment", 0, 2, { it.wideDockAlignment }, { s, v -> s.wideDockAlignment = v }),
             SettingCase("animationsEnabled", true, false, { it.animationsEnabled }, { s, v -> s.animationsEnabled = v }),
             SettingCase("predictiveBackEnabled", true, false, { it.predictiveBackEnabled }, { s, v -> s.predictiveBackEnabled = v }),
             SettingCase("danmakuEnabled", true, false, { it.danmakuEnabled }, { s, v -> s.danmakuEnabled = v }),

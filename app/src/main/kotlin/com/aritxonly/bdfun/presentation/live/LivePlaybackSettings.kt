@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.teakui.icons.AppGlyph
@@ -232,13 +231,14 @@ private fun LiveQualityList(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             )
         }
+        val accent = MiuixTheme.colorScheme.primary
         qualities.forEach { (qn, name) ->
             val active = qn == currentQuality
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(HyperCornerShape(12.dp))
-                    .background(if (active) BrandPink.copy(alpha = 0.18f) else Color.Transparent)
+                    .background(if (active) accent.copy(alpha = 0.18f) else Color.Transparent)
                     .clickable(interactionSource = null, indication = null) {
                         onSelectQuality(qn)
                     }
@@ -248,12 +248,12 @@ private fun LiveQualityList(
             ) {
                 Text(
                     text = name,
-                    color = if (active) BrandPink else Color.White,
+                    color = if (active) accent else Color.White,
                     fontSize = 15.sp,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                if (active) LiveCheckGlyph(BrandPink)
+                if (active) LiveCheckGlyph(accent)
             }
         }
     }

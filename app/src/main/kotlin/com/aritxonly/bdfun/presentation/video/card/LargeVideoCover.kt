@@ -51,7 +51,12 @@ internal fun LargeVideoCover(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .height(3.dp)
-                    .background(BdFunPalette.MediaAccent),
+                    .background(
+                        BdFunPalette.brand(
+                            com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.colorStyle,
+                            dark = true,
+                        ),
+                    ),
             )
         }
     }

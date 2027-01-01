@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.material.teakMediaControlMaterial
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
@@ -104,7 +103,7 @@ internal fun BoxScope.LiveInputBar(
                         state = textState,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = ComposerTextStyle.copy(color = Color.White),
-                        cursorBrush = SolidColor(BrandPink),
+                        cursorBrush = SolidColor(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         onKeyboardAction = { send() },
                         modifier = Modifier.fillMaxWidth().focusRequester(requester).padding(16.dp),
@@ -168,7 +167,7 @@ private fun LiveInputActions(onLike: () -> Unit, onGifts: (() -> Unit)?, liked: 
                 onLike()
             }, contentAlignment = Alignment.Center) {
             AppGlyph(teakIcons.drawables.like(true), size = 23.dp,
-                tint = if (liked) BrandPink else Color.White, contentDescription = "点赞",
+                tint = if (liked) top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary else Color.White, contentDescription = "点赞",
                 modifier = Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value })
         }
         bursts.forEach { id ->

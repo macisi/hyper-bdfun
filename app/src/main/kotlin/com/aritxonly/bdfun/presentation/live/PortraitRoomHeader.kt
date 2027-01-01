@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
 import com.aritxonly.bdfun.navigateToSpace
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
@@ -85,7 +84,7 @@ private fun LiveRoomRender.AnchorPill(modifier: Modifier) {
         }
         if (room.uid > 0) com.aritxonly.bdfun.design.FollowChip(
             followed = following, surface = Color.White.copy(alpha = .16f),
-            accent = BrandPink, secondary = Color.White, onClick = onFollow,
+            accent = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary, secondary = Color.White, onClick = onFollow,
         )
     }
 }

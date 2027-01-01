@@ -83,7 +83,7 @@ internal fun MessageSessionList(
                     Box(Modifier.padding(bottom = 4.dp)
                         .onGloballyPositioned { anchor.attach(it) }
                         .clip(com.aritxonly.teakui.chrome.TeakContinuousCornerShape(18.dp))
-                        .background(if (navigation?.selectedSessionId == session.id) com.aritxonly.bdfun.BrandPink.copy(alpha = .12f)
+                        .background(if (navigation?.selectedSessionId == session.id) top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary.copy(alpha = .12f)
                             else androidx.compose.ui.graphics.Color.Transparent)) {
                         SessionRow(session, onClick = {
                             openMessageSession(session, context, navigation, readOnOpen, onOpenInbox, openRoute)

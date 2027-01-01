@@ -93,9 +93,9 @@ class OnboardingStateHolderTest {
             val holder = f.holder()
             holder.setDarkMode(9); holder.setColorStyle(8)
             holder.setBottomBarRaise(false); holder.setScrollTopEnabled(false); holder.setBlurEnabled(false)
-            assertEquals(9, f.repository.darkMode); assertEquals(3, f.repository.colorStyle)
+            assertEquals(9, f.repository.darkMode); assertEquals(0, f.repository.colorStyle)
             assertEquals(2, f.repository.interfaceStyle)
-            assertEquals(OnboardingBasicSettings(9, 3, false, false, false), holder.state.value.settings)
+            assertEquals(OnboardingBasicSettings(9, 0, false, false, false), holder.state.value.settings)
             assertFalse(f.repository.onboardingAcked)
         }
     }

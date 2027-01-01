@@ -13,13 +13,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.AppGraph
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.cast.CastDialog
 import com.aritxonly.bdfun.cast.CastRequestState
 import com.aritxonly.bdfun.core.application.PlaybackVideoOutputMode
 import com.aritxonly.bdfun.core.application.resolveEffectiveVideoOutputMode
 import com.aritxonly.bdfun.core.domain.SettingsRepository
 import com.aritxonly.bdfun.core.domain.parseVideoFrameRate
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 /** 平台动作/资源按原页面装配；各getter与slot保留原条件分支中的读取时机。 */
@@ -62,12 +62,13 @@ internal fun rememberPlayerRenderPorts(
     val cdnSettings = remember { AppGraph.settingsCdnStateHolder() }
     DisposableEffect(cdnSettings) { onDispose { cdnSettings.close() } }
     val effectiveDanmakuOpacity = (settings.danmakuOpacity * hdrDanmakuScale).coerceIn(0.15f, 1f)
+    val playerAccent = BdFunPalette.brand(settings.colorStyle, dark = true)
     return PlayerRenderPorts(
         page = page,
         gestures = PlayerGestureOptions({ settings.gestureBrightnessVolume }, { settings.boostDefaultSpeed },
             { settings.gestureCenterFullscreen }, { settings.gestureBoostSwipe }, { settings.vibrationEnabled }),
         fullscreenActions = fsActions,
-        picture = VideoPictureSettings(settings.progressBarMode, settings.hotDanmakuEnabled, BrandPink, settings.danmakuStroke,
+        picture = VideoPictureSettings(settings.progressBarMode, settings.hotDanmakuEnabled, playerAccent, settings.danmakuStroke,
             hotDanmakuTextScale = if (presentation.fullscreen) settings.danmakuScaleFullscreen else settings.danmakuScaleInline,
             danmakuOpacity = effectiveDanmakuOpacity, playIcon = TeakIcon.PlayerPlay,
             chapterProgressAlwaysVisible = settings.chapterProgressAlwaysVisible,
@@ -77,7 +78,7 @@ internal fun rememberPlayerRenderPorts(
             settings.showFullscreenRecommendations
         },
         cover = { cover, modifier -> InlinePlayerCover(cover, modifier) },
-        inlineAppearance = ::inlinePlayerAppearance,
+        inlineAppearance = { inlinePlayerAppearance(playerAccent) },
         fullscreenVisuals = {
             PlayerFullscreenVisuals(
                 fullscreenChrome.appearance, fullscreenChrome.slots, settings.danmakuOn, settings.backgroundPlay,
@@ -189,8 +190,8 @@ private fun playerFeedbackSlots(
     chapterThumbnailFrame = chapterThumbnailFrame,
 )
 
-private fun inlinePlayerAppearance() = InlinePlayerAppearance(
-    TeakIcon.PlayerPlay, BrandPink, TeakIcon.PlayerNext,
+private fun inlinePlayerAppearance(accentColor: androidx.compose.ui.graphics.Color) = InlinePlayerAppearance(
+    TeakIcon.PlayerPlay, accentColor, TeakIcon.PlayerNext,
 )
 
 @Composable

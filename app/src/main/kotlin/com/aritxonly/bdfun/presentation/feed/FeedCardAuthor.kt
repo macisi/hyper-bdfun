@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.feed.FeedItem
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -106,6 +106,7 @@ private fun FeedCardAvatarBadge(item: FeedItem, live: Boolean, onOpenSpace: () -
         )
         if (live) {
             // 动态卡片里只保留「直播中」胶囊，不再加静态粉圈；圆圈动效只属于顶部头像行。
+            val badgeBg = colors.primary
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -114,12 +115,12 @@ private fun FeedCardAvatarBadge(item: FeedItem, live: Boolean, onOpenSpace: () -
                     .background(colors.surfaceContainer)
                     .padding(0.8.dp)
                     .clip(Capsule())
-                    .background(BrandPink)
+                    .background(badgeBg)
                     .padding(horizontal = 4.dp, vertical = 1.dp),
             ) {
                 Text(
                     text = "直播中",
-                    color = Color.White,
+                    color = contrastOnAccent(badgeBg),
                     fontSize = 7.5.sp,
                     lineHeight = 9.sp,
                     maxLines = 1,
@@ -144,13 +145,13 @@ private fun FeedCardFollowPill(following: Boolean, followBusy: Boolean, onFollow
             modifier = Modifier
                 .height(26.dp)
                 .clip(Capsule())
-                .background(if (following) colors.surfaceContainerHigh else BrandPink)
+                .background(if (following) colors.surfaceContainerHigh else colors.primary)
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = if (following) "已关注" else "+ 关注",
-                color = if (following) colors.onBackgroundVariant else Color.White,
+                color = if (following) colors.onBackgroundVariant else colors.onPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

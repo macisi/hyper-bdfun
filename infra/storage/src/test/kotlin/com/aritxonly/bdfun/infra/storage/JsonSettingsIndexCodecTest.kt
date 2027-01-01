@@ -78,8 +78,11 @@ class JsonSettingsIndexCodecTest {
         val result = codec.decode(file.readText())
         assertTrue(result.toString(), result is SettingsIndexImport.Success)
         val index = SettingsIndex((result as SettingsIndexImport.Success).categories)
-        // 索引项总数：新增画中画显示弹幕开关后为 93 项；增删设置时同步更新这里。
-        assertEquals(93, index.settings.size)
+        // 索引项总数：新增配色风格、内容区左右滑动与宽屏底栏位置后为 96 项；增删设置时同步更新这里。
+        assertEquals(96, index.settings.size)
+        assertEquals(SettingValue.Number(0), index.settings.getValue("color_style").default)
+        assertEquals(SettingValue.Number(0), index.settings.getValue("main_swipe_mode").default)
+        assertEquals(SettingValue.Number(0), index.settings.getValue("wide_dock_alignment").default)
         assertEquals(SettingValue.Flag(true), index.settings.getValue("pip_subtitles").default)
         assertEquals(SettingValue.Flag(true), index.settings.getValue("pip_danmaku").default)
         assertEquals(SettingValue.Flag(true), index.settings.getValue("pgc_follow").default)
@@ -103,7 +106,7 @@ class JsonSettingsIndexCodecTest {
         assertEquals(SettingValue.Number(0), index.settings.getValue("loop_mode").default)
         assertEquals(SettingValue.Number(0), index.settings.getValue("default_audio_only_mode").default)
         val dmHighRefresh = index.settings.getValue("dm_low_refresh")
-        assertEquals(SettingValue.Flag(false), dmHighRefresh.default)
+        assertEquals(SettingValue.Flag(true), dmHighRefresh.default)
         assertTrue(dmHighRefresh.inverted)
     }
 }

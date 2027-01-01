@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.*
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
 import com.aritxonly.bdfun.navigateToLiveRoom
@@ -159,7 +158,7 @@ private fun <T> SheetList(load: suspend () -> List<T>?, row: @Composable (T) -> 
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            loading -> InfiniteProgressIndicator(color = BrandPink, size = 28.dp)
+            loading -> InfiniteProgressIndicator(color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary, size = 28.dp)
             rows == null -> Text("加载失败，点击重试", Modifier.clickable { attempt++ }.padding(16.dp))
             rows.isNullOrEmpty() -> Text("暂无数据", color = Color.LightGray)
             else -> {
@@ -177,7 +176,11 @@ private fun ViewerRow(viewer: LiveViewer) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().clickable(enabled = viewer.uid > 0) { navigateToSpace(context, viewer.uid) }
         .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(viewer.rank.toString(), Modifier.width(32.dp), color = if (viewer.rank <= 3) BrandPink else Color.LightGray)
+        Text(
+            viewer.rank.toString(),
+            Modifier.width(32.dp),
+            color = if (viewer.rank <= 3) top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary else Color.LightGray,
+        )
         AsyncImage(viewer.face, null, Modifier.size(36.dp).clip(CircleShape))
         Text(viewer.name, Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(viewer.score, color = Color.LightGray, fontSize = 13.sp)

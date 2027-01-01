@@ -109,6 +109,8 @@ internal data class SearchCoverOptions(
     val history: com.aritxonly.bdfun.feature.library.application.HistoryProgress? = null,
     val viewedAt: Long = 0L,
     val isSubmission: Boolean = false,
+    /** 视频详情页相关推荐设为 true，在作者行下方展示播放量与弹幕数（含 0 播放新稿）。 */
+    val showStats: Boolean = false,
 )
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -170,6 +172,7 @@ internal fun SearchResultRow(
                 video, showDate, metaLabel, Modifier.fillMaxWidth().heightIn(min = coverHeight),
                 coverOptions.viewedAt, onMoreClick != null || morph.state != null, coverOptions.isSubmission,
                 authorClickable = selection == null,
+                showStats = coverOptions.showStats,
             )
             if (onMoreClick != null || morph.state != null) {
                 VideoCardMoreButton(
@@ -206,10 +209,13 @@ private fun SearchResultInfo(
     hasMore: Boolean = false,
     isSubmission: Boolean = false,
     authorClickable: Boolean = true,
+    showStats: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val compactStyle = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+    val showInlineStats = !isSubmission && viewedAt == 0L && showStats
+    val publishDate = if (showDate && video.pubdate > 0L) com.aritxonly.bdfun.core.common.formatVideoPublishTime(video.pubdate) else ""
     Column(modifier = modifier, verticalArrangement = Arrangement.SpaceBetween) {
         Column {
             Text(
@@ -222,7 +228,7 @@ private fun SearchResultInfo(
                 overflow = TextOverflow.Ellipsis,
             )
             val timestamp = if (viewedAt > 0L) viewedAt else video.pubdate
-            val label = metaLabel ?: if ((showDate || viewedAt > 0L) && timestamp > 0L)
+            val label = metaLabel ?: if (!showInlineStats && (showDate || viewedAt > 0L) && timestamp > 0L)
                 if (viewedAt > 0L) com.aritxonly.bdfun.core.common.formatViewedAt(timestamp)
                 else com.aritxonly.bdfun.core.common.formatVideoPublishTime(timestamp) else ""
             if (label.isNotBlank()) {
@@ -230,33 +236,51 @@ private fun SearchResultInfo(
                 Text(label, color = colors.onBackgroundVariant, fontSize = 10.sp, lineHeight = 13.sp, style = compactStyle, maxLines = 1)
             }
         }
-        if (isSubmission) {
-            SpaceVideoStats(video, hasMore)
-        } else if (metaLabel.isNullOrBlank() && video.ownerName.isNotBlank()) {
-            val canOpenAuthor = authorClickable && video.ownerMid > 0L
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(end = if (hasMore) 24.dp else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(Capsule())
-                        .then(
-                            if (canOpenAuthor) {
-                                Modifier.clickable(interactionSource = null, indication = null) {
-                                    navigateToSpace(context, video.ownerMid)
-                                }
-                            } else Modifier,
-                        )
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    UpBadge()
-                    Spacer(Modifier.width(5.dp))
-                    Text(video.ownerName, color = colors.onBackgroundVariant, fontSize = 11.sp,
-                        lineHeight = 14.sp, style = compactStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        when {
+            isSubmission -> SpaceVideoStats(video, hasMore)
+            showInlineStats -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (metaLabel.isNullOrBlank() && video.ownerName.isNotBlank()) {
+                    SearchResultAuthorRow(video, hasMore, authorClickable, colors, compactStyle, context)
                 }
+                SpaceVideoStats(video, hasMore, suffix = if (metaLabel.isNullOrBlank()) publishDate else "")
             }
+            metaLabel.isNullOrBlank() && video.ownerName.isNotBlank() ->
+                SearchResultAuthorRow(video, hasMore, authorClickable, colors, compactStyle, context)
+        }
+    }
+}
+
+@Composable
+private fun SearchResultAuthorRow(
+    video: VideoItem,
+    hasMore: Boolean,
+    authorClickable: Boolean,
+    colors: top.yukonga.miuix.kmp.theme.Colors,
+    compactStyle: TextStyle,
+    context: android.content.Context,
+) {
+    val canOpenAuthor = authorClickable && video.ownerMid > 0L
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(end = if (hasMore) 24.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(Capsule())
+                .then(
+                    if (canOpenAuthor) {
+                        Modifier.clickable(interactionSource = null, indication = null) {
+                            navigateToSpace(context, video.ownerMid)
+                        }
+                    } else Modifier,
+                )
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UpBadge()
+            Spacer(Modifier.width(5.dp))
+            Text(video.ownerName, color = colors.onBackgroundVariant, fontSize = 11.sp,
+                lineHeight = 14.sp, style = compactStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -47,7 +47,7 @@ internal fun LiveGestureIconTip(
                     .fillMaxWidth(value.coerceIn(0f, 1f))
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFFB7299)),
+                    .background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary),
             )
         }
     }

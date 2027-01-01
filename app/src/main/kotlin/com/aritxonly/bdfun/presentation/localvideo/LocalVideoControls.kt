@@ -61,7 +61,11 @@ import com.aritxonly.bdfun.ui.TeakIcon
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import kotlin.math.abs
 
-private val LocalAccentPink = Color(0xFFFB7299)
+@Composable
+internal fun localOverlayAccent(): Color = com.aritxonly.bdfun.design.BdFunPalette.brand(
+    com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.colorStyle,
+    dark = true,
+)
 
 internal class LocalVideoControlActions(
     val onBack: () -> Unit,
@@ -275,7 +279,7 @@ private fun LocalIconBtn(onClick: () -> Unit, content: @Composable () -> Unit) {
 private fun LocalTextAction(label: String, active: Boolean, onClick: () -> Unit) {
     Text(
         text = label,
-        color = if (active) LocalAccentPink else Color.White,
+        color = if (active) localOverlayAccent() else Color.White,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier

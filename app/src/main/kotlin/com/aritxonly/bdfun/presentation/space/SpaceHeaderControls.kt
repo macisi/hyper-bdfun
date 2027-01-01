@@ -38,7 +38,7 @@ internal fun MessageCircleButton(onClick: () -> Unit) {
         Icon(
             imageVector = teakIcons.Messages,
             contentDescription = "私信",
-            tint = BrandPink,
+            tint = colors.primary,
             modifier = Modifier.size(18.dp),
         )
     }

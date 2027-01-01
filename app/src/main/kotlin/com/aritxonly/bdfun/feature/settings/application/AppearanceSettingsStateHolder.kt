@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.feature.settings.application
 
-import com.aritxonly.bdfun.core.model.settings.allScrollTopPages
 import com.aritxonly.bdfun.core.domain.*
 
 internal class AppearanceSettingsStateHolder(
@@ -9,23 +8,19 @@ internal class AppearanceSettingsStateHolder(
     floats: FloatSettingsWriter,
     codec: SearchHistoryCodec,
 ) : SettingsGroupStateHolder(prefs, values, floats, codec), AppearanceSettings {
+    private val navigation = AppearanceNavigationSettings(prefs, values)
     private val dynamicColorState = stateCell("dynamicColorState", prefs.getBoolean("dynamic_color", false))
 
-    private val tabClickRefreshState = stateCell("tabClickRefreshState",
-        prefs.getBoolean("tab_click_refresh", TabClickPolicy.DEFAULT_REFRESH))
     override var tabClickRefresh: Boolean
-        get() = tabClickRefreshState.value
-        set(value) {
-            tabClickRefreshState.value = value
-            prefs.edit().putBoolean("tab_click_refresh", value).apply()
-        }
-
-    private val bottomBarRaiseState = stateCell("bottomBarRaiseState", prefs.getBoolean("bottom_bar_raise", false))
+        get() = navigation.tabClickRefresh
+        set(value) { navigation.tabClickRefresh = value }
 
     private val darkModeState = stateCell("darkModeState", prefs.getInt("dark_mode", 0))
-    /** 色彩风格：0 = AC 粉（B 站粉），1 = Hyper 蓝（Miuix 默认蓝）。 */
-
-    private val colorStyleState = stateCell("colorStyleState", prefs.getInt("color_style", 0))
+    /** 配色风格：0 = 素墨，1 = 哔哩粉。 */
+    private val colorStyleState = stateCell(
+        "colorStyleState",
+        prefs.getInt("color_style", 0).let { if (it in 0..1) it else 0 },
+    )
     /** 首页卡片样式：0 = 双排小卡，1 = 大卡（动态页视频卡同款）。 */
 
     private val homeChannelsState = stateCell("homeChannelsState",
@@ -149,39 +144,6 @@ internal class AppearanceSettingsStateHolder(
 
     private val shadowsState = stateCell("shadowsState", prefs.getBoolean("shadows", true))
 
-    private val scrollTopEnabledState = stateCell("scrollTopEnabledState", prefs.getBoolean("scroll_top_enabled", true))
-    /** 回到顶部按钮位置：0 = 左侧，1 = 右侧。 */
-
-    private val scrollTopSideState = stateCell("scrollTopSideState", prefs.getInt("scroll_top_side", 1))
-    /** 在哪些页面显示回到顶部按钮；没存过时默认全部页面。 */
-
-    private val scrollTopPagesState = stateCell("scrollTopPagesState",
-        prefs.getStringSet("scroll_top_pages", null) ?: allScrollTopPages,
-    )
-
-    init {
-        // 新增直播/番剧/评论区三个页面：老用户已存过页面集合，不会自动包含它们，迁移一次补上。
-        if (!prefs.getBoolean("scroll_top_pages_v3", false)) {
-            val stored = prefs.getStringSet("scroll_top_pages", null)
-            val merged = (stored ?: allScrollTopPages) + setOf("live", "pgc", "comment")
-            scrollTopPagesState.value = merged
-            prefs.edit()
-                .putStringSet("scroll_top_pages", merged)
-                .putBoolean("scroll_top_pages_v3", true)
-                .apply()
-        }
-        // 视频详情简介页：同样只给已经存过集合的老用户补一次。
-        if (!prefs.getBoolean("scroll_top_pages_v4", false)) {
-            val stored = prefs.getStringSet("scroll_top_pages", null)
-            if (stored != null) {
-                val merged = stored + "video_detail"
-                scrollTopPagesState.value = merged
-                prefs.edit().putStringSet("scroll_top_pages", merged).apply()
-            }
-            prefs.edit().putBoolean("scroll_top_pages_v4", true).apply()
-        }
-    }
-
     private val blurState = stateCell("blurState", prefs.getBoolean("blur", true))
 
     private val vibrationState = stateCell("vibrationState", prefs.getBoolean("vibration", true))
@@ -225,11 +187,16 @@ internal class AppearanceSettingsStateHolder(
         }
 
     override var bottomBarRaise: Boolean
-        get() = bottomBarRaiseState.value
-        set(value) {
-            bottomBarRaiseState.value = value
-            prefs.edit().putBoolean("bottom_bar_raise", value).apply()
-        }
+        get() = navigation.bottomBarRaise
+        set(value) { navigation.bottomBarRaise = value }
+
+    override var mainSwipeMode: Int
+        get() = navigation.mainSwipeMode
+        set(value) { navigation.mainSwipeMode = value }
+
+    override var wideDockAlignment: Int
+        get() = navigation.wideDockAlignment
+        set(value) { navigation.wideDockAlignment = value }
 
     override var animationsEnabled: Boolean
         get() = animationsEnabledState.value
@@ -255,7 +222,7 @@ internal class AppearanceSettingsStateHolder(
     override var colorStyle: Int
         get() = colorStyleState.value
         set(value) {
-            colorStyleState.value = value.coerceIn(0, 3)
+            colorStyleState.value = if (value in 0..1) value else 0
             prefs.edit().putInt("color_style", colorStyleState.value).apply()
         }
 
@@ -304,32 +271,17 @@ internal class AppearanceSettingsStateHolder(
             prefs.edit().putBoolean("shadows", value).apply()
         }
 
-    /** 列表页的「回到顶部」按钮，默认开启、默认右侧。 */
-
     override var scrollTopEnabled: Boolean
-        get() = scrollTopEnabledState.value
-        set(value) {
-            scrollTopEnabledState.value = value
-            prefs.edit().putBoolean("scroll_top_enabled", value).apply()
-        }
-
-    /** 0 = 左侧，1 = 右侧。 */
+        get() = navigation.scrollTopEnabled
+        set(value) { navigation.scrollTopEnabled = value }
 
     override var scrollTopSide: Int
-        get() = scrollTopSideState.value
-        set(value) {
-            scrollTopSideState.value = value.coerceIn(0, 1)
-            prefs.edit().putInt("scroll_top_side", scrollTopSideState.value).apply()
-        }
-
-    /** 当前允许显示回到顶部按钮的页面集合。 */
+        get() = navigation.scrollTopSide
+        set(value) { navigation.scrollTopSide = value }
 
     override var scrollTopPages: Set<String>
-        get() = scrollTopPagesState.value
-        set(value) {
-            scrollTopPagesState.value = value
-            prefs.edit().putStringSet("scroll_top_pages", value).apply()
-        }
+        get() = navigation.scrollTopPages
+        set(value) { navigation.scrollTopPages = value }
 
     override var blurEnabled: Boolean
         get() = blurState.value
@@ -374,12 +326,10 @@ internal class AppearanceSettingsStateHolder(
             prefs.edit().putFloat("font_scale", fontScaleState.value).apply()
         }
 
-    override fun isScrollTopPageEnabled(page: String): Boolean = page in scrollTopPagesState.value
+    override fun isScrollTopPageEnabled(page: String): Boolean = navigation.isScrollTopPageEnabled(page)
 
-    override fun setScrollTopPageEnabled(page: String, enabled: Boolean) {
-        if (page !in allScrollTopPages) return
-        scrollTopPages = if (enabled) scrollTopPages + page else scrollTopPages - page
-    }
+    override fun setScrollTopPageEnabled(page: String, enabled: Boolean) =
+        navigation.setScrollTopPageEnabled(page, enabled)
 
     override fun prepareBlurSession() {
         // CPU/PixelCopy blur is safe; no driver crash guard needed.

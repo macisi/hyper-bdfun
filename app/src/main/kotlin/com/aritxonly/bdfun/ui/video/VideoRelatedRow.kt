@@ -53,7 +53,11 @@ internal fun RelatedRow(
             // 投稿页将日期放在作者行；相关推荐放在播放量行。
             showDate = metaLabel == null,
             metaLabel = metaLabel,
-            coverOptions = SearchCoverOptions(isSubmission = isSubmission, history = history),
+            coverOptions = SearchCoverOptions(
+                isSubmission = isSubmission,
+                history = history,
+                showStats = !isSubmission && metaLabel == null,
+            ),
         )
     }
 }

@@ -34,6 +34,7 @@ import com.aritxonly.bdfun.core.domain.isSeekCancelArmed
 import com.aritxonly.bdfun.core.domain.snapSeekRatioToChapter
 import com.aritxonly.bdfun.core.model.video.SponsorSegment
 import com.aritxonly.bdfun.core.model.video.VideoChapter
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.teakui.theme.LocalHapticsEnabled
 
 @Composable
@@ -47,7 +48,7 @@ fun FullscreenSeekBar(
     externalLook: Float = 0f,
     scrub: FullscreenScrubActions = FullscreenScrubActions({}, {}, {}, {}),
     chapters: List<VideoChapter> = emptyList(),
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
     sponsorSegments: List<SponsorSegment> = emptyList(),
     heatmap: SeekHeatmapDisplay = SeekHeatmapDisplay(),
 ) {

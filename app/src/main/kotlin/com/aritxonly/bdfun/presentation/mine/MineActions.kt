@@ -26,11 +26,10 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.ResourceGlyph
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal val MineBlue = Color(0xFF3C9BD9)
-
 @Composable
 internal fun MineQuickActions(cardShape: androidx.compose.ui.graphics.Shape, navigation: MineNavigation) {
     val colors = MiuixTheme.colorScheme
+    val accent = colors.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -40,19 +39,19 @@ internal fun MineQuickActions(cardShape: androidx.compose.ui.graphics.Shape, nav
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickAction("离线缓存", Modifier.weight(1f), onClick = navigation.onOpenCache) {
-            androidx.compose.material3.Icon(teakIcons.Download, null, Modifier.size(26.dp), tint = MineBlue)
+            androidx.compose.material3.Icon(teakIcons.Download, null, Modifier.size(26.dp), tint = accent)
         }
         QuickAction("历史记录", Modifier.weight(1f), onClick = navigation.onOpenHistory) {
-            androidx.compose.material3.Icon(teakIcons.Recent, null, Modifier.size(26.dp), tint = MineBlue)
+            androidx.compose.material3.Icon(teakIcons.Recent, null, Modifier.size(26.dp), tint = accent)
         }
         QuickAction("我的收藏", Modifier.weight(1f), onClick = navigation.onOpenLibrary) {
-            ResourceGlyph(res = TeakIcon.Star, tint = MineBlue, size = 26.dp)
+            ResourceGlyph(res = TeakIcon.Star, tint = accent, size = 26.dp)
         }
         QuickAction("稍后再看", Modifier.weight(1f), onClick = navigation.onOpenWatchLater) {
-            androidx.compose.material3.Icon(teakIcons.SearchDevice, null, Modifier.size(26.dp), tint = MineBlue)
+            androidx.compose.material3.Icon(teakIcons.SearchDevice, null, Modifier.size(26.dp), tint = accent)
         }
         QuickAction("追番追剧", Modifier.weight(1f), onClick = { navigation.onOpenPgcFollow(0) }) {
-            androidx.compose.material3.Icon(teakIcons.Play, null, Modifier.size(26.dp), tint = MineBlue)
+            androidx.compose.material3.Icon(teakIcons.Play, null, Modifier.size(26.dp), tint = accent)
         }
     }
 }

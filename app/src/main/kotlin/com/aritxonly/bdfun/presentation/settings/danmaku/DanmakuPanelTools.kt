@@ -85,7 +85,7 @@ internal fun DanmakuKeywordEditor(runtime: DanmakuPanelRuntime) {
             state = keywordState,
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = TextStyle(color = DmText, fontSize = 12.sp),
-            cursorBrush = SolidColor(DmPink),
+            cursorBrush = SolidColor(danmakuPanelAccent()),
             modifier = Modifier
                 .weight(1f)
                 .height(34.dp)
@@ -107,7 +107,7 @@ internal fun DanmakuKeywordEditor(runtime: DanmakuPanelRuntime) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = "添加",
-            color = DmPink,
+            color = danmakuPanelAccent(),
             fontSize = 12.sp,
             fontWeight = FontWeight.Normal,
             modifier = Modifier.clickable(

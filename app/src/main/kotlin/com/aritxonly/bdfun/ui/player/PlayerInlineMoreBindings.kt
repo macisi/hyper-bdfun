@@ -51,7 +51,7 @@ internal fun PlayerInlineMore(
         val selectedSubtitle = presentation.fullscreenInfo.selectedSubtitle
         HalfScreenMoreSheet(
             visible = halfMoreOpen,
-            accentColor = com.aritxonly.bdfun.BrandPink,
+            accentColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
             onDismiss = { halfMoreOpen = false },
             onDismissFinished = { if (pendingPip) { pendingPip = false; fsActions.onPictureInPicture() } },
             maxBodyHeight = sheetMaxHeight,

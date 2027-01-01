@@ -32,6 +32,20 @@ import com.aritxonly.bdfun.ui.HomeTopBarHeight
 import com.aritxonly.bdfun.ui.MineScreen
 
 @androidx.compose.runtime.Stable
+internal data class HomeTabPagerBindings(
+    val channel: HomeChannel = HomeChannel.Recommend,
+    val interactive: Boolean = true,
+    val onChannelChange: (HomeChannel) -> Unit = {},
+    val onPositionChange: (Float) -> Unit = {},
+)
+
+@androidx.compose.runtime.Stable
+internal data class MainTabSwipeBindings(
+    val enabled: Boolean = false,
+    val onSwiped: (Int) -> Unit = {},
+)
+
+@androidx.compose.runtime.Stable
 internal data class DynamicTabPagerBindings(
     val tab: String = "all",
     /** 顶部分段点击计数：点当前项也要能退出 UP 模式。 */
@@ -49,10 +63,8 @@ internal fun MainTabPager(
     settings: SettingsBindings,
     dynamicRefreshTick: Int,
     mineList: androidx.compose.foundation.lazy.LazyListState,
-    homeChannel: HomeChannel = HomeChannel.Recommend,
-    homeInteractive: Boolean = true,
-    onHomeChannelChange: (HomeChannel) -> Unit = {},
-    onHomeChannelPositionChange: (Float) -> Unit = {},
+    home: HomeTabPagerBindings = HomeTabPagerBindings(),
+    swipe: MainTabSwipeBindings = MainTabSwipeBindings(),
     dynamic: DynamicTabPagerBindings = DynamicTabPagerBindings(),
     /** UP 页一镜到底进度：主壳顶部动态分段和页面内容共用同一条时间线。 */
     onDynamicUpProgress: (Float) -> Unit = {},
@@ -81,18 +93,24 @@ internal fun MainTabPager(
         withFrameNanos { }
         retainedPages = pager.pageCount - 1
     }
-    MainTabLayers(pager, retainedPages) { page ->
+    MainTabLayers(
+        pager = pager,
+        retained = retainedPages,
+        swipeEnabled = swipe.enabled,
+        onSwipePageChanged = swipe.onSwiped,
+    ) { page ->
         when (page) {
             0 -> key(settings.homeChannels, settings.homeChannelOrder) {
                 HomeSectionPager(
-                    homeChannel = homeChannel,
-                    onChannelChange = onHomeChannelChange,
-                    onChannelPositionChange = onHomeChannelPositionChange,
+                    homeChannel = home.channel,
+                    onChannelChange = home.onChannelChange,
+                    onChannelPositionChange = home.onPositionChange,
                     registry = channels,
                     session = session,
                     settings = settings,
                     topBarHeight = topBarHeight,
-                    interactive = homeInteractive && pager.settledPage == 0,
+                    interactive = home.interactive && pager.settledPage == 0,
+                    pagerScrollEnabled = !swipe.enabled,
                     context = context,
                     homeAutoPlay = homeAutoPlay,
                 )
@@ -104,6 +122,7 @@ internal fun MainTabPager(
                 dynamic = dynamic,
                 onDynamicUpProgress = { if (pager.currentPage == 1) onDynamicUpProgress(it) },
                 visibleInShell = pager.settledPage == 1,
+                pagerScrollEnabled = !swipe.enabled,
             )
 
             else -> MainMineTab(session, settings, mineList, visibleInShell = pager.settledPage == 2)
@@ -127,6 +146,7 @@ private fun HomeSectionPager(
     settings: SettingsBindings,
     topBarHeight: androidx.compose.ui.unit.Dp,
     interactive: Boolean,
+    pagerScrollEnabled: Boolean,
     context: android.content.Context,
     homeAutoPlay: HomeLargeCardAutoPlay,
 ) {
@@ -173,6 +193,7 @@ private fun HomeSectionPager(
         state = sectionPager,
         modifier = Modifier.fillMaxSize(),
         beyondViewportPageCount = neighbors,
+        userScrollEnabled = pagerScrollEnabled,
         overscrollEffect = null,
     ) { page ->
         val channel = orderedChannels[page]
@@ -233,6 +254,7 @@ private fun MainFeedTab(
     dynamic: DynamicTabPagerBindings,
     onDynamicUpProgress: (Float) -> Unit,
     visibleInShell: Boolean,
+    pagerScrollEnabled: Boolean,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -245,10 +267,13 @@ private fun MainFeedTab(
         onOpenVideo = { navigateToVideo(context, it) },
         onOpenFeed = { navigateToFeed(context, it) },
         refreshTick = dynamicRefreshTick,
-        initialTab = dynamic.tab,
-        tabClickTick = dynamic.clickTick,
-        onTabChange = dynamic.onTabChange,
-        onTabPositionChange = dynamic.onPositionChange,
+        tabsBinding = com.aritxonly.bdfun.ui.FeedPagerTabBindings(
+            initialTab = dynamic.tab,
+            clickTick = dynamic.clickTick,
+            onTabChange = dynamic.onTabChange,
+            onTabPositionChange = dynamic.onPositionChange,
+            pagerScrollEnabled = pagerScrollEnabled,
+        ),
         onUpProgress = onDynamicUpProgress,
         sessionPending = com.aritxonly.bdfun.ui.SessionPendingBindings(
             loading = sessionLoading,

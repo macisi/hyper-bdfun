@@ -25,8 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
-import com.aritxonly.bdfun.BrandPinkDeep
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -41,18 +39,20 @@ internal fun FeedAuthorRow(name: String, face: String, selected: Boolean, update
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(38.dp).semantics { stateDescription = if (updated) "有更新" else if (live) "直播中" else "" }) {
             if (face.isBlank()) {
+                val accent = colors.primary
+                val accentDeep = colors.primaryVariant
                 Box(
                     Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                listOf(BrandPink.copy(alpha = 0.72f), BrandPink, BrandPinkDeep),
+                                listOf(accent.copy(alpha = 0.72f), accent, accentDeep),
                             ),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppGlyph(teakIcons.All, Color.White, size = 18.dp)
+                    AppGlyph(teakIcons.All, colors.onPrimary, size = 18.dp)
                 }
             } else AsyncImage(model = rememberImageRequest(face), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))

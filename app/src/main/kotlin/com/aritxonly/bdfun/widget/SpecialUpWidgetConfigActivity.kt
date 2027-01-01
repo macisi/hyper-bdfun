@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.AppGraph
 import com.aritxonly.bdfun.BdFunActivity
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.input.setContent
 import com.aritxonly.bdfun.ui.ActivityPageOptions
@@ -160,17 +159,18 @@ private fun SpecialUpConfigContent(onPickCandidate: (UpCandidateItem) -> Unit) {
 
 @Composable
 private fun DirectUidQuickPickCard(uid: Long, saving: Boolean, onClick: () -> Unit) {
+    val accent = MiuixTheme.colorScheme.primary
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(HyperCornerShape(14.dp))
-            .background(BrandPink.copy(alpha = 0.14f))
+            .background(accent.copy(alpha = 0.14f))
             .clickable(interactionSource = null, indication = null, enabled = !saving, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(
             text = "直接添加 UID $uid 为特别关注小组件",
-            color = BrandPink,
+            color = accent,
             fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
         )

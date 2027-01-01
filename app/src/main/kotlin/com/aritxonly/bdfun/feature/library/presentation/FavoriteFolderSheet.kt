@@ -167,7 +167,7 @@ private fun FavoriteFolderBottomBar(
     ) {
         Text(
             label,
-            color = if (secondary) buttonColors.contentColor else MiuixTheme.colorScheme.onPrimary,
+            color = if (busy) buttonColors.disabledContentColor else buttonColors.contentColor,
         )
     }
 }

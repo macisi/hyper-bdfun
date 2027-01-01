@@ -19,8 +19,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
-import com.aritxonly.bdfun.BrandPinkDeep
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -47,6 +45,8 @@ internal fun AllFeedAvatar(
                 .then(avatarModifier)
                 .clip(CircleShape),
         ) {
+            val accent = colors.primary
+            val accentDeep = colors.primaryVariant
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -54,15 +54,15 @@ internal fun AllFeedAvatar(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                BrandPink.copy(alpha = 0.72f),
-                                BrandPink,
-                                BrandPinkDeep,
+                                accent.copy(alpha = 0.72f),
+                                accent,
+                                accentDeep,
                             ),
                         ),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                AppGlyph(teakIcons.All, Color.White, size = 20.dp)
+                AppGlyph(teakIcons.All, colors.onPrimary, size = 20.dp)
             }
             FeedAvatarHighlight()
         }

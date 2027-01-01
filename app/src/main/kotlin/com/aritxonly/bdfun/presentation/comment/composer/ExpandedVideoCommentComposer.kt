@@ -20,7 +20,6 @@ import com.aritxonly.teakui.settings.TeakCheckbox
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.design.HyperCornerShape

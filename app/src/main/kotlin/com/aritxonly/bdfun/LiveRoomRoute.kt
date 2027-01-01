@@ -25,9 +25,9 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
         BindHapticIntensity(settings)
         BdFunTheme(
             dark = true,
-            lightColors = hyperLightColors(),
-            darkColors = hyperDarkColors(),
-            materialColors = appMaterialColors(dark = true),
+            lightColors = hyperLightColors(settings.colorStyle),
+            darkColors = hyperDarkColors(settings.colorStyle),
+            materialColors = appMaterialColors(dark = true, style = settings.colorStyle),
             blurEnabled = settings.blurEnabled, refractionEnabled = settings.refractionEnabled, fontScale = settings.fontScale,
             hapticsEnabled = settings.vibrationEnabled,
             predictiveBackEnabled = settings.predictiveBackEnabled,

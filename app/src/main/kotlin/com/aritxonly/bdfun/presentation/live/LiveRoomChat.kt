@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveChatKind
 import com.aritxonly.bdfun.core.model.live.LiveChatMessage
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
@@ -201,7 +200,7 @@ private fun LiveSuperChatCard(message: LiveChatMessage) {
     ) {
         Text(
             text = message.amountText.orEmpty(),
-            color = BrandPink,
+            color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
             fontSize = 13.2.sp,
             fontWeight = FontWeight.Bold,
         )

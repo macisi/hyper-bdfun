@@ -20,9 +20,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.aritxonly.bdfun.feature.settings.application.*
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.SwitchDefaults
@@ -89,7 +91,15 @@ internal val DmSecondary: Color
     @Composable get() = LocalDanmakuPanelPalette.current.secondary
 internal val DmMuted: Color
     @Composable get() = LocalDanmakuPanelPalette.current.muted
-internal val DmPink = BrandPink
+
+/** 弹幕面板强调色：深色播放浮层使用主题深色主色，主题化面板随当前 Miuix primary 变化。 */
+@Composable
+internal fun danmakuPanelAccent(): Color =
+    if (LocalDanmakuPanelPalette.current == DarkDanmakuPanelPalette) {
+        BdFunPalette.brand(LocalSettingsBindings.current.colorStyle, dark = true)
+    } else {
+        MiuixTheme.colorScheme.primary
+    }
 
 @Composable
 internal fun DmGroup(
@@ -158,14 +168,15 @@ internal fun DmSwitch(
     enabled: Boolean = true,
 ) {
     val palette = LocalDanmakuPanelPalette.current
+    val accent = danmakuPanelAccent()
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.switchColors(
-            checkedThumbColor = Color.White,
+            checkedThumbColor = contrastOnAccent(accent),
             uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
-            checkedTrackColor = DmPink,
+            checkedTrackColor = accent,
             uncheckedTrackColor = palette.switchOff,
         ),
     )

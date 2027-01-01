@@ -5,6 +5,10 @@ interface AppearanceSettings {
     var refractionEnabled: Boolean
     var tabClickRefresh: Boolean
     var bottomBarRaise: Boolean
+    /** 主页内容区横向滑动行为：0 平板自动切换底栏主页面 / 1 始终切换底栏主页面 / 2 切换顶部分类。 */
+    var mainSwipeMode: Int
+    /** 宽屏/平板底部导航栏对齐方式：0 靠左 / 1 居中 / 2 靠右（单手）。 */
+    var wideDockAlignment: Int
     var animationsEnabled: Boolean
     /** 预测性返回：手指返回手势过程中是否预览上一页；关闭时松手才提交。 */
     var predictiveBackEnabled: Boolean

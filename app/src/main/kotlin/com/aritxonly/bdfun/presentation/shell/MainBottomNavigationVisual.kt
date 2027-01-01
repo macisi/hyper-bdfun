@@ -25,7 +25,7 @@ internal fun rememberMainBottomNavigationVisual(
         if (tabBarCovered) 0f else 1f,
         UiSwapDurationMs,
     )
-    val barSelectedColor = if (dark) Color(0xFFF5F5F5) else Color(0xFF141414)
+    val barSelectedColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
 
     val discWide = wideNavigation
     // 播放控件选「画中画」或关闭退出续播时，不展示唱片浮窗。

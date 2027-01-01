@@ -10,10 +10,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.MainNavigationPolicy
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.ui.LocalPageChromeState
 import com.aritxonly.bdfun.ui.ScrollTopButton
+import com.aritxonly.bdfun.ui.rememberTeakHaptics
 import com.aritxonly.bdfun.ui.showToast
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.chrome.TeakPageSourceBox
@@ -57,13 +60,20 @@ private fun MainScaffoldContent(
         val underlay = Modifier.mainSearchUnderlay(shell)
         Box(Modifier.fillMaxSize()) {
             // 录制正文已经上移和模糊后的画面，顶栏和屏幕正文使用同一份变换。
+            val haptics = rememberTeakHaptics()
+            val smallestWidthDp = LocalConfiguration.current.smallestScreenWidthDp
+            val inDynamicUpMode = tabPagerState.settledPage == 1 &&
+                shell.feeds.dynamic.filterMid != null
+            val swipeMainTabs = MainNavigationPolicy.shouldSwipeSwitchMainTabs(
+                settings.mainSwipeMode,
+                smallestWidthDp,
+            ) && !shell.isAnySearchActive && !inDynamicUpMode
             TeakPageSourceBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .teakPageCapture().layerBackdrop(backdrop)
                     .then(underlay),
             ) {
-                // 底栏只由点击切换，横滑手势留给各页内部分段。
                 MainTabPager(
                     pager = tabPagerState,
                     channels = shell.channels,
@@ -71,10 +81,22 @@ private fun MainScaffoldContent(
                     settings = settings,
                     dynamicRefreshTick = ui.dynamicRefreshTick,
                     mineList = shell.chrome.mineList,
-                    homeChannel = ui.homeChannel,
-                    homeInteractive = !shell.topSearch.active,
-                    onHomeChannelChange = { ui.homeChannel = it },
-                    onHomeChannelPositionChange = { ui.homeChannelPosition.floatValue = it },
+                    home = HomeTabPagerBindings(
+                        channel = ui.homeChannel,
+                        interactive = !shell.topSearch.active,
+                        onChannelChange = { ui.homeChannel = it },
+                        onPositionChange = { ui.homeChannelPosition.floatValue = it },
+                    ),
+                    swipe = MainTabSwipeBindings(
+                        enabled = swipeMainTabs,
+                        onSwiped = { nextPage ->
+                            onMainTabTransitionSideEffects(
+                                shell = shell,
+                                haptics = haptics,
+                                markDynamicRequested = nextPage == 1,
+                            )
+                        },
+                    ),
                     dynamic = DynamicTabPagerBindings(
                         tab = ui.dynamicTab,
                         clickTick = ui.dynamicTabClickTick,

@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.EpisodeCatalogItem
 import com.aritxonly.bdfun.core.domain.isEpisodeCatalogItemActive
-import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.design.hyperSheetCardColor
@@ -54,7 +53,7 @@ internal fun EpisodeInlineBadge(badge: String, modifier: Modifier = Modifier) {
     val accent = when {
         "限免" in badge -> if (isDark) Color(0xFFFFB74D) else Color(0xFFD97706)
         "预告" in badge || "PV" in badge -> colors.onBackgroundVariant
-        else -> BdFunPalette.MediaAccent
+        else -> colors.primary
     }
     Text(
         text = badge,
@@ -80,7 +79,7 @@ internal fun EpisodeCompactGridCard(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    val accent = BdFunPalette.MediaAccent
+    val accent = colors.primary
     val tapFeedback = rememberTeakTapFeedback()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val subLine = item.secondaryLabel.ifBlank { formatPlayTime(item.duration * 1000L) }
@@ -145,7 +144,7 @@ internal fun EpisodeNumberGridCell(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    val accent = BdFunPalette.MediaAccent
+    val accent = colors.primary
     val tapFeedback = rememberTeakTapFeedback()
     val shape = HyperCornerShape(12.dp)
     val cardColor = hyperSheetCardColor()
@@ -186,7 +185,7 @@ internal fun EpisodeCoverListRow(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    val accent = BdFunPalette.MediaAccent
+    val accent = colors.primary
     val tapFeedback = rememberTeakTapFeedback()
     val dateLabel = if (item.pubdate > 0L) com.aritxonly.bdfun.core.common.formatDate(item.pubdate) else "未知日期"
     Row(
@@ -285,7 +284,7 @@ private fun QuickStripCard(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    val accent = BdFunPalette.MediaAccent
+    val accent = colors.primary
     val tapFeedback = rememberTeakTapFeedback()
     val hasSub = item.secondaryLabel.isNotBlank()
     Column(

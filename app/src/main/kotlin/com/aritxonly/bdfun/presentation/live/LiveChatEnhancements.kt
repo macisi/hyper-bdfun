@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveChatKind
 import com.aritxonly.bdfun.core.model.live.LiveChatMessage
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -110,7 +109,7 @@ internal fun LiveChatUnreadPill(
     ) {
         Text(
             text = label,
-            color = BrandPink,
+            color = MiuixTheme.colorScheme.primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,

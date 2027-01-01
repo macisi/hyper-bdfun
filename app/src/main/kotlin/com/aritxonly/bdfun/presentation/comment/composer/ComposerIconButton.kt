@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class ComposerIcon { Send, Image, Emoji, Mention }
 
@@ -33,7 +33,7 @@ fun ComposerIconButton(
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val color = if (pressed) BrandPink else tint
+    val color = if (pressed) MiuixTheme.colorScheme.primary else tint
     Box(
         modifier = Modifier
             .size(30.dp)

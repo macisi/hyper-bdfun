@@ -22,8 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.feed.FeedItem
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -48,18 +48,19 @@ internal fun FeedCardPgc(item: FeedItem, onOpen: () -> Unit, onOpenVideo: (() ->
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            val badgeBg = colors.primary
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 8.dp)
                     .clip(Capsule())
-                    .background(BrandPink.copy(alpha = 0.92f))
+                    .background(badgeBg.copy(alpha = 0.92f))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = item.pgcLabel.ifBlank { "剧集" },
-                    color = Color.White,
+                    color = contrastOnAccent(badgeBg),
                     fontSize = 10.sp,
                     lineHeight = 12.sp,
                     fontWeight = FontWeight.Medium,

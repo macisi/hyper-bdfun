@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.EpisodeRangeBucket
 import com.aritxonly.bdfun.core.domain.EpisodeSectionGroup
 import com.aritxonly.bdfun.core.domain.EpisodeViewMode
-import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.theme.rememberTeakTapFeedback
@@ -112,7 +111,7 @@ internal fun EpisodeSelectorToolbar(
 private fun ToolbarIconButton(symbol: VariableSymbol, description: String, highlighted: Boolean, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val tapFeedback = rememberTeakTapFeedback()
-    val tint = if (highlighted) BdFunPalette.MediaAccent else colors.onBackground
+    val tint = if (highlighted) colors.primary else colors.onBackground
     Box(
         modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp).clip(CircleShape)
             .clickable(interactionSource = null, indication = null) { tapFeedback(); onClick() },
@@ -201,7 +200,7 @@ private fun EpisodeSearchBar(queryState: TextFieldState, filteredCount: Int, onC
                     state = queryState,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = TextStyle(color = colors.onBackground, fontSize = 14.sp),
-                    cursorBrush = SolidColor(BdFunPalette.MediaAccent),
+                    cursorBrush = SolidColor(colors.primary),
                     modifier = Modifier.weight(1f),
                     decorator = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
@@ -287,7 +286,7 @@ private fun EpisodeSectionAndActionsRow(state: EpisodeHeaderControlsState, callb
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val reverseTint = if (state.reversed) BdFunPalette.MediaAccent else colors.onBackgroundVariant
+            val reverseTint = if (state.reversed) colors.primary else colors.onBackgroundVariant
             AppGlyph(MiuixIcons.Symbol.Sort1, reverseTint, size = 15.dp, contentDescription = if (state.reversed) "切回正序" else "倒序查看")
             Text(text = if (state.reversed) "倒序" else "正序", color = reverseTint, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
@@ -314,13 +313,13 @@ private fun EpisodeFilterChip(
     val tapFeedback = rememberTeakTapFeedback()
     val cardColor = hyperSheetCardColor()
     val container = when {
-        selected && accentSelected -> BdFunPalette.MediaAccent.copy(alpha = if (isDark) 0.20f else 0.12f)
+        selected && accentSelected -> colors.primary.copy(alpha = if (isDark) 0.20f else 0.12f)
         selected && isDark -> colors.surfaceContainerHighest
         selected -> colors.onBackground.copy(alpha = 0.09f)
         else -> cardColor
     }
     val textColor = when {
-        selected && accentSelected -> BdFunPalette.MediaAccent
+        selected && accentSelected -> colors.primary
         selected -> colors.onBackground
         else -> colors.onBackgroundVariant
     }

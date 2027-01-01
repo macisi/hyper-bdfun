@@ -33,6 +33,15 @@ import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+@androidx.compose.runtime.Stable
+internal data class FeedPagerTabBindings(
+    val initialTab: String = "all",
+    val clickTick: Int = 0,
+    val onTabChange: (String) -> Unit = {},
+    val onTabPositionChange: (Float) -> Unit = {},
+    val pagerScrollEnabled: Boolean = true,
+)
+
 /**
  * 动态页：和首页完全同一套结构——顶栏胶囊 + HorizontalPager。
  *
@@ -45,12 +54,12 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FeedScreen(
-    loggedIn: Boolean, onNeedLogin: () -> Unit,
-    onOpenVideo: (VideoItem) -> Unit, onOpenFeed: (FeedItem) -> Unit, refreshTick: Int = 0,
-    initialTab: String = "all",
-    tabClickTick: Int = 0,
-    onTabChange: (String) -> Unit = {},
-    onTabPositionChange: (Float) -> Unit = {},
+    loggedIn: Boolean,
+    onNeedLogin: () -> Unit,
+    onOpenVideo: (VideoItem) -> Unit,
+    onOpenFeed: (FeedItem) -> Unit,
+    refreshTick: Int = 0,
+    tabsBinding: FeedPagerTabBindings = FeedPagerTabBindings(),
     /** UP 页一镜到底进度：主壳顶部「全部/视频/番剧」分段要跟同一条时间线淡出。 */
     onUpProgress: (Float) -> Unit = {},
     sessionPending: SessionPendingBindings = SessionPendingBindings(),
@@ -74,12 +83,20 @@ internal fun FeedScreen(
         DynamicTabPolicy.ordered(settings.dynamicFeedTabs, settings.dynamicFeedTabOrder)
     }
     if (tabs.isEmpty()) return
-    val initialIndex = tabs.indexOfFirst { it.key == initialTab }.coerceAtLeast(0)
+    val initialIndex = tabs.indexOfFirst { it.key == tabsBinding.initialTab }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initialIndex, pageCount = { tabs.size })
     // 横划途中 currentPage 会在半程切换；锁手势只由已落定的分类决定。
     val currentKey = tabs.getOrNull(pager.settledPage)?.key ?: tabs.first().key
     val upFocus = AppGraph.dynamicFeedStateFor(currentKey).filterMid != null
-    FeedPagerSync(pager, tabs, initialTab, tabClickTick, loggedIn, onTabChange, onTabPositionChange)
+    FeedPagerSync(
+        pager,
+        tabs,
+        tabsBinding.initialTab,
+        tabsBinding.clickTick,
+        loggedIn,
+        tabsBinding.onTabChange,
+        tabsBinding.onTabPositionChange,
+    )
     // 相邻分类只预取数据，不启动自动播放、回顶或刷新动画。
     LaunchedEffect(pager, tabs, visibleInShell, loggedIn, upFocus) {
         if (!visibleInShell || !loggedIn || upFocus) return@LaunchedEffect
@@ -95,8 +112,8 @@ internal fun FeedScreen(
         state = pager,
         modifier = Modifier.fillMaxSize(),
         beyondViewportPageCount = 1,
-        // UP 模式下横向滑动归头像栏（切上一个/下一个 UP），不再切顶部分类。
-        userScrollEnabled = !upFocus,
+        // UP 模式下或平板横滑切底栏主页面时，锁定顶部分类横滑。
+        userScrollEnabled = tabsBinding.pagerScrollEnabled && !upFocus,
         overscrollEffect = null,
     ) { page ->
         val tab = tabs.getOrNull(page) ?: return@HorizontalPager

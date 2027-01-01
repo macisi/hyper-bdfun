@@ -185,9 +185,9 @@ fun TeakBareTheme(
         2 -> true
         else -> systemDark
     }
-    val lightColors = remember(settings.colorStyle) { hyperLightColors() }
-    val darkColors = remember(settings.colorStyle) { hyperDarkColors() }
-    val materialColors = appMaterialColors(dark)
+    val lightColors = remember(settings.colorStyle) { hyperLightColors(settings.colorStyle) }
+    val darkColors = remember(settings.colorStyle) { hyperDarkColors(settings.colorStyle) }
+    val materialColors = remember(dark, settings.colorStyle) { appMaterialColors(dark, settings.colorStyle) }
     BindHapticIntensity(settings)
     BdFunTheme(
         dark = dark,

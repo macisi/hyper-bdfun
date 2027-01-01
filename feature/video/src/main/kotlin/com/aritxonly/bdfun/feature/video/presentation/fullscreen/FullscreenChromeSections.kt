@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.delay
@@ -339,7 +340,7 @@ internal fun BoxScope.FullscreenTimeline(
     portrait: Boolean = false,
     chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
     onOpenChapters: () -> Unit = {},
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
     sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
 ) {
     val edge = if (portrait) 14.dp else 42.dp

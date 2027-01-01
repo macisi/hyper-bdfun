@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.live.LiveRoomInfo
 import com.kyant.shapes.Capsule
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -113,7 +112,8 @@ internal fun FollowButton(
     onClick: () -> Unit,
     compact: Boolean = false,
 ) {
-    val bg = if (following) Color.White.copy(alpha = 0.14f) else BrandPink
+    val primary = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
+    val bg = if (following) Color.White.copy(alpha = 0.14f) else primary
     Box(
         modifier = Modifier
             .clip(Capsule())
@@ -130,7 +130,7 @@ internal fun FollowButton(
     ) {
         Text(
             text = if (following) "已关注" else "关注",
-            color = if (following) Color.White.copy(alpha = 0.8f) else Color.White,
+            color = if (following) Color.White.copy(alpha = 0.8f) else com.aritxonly.bdfun.design.contrastOnAccent(primary),
             fontSize = if (compact) 12.sp else 14.4.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -238,7 +238,7 @@ internal fun LiveAudioOnlyCapsule(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(BrandPink),
+                .background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary),
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -275,10 +275,11 @@ internal fun LiveRoomOfflineCard(
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(12.dp))
+        val buttonBg = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
         Box(
             modifier = Modifier
                 .clip(Capsule())
-                .background(BrandPink)
+                .background(buttonBg)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -288,7 +289,7 @@ internal fun LiveRoomOfflineCard(
         ) {
             Text(
                 text = "刷新检查",
-                color = Color.White,
+                color = com.aritxonly.bdfun.design.contrastOnAccent(buttonBg),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
             )

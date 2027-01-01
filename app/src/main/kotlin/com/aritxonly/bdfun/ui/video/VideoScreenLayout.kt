@@ -7,7 +7,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.teakui.chrome.teakPageCapture
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.theme.LocalTeakContentColors
@@ -67,7 +67,9 @@ internal fun VideoScreenLayout(
                 player = { viewport -> VideoDetailPlayerWindow(content, presentation, events, inlineLayout,
                     viewport, holders.ui, actions, holders.session.continuation) },
                 loading = { modifier, color -> top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(modifier = modifier, color = color) },
-                togglePlayback = background::togglePlayPause, accentColor = BrandPink, playIcon = TeakIcon.PlayerPlay,
+                togglePlayback = background::togglePlayPause,
+                accentColor = BdFunPalette.brand(LocalVideoPageState.current.settings.colorStyle, dark = true),
+                playIcon = TeakIcon.PlayerPlay,
                 onBack = { actions.leaveVideo() }, onHome = { actions.openHome() },
             ))
     }

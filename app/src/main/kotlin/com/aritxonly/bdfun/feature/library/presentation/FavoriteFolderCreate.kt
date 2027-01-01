@@ -119,7 +119,11 @@ internal fun FavoriteFolderCreateEditor(
                 minHeight = 44.dp,
                 insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text(if (creating) submittingLabel else submitLabel, color = colors.onPrimary, fontSize = 13.sp)
+                Text(
+                    if (creating) submittingLabel else submitLabel,
+                    color = if (canSubmit) colors.onPrimary else colors.disabledOnPrimaryButton,
+                    fontSize = 13.sp,
+                )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {

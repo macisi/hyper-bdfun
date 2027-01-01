@@ -26,6 +26,23 @@ window.SETTINGS_CATALOG = [
                 "value": 2
               }
             ]
+          },
+          {
+            "pref_name": "color_style",
+            "type": "dropdown",
+            "title": "配色风格",
+            "subtitle": "哔哩粉仅点缀按钮与激活控件，页面背景仍保持纯正中性色",
+            "default": 0,
+            "options": [
+              {
+                "title": "素墨",
+                "value": 0
+              },
+              {
+                "title": "哔哩粉",
+                "value": 1
+              }
+            ]
           }
         ]
       },
@@ -72,6 +89,48 @@ window.SETTINGS_CATALOG = [
             "title": "抬高底栏",
             "default": false,
             "subtitle": "关闭系统小白条/导航条时，额外抬高底栏与底部输入栏"
+          },
+          {
+            "pref_name": "main_swipe_mode",
+            "type": "dropdown",
+            "title": "内容区左右滑动",
+            "subtitle": "开启切换主页面后，在首页/动态/我的间单手横滑切换，顶部分类仍可点击切换",
+            "default": 0,
+            "options": [
+              {
+                "title": "平板自动切换主页面",
+                "value": 0
+              },
+              {
+                "title": "始终切换主页面",
+                "value": 1
+              },
+              {
+                "title": "切换顶部分类",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "pref_name": "wide_dock_alignment",
+            "type": "dropdown",
+            "title": "宽屏底栏位置",
+            "subtitle": "平板或宽屏下调整底部导航栏停靠位置，靠右更适合右手单手操作",
+            "default": 0,
+            "options": [
+              {
+                "title": "靠左",
+                "value": 0
+              },
+              {
+                "title": "居中",
+                "value": 1
+              },
+              {
+                "title": "靠右（单手）",
+                "value": 2
+              }
+            ]
           },
           {
             "pref_name": "font_scale",

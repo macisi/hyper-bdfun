@@ -9,7 +9,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.infra.playback.AndroidDeviceStatus
 import com.aritxonly.bdfun.infra.playback.AndroidDeviceStatusSource
 
@@ -95,7 +95,8 @@ internal fun rememberFullscreenChromeAssembly(
             chapterThumbnailFrame = chapterThumbnailFrame,
         )
     }
-    return FullscreenChromeAssembly(FullscreenAppearance(BrandPink, icons,
+    val playerAccent = BdFunPalette.brand(settings.colorStyle, dark = true)
+    return FullscreenChromeAssembly(FullscreenAppearance(playerAccent, icons,
         settings.showFullscreenActions, settings.showViewerCount, settings.showFullscreenTime), slots)
 }
 

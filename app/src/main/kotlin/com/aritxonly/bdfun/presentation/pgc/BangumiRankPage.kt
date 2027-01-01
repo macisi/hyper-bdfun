@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.pgc.BangumiRankEntry
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.feature.pgc.application.BangumiRankSection
@@ -243,13 +242,14 @@ private fun RankCard(entry: BangumiRankEntry, width: Dp, onClick: () -> Unit) {
 /** 大会员角标：与「最近追番」卡片同款。 */
 @Composable
 internal fun RankVipBadge(modifier: Modifier = Modifier) {
+    val bg = MiuixTheme.colorScheme.primary
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(BrandPink)
+            .background(bg)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
-        Text("大会员", color = Color.White, fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
+        Text("大会员", color = com.aritxonly.bdfun.design.contrastOnAccent(bg), fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
     }
 }
 

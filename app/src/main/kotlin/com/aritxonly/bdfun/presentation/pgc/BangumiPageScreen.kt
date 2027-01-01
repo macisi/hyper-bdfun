@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.bdfun.AppGraph
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
 import com.aritxonly.bdfun.design.BindLazyScrollLimitFeedback
 import com.aritxonly.bdfun.feature.pgc.application.BangumiRankSection
@@ -29,6 +28,7 @@ import com.aritxonly.bdfun.feature.pgc.application.BangumiRankStateHolder
 import com.aritxonly.bdfun.ui.HomeTopBarHeight
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 internal fun resolvePgcGridColumnCount(maxWidthDp: Float): Int = when {
@@ -119,7 +119,7 @@ internal fun BangumiPage(
                 )
                 if (state.cards.isNotEmpty()) {
                     item(key = "pgc-recommend-title", span = { GridItemSpan(maxLineSpan) }, contentType = "pgc_recommend_title") {
-                        PgcSectionHeader(title = "推荐", accent = BrandPink)
+                        PgcSectionHeader(title = "推荐", accent = MiuixTheme.colorScheme.primary)
                     }
                 }
                 items(state.cards, key = { it.seasonId }, contentType = { "pgc_card" }) { item ->

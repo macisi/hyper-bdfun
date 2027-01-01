@@ -30,7 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.BdFunPalette
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -39,6 +40,10 @@ import kotlin.math.roundToInt
 import com.aritxonly.bdfun.design.HyperCornerShape
 
 /** 弹幕互动卡片的投票行、评分胶囊与图标按钮；从 Overlay 拆出，保持单文件尺寸。 */
+@Composable
+internal fun danmakuOverlayAccent(): Color =
+    BdFunPalette.brand(LocalSettingsBindings.current.colorStyle, dark = true)
+
 @Composable
 internal fun VoteOptionRow(
     height: Dp,
@@ -49,9 +54,9 @@ internal fun VoteOptionRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    // 投票选项：参考官方投票弹幕——圆角矩形、左标题右百分比，选中项用主题粉底。
+    // 投票选项：用当前配色主题在深色播放器上的强调色填充，素墨为亮白，哔哩粉为浅粉。
     val shape = HyperCornerShape(8.dp)
-    val accent = BrandPink
+    val accent = danmakuOverlayAccent()
     val optionFont = (height.value * 0.7f).coerceIn(8f, 12f).sp
     val animatedRatio = animateFloatAsState(
         targetValue = if (showRatio) ratio.coerceIn(0f, 1f) else 0f,

@@ -32,7 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.CompositionLocalProvider
@@ -113,11 +113,12 @@ private fun LiveAvatarPortrait(
     avatarModifier: Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
+    val ringColor = colors.primary
     Box(
         Modifier.fillMaxWidth().height(46.dp).then(avatarModifier),
         contentAlignment = Alignment.Center,
     ) {
-        // 扩散粉圈：比头像大一圈，越大越淡。
+        // 扩散脉冲圈：跟随当前主题主色。
         Box(
             modifier = Modifier
                 .size(46.dp)
@@ -128,7 +129,7 @@ private fun LiveAvatarPortrait(
                     scaleY = scale
                     alpha = (1f - progress).coerceIn(0f, 1f) * 0.7f
                 }
-                .border(1.dp, BrandPink, CircleShape),
+                .border(1.dp, ringColor, CircleShape),
         )
         AsyncImage(
             model = rememberImageRequest(face),
@@ -139,13 +140,13 @@ private fun LiveAvatarPortrait(
                 .clip(CircleShape)
                 .background(colors.surfaceContainerHigh),
         )
-        // 静态直播圈：与直播间/媒体强调色统一，深浅色均有清晰识别度。
+        // 静态直播圈：与当前主题主色统一，深浅色均有清晰识别度。
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .border(1.dp, BrandPink, CircleShape),
+                .border(1.dp, ringColor, CircleShape),
         )
-        // 「直播中」胶囊压在头像底边、粉圈之上。
+        // 「直播中」胶囊压在头像底边、脉冲圈之上。
         LiveBadge()
     }
 }
@@ -154,6 +155,7 @@ private fun LiveAvatarPortrait(
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.LiveBadge() {
     val colors = MiuixTheme.colorScheme
+    val badgeBg = colors.primary
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -163,12 +165,12 @@ internal fun androidx.compose.foundation.layout.BoxScope.LiveBadge() {
             .background(colors.surfaceContainer)
             .padding(1.5.dp)
             .clip(Capsule())
-            .background(BrandPink),
+            .background(badgeBg),
     ) {
         Box(Modifier.padding(horizontal = 5.dp)) {
             Text(
                 text = "直播中",
-                color = Color.White,
+                color = contrastOnAccent(badgeBg),
                 fontSize = 8.5.sp,
                 lineHeight = 10.sp,
                 maxLines = 1,

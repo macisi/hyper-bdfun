@@ -55,7 +55,8 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import kotlin.math.abs
 
-private val PanelAccentPink = Color(0xFFFB7299)
+@Composable
+private fun localSheetAccent(): Color = localOverlayAccent()
 
 internal class LocalTrackActions(
     val onSelectAudio: (LocalTrackOption) -> Unit,
@@ -130,6 +131,7 @@ internal fun BoxScope.LocalVideoOptionsSheet(
 @Composable
 private fun MorePanelContent(state: LocalVideoPlaybackState, actions: LocalPanelActions) {
     PanelTitle("更多", actions.onDismiss)
+    val accent = localSheetAccent()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickTile("换视频", Modifier.weight(1f), onClick = { actions.onDismiss(); actions.onPickVideo() }) {
             Icon(teakIcons.Folder, null, Modifier.size(22.dp), Color.White)
@@ -141,7 +143,7 @@ private fun MorePanelContent(state: LocalVideoPlaybackState, actions: LocalPanel
             CastGlyphSmall(Color.White, sizeDp = 22.dp)
         }
         QuickTile("镜像翻转", Modifier.weight(1f), active = state.mirrored, onClick = actions.onToggleMirror) {
-            AppGlyph(teakIcons.drawables.MirrorRectangular, if (state.mirrored) PanelAccentPink else Color.White, size = 22.dp)
+            AppGlyph(teakIcons.drawables.MirrorRectangular, if (state.mirrored) accent else Color.White, size = 22.dp)
         }
     }
     Spacer(Modifier.height(4.dp))
@@ -162,17 +164,19 @@ private fun MorePanelContent(state: LocalVideoPlaybackState, actions: LocalPanel
 @Composable
 private fun SpeedPanelContent(state: LocalVideoPlaybackState, actions: LocalPanelActions) {
     PanelTitle("播放倍速", actions.onDismiss)
+    val accent = localSheetAccent()
+    val onAccent = com.aritxonly.bdfun.design.contrastOnAccent(accent)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LOCAL_VIDEO_SPEED_OPTIONS.forEach { option ->
             val selected = abs(state.speed - option) < 0.01f
             Box(
                 modifier = Modifier
                     .clip(Capsule())
-                    .background(if (selected) PanelAccentPink else Color.White.copy(alpha = 0.14f))
+                    .background(if (selected) accent else Color.White.copy(alpha = 0.14f))
                     .clickable { actions.onSelectSpeed(option); actions.onDismiss() }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
-                Text(formatLocalSpeedLabel(option), color = Color.White, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                Text(formatLocalSpeedLabel(option), color = if (selected) onAccent else Color.White, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }
@@ -216,33 +220,36 @@ private fun PanelTitle(title: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun QuickTile(label: String, modifier: Modifier, active: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val accent = localSheetAccent()
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0x28FB7299) else Color.White.copy(alpha = 0.1f))
+            .background(if (active) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         icon()
-        Text(label, color = if (active) PanelAccentPink else Color.White, fontSize = 11.sp, maxLines = 1)
+        Text(label, color = if (active) accent else Color.White, fontSize = 11.sp, maxLines = 1)
     }
 }
 
 @Composable
 private fun SettingRow(label: String, value: String, highlight: Boolean = false, onClick: () -> Unit) {
+    val accent = localSheetAccent()
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = if (highlight) PanelAccentPink else Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = if (highlight) accent else Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun TrackRow(label: String, selected: Boolean, highlight: Boolean = false, onClick: () -> Unit) {
+    val accent = localSheetAccent()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -254,12 +261,12 @@ private fun TrackRow(label: String, selected: Boolean, highlight: Boolean = fals
     ) {
         Text(
             text = label,
-            color = if (highlight) PanelAccentPink else Color.White,
+            color = if (highlight) accent else Color.White,
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (selected) Icon(teakIcons.Ok, null, Modifier.size(16.dp), PanelAccentPink)
+        if (selected) Icon(teakIcons.Ok, null, Modifier.size(16.dp), accent)
     }
 }

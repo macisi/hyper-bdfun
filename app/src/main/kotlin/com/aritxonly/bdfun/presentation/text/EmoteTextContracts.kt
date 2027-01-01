@@ -11,6 +11,7 @@ import com.aritxonly.bdfun.core.application.*
 import com.aritxonly.bdfun.core.model.video.ResolvedVideoLink
 
 internal const val EmoteDisplayScale = 1.2f
+private val MentionBlue = Color(0xFF3C9BD9)
 
 @androidx.compose.runtime.Immutable
 internal data class EmoteTextContent(val text: String, val prefix: String? = null,
@@ -22,8 +23,8 @@ internal data class EmoteTextStyle(val color: Color, val fontSize: TextUnit, val
     val prefixColor: Color = color, val prefixWeight: FontWeight = FontWeight.Normal,
     val maxLines: Int = Int.MAX_VALUE, val trailingWidth: TextUnit = 40.sp,
     val fontWeight: FontWeight = FontWeight.Normal,
-    // 正文里的 @提及统一用「我的」页快捷图标那支蓝色，所有调用方默认生效。
-    val mentionColor: Color = MineBlue,
+    // 正文里的 @提及保持独立链接蓝，避免与主题强调色按钮语义混淆。
+    val mentionColor: Color = MentionBlue,
     // 折叠回复正文开头的「回复 @某人」：这个 @ 要和普通用户名同一个灰，正文里其它 @ 仍是蓝的。
     val replyTargetMentionColor: Color? = null,
     // 被 @ 的人是大会员时，引用目标改用主题色（不要灰/黑）。

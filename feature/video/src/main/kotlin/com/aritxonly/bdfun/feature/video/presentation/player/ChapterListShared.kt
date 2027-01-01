@@ -207,7 +207,12 @@ internal fun ChapterControlBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val checkedTrack = if (palette.darkOverlay) palette.accent else BdFunPalette.MediaAccent
+        val checkedTrack = if (palette.darkOverlay) palette.accent else MiuixTheme.colorScheme.primary
+        val checkedThumb = if (palette.darkOverlay) {
+            com.aritxonly.bdfun.design.contrastOnAccent(checkedTrack)
+        } else {
+            MiuixTheme.colorScheme.onPrimary
+        }
         val uncheckedTrack = if (palette.darkOverlay) {
             Color.White.copy(alpha = 0.16f)
         } else {
@@ -217,7 +222,7 @@ internal fun ChapterControlBar(
             checked = alwaysVisible,
             onCheckedChange = onAlwaysVisibleChanged,
             colors = SwitchDefaults.switchColors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = checkedThumb,
                 uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
                 checkedTrackColor = checkedTrack,
                 uncheckedTrackColor = uncheckedTrack,

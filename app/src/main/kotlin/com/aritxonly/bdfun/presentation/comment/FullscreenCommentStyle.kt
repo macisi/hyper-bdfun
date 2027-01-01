@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.theme.LocalTeakContentColors
 import com.aritxonly.teakui.theme.TeakContentColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -27,11 +28,12 @@ internal val FullscreenCommentPanelFill = Color.White.copy(alpha = 0.055f)
 
 // 面板底色是写死的黑色渐变，而页面主题可能是浅色：评论正文按 MiuixTheme.onBackground 取色，
 // 浅色主题下就是黑字压在黑底上。这里换成 App 的**深色**色板（沿用当前品牌色），
-// 不能用 miuixDarkColorScheme() 的无参默认值——那会把粉色/Hyper 蓝一起换成默认蓝。
+// 不能用 miuixDarkColorScheme() 的无参默认值——那会把当前配色风格（素墨 / 哔哩粉）换成默认蓝。
 @Composable
 internal fun FullscreenCommentTheme(content: @Composable () -> Unit) {
-    MiuixTheme(colors = com.aritxonly.bdfun.hyperDarkColors()) {
-        MaterialTheme(colorScheme = com.aritxonly.bdfun.appMaterialColors(dark = true)) {
+    val style = LocalSettingsBindings.current.colorStyle
+    MiuixTheme(colors = com.aritxonly.bdfun.hyperDarkColors(style)) {
+        MaterialTheme(colorScheme = com.aritxonly.bdfun.appMaterialColors(dark = true, style = style)) {
             CompositionLocalProvider(
                 LocalTeakContentColors provides TeakContentColors(Color.Black, Color(0xFF161616)),
                 LocalFullscreenCommentPanel provides true,

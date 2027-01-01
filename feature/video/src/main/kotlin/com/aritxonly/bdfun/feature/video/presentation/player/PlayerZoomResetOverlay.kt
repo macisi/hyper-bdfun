@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -30,7 +31,7 @@ import kotlin.math.abs
 fun BoxScope.PlayerZoomResetOverlay(
     ui: VideoPlayerUiStateHolder,
     fullscreen: Boolean,
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
 ) {
     val zoomScope = rememberCoroutineScope()
     var videoScale by ui.videoScale

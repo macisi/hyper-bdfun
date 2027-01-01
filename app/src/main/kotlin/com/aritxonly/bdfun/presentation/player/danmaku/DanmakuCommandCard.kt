@@ -23,8 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.AppGraph
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.design.BdFunPalette
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,7 +122,7 @@ private fun FollowCommandStrip(
         }
 
         val shape = Capsule()
-        val accent = BrandPink
+        val accent = danmakuOverlayAccent()
         val actions = interaction.actions
         Row(
             modifier = Modifier.clip(shape).background(Color.Black.copy(alpha = 0.68f))

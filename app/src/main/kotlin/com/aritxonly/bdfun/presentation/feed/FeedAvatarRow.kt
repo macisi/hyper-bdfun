@@ -145,7 +145,7 @@ internal fun FeedAvatarRow(
         }
         FeedAvatarRingOverlay(
             state = ring,
-            color = if (isUpHeader) Color(0xFFFB7299) else MiuixTheme.colorScheme.primary,
+            color = MiuixTheme.colorScheme.primary,
             modifier = Modifier.matchParentSize(),
             outsideAvatar = isUpHeader,
         )

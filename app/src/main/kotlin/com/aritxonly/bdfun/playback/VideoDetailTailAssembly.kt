@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.bdfun.hyperDarkColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -44,7 +45,7 @@ internal fun rememberVideoDetailTailSlots(): VideoDetailTailSlots = remember {
 
 internal val playerEndedRecommendationSlots = PlayerEndedRecommendationSlots(
     relatedRow = { item, onClick ->
-        MiuixTheme(colors = hyperDarkColors()) {
+        MiuixTheme(colors = hyperDarkColors(LocalSettingsBindings.current.colorStyle)) {
             // 整行都用作播放入口，包含署名和原菜单位置。
             CompositionLocalProvider(LocalVideoCardMorphMenu provides null) {
                 RelatedRow(item = item, onClick = onClick, horizontalPadding = 0.dp, fromPlaybackEnd = true)
@@ -63,7 +64,7 @@ internal fun PlayerVideoCard(
     surface: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
 ) {
-    MiuixTheme(colors = hyperDarkColors().copy(surfaceContainer = surface)) {
+    MiuixTheme(colors = hyperDarkColors(LocalSettingsBindings.current.colorStyle).copy(surfaceContainer = surface)) {
         CompositionLocalProvider(LocalVideoCardMorphMenu provides null) {
             VideoGridCard(video = item, modifier = modifier, onClick = onClick)
         }

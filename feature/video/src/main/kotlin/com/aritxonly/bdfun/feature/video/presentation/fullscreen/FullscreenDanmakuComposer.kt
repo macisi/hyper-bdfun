@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -162,7 +163,9 @@ private fun ComposerInputRow(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp, tint = if (text.isBlank()) Color.Black.copy(alpha = 0.25f) else BdFunPalette.MediaAccent)
+                val primary = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
+                val sendTint = if (primary.luminance() > 0.7f) BdFunPalette.InkLight else primary
+                AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp, tint = if (text.isBlank()) Color.Black.copy(alpha = 0.25f) else sendTint)
             }
         }
     }
@@ -184,7 +187,11 @@ private fun ComposerTextField(
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal,
         ),
-        cursorBrush = SolidColor(BdFunPalette.MediaAccent),
+        cursorBrush = SolidColor(
+            top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary.let {
+                if (it.luminance() > 0.7f) BdFunPalette.InkLight else it
+            },
+        ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         onKeyboardAction = { onSubmit() },
         modifier = modifier
@@ -280,7 +287,7 @@ internal fun ComposerSettingRow(label: String, contentColor: Color, content: @Co
 @Composable
 internal fun ComposerChip(text: String, contentColor: Color, selected: Boolean, onClick: () -> Unit) {
 
-    val accent = if (contentColor == Color.White) BdFunPalette.MediaAccent else top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
+    val accent = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
     Text(
         text = text,
         color = if (selected) accent else contentColor.copy(alpha = 0.8f),

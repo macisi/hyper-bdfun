@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.ResourceGlyph
 
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.design.PlayGlyph
 import com.aritxonly.bdfun.design.PauseGlyph
 
@@ -95,7 +94,13 @@ internal fun LiveChromeRender.LiveChromePrimaryControls() {
                             res = if (danmakuEnabled) TeakIcon.PlayerDanmakuOn else TeakIcon.PlayerDanmakuOff,
                             size = 23.dp,
                         )
-                        if (danmakuEnabled) LivePixelIcon(TeakIcon.PlayerDanmakuCheck, 23.dp, BrandPink)
+                        if (danmakuEnabled) {
+                            LivePixelIcon(
+                                TeakIcon.PlayerDanmakuCheck,
+                                23.dp,
+                                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                            )
+                        }
                     }
                     Spacer(Modifier.width(if (landscape) 8.dp else 4.dp))
 

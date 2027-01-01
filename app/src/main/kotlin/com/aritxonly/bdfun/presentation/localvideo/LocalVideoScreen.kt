@@ -180,7 +180,8 @@ private fun BoxScope.LocalResumePill(resumedFromMs: Long?, onRestart: () -> Unit
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("已从 ${formatLocalDurationMs(ms)} 续播", color = Color.White, fontSize = 12.sp)
-            Text("从头播放", color = Color(0xFFFB7299), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            val restartAccent = localOverlayAccent()
+            Text("从头播放", color = restartAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

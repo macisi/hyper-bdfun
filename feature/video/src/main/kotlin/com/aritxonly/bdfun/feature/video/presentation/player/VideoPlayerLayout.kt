@@ -161,7 +161,7 @@ private fun BoxScope.PlayerFreeformContent(
     ports: PlayerRenderPorts,
     fsActions: FullscreenActions,
 ) {
-    PlayerStatusOverlays(ui, false, ports.picture.playIcon, ports.feedback.buffering)
+    PlayerStatusOverlays(ui, false, ports.picture.playIcon, ports.feedback.buffering, ports.picture.accentColor)
     HyperFreeformOverlay(
         freeform = presentation.freeform,
         transport = HyperFreeformTransport(playing, positionMs, durationMs, bufferedMs),

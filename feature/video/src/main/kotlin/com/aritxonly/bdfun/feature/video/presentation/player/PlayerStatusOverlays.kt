@@ -43,6 +43,7 @@ import androidx.compose.ui.zIndex
 import com.aritxonly.bdfun.core.domain.findChapterTitleAt
 import com.aritxonly.bdfun.core.domain.formatSeekDelta
 import com.aritxonly.bdfun.core.model.video.VideoChapter
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.kyant.shapes.Capsule
 import kotlin.math.roundToInt
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -53,7 +54,7 @@ fun BoxScope.PlayerStatusOverlays(
     fullscreen: Boolean,
     playIcon: Int,
     buffering: @Composable (Modifier) -> Unit,
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
 ) {
     val showBuffering by ui.showBuffering
     if (showBuffering) buffering(Modifier.align(Alignment.Center))
@@ -109,7 +110,7 @@ internal fun PlayerSeekFeedback(
     chapters: List<VideoChapter> = emptyList(),
     thumbnail: @Composable (Long, Modifier) -> Boolean,
     filmstrip: (@Composable (Long, Boolean, Modifier) -> Boolean)? = null,
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
 ) {
     val gesturePosition by ui.seekPreviewMs
     val barPosition by ui.fsBarPreviewMs
@@ -132,7 +133,9 @@ internal fun PlayerSeekFeedback(
     }
 }
 
-private val LocalSeekAccentColor = androidx.compose.runtime.staticCompositionLocalOf { Color(0xFFFB7299) }
+private val LocalSeekAccentColor = androidx.compose.runtime.staticCompositionLocalOf {
+    BdFunPalette.brand(BdFunPalette.StyleInk, dark = true)
+}
 
 @Composable
 private fun PlayerSeekFeedbackOverlay(

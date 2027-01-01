@@ -87,8 +87,8 @@ class SettingsMigrationTest {
             assertEquals(1, state.designStyle)
             assertEquals(2, state.interfaceStyle)
             state.colorStyle = 8
-            // 色彩风格现在是 AC 粉 / Hyper 蓝 / XM 橙 / OP 绿 四种，上限 3。
-            assertEquals(3, state.colorStyle)
+            // 配色风格收敛为素墨（0）与哔哩粉（1），越界值回退至默认素墨。
+            assertEquals(0, state.colorStyle)
         } finally { scope.cancel() }
     }
     @Test fun legacySponsorSwitchMigratesToPromptOrOffButNeverAuto() {

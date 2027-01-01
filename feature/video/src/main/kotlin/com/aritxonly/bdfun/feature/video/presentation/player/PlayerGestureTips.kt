@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.application.PlaybackController
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.LevelGlyph
 import com.kyant.shapes.Capsule
 
@@ -26,7 +27,7 @@ internal fun GestureIconTip(
     brightness: Boolean,
     value: Float,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFFFB7299),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
 ) {
 
     Row(

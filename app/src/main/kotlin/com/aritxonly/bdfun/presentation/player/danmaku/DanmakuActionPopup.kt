@@ -33,12 +33,13 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.domain.danmakuTimestampMs
 import com.aritxonly.bdfun.core.model.video.DanmakuItem
 import com.aritxonly.bdfun.design.ApplyHyperDialogWindowBlur
+import com.aritxonly.bdfun.design.BdFunPalette
 import com.aritxonly.bdfun.design.findHostActivity
 import com.aritxonly.bdfun.design.rememberHyperModalBlurActive
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.icons.AppGlyph
 import kotlin.math.roundToInt
 
@@ -83,7 +84,8 @@ internal fun DanmakuActionPopup(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DanmakuCapsuleButton("$likeLabel，$count 个赞", onLike) {
-                val tint = if (liked) BrandPink else Color.White
+                val accent = danmakuOverlayAccent()
+                val tint = if (liked) accent else Color.White
                 DanmakuLikeGlyph(liked, tint, outlineInset = 0.25.dp)
                 if (count > 0) Text(count.toString(), color = tint, fontSize = 10.sp)
             }

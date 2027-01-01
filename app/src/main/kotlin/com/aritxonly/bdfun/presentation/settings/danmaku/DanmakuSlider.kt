@@ -80,6 +80,7 @@ internal fun DmSlider(
     val ratio = ((value - range.start) / span).coerceIn(0f, 1f)
     val density = LocalDensity.current
     val palette = LocalDanmakuPanelPalette.current
+    val accent = danmakuPanelAccent()
     val thumbRadius = with(density) { 8.dp.toPx() }
     val trackHeight = with(density) { 5.dp.toPx() }
     val tickRadius = with(density) { 1.6.dp.toPx() }
@@ -120,7 +121,7 @@ internal fun DmSlider(
             )
             // 已选
             drawRoundRect(
-                color = DmPink,
+                color = accent,
                 topLeft = Offset(left, cy - trackHeight / 2f),
                 size = Size(usable * ratio, trackHeight),
                 cornerRadius = CornerRadius(trackHeight / 2f),

@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.cache.CacheStatus
 import com.aritxonly.bdfun.core.model.cache.CachedVideo
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -64,7 +63,7 @@ internal fun androidx.compose.foundation.layout.RowScope.CacheRowContent(entry: 
                     modifier = Modifier
                         .fillMaxWidth(entry.progress.coerceIn(0f, 1f))
                         .height(3.dp)
-                        .background(BrandPink),
+                        .background(colors.primary),
                 )
             }
         }

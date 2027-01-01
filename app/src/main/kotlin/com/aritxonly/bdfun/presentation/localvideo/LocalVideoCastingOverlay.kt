@@ -69,14 +69,15 @@ internal fun LocalVideoCastingOverlay(
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val accent = localOverlayAccent()
             Box(
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
-                    .background(Color(0x28FB7299)),
+                    .background(accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(teakIcons.ScreenMirroring, null, Modifier.size(38.dp), Color(0xFFFB7299))
+                Icon(teakIcons.ScreenMirroring, null, Modifier.size(38.dp), accent)
             }
             Spacer(Modifier.height(18.dp))
             Text(
@@ -103,14 +104,16 @@ internal fun LocalVideoCastingOverlay(
 
 @Composable
 internal fun LocalActionPill(label: String, primary: Boolean, onClick: () -> Unit) {
+    val accent = localOverlayAccent()
+    val labelColor = if (primary) com.aritxonly.bdfun.design.contrastOnAccent(accent) else Color.White
     Box(
         modifier = Modifier
             .clip(Capsule())
-            .background(if (primary) Color(0xFFFB7299) else Color.White.copy(alpha = 0.16f))
+            .background(if (primary) accent else Color.White.copy(alpha = 0.16f))
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = labelColor, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     }
 }

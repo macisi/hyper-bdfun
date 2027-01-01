@@ -22,9 +22,9 @@ internal fun rememberMainShellTheme(settings: SettingsBindings): MainShellTheme 
         2 -> true
         else -> systemDark
     }
-    val light = remember(settings.colorStyle) { hyperLightColors() }
-    val darkColors = remember(settings.colorStyle) { hyperDarkColors() }
-    val materialColors = appMaterialColors(dark)
+    val light = remember(settings.colorStyle) { hyperLightColors(settings.colorStyle) }
+    val darkColors = remember(settings.colorStyle) { hyperDarkColors(settings.colorStyle) }
+    val materialColors = remember(dark, settings.colorStyle) { appMaterialColors(dark, settings.colorStyle) }
 
     val view = LocalView.current
     SideEffect {

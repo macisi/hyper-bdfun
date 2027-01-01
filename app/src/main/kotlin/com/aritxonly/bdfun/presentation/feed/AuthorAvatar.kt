@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -92,6 +91,6 @@ internal fun BoxScope.FeedAvatarUpdateDot(borderColor: Color) {
             .size(11.dp)
             .background(borderColor, CircleShape)
             .padding(1.5.dp)
-            .background(BrandPink, CircleShape),
+            .background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary, CircleShape),
     )
 }

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.core.model.pgc.BangumiCard
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.presentation.common.FullBleedRow
@@ -59,7 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun PgcSectionHeader(
     title: String,
-    accent: Color = BrandPink,
+    accent: Color = MiuixTheme.colorScheme.primary,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
@@ -123,7 +122,7 @@ internal fun LazyGridScope.bangumiFollowSection(
         Column {
             PgcSectionHeader(
                 title = title,
-                accent = BrandPink,
+                accent = MiuixTheme.colorScheme.primary,
                 actionLabel = "查看全部",
                 onAction = {
                     com.aritxonly.bdfun.navigateToPgcFollow(context, if (title.contains("剧")) 1 else 0)
@@ -301,41 +300,43 @@ private fun BangumiCardLabels(item: BangumiCard) {
     }
 }
 
-/** 与个人主页完全同款：品牌粉胶囊 + 白字。 */
+/** 与个人主页完全同款：主题主色胶囊 + 高对比文字。 */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.BangumiVipBadge() {
+    val bg = MiuixTheme.colorScheme.primary
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(6.dp)
             .clip(CircleShape)
-            .background(BrandPink)
+            .background(bg)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
-        Text("大会员", color = Color.White, fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
+        Text("大会员", color = com.aritxonly.bdfun.design.contrastOnAccent(bg), fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
     }
 }
 
 /** 接口 badge（如「独家」）：与大会员角标同一套胶囊，只按文案换底色，避免两套样式。 */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.BangumiTextBadge(text: String) {
+    val bg = bangumiBadgeColor(text, MiuixTheme.colorScheme.primary)
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(6.dp)
             .clip(CircleShape)
-            .background(bangumiBadgeColor(text))
+            .background(bg)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
-        Text(text, color = Color.White, fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
+        Text(text, color = com.aritxonly.bdfun.design.contrastOnAccent(bg), fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 1)
     }
 }
 
-private fun bangumiBadgeColor(text: String): Color = when {
+private fun bangumiBadgeColor(text: String, primary: Color): Color = when {
     text.contains("独家") -> Color(0xFFE65100)
     text.contains("限免") || text.contains("免费") -> Color(0xFFC62828)
     text.contains("新作") -> Color(0xFF1565C0)
     text.contains("超前") -> Color(0xFF6A1B9A)
-    text.contains("会员") -> BrandPink
+    text.contains("会员") -> primary
     else -> Color(0xFF00897B)
 }

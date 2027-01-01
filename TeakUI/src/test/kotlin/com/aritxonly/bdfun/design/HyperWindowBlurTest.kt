@@ -109,8 +109,8 @@ class HyperWindowBlurTest {
 
     @Test
     fun sheetCardColorFollowsHyperFourTierInversion() {
-        val light = hyperLightColors(BdFunPalette.MediaAccent)
-        val dark = hyperDarkColors(BdFunPalette.MediaAccent, BdFunPalette.MediaAccentDeep)
+        val light = hyperLightColors(BdFunPalette.StyleBiliPink)
+        val dark = hyperDarkColors(BdFunPalette.StyleBiliPink)
         assertEquals(Color.White, resolveHyperSheetCardColor(light.surfaceContainer, light.surfaceContainerHigh, isDark = false))
         assertEquals(Color(0xFF363636), resolveHyperSheetCardColor(dark.surfaceContainer, dark.surfaceContainerHigh, isDark = true))
     }
@@ -135,8 +135,8 @@ class HyperWindowBlurTest {
     fun dialogButtonPaletteCoversPrimaryDestructiveAndSecondaryRoles() {
         val error = Color(0xFFB3261E)
         listOf(
-            hyperLightColors(BdFunPalette.MediaAccent),
-            hyperDarkColors(BdFunPalette.MediaAccent, BdFunPalette.MediaAccentDeep),
+            hyperLightColors(BdFunPalette.StyleBiliPink),
+            hyperDarkColors(BdFunPalette.StyleBiliPink),
         ).forEach { scheme ->
             val primary = resolveHyperDialogButtonPalette(scheme, error, primary = true, destructive = false)
             assertEquals(scheme.primary, primary.container)

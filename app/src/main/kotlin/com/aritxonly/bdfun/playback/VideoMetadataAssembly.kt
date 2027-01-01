@@ -8,9 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.navigateToVideoByBvid
 import com.aritxonly.bdfun.navigateToSpace
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal class VideoMetadataAssembly(val appearance: VideoMetadataAppearance, val slots: VideoMetadataSlots)
 
@@ -54,5 +54,5 @@ internal fun rememberVideoMetadataAssembly(): VideoMetadataAssembly {
             onOpenSpaceMid = { navigateToSpace(context, it) },
         )
     }
-    return VideoMetadataAssembly(VideoMetadataAppearance(BrandPink, icons), slots)
+    return VideoMetadataAssembly(VideoMetadataAppearance(MiuixTheme.colorScheme.primary, icons), slots)
 }

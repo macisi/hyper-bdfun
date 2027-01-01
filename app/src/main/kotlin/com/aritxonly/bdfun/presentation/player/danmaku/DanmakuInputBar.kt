@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
 import com.aritxonly.bdfun.feature.video.application.FullscreenDanmakuComposerStateHolder
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.rememberSyncedTextFieldState
@@ -69,7 +68,7 @@ fun DanmakuInputBar(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                     state = textState,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = ComposerTextStyle.copy(color = colors.onBackground, fontSize = CommentTypography.bodySize, lineHeight = CommentTypography.bodyLineHeight),
-                    cursorBrush = SolidColor(BrandPink),
+                    cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     onKeyboardAction = { submit() },
                     modifier = Modifier.fillMaxWidth().focusRequester(requester).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -90,7 +89,7 @@ fun DanmakuInputBar(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                     enabled = state.text.isNotBlank() && !state.sending) { submit() }.padding(8.dp),
                     contentAlignment = Alignment.CenterEnd) {
                     AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp,
-                        tint = if (state.text.isBlank() || state.sending) colors.onBackgroundVariant else BrandPink)
+                        tint = if (state.text.isBlank() || state.sending) colors.onBackgroundVariant else colors.primary)
                 }
             }
         },

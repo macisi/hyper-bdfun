@@ -23,7 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.BrandPink
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.PI
@@ -53,20 +53,21 @@ internal fun FansMedal(name: String, level: Int, rgb: Int) {
     }
 }
 
-/** 个人空间与「我的」页共用的大会员胶囊：粉底白字，非会员为灰色。 */
+/** 个人空间与「我的」页共用的大会员胶囊：主题主色胶囊配高对比文字，非会员为灰色。 */
 @Composable
 internal fun AccountVipBadge(text: String, active: Boolean = true, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
+    val activeBg = colors.primary
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(if (active) BrandPink else colors.onBackground.copy(alpha = 0.10f))
+            .background(if (active) activeBg else colors.onBackground.copy(alpha = 0.10f))
             .padding(horizontal = 5.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = if (active) Color.White else colors.onBackgroundVariant,
+            color = if (active) contrastOnAccent(activeBg) else colors.onBackgroundVariant,
             fontSize = 8.5.sp,
             lineHeight = 11.sp,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
