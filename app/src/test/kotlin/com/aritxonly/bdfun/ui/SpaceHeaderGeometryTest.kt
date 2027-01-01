@@ -14,4 +14,11 @@ class SpaceHeaderGeometryTest {
         // Recomputed density/status-bar inset is authoritative after rotation.
         assertEquals(112f, spaceTabOffset(2, null, 112f), 0f)
     }
+
+    @Test fun compactMaxCollapseRetainsTopChromeAndTabs() {
+        assertEquals(800f, spaceCompactMaxCollapsePx(1200, 260f, 140), 0f)
+        assertEquals(0f, spaceCompactMaxCollapsePx(0, 260f, 140), 0f)
+        assertEquals(1200f, spaceCompactMaxCollapsePx(1200, 260f, 0), 0f)
+        assertEquals(0f, spaceCompactMaxCollapsePx(300, 260f, 140), 0f)
+    }
 }

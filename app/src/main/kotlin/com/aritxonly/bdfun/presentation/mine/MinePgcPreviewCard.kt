@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.design.HyperCornerShape
 import com.aritxonly.bdfun.feature.mine.application.MinePreviewSection
 import com.aritxonly.bdfun.presentation.common.FullBleedRow
 import com.aritxonly.bdfun.presentation.pgc.BangumiCardItem
@@ -65,12 +65,12 @@ internal fun MinePgcPreviewCard(
             ) { selectedTab = 1 }
             Spacer(Modifier.weight(1f))
             Row(
-                modifier = Modifier.clickable { navigation.onOpenPgcFollow(selectedTab) },
+                modifier = Modifier.clickable(interactionSource = null, indication = null) { navigation.onOpenPgcFollow(selectedTab) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("查看全部", fontSize = 12.sp, color = colors.outline)
-                Spacer(Modifier.width(2.dp))
-                AppGlyph(teakIcons.ArrowRight, colors.outline, size = 11.dp)
+                Text("查看全部", fontSize = 12.sp, color = colors.onBackgroundVariant)
+                Spacer(Modifier.width(4.dp))
+                AppGlyph(teakIcons.ChevronForward, colors.onBackgroundVariant, size = 14.dp)
             }
         }
         Box(
@@ -115,13 +115,13 @@ private fun MinePgcTabPill(label: String, selected: Boolean, onClick: () -> Unit
     val colors = MiuixTheme.colorScheme
     Text(
         text = label,
-        color = if (selected) colors.primary else colors.onBackgroundVariant,
+        color = if (selected) colors.onPrimary else colors.onBackgroundVariant,
         fontSize = 11.sp,
         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier
-            .clip(HyperCornerShape(7.dp))
-            .background(if (selected) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainer)
+            .clip(CircleShape)
+            .background(if (selected) colors.primary else colors.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

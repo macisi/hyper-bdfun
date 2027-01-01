@@ -35,6 +35,23 @@ internal fun MineRecent(cardShape: androidx.compose.ui.graphics.Shape, records: 
             Column(Modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceContainer)) {
                 records.forEach { record -> MineRecentRecord(record, navigation) }
             }
+        } else {
+            // 无发送记录时保持标准分组卡片占位，避免底部出现悬空标题行。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(colors.surfaceContainer)
+                    .clickable(interactionSource = null, indication = null, onClick = navigation.onOpenSentHistory)
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "还没有评论或弹幕记录",
+                    fontSize = 13.sp,
+                    color = colors.onBackgroundVariant,
+                )
+            }
         }
     }
 }

@@ -29,7 +29,8 @@ internal fun MessageCircleButton(onClick: () -> Unit) {
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(Color.White)
+            // 使用 Tier 2 表面与相邻关注胶囊对齐，避免深色模式出现刺眼纯白圆点。
+            .background(colors.surfaceContainerHigh)
             .border(1.dp, colors.onBackground.copy(alpha = 0.08f), CircleShape)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,

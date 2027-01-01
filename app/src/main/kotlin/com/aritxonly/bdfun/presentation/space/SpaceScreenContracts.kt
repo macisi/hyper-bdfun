@@ -22,6 +22,7 @@ internal class SpaceSelectionStateHolder {
 }
 internal class SpaceHeaderStateHolder {
     var heightPx by mutableIntStateOf(0)
+    var tabsHeightPx by mutableIntStateOf(0)
     var collapsePx by mutableFloatStateOf(0f)
 }
 internal data class SpaceScreenContent(

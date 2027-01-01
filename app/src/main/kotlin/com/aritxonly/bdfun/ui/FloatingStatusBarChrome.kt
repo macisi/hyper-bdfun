@@ -40,9 +40,9 @@ internal fun FloatingStatusBarChrome(
                 .graphicsLayer { alpha = scrollProgress.coerceIn(0f, 1f) }
                 .background(
                     Brush.verticalGradient(
-                        0f to bg.copy(alpha = 0.96f),
-                        0.48f to bg.copy(alpha = 0.84f),
-                        0.78f to bg.copy(alpha = 0.36f),
+                        0f to bg.copy(alpha = 0.98f),
+                        0.60f to bg.copy(alpha = 0.92f),
+                        0.82f to bg.copy(alpha = 0.48f),
                         1f to Color.Transparent,
                     ),
                 ),

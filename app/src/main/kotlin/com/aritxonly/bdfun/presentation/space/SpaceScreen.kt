@@ -20,7 +20,7 @@ internal fun SpaceScreen(
     SpaceScrollMaterialEffects(scroll, progress, onBarBlurFractionChange)
     SpaceChromeBinding(content, scroll, progress, chrome, scrollActions)
     SpacePaginationEffects(runtime, scroll, contentActions)
-    SpacePagerSyncEffects(content, scroll, scrollActions)
+    SpacePagerSyncEffects(content)
     val actions = SpaceScreenActions(context, scrollActions::selectTab, contentActions::loadCollection,
         contentActions::loadArticles, contentActions::playAll, contentActions::videoOrder, contentActions::follow,
         scrollActions::applyPageDrag, contentActions::like, contentActions::likeSearched,

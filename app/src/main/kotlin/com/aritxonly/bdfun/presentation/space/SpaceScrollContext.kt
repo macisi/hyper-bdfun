@@ -40,9 +40,16 @@ internal fun rememberSpaceScrollContext(content: SpaceScreenContent): SpaceScrol
     val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
     val headerScrollState = if (wideSpace) profileListState else listState
 
-    // ---- 竖屏：资料头部整块收起（合并前的旧逻辑）；宽屏沿用现有滚动追踪 ----
+    // ---- 竖屏：资料头部整块收起，仅保留顶栏安全区与分段栏吸顶；宽屏沿用现有滚动追踪 ----
     val header = remember { SpaceHeaderStateHolder() }
-    val headerMaxCollapsePx = header.heightPx.toFloat()
+    val topChromePx = with(blurDensity) {
+        (statusBarTop + com.aritxonly.teakui.chrome.TeakChromeDefaults.TopBarHeight).toPx()
+    }
+    val headerMaxCollapsePx = com.aritxonly.bdfun.ui.spaceCompactMaxCollapsePx(
+        headerHeightPx = header.heightPx,
+        topChromePx = topChromePx,
+        tabsHeightPx = header.tabsHeightPx,
+    )
     LaunchedEffect(headerMaxCollapsePx) {
         if (header.collapsePx > headerMaxCollapsePx) header.collapsePx = headerMaxCollapsePx
     }

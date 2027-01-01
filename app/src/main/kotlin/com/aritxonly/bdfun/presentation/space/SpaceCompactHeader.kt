@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 
@@ -25,6 +26,7 @@ internal fun SpaceCompactHeader(
         modifier = Modifier
             .fillMaxWidth()
             .collapseHeaderContainer(header.heightPx, header.collapsePx, 0)
+            .clipToBounds()
             .scrollable(state = scrollState, orientation = Orientation.Vertical),
     ) {
         Box(
@@ -33,7 +35,7 @@ internal fun SpaceCompactHeader(
                 .onSizeChanged { header.heightPx = it.height }
                 .graphicsLayer { translationY = -header.collapsePx },
         ) {
-            SpaceCompactProfile(content, actions)
+            SpaceCompactProfile(content, actions, onTabsHeightChanged = { header.tabsHeightPx = it })
         }
     }
 }

@@ -86,6 +86,7 @@ internal fun SpaceProfileNameActions(
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (!isSelf) {
             MessageCircleButton(
                 onClick = {
                     context.startActivity(
@@ -95,7 +96,8 @@ internal fun SpaceProfileNameActions(
                     )
                 },
             )
-            FollowCapsule(
+        }
+        FollowCapsule(
                 isSelf = isSelf,
                 followed = followed,
                 busy = followBusy,

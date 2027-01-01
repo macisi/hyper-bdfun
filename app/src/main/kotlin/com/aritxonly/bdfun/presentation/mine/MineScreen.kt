@@ -70,6 +70,9 @@ private fun MinePage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val statusBarTop = rememberStatusBarTop()
+        val mineScrolled by remember(listState) {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 140 }
+        }
         if (request.profile == null && request.loggedIn && (request.sessionLoading || request.sessionRestoreFailed)) {
             SessionPendingState(
                 loading = request.sessionLoading,
@@ -87,7 +90,7 @@ private fun MinePage(
             if (request.profile == null) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        MineHero(null, navigation, wide)
+                        MineHero(null, navigation, wide, request.visibleInShell, mineScrolled)
                         if (wide) MineSettingsCard(navigation.onOpenSettings)
                     }
                 }
@@ -97,7 +100,7 @@ private fun MinePage(
                 if (wide) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         Column(Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            MineHero(shown, navigation, wide = true)
+                            MineHero(shown, navigation, wide = true, request.visibleInShell, mineScrolled)
                             MineSettingsCard(navigation.onOpenSettings)
                         }
                         Column(Modifier.weight(0.55f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -107,7 +110,7 @@ private fun MinePage(
                         }
                     }
                 } else {
-                    item { MineHero(shown, navigation) }
+                    item { MineHero(shown, navigation, visibleInShell = request.visibleInShell, scrolled = mineScrolled) }
                     sections.forEach { section ->
                         item(key = section.key) {
                             MineContentInset { MineSectionContent(section, navigation, dependencies, previews, recent, retry) }

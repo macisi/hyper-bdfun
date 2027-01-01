@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.aritxonly.teakui.navigation.TeakPagerTabs
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -15,6 +16,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun SpaceCompactProfile(
     content: SpaceScreenContent, actions: SpaceScreenActions,
+    onTabsHeightChanged: (Int) -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val ui = content.ui
@@ -32,11 +34,13 @@ internal fun SpaceCompactProfile(
             SpaceAvatarStats(content, actions)
 
             SpaceProfileDetails(content, actions)
-            // 分段栏作为资料区的一部分，跟着内容一起上下滚（竖屏旧逻辑）。
+            // 分段栏作为资料区的一部分，折叠后保留在顶栏下方吸顶。
             // 宽屏用的是顶栏那一份，这里只在竖屏出现。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(colors.background)
+                    .onSizeChanged { onTabsHeightChanged(it.height) }
                     .padding(top = 9.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
