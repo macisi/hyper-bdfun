@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.application.PlaybackController
 import com.aritxonly.bdfun.data.Quality
 import com.aritxonly.bdfun.design.HyperActionSheet
+import com.aritxonly.bdfun.design.HyperSheetCard
 
 @Composable
 internal fun PlayerInlineMore(
@@ -142,6 +143,8 @@ private fun PlayerMoreSecondarySheets(
         onDismiss = sheets.onDanmakuDismiss,
         title = "弹幕设置",
         maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = false,
+        contentFadeHeight = 12.dp,
     ) {
         CompositionLocalProvider(LocalDanmakuPanelPalette provides themedDanmakuPanelPalette()) {
             DanmakuSettingsContent(
@@ -187,21 +190,28 @@ private fun CacheQualitySheet(
         visible = visible,
         onDismiss = onDismiss,
         maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = false,
+        wrapContent = true,
+        contentFadeHeight = 12.dp,
         title = if (cacheAll) "缓存全部 $episodeCount 集" else "选择缓存画质",
     ) {
-        if (episodeCount > 1) {
-            ActionSheetRow(
-                label = if (cacheAll) "改为只缓存当前集" else "改为缓存全部 $episodeCount 集",
-            ) { onToggleAll() }
+        if (episodeCount > 1 || cacheQualities.isNotEmpty()) {
+            HyperSheetCard {
+                if (episodeCount > 1) {
+                    ActionSheetRow(
+                        label = if (cacheAll) "改为只缓存当前集" else "改为缓存全部 $episodeCount 集",
+                    ) { onToggleAll() }
+                }
+                cacheQualities.forEach { item ->
+                    ActionSheetRow(label = qualityMenuLabel(item.label)) { onPick(item, cacheAll) }
+                }
+            }
         }
         if (cacheQualities.isEmpty()) {
             androidx.compose.material3.Text(
                 "暂无可用清晰度",
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             )
-        }
-        cacheQualities.forEach { item ->
-            ActionSheetRow(label = qualityMenuLabel(item.label)) { onPick(item, cacheAll) }
         }
     }
 }

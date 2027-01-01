@@ -1,5 +1,14 @@
 package com.aritxonly.bdfun.core.model.pgc
 
+data class BangumiEpisodePresentation(
+    /** 分组标题：正片 / 预告 / 花絮…，来自 section.title。 */
+    val sectionTitle: String = "正片",
+    /** 「第1话 云霄飞车杀人事件」这类展示名，接口未给时为空。 */
+    val showTitle: String = "",
+    /** 角标文案，如「限免」「会员」「预告」。 */
+    val badge: String = "",
+)
+
 /** 番剧的一集。字段来自 `/pgc/view/web/season` 的 episodes / section。 */
 data class BangumiEpisode(
     val epId: Long,
@@ -11,14 +20,15 @@ data class BangumiEpisode(
     val longTitle: String,
     val cover: String,
     val durationMs: Long,
-    /** 分组标题：正片 / 预告 / 花絮…，来自 section.title。 */
-    val sectionTitle: String = "正片",
-    /** 「第1话 云霄飞车杀人事件」这类展示名，接口未给时为空。 */
-    val showTitle: String = "",
     val stat: BangumiStat = BangumiStat(),
     /** 发布时间（epoch 秒）。 */
     val pubTime: Long = 0L,
+    val presentation: BangumiEpisodePresentation = BangumiEpisodePresentation(),
 ) {
+    val sectionTitle: String get() = presentation.sectionTitle
+    val showTitle: String get() = presentation.showTitle
+    val badge: String get() = presentation.badge
+
     /** 选集按钮上显示的短名：优先接口的 show_title。 */
     val displayName: String get() = showTitle.ifBlank { if (longTitle.isBlank()) title else longTitle }
 }
@@ -63,6 +73,8 @@ data class BangumiSeason(
     val stat: BangumiStat = BangumiStat(),
     val up: BangumiUpInfo = BangumiUpInfo(),
     val userStatus: BangumiUserStatus = BangumiUserStatus(),
+    /** 更新状态副标题，如「更新至第206话 · 6月13日起 每周六11:00」。 */
+    val updateDesc: String = "",
 ) {
     val sections: List<Pair<String, List<BangumiEpisode>>>
         get() = episodes.groupBy { it.sectionTitle }.map { (title, list) -> title to list }

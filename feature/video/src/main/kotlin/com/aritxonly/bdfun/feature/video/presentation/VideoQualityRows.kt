@@ -29,6 +29,7 @@ internal fun VideoQualityRows(
     textColor: Color,
     accentColor: Color,
     highlightSelection: Boolean = false,
+    rowContainerColor: Color = Color.Transparent,
     onSelect: (Int) -> Unit,
 ) {
     val context = LocalContext.current
@@ -37,7 +38,14 @@ internal fun VideoQualityRows(
         verticalArrangement = Arrangement.spacedBy(if (highlightSelection) 8.dp else 0.dp),
     ) {
         selection.rows.forEach { item ->
-            VideoQualityRow(item, item.id == selection.selectedId, textColor, accentColor, highlightSelection) {
+            VideoQualityRow(
+                item = item,
+                selected = item.id == selection.selectedId,
+                textColor = textColor,
+                accentColor = accentColor,
+                highlightSelection = highlightSelection,
+                rowContainerColor = rowContainerColor,
+            ) {
                 if (item.vipLocked) {
                     Toast.makeText(context, "请先成为哔哩哔哩大会员", Toast.LENGTH_SHORT).show()
                 } else {
@@ -55,6 +63,7 @@ private fun VideoQualityRow(
     textColor: Color,
     accentColor: Color,
     highlightSelection: Boolean,
+    rowContainerColor: Color,
     onClick: () -> Unit,
 ) {
     val isUnavailable = item.vipLocked || item.unavailable
@@ -63,12 +72,13 @@ private fun VideoQualityRow(
         isUnavailable -> textColor.copy(alpha = 0.5f)
         else -> textColor
     }
-    val background = if (selected && highlightSelection) accentColor.copy(alpha = 0.18f) else Color.Transparent
+    val selectedBg = accentColor.copy(alpha = if (rowContainerColor == Color.Transparent) 0.18f else 0.14f)
+    val background = if (selected && highlightSelection) selectedBg else rowContainerColor
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (highlightSelection) OptionRowHeight else 48.dp)
-            .clip(HyperCornerShape(12.dp))
+            .clip(HyperCornerShape(14.dp))
             .background(background)
             .selectable(
                 selected = selected,
@@ -78,18 +88,18 @@ private fun VideoQualityRow(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.label,
                 color = titleColor,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             )
             if (item.description != null) {
-                Text(item.description, color = textColor.copy(alpha = 0.66f), fontSize = 12.sp)
+                Text(item.description, color = textColor.copy(alpha = 0.66f), fontSize = 12.5.sp)
             }
         }
         if (selected) CheckGlyph(accentColor)

@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.domain.VideoAiContextBundle
 import com.aritxonly.bdfun.core.model.video.VideoAiSummary
 import com.aritxonly.bdfun.design.HyperActionSheet
@@ -28,6 +30,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.TextStyles
 
 data class VideoAiExportToggleState(
     val includeComments: Boolean = true,
@@ -69,6 +72,13 @@ class VideoAiSummarySheetActions(
     val onDragTapHint: () -> Unit = {},
 )
 
+internal fun aiSummarySheetTextStyles(base: TextStyles): TextStyles = base.copy(
+    headline1 = base.headline1.copy(fontSize = 15.sp),
+    body2 = base.body2.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+    subtitle = base.subtitle.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+    button = base.button.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+)
+
 @Composable
 fun VideoAiSummarySheet(
     visible: Boolean,
@@ -77,26 +87,31 @@ fun VideoAiSummarySheet(
     onDismiss: () -> Unit,
     maxBodyHeight: Dp? = null,
 ) {
-    HyperActionSheet(
-        visible = visible,
-        onDismiss = onDismiss,
-        title = "AI 总结",
-        maxBodyHeight = maxBodyHeight,
-        enableWindowBlur = (maxBodyHeight == null),
-        wrapContent = true,
-        contentFadeHeight = 12.dp,
-        bottomBar = { AiSheetBottomActions(state, actions) },
+    MiuixTheme(
+        colors = MiuixTheme.colorScheme,
+        textStyles = aiSummarySheetTextStyles(MiuixTheme.textStyles),
     ) {
-        AiOfficialSummarySection(
-            loading = state.aiSummaryLoading,
-            error = state.aiSummaryError,
-            summary = state.aiSummary,
-            onSeekTo = actions.onSeekTo,
-            onRetry = actions.onRetryOfficialSummary,
-            onCopySummary = actions.onCopyOfficialSummary,
-        )
-        Spacer(Modifier.height(12.dp))
-        AiContextPackagerSection(state, actions)
+        HyperActionSheet(
+            visible = visible,
+            onDismiss = onDismiss,
+            title = "AI 总结",
+            maxBodyHeight = maxBodyHeight,
+            enableWindowBlur = (maxBodyHeight == null),
+            wrapContent = true,
+            contentFadeHeight = 12.dp,
+            bottomBar = { AiSheetBottomActions(state, actions) },
+        ) {
+            AiOfficialSummarySection(
+                loading = state.aiSummaryLoading,
+                error = state.aiSummaryError,
+                summary = state.aiSummary,
+                onSeekTo = actions.onSeekTo,
+                onRetry = actions.onRetryOfficialSummary,
+                onCopySummary = actions.onCopyOfficialSummary,
+            )
+            Spacer(Modifier.height(12.dp))
+            AiContextPackagerSection(state, actions)
+        }
     }
 }
 
@@ -144,7 +159,6 @@ private fun AiContextPackagerSection(
             bundle = state.bundle,
             previewText = state.previewText,
         )
-        HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
         BasicComponent(
             title = "打包选项",
             summary = selectedSummary,
@@ -163,7 +177,6 @@ private fun AiContextPackagerSection(
         if (optionsExpanded) {
             AiPackagerToggleRows(state, actions)
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
         AiDragExportRow(state.bundle, actions.onBuildDragClipData, actions.onDragTapHint)
     }
 }
@@ -174,14 +187,13 @@ private fun AiPackagerToggleRows(
     actions: VideoAiSummarySheetActions,
 ) {
     val colors = MiuixTheme.colorScheme
-    val rowMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+    val rowMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val switchColors = SwitchDefaults.switchColors(
         uncheckedTrackColor = colors.onSurface.copy(alpha = 0.16f),
         disabledUncheckedTrackColor = colors.onSurface.copy(alpha = 0.09f),
     )
     val commentsEnabled = state.contextLoading || state.signals.topCommentCount > 0
     val danmakuEnabled = state.contextLoading || state.signals.danmakuCount > 0
-    HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
     SwitchPreference(
         checked = state.toggles.includeComments && commentsEnabled,
         onCheckedChange = { actions.onUpdateToggles(state.toggles.copy(includeComments = it)) },
@@ -191,7 +203,6 @@ private fun AiPackagerToggleRows(
         switchColors = switchColors,
         insideMargin = rowMargin,
     )
-    HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
     SwitchPreference(
         checked = state.toggles.includeCurrentProgress,
         onCheckedChange = { actions.onUpdateToggles(state.toggles.copy(includeCurrentProgress = it)) },
@@ -199,7 +210,6 @@ private fun AiPackagerToggleRows(
         switchColors = switchColors,
         insideMargin = rowMargin,
     )
-    HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
     SwitchPreference(
         checked = state.toggles.includeDanmakuPeaks && danmakuEnabled,
         onCheckedChange = { actions.onUpdateToggles(state.toggles.copy(includeDanmakuPeaks = it)) },
@@ -209,7 +219,6 @@ private fun AiPackagerToggleRows(
         switchColors = switchColors,
         insideMargin = rowMargin,
     )
-    HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine, modifier = Modifier.padding(horizontal = 16.dp))
     SwitchPreference(
         checked = state.toggles.includeScreenshot,
         onCheckedChange = { actions.onUpdateToggles(state.toggles.copy(includeScreenshot = it)) },

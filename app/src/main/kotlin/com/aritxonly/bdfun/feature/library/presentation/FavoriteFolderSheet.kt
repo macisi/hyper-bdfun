@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.material.TeakSlotButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.aritxonly.teakui.settings.TeakCheckbox
@@ -225,8 +226,9 @@ private fun FolderRow(
     val input = if (!singleChoice && folder.selected != null) Modifier.toggleable(
         value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() },
     ) else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    val sheetCard = hyperSheetCardColor()
     val background = if (selected && !singleChoice) colors.primary.copy(alpha = 0.12f)
-    else colors.surface.copy(alpha = 0.65f)
+    else sheetCard
     // 收藏夹行别做太高：上下各收窄，整张 sheet 能多放几项。
     Row(Modifier.fillMaxWidth().squircleSurface(background, 24.dp)
         .then(input).heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),

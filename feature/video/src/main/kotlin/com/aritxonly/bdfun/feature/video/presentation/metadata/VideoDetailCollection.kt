@@ -32,6 +32,8 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.videoDetailCollectio
                     maxSheetHeight = maxSheetHeight,
                     slots = slots,
                     subscription = subscription,
+                    isPgc = detail.isPgc,
+                    updateDesc = detail.seasonUpdateDesc,
                     onSelect = { episode ->
                         val index = detail.episodes
                             .indexOf(episode)

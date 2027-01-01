@@ -9,15 +9,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.aritxonly.bdfun.core.model.video.VideoItem
+import com.aritxonly.bdfun.feature.home.application.HomeFeedBannerKind
 import top.yukonga.miuix.kmp.utils.LocalOverScrollState
 import top.yukonga.miuix.kmp.utils.OverScrollState
+
+private val HomePullRefreshTexts = listOf("下拉刷新", "松手刷新", "正在刷新...", "")
 
 @Composable
 fun HomeScreen(
@@ -31,6 +37,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val ui = remember { HomePresentationStateHolder() }
     val overScrollState = remember { OverScrollState() }
+    var pullIndicatorActive by remember { mutableStateOf(false) }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val statusBarTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val largeCards = cardStyle == 1
@@ -54,6 +61,8 @@ fun HomeScreen(
                 onRefresh = { scope.launch { state.refresh() } },
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = host.topBarHeight + statusBarTop),
+                refreshTexts = HomePullRefreshTexts,
+                onRefreshActiveChange = { pullIndicatorActive = it },
             ) {
                 HomeVideoGrid(
                     state, largeCards, autoPlay,
@@ -62,7 +71,7 @@ fun HomeScreen(
                 )
             }
             HomeFeedBanner(
-                banner = state.banner,
+                banner = state.banner?.takeUnless { pullIndicatorActive && it.kind !is HomeFeedBannerKind.PendingFresh },
                 onApplyPendingFresh = {
                     state.applyPendingFresh()
                     scope.launch { state.gridState.animateScrollToItem(0) }

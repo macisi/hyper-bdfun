@@ -2,18 +2,24 @@ package com.aritxonly.bdfun.ui
 
 import android.content.ClipData
 import android.view.View
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,13 +30,12 @@ import com.aritxonly.bdfun.core.model.video.VideoAiSummary
 import com.aritxonly.bdfun.core.model.video.VideoAiSummaryPart
 import com.aritxonly.bdfun.core.model.video.VideoAiSummarySection
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.chrome.TeakLoadingIndicator
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.theme.rememberTeakTapFeedback
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -45,23 +50,14 @@ import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun aiSummaryCardColors(): CardColors {
-    val colors = MiuixTheme.colorScheme
-    val isDark = colors.background.luminance() < 0.5f
-    val cardBg = if (isDark) {
-        colors.surfaceContainerHigh
-    } else {
-        lerp(colors.surfaceContainer, colors.surfaceContainerHigh, 0.72f)
-    }
-    return CardDefaults.defaultColors(color = cardBg)
-}
+internal fun aiSummaryCardColors(): CardColors =
+    CardDefaults.defaultColors(color = hyperSheetCardColor())
 
 @Composable
 internal fun Modifier.aiSummaryCardBorder(): Modifier {
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val strokeColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.04f)
-    val strokeWidth = if (isDark) 0.6.dp else 0.5.dp
-    return this.border(strokeWidth, strokeColor, HyperCornerShape(CardDefaults.CornerRadius))
+    if (!isDark) return this
+    return this.border(0.6.dp, Color.White.copy(alpha = 0.07f), HyperCornerShape(CardDefaults.CornerRadius))
 }
 
 internal fun formatOfficialAiSummaryText(summary: VideoAiSummary): String = buildString {
@@ -133,26 +129,28 @@ private fun AiCopyOfficialButton(summary: VideoAiSummary, onCopySummary: (String
             copied = false
         }
     }
-    Button(
-        onClick = {
-            tapFeedback()
-            onCopySummary(formatOfficialAiSummaryText(summary))
-            copiedNonce++
-        },
-        minWidth = 0.dp,
-        minHeight = 28.dp,
-        cornerRadius = 12.dp,
-        colors = ButtonDefaults.buttonColors(
-            color = colors.primary.copy(alpha = 0.12f),
-            contentColor = colors.primary,
-        ),
-        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+    Row(
+        modifier = Modifier
+            .heightIn(min = 30.dp)
+            .clip(CircleShape)
+            .background(colors.primary.copy(alpha = 0.12f))
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+            ) {
+                tapFeedback()
+                onCopySummary(formatOfficialAiSummaryText(summary))
+                copiedNonce++
+            }
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AppGlyph(if (copied) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Copy, tint = colors.primary, size = 14.dp)
-        Spacer(Modifier.width(4.dp))
         Text(
             text = if (copied) "已复制" else "复制总结",
-            color = colors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
         )
     }
 }
@@ -161,19 +159,24 @@ private fun AiCopyOfficialButton(summary: VideoAiSummary, onCopySummary: (String
 private fun AiRetryButton(onRetry: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val tapFeedback = rememberTeakTapFeedback()
-    Button(
-        onClick = { tapFeedback(); onRetry() },
-        minWidth = 0.dp,
-        minHeight = 32.dp,
-        cornerRadius = 12.dp,
-        colors = ButtonDefaults.buttonColors(
-            color = colors.primary.copy(alpha = 0.14f),
-            contentColor = colors.primary,
-        ),
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+    Row(
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .clip(CircleShape)
+            .background(colors.primary.copy(alpha = 0.14f))
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+            ) {
+                tapFeedback()
+                onRetry()
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AppGlyph(MiuixIcons.Symbol.Refresh, tint = colors.primary, size = 14.dp)
-        Spacer(Modifier.width(4.dp))
         Text("重试", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -186,7 +189,7 @@ private fun AiOfficialSummaryCardContent(summary: VideoAiSummary, onSeekTo: (Lon
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (summary.summary.isNotBlank()) {
-            Text(summary.summary.trim(), color = colors.onSurface, fontSize = 13.5.sp, lineHeight = 20.sp)
+            Text(summary.summary.trim(), color = colors.onSurface, fontSize = 14.sp, lineHeight = 21.sp)
         }
         summary.sections.forEach { section -> AiSummarySectionItem(section, onSeekTo) }
     }
@@ -201,7 +204,7 @@ private fun AiSummarySectionItem(section: VideoAiSummarySection, onSeekTo: (Long
             Spacer(Modifier.width(8.dp))
             Text(
                 text = section.title, color = colors.onSurface,
-                fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp,
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp,
             )
         }
         section.parts.forEach { part -> AiSummaryPartRow(part, onSeekTo) }
@@ -211,13 +214,13 @@ private fun AiSummarySectionItem(section: VideoAiSummarySection, onSeekTo: (Long
 @Composable
 private fun AiSummaryPartRow(part: VideoAiSummaryPart, onSeekTo: (Long) -> Unit) {
     val colors = MiuixTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.Top) {
         AiTimestampButton(part.timestampSec, onSeekTo, subtle = true)
         Spacer(Modifier.width(8.dp))
         Text(
             text = part.content,
             color = colors.onSurface.copy(alpha = 0.86f),
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             lineHeight = 19.sp,
             modifier = Modifier.weight(1f).padding(top = 4.dp),
         )
@@ -235,23 +238,32 @@ private fun AiTimestampButton(timestampSec: Long, onSeekTo: (Long) -> Unit, subt
         subtle -> 0.09f
         else -> 0.14f
     }
-    Button(
-        onClick = {
-            tapFeedback()
-            onSeekTo(timestampSec.coerceAtLeast(0L) * 1_000L)
-        },
-        minWidth = 0.dp,
-        minHeight = 28.dp,
-        cornerRadius = 10.dp,
-        colors = ButtonDefaults.buttonColors(
-            color = colors.primary.copy(alpha = alpha),
-            contentColor = colors.primary,
-        ),
-        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 54.dp, minHeight = 28.dp)
+            .clip(HyperCornerShape(8.dp))
+            .background(colors.primary.copy(alpha = alpha))
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+            ) {
+                tapFeedback()
+                onSeekTo(timestampSec.coerceAtLeast(0L) * 1_000L)
+            }
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "[${formatAiTimestampSec(timestampSec)}]",
-            color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            color = colors.primary,
+            style = TextStyle(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
         )
     }
 }
@@ -317,7 +329,7 @@ internal fun AiContextSummaryRow(
             ) {
                 Text(
                     text = previewText,
-                    color = colors.onBackgroundVariant, fontSize = 11.5.sp, lineHeight = 16.5.sp,
+                    color = colors.onBackgroundVariant, fontSize = 12.sp, lineHeight = 17.sp,
                     maxLines = 14, overflow = TextOverflow.Ellipsis,
                 )
             }

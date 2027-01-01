@@ -32,6 +32,7 @@ import com.aritxonly.bdfun.core.domain.SleepTimerMode
 import com.aritxonly.bdfun.core.domain.SleepTimerState
 import com.aritxonly.bdfun.design.HyperActionSheet
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.material.LocalTeakBackdrop
@@ -59,12 +60,23 @@ internal fun AudioSleepTimerSheet(
         onDismiss = onDismiss,
         title = "睡眠定时关闭",
         maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = (maxBodyHeight == null),
+        wrapContent = true,
+        contentFadeHeight = 12.dp,
     ) {
+        val cardColor = hyperSheetCardColor()
         CompositionLocalProvider(
             LocalTeakBackdrop provides null,
             LocalAudioOverlayColors provides overlayColors,
         ) {
-            AudioSleepTimerOptions(sleepTimer, clock.nowMs.longValue, port, accentColor, onDismiss)
+            AudioSleepTimerOptions(
+                sleepTimer = sleepTimer,
+                nowMs = clock.nowMs.longValue,
+                port = port,
+                accentColor = accentColor,
+                onDismiss = onDismiss,
+                unselectedRowColor = cardColor,
+            )
         }
     }
 }
@@ -142,23 +154,24 @@ private fun AudioSleepTimerOptions(
     port: AudioSleepTimerPort,
     accentColor: Color,
     onDismiss: () -> Unit,
+    unselectedRowColor: Color = Color.Unspecified,
 ) {
     val overlay = LocalAudioOverlayColors.current
     Text(
         text = "当前：${sleepTimer.summaryLabel(nowMs)} · 到期前 15 秒平滑渐弱音量",
         color = overlay.textSecondary,
-        fontSize = 11.5.sp,
+        fontSize = 12.5.sp,
     )
     Spacer(Modifier.height(10.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SleepTimerOptionRow("不开启", selected = !sleepTimer.isActive(nowMs), accentColor = accentColor) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SleepTimerOptionRow("不开启", selected = !sleepTimer.isActive(nowMs), accentColor = accentColor, unselectedRowColor = unselectedRowColor) {
             port.clear()
             onDismiss()
         }
         SLEEP_TIMER_PRESET_MINUTES.forEach { mins ->
             val selected = sleepTimer.mode == SleepTimerMode.Countdown &&
                 sleepTimer.remainingMinutesCeil(nowMs) in (mins - 1)..mins
-            SleepTimerOptionRow("${mins} 分钟", selected = selected, accentColor = accentColor) {
+            SleepTimerOptionRow("${mins} 分钟", selected = selected, accentColor = accentColor, unselectedRowColor = unselectedRowColor) {
                 port.setCountdown(System.currentTimeMillis() + mins * 60_000L)
                 onDismiss()
             }
@@ -167,6 +180,7 @@ private fun AudioSleepTimerOptions(
             label = "播完当前这首",
             selected = sleepTimer.mode == SleepTimerMode.AfterCurrentTrack,
             accentColor = accentColor,
+            unselectedRowColor = unselectedRowColor,
         ) {
             port.setMode(SleepTimerMode.AfterCurrentTrack, 0L)
             onDismiss()
@@ -175,6 +189,7 @@ private fun AudioSleepTimerOptions(
             label = "播完当前分 P",
             selected = sleepTimer.mode == SleepTimerMode.AfterCurrentPart,
             accentColor = accentColor,
+            unselectedRowColor = unselectedRowColor,
         ) {
             port.setMode(SleepTimerMode.AfterCurrentPart, 0L)
             onDismiss()
@@ -187,16 +202,18 @@ private fun SleepTimerOptionRow(
     label: String,
     selected: Boolean,
     accentColor: Color,
+    unselectedRowColor: Color = Color.Unspecified,
     onClick: () -> Unit,
 ) {
     val overlay = LocalAudioOverlayColors.current
+    val baseColor = if (unselectedRowColor != Color.Unspecified) unselectedRowColor else overlay.rowSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(HyperCornerShape(12.dp))
-            .background(if (selected) accentColor.copy(alpha = 0.18f) else overlay.rowSurface)
+            .clip(HyperCornerShape(14.dp))
+            .background(if (selected) accentColor.copy(alpha = 0.16f) else baseColor)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppGlyph(teakIcons.drawables.Timer, if (selected) accentColor else overlay.iconNormal, size = 18.dp)
@@ -204,7 +221,7 @@ private fun SleepTimerOptionRow(
         Text(
             text = label,
             color = if (selected) accentColor else overlay.textPrimary,
-            fontSize = 14.sp,
+            fontSize = 14.5.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         )
         Spacer(Modifier.weight(1f))

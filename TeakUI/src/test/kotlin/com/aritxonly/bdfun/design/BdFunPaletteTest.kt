@@ -22,9 +22,11 @@ class BdFunPaletteTest {
         assertEquals(Color(0xFF000000), dark.background)
         assertEquals(Color(0xFFF5F5F5), dark.primary)
         assertEquals(Color(0xFF141414), dark.onPrimary)
-        assertEquals(Color(0xFF262626), dark.secondaryVariant)
+        assertEquals(Color(0xFF363636), dark.secondaryVariant)
         assertEquals(Color(0xFFF5F5F5), dark.onSecondaryVariant)
-        assertEquals(Color(0xFF181818), dark.surfaceContainer)
+        assertEquals(Color(0xFF242424), dark.surfaceContainer)
+        assertEquals(Color(0xFF363636), dark.surfaceContainerHigh)
+        assertEquals(Color(0xFF434343), dark.surfaceContainerHighest)
         assertEquals(light.surfaceContainer, appMaterialColors(false, BdFunPalette.brand(0), BdFunPalette.brandDeep(0)).surfaceContainer)
         assertEquals(Color(0xFF141414), appMaterialColors(true, BdFunPalette.brand(0), BdFunPalette.brandDeep(0)).onPrimary)
     }

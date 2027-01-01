@@ -46,13 +46,21 @@ fun AppPullToRefresh(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    refreshTexts: List<String> = AppRefreshTexts,
+    onRefreshActiveChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val pullState = rememberPullToRefreshState()
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled by rememberUpdatedState(LocalHapticsEnabled.current)
+    val latestOnRefreshActiveChange by rememberUpdatedState(onRefreshActiveChange)
     val outerHapticFeedback = LocalHapticFeedback.current
+    LaunchedEffect(pullState) {
+        snapshotFlow { pullState.refreshState != RefreshState.Idle }
+            .distinctUntilChanged()
+            .collect { active -> latestOnRefreshActiveChange?.invoke(active) }
+    }
     LaunchedEffect(pullState, context, view) {
         snapshotFlow { pullState.refreshState }
             .distinctUntilChanged()
@@ -96,7 +104,7 @@ fun AppPullToRefresh(
             pullToRefreshState = pullState,
             contentPadding = contentPadding,
             color = MiuixTheme.colorScheme.onBackgroundVariant,
-            refreshTexts = AppRefreshTexts,
+            refreshTexts = refreshTexts,
             refreshTextStyle = TeakLoadingLabelStyle,
         ) {
             CompositionLocalProvider(LocalHapticFeedback provides outerHapticFeedback) {

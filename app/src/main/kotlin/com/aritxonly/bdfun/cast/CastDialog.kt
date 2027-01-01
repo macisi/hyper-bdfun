@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.ui.showToast
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -276,7 +277,7 @@ private fun CastDeviceRow(
     val colors = MiuixTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
-            .squircleSurface(colors.surface.copy(alpha = 0.65f), 24.dp)
+            .squircleSurface(hyperSheetCardColor(), 24.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 76.dp)
             .padding(horizontal = 18.dp, vertical = 14.dp),

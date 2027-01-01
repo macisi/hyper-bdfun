@@ -3,8 +3,8 @@ package com.aritxonly.bdfun.ui
 import com.aritxonly.bdfun.design.HyperActionSheet
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.design.HyperSheetCard
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.icons.LucideIcons
@@ -52,6 +53,8 @@ fun HalfScreenMoreSheet(
         onDismiss = onDismiss,
         title = "更多",
         maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = (maxBodyHeight == null),
+        contentFadeHeight = 12.dp,
         onDismissFinished = {
             if (pendingQuality) {
                 pendingQuality = false
@@ -73,28 +76,33 @@ fun HalfScreenMoreSheet(
                 .padding(bottom = 12.dp),
         ) {
             HalfMoreQuickRow(onDismiss, quick)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(14.dp))
             val colors = MiuixTheme.colorScheme
-            HalfMoreChoiceRow(
-                label = "画质",
-                value = quality.selectedLabel,
-                glyph = { AppGlyph(LucideIcons.MonitorPlay, colors.onBackground, size = 22.dp) },
-            ) {
-                pendingQuality = true
-                onDismiss()
+            HyperSheetCard {
+                HalfMoreChoiceRow(
+                    label = "画质",
+                    value = quality.selectedLabel,
+                    glyph = { AppGlyph(LucideIcons.MonitorPlay, colors.onBackground, size = 22.dp) },
+                ) {
+                    pendingQuality = true
+                    onDismiss()
+                }
+                HalfMorePlaybackSettings(state, settings, timerMinutes, accentColor)
             }
-            HalfMorePlaybackSettings(state, settings, timerMinutes, accentColor)
-            HalfMoreExtraSettings(
-                state = state,
-                settings = settings,
-                accentColor = accentColor,
-                onOpenSubtitlePicker = if (subtitlePicker != null && subtitlePicker.tracks.isNotEmpty()) {
-                    {
-                        pendingSubtitle = true
-                        onDismiss()
-                    }
-                } else null,
-            )
+            Spacer(Modifier.height(12.dp))
+            HyperSheetCard {
+                HalfMoreExtraSettings(
+                    state = state,
+                    settings = settings,
+                    accentColor = accentColor,
+                    onOpenSubtitlePicker = if (subtitlePicker != null && subtitlePicker.tracks.isNotEmpty()) {
+                        {
+                            pendingSubtitle = true
+                            onDismiss()
+                        }
+                    } else null,
+                )
+            }
         }
     }
     HalfMoreOptionPickers(
@@ -113,21 +121,50 @@ private fun HalfMoreOptionPickers(
     subtitlePicker: HalfMoreSubtitlePicker?, accentColor: androidx.compose.ui.graphics.Color,
     maxBodyHeight: androidx.compose.ui.unit.Dp?,
 ) {
-    HyperActionSheet(visible = qualityOpen, onDismiss = onQualityDismiss, title = "画质", maxBodyHeight = maxBodyHeight) {
+    HyperActionSheet(
+        visible = qualityOpen,
+        onDismiss = onQualityDismiss,
+        title = "画质",
+        maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = (maxBodyHeight == null),
+        wrapContent = true,
+        contentFadeHeight = 12.dp,
+    ) {
         val colors = MiuixTheme.colorScheme
-        VideoQualityRows(quality, colors.onSurface, colors.primary) { onQualitySelected(it); onQualityDismiss() }
+        VideoQualityRows(
+            selection = quality,
+            textColor = colors.onSurface,
+            accentColor = colors.primary,
+            highlightSelection = true,
+            rowContainerColor = com.aritxonly.bdfun.design.hyperSheetCardColor(),
+        ) {
+            onQualitySelected(it)
+            onQualityDismiss()
+        }
     }
     if (subtitlePicker != null) {
-        HyperActionSheet(visible = subtitleOpen, onDismiss = onSubtitleDismiss, title = "字幕", maxBodyHeight = maxBodyHeight) {
+        HyperActionSheet(
+            visible = subtitleOpen,
+            onDismiss = onSubtitleDismiss,
+            title = "字幕",
+            maxBodyHeight = maxBodyHeight,
+            enableWindowBlur = (maxBodyHeight == null),
+            wrapContent = true,
+            contentFadeHeight = 12.dp,
+        ) {
             val colors = MiuixTheme.colorScheme
             val onPipChanged = subtitlePicker.onPipSubtitlesChanged
             if (onPipChanged != null) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                HyperSheetCard(
+                    modifier = Modifier.padding(bottom = 10.dp),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
                     HalfMoreSwitchRow(
                         label = "画中画显示字幕",
                         checked = subtitlePicker.pipSubtitles,
                         accentColor = accentColor,
-                        glyph = { PipGlyphSmall(colors.onBackground) },
+                        glyph = { PipGlyphSmall(colors.onBackground, sizeDp = 22.dp) },
                         onToggle = { onPipChanged(!subtitlePicker.pipSubtitles) },
                     )
                 }
@@ -150,29 +187,50 @@ data class HalfMoreSubtitlePicker(
 @Composable
 private fun HalfMoreQuickRow(onDismiss: () -> Unit, quick: HalfMoreQuickActions) {
     val colors = MiuixTheme.colorScheme
+    val icons = teakIcons
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        HalfQuickAction("不感兴趣", colors.onBackground) {
+        HalfQuickAction(
+            label = "不感兴趣",
+            glyph = { DislikeGlyph(colors.onBackground, sizeDp = 22.dp) },
+            modifier = Modifier.weight(1f),
+        ) {
             quick.onDislike()
             onDismiss()
         }
-        HalfQuickAction("稍后再看", colors.onBackground) {
+        HalfQuickAction(
+            label = "稍后再看",
+            glyph = { AppGlyph(icons.SearchDevice, colors.onBackground, size = 22.dp) },
+            modifier = Modifier.weight(1f),
+        ) {
             quick.onWatchLater()
             onDismiss()
         }
-        HalfQuickAction("缓存", colors.onBackground) {
+        HalfQuickAction(
+            label = "缓存",
+            glyph = { AppGlyph(icons.Download, colors.onBackground, size = 22.dp) },
+            modifier = Modifier.weight(1f),
+        ) {
             quick.onCache()
             onDismiss()
         }
-        HalfQuickAction("小窗播放", colors.onBackground) {
+        HalfQuickAction(
+            label = "小窗播放",
+            glyph = { PipGlyphSmall(colors.onBackground, sizeDp = 22.dp) },
+            modifier = Modifier.weight(1f),
+        ) {
             quick.onPictureInPicture()
             onDismiss()
         }
-        HalfQuickAction("投屏", colors.onBackground) {
+        HalfQuickAction(
+            label = "投屏",
+            glyph = { CastGlyphSmall(colors.onBackground, sizeDp = 22.dp) },
+            modifier = Modifier.weight(1f),
+        ) {
             quick.onCast()
             onDismiss()
         }

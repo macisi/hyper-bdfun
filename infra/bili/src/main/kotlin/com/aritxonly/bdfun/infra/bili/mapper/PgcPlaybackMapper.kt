@@ -2,16 +2,19 @@ package com.aritxonly.bdfun.infra.bili.mapper
 
 import com.aritxonly.bdfun.core.common.biliImageThumbUrl
 import com.aritxonly.bdfun.core.model.pgc.BangumiEpisode
+import com.aritxonly.bdfun.core.model.pgc.BangumiEpisodePresentation
 import com.aritxonly.bdfun.core.model.pgc.BangumiSeason
 import com.aritxonly.bdfun.core.model.pgc.BangumiStat
 import com.aritxonly.bdfun.core.model.pgc.BangumiUpInfo
 import com.aritxonly.bdfun.core.model.pgc.BangumiUserStatus
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoDetailCounts
+import com.aritxonly.bdfun.core.model.video.VideoDetailExtras
 import com.aritxonly.bdfun.core.model.video.VideoDetailInfo
 import com.aritxonly.bdfun.core.model.video.VideoDetailInteraction
 import com.aritxonly.bdfun.core.model.video.VideoDetailOwner
 import com.aritxonly.bdfun.core.model.video.VideoEpisode
+import com.aritxonly.bdfun.core.model.video.VideoEpisodeMeta
 import com.aritxonly.bdfun.infra.bili.biliAvatar as avatar
 import com.aritxonly.bdfun.infra.bili.biliImage as image
 import org.json.JSONObject
@@ -26,7 +29,10 @@ import org.json.JSONObject
  * 出品方在 up_info.{mid,uname,avatar,is_follow}。
  */
 internal fun mapBangumiSeason(result: JSONObject): BangumiSeason {
-    val main = result.optJSONArray("episodes").objects().mapNotNull { it.toEpisode("正片") }
+    val main = result.optJSONArray("episodes").objects().mapNotNull { item ->
+        val sectionTitle = if (item.optInt("section_type", 0) == 1) "预告" else "正片"
+        item.toEpisode(sectionTitle)
+    }
     val extra = ArrayList<BangumiEpisode>()
     // 真实响应里 key 是 section；保留 sections 兜底，兼容旧缓存/结构探针。
     val sections = result.optJSONArray("section") ?: result.optJSONArray("sections")
@@ -38,6 +44,7 @@ internal fun mapBangumiSeason(result: JSONObject): BangumiSeason {
     }
     val stat = result.optJSONObject("stat")
     val up = result.optJSONObject("up_info")
+    val updateDesc = formatPgcUpdateDesc(result.optJSONObject("new_ep"))
     return BangumiSeason(
         seasonId = result.l("season_id"),
         title = result.s("title").ifBlank { result.s("season_title") },
@@ -68,6 +75,7 @@ internal fun mapBangumiSeason(result: JSONObject): BangumiSeason {
             lastEpId = result.optJSONObject("user_status")
                 ?.optJSONObject("progress")?.l("last_ep_id") ?: 0L,
         ),
+        updateDesc = updateDesc,
     )
 }
 
@@ -91,8 +99,6 @@ private fun JSONObject.toEpisode(sectionTitle: String): BangumiEpisode? {
         longTitle = s("long_title"),
         cover = biliImageThumbUrl(s("cover"), 320),
         durationMs = l("duration"),
-        sectionTitle = sectionTitle,
-        showTitle = s("show_title"),
         stat = BangumiStat(
             play = stat?.l("play") ?: 0L,
             danmaku = stat?.l("danmakus") ?: 0L,
@@ -101,6 +107,11 @@ private fun JSONObject.toEpisode(sectionTitle: String): BangumiEpisode? {
             reply = stat?.l("reply") ?: 0L,
         ),
         pubTime = l("pub_time"),
+        presentation = BangumiEpisodePresentation(
+            sectionTitle = sectionTitle,
+            showTitle = s("show_title"),
+            badge = s("badge").trim(),
+        ),
     )
 }
 
@@ -165,6 +176,12 @@ internal fun mapPgcVideoDetail(
                     danmaku = item.stat.danmaku,
                     pubdate = item.pubTime,
                     epId = item.epId,
+                    meta = VideoEpisodeMeta(
+                        sectionTitle = item.sectionTitle,
+                        shortTitle = formatPgcShortTitle(item.title, item.showTitle),
+                        longTitle = item.longTitle.trim(),
+                        badge = item.badge,
+                    ),
                 )
             },
             seasonTitle = season.title,
@@ -172,7 +189,33 @@ internal fun mapPgcVideoDetail(
             seasonId = season.seasonId,
         ),
         interaction = VideoDetailInteraction(isFollowed = season.userStatus.followed),
+        extras = VideoDetailExtras(seasonUpdateDesc = season.updateDesc),
     )
+}
+
+private val pgcNumericTitlePattern = Regex("""^\d+(\.\d+)?$""")
+
+private fun formatPgcShortTitle(rawTitle: String, showTitle: String): String {
+    val trimmed = rawTitle.trim()
+    if (trimmed.isEmpty()) return showTitle.trim()
+    if (!pgcNumericTitlePattern.matches(trimmed)) return trimmed
+    val unit = if (showTitle.contains("集")) "集" else "话"
+    return "第 $trimmed $unit"
+}
+
+private fun formatPgcUpdateDesc(newEp: JSONObject?): String {
+    if (newEp == null) return ""
+    val desc = newEp.s("desc").trim()
+    val title = newEp.s("title").trim()
+    if (desc.contains("更新") || desc.contains("全") || desc.contains("话") || desc.contains("集")) {
+        return desc
+    }
+    val prefix = when {
+        title.isBlank() -> ""
+        pgcNumericTitlePattern.matches(title) -> "更新至第${title}话"
+        else -> "更新至 $title"
+    }
+    return listOf(prefix, desc).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 private fun pgcTypeLabel(type: Int): String = when (type) {

@@ -2,7 +2,9 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.design.HyperActionSheet
+import com.aritxonly.bdfun.design.HyperSheetCard
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -39,25 +42,31 @@ internal fun PlayerCdnSheet(
         onDismiss = onDismiss,
         title = "CDN 设置",
         maxBodyHeight = maxBodyHeight,
+        enableWindowBlur = false,
+        wrapContent = true,
+        contentFadeHeight = 12.dp,
     ) {
         Column(Modifier.fillMaxWidth()) {
             Text(
                 text = "仅切换下载节点，下一次起播生效。打开本面板才会测速。",
                 color = MiuixTheme.colorScheme.onBackgroundVariant,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                fontSize = 12.5.sp,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
-            val selected = cdn.selectedIndex(settings.cdnService)
-            cdn.services.forEachIndexed { index, service ->
-                ActionSheetRow(
-                    label = (state.labels.getOrNull(index) ?: service.label) +
-                        if (index == selected) "  · 当前" else "",
-                ) {
-                    settings.cdnService = service.id
+            Spacer(Modifier.height(6.dp))
+            HyperSheetCard {
+                val selected = cdn.selectedIndex(settings.cdnService)
+                cdn.services.forEachIndexed { index, service ->
+                    ActionSheetRow(
+                        label = (state.labels.getOrNull(index) ?: service.label) +
+                            if (index == selected) "  · 当前" else "",
+                    ) {
+                        settings.cdnService = service.id
+                    }
                 }
-            }
-            ActionSheetRow(label = "重新测速（约 1 分钟）") {
-                scope.launch { cdn.probe(force = true) }
+                ActionSheetRow(label = "重新测速（约 1 分钟）") {
+                    scope.launch { cdn.probe(force = true) }
+                }
             }
         }
     }

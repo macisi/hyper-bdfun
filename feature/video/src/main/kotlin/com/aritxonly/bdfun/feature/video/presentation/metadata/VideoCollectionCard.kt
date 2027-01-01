@@ -23,8 +23,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import com.aritxonly.bdfun.core.domain.episodesToCatalogItems
+import com.aritxonly.bdfun.core.domain.partitionEpisodeSections
+import com.aritxonly.bdfun.core.domain.resolveInitialSectionIndex
 import com.aritxonly.bdfun.core.model.video.VideoEpisode
-import com.aritxonly.bdfun.core.model.video.VideoPage
 import com.aritxonly.teakui.theme.LocalTeakContentColors
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.teakContainerShape
@@ -44,40 +48,66 @@ internal fun VideoCollectionCard(
     maxSheetHeight: Dp,
     slots: VideoDetailTailSlots,
     subscription: VideoCollectionSubscription? = null,
+    isPgc: Boolean = false,
+    updateDesc: String = "",
     onSelect: (VideoEpisode) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    val currentIndex = episodes.indexOfFirst { it.cid == currentCid }.let { byCid ->
-        if (byCid >= 0) byCid else episodes.indexOfFirst { it.bvid == currentBvid }.coerceAtLeast(0)
+    val catalogItems = remember(episodes) { episodesToCatalogItems(episodes) }
+    val sections = remember(catalogItems) { partitionEpisodeSections(catalogItems) }
+    val activeSectionIdx = remember(sections, currentCid, currentBvid) {
+        resolveInitialSectionIndex(sections, currentCid, currentBvid)
     }
-    val pages = remember(episodes) {
-        episodes.mapIndexed { index, episode ->
-            VideoPage(episode.cid, index + 1, episode.title, episode.duration, episode.cover)
+    val activeSectionItems = sections.getOrNull(activeSectionIdx)?.items ?: catalogItems
+    val currentSectionIndex = activeSectionItems.indexOfFirst {
+        (currentCid > 0L && it.cid == currentCid) || (currentBvid.isNotBlank() && it.bvid == currentBvid)
+    }.coerceAtLeast(0)
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(teakContainerShape(14.dp))
+                .background(LocalTeakContentColors.current.groupedBackground),
+        ) {
+            VideoCollectionHeader(
+                title = title,
+                count = activeSectionItems.size.coerceAtLeast(episodes.size),
+                currentIndex = currentSectionIndex,
+                isPgc = isPgc,
+                updateDesc = updateDesc,
+            ) { open = true }
+        }
+        if (activeSectionItems.size > 1) {
+            Spacer(Modifier.height(8.dp))
+            VideoEpisodeQuickStrip(
+                items = activeSectionItems,
+                currentCid = currentCid,
+                currentBvid = currentBvid,
+                onSelect = { item -> episodes.getOrNull(item.index)?.let(onSelect) },
+            )
         }
     }
-    Column(Modifier.fillMaxWidth().clip(teakContainerShape(14.dp))
-        .background(LocalTeakContentColors.current.groupedBackground)) {
-        VideoCollectionHeader(title, episodes.size, currentIndex) { open = true }
-    }
     val subscribeAction: (@Composable () -> Unit)? = subscription?.let { { CollectionSubscriptionButton(it) } }
-    VideoPagesSheet(
+    EpisodeSelectorSheet(
         show = open,
-        title = title,
-        pages = pages,
-        currentIndex = currentIndex,
-        fallbackCover = "",
-        publishDate = 0L,
+        config = EpisodeSelectorConfig(
+            title = if (isPgc) "选集" else title,
+            subtitle = updateDesc.ifBlank { if (isPgc) title else "" },
+            isPgc = isPgc,
+            currentCid = currentCid,
+            currentBvid = currentBvid,
+        ),
+        items = catalogItems,
+        maxBodyHeight = maxSheetHeight,
+        coverSlot = slots.cover,
         collectionRow = { index, active, onClick ->
             slots.collectionRow(episodes[index], active, onClick)
         },
-        onDismiss = { open = false },
-        onPage = { page ->
-            open = false
-            episodes.getOrNull(page.page - 1)?.let(onSelect)
-        },
-        cover = slots.cover,
-        maxBodyHeight = maxSheetHeight,
         startAction = subscribeAction,
+        onDismiss = { open = false },
+        onSelect = { item ->
+            open = false
+            episodes.getOrNull(item.index)?.let(onSelect)
+        },
     )
 }
 

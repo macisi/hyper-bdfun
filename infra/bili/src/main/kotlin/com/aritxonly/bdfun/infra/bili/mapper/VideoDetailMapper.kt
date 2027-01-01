@@ -126,8 +126,12 @@ internal fun mapVideoDetail(dto: VideoDetailDto, cleanHtml: (String) -> String):
             )
         },
         episodes = dto.collection.episodes.map {
-        VideoEpisode(it.bvid, it.aid, it.cid, it.title, image(it.cover, 480), it.duration,
-            it.play, it.danmaku, it.publishedAt)
+        VideoEpisode(
+            bvid = it.bvid, aid = it.aid, cid = it.cid, title = it.title,
+            cover = image(it.cover, 480), duration = it.duration,
+            play = it.play, danmaku = it.danmaku, pubdate = it.publishedAt,
+            meta = VideoEpisodeMeta(sectionTitle = it.sectionTitle),
+        )
     },
         seasonTitle = dto.collection.title,
         ugcSeasonId = dto.collection.id,
@@ -160,11 +164,14 @@ private fun readCollection(data: JSONObject): VideoCollectionDto {
     }
     val season = data.optJSONObject("ugc_season")
     val episodes = season?.optJSONArray("sections").objects()
-        .flatMap { it.optJSONArray("episodes").objects() }.mapNotNull(::readEpisode)
+        .flatMap { section ->
+            val sectionTitle = section.s("title").trim()
+            section.optJSONArray("episodes").objects().mapNotNull { ep -> readEpisode(ep, sectionTitle) }
+        }
     return VideoCollectionDto(pages, episodes, season?.s("title").orEmpty(), season?.l("id") ?: 0L)
 }
 
-private fun readEpisode(ep: JSONObject): VideoEpisodeDto? {
+private fun readEpisode(ep: JSONObject, sectionTitle: String): VideoEpisodeDto? {
     val arc = ep.optJSONObject("arc")
     val bvid = ep.s("bvid").ifBlank { arc?.s("bvid").orEmpty() }
     val cid = ep.l("cid")
@@ -174,6 +181,6 @@ private fun readEpisode(ep: JSONObject): VideoEpisodeDto? {
         bvid, ep.l("aid").takeIf { it > 0 } ?: (arc?.l("aid") ?: 0L), cid,
         ep.s("title").ifBlank { arc?.s("title").orEmpty() }, arc?.s("pic").orEmpty(),
         arc?.optInt("duration", 0) ?: 0, stat?.l("view") ?: 0L, stat?.l("danmaku") ?: 0L,
-        arc?.l("pubdate") ?: ep.l("pubdate"),
+        arc?.l("pubdate") ?: ep.l("pubdate"), sectionTitle,
     )
 }

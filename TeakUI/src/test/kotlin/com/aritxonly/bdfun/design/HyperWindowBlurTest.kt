@@ -77,31 +77,42 @@ class HyperWindowBlurTest {
 
     @Test
     fun sheetSurfaceStyleSeparatesNonDimmedAndDarkSheetsCleanly() {
-        val darkBase = Color(0xFF181818)
-        val darkHigh = Color(0xFF262626)
-        val lightBase = Color(0xFFFFFFFF)
-        val lightHigh = Color(0xFFE8E8E8)
+        val darkBase = Color(0xFF242424)
+        val lightBase = Color(0xFFF3F3F3)
 
-        val darkNoDimBlur = resolveHyperSheetSurfaceStyle(darkBase, darkHigh, blurActive = true, isDark = true, dimBehind = false)
+        val darkNoDimBlur = resolveHyperSheetSurfaceStyle(darkBase, blurActive = true, isDark = true, dimBehind = false)
         assertEquals(0.92f, darkNoDimBlur.containerColor.alpha, 0.005f)
-        assertTrue(darkNoDimBlur.containerColor.red > darkBase.red)
+        assertEquals(darkBase.red, darkNoDimBlur.containerColor.red, 0.002f)
         assertEquals(0.16f, darkNoDimBlur.edgeBorderColor.alpha, 0.005f)
         assertEquals(0.42f, darkNoDimBlur.topShadowColor.alpha, 0.005f)
         assertEquals(18.dp, darkNoDimBlur.blurBehindRadiusDp)
 
-        val lightNoDimBlur = resolveHyperSheetSurfaceStyle(lightBase, lightHigh, blurActive = true, isDark = false, dimBehind = false)
+        val darkNoDimOpaque = resolveHyperSheetSurfaceStyle(darkBase, blurActive = false, isDark = true, dimBehind = false)
+        assertEquals(darkBase, darkNoDimOpaque.containerColor)
+
+        val lightNoDimBlur = resolveHyperSheetSurfaceStyle(lightBase, blurActive = true, isDark = false, dimBehind = false)
         assertEquals(0.94f, lightNoDimBlur.containerColor.alpha, 0.005f)
+        assertEquals(lightBase.red, lightNoDimBlur.containerColor.red, 0.002f)
         assertEquals(0.08f, lightNoDimBlur.edgeBorderColor.alpha, 0.005f)
         assertEquals(0.14f, lightNoDimBlur.topShadowColor.alpha, 0.005f)
         assertEquals(18.dp, lightNoDimBlur.blurBehindRadiusDp)
 
-        val darkDimOpaque = resolveHyperSheetSurfaceStyle(darkBase, darkHigh, blurActive = false, isDark = true, dimBehind = true)
-        assertEquals(1f, darkDimOpaque.containerColor.alpha, 0.005f)
+        val darkDimOpaque = resolveHyperSheetSurfaceStyle(darkBase, blurActive = false, isDark = true, dimBehind = true)
+        assertEquals(darkBase, darkDimOpaque.containerColor)
         assertEquals(26.dp, darkDimOpaque.blurBehindRadiusDp)
 
-        val lightDimBlur = resolveHyperSheetSurfaceStyle(lightBase, lightHigh, blurActive = true, isDark = false, dimBehind = true)
+        val lightDimBlur = resolveHyperSheetSurfaceStyle(lightBase, blurActive = true, isDark = false, dimBehind = true)
         assertEquals(0.90f, lightDimBlur.containerColor.alpha, 0.005f)
+        assertEquals(lightBase.red, lightDimBlur.containerColor.red, 0.002f)
         assertEquals(26.dp, lightDimBlur.blurBehindRadiusDp)
+    }
+
+    @Test
+    fun sheetCardColorFollowsHyperFourTierInversion() {
+        val light = hyperLightColors(BdFunPalette.MediaAccent)
+        val dark = hyperDarkColors(BdFunPalette.MediaAccent, BdFunPalette.MediaAccentDeep)
+        assertEquals(Color.White, resolveHyperSheetCardColor(light.surfaceContainer, light.surfaceContainerHigh, isDark = false))
+        assertEquals(Color(0xFF363636), resolveHyperSheetCardColor(dark.surfaceContainer, dark.surfaceContainerHigh, isDark = true))
     }
 
     @Test

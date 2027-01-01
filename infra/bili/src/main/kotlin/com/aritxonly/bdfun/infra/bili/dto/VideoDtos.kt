@@ -41,6 +41,7 @@ internal data class VideoPageDto(
 internal data class VideoEpisodeDto(
     val bvid: String, val aid: Long, val cid: Long, val title: String, val cover: String,
     val duration: Int, val play: Long, val danmaku: Long, val publishedAt: Long,
+    val sectionTitle: String = "",
 )
 internal data class VideoCollectionDto(
     val pages: List<VideoPageDto>, val episodes: List<VideoEpisodeDto>, val title: String, val id: Long = 0L,

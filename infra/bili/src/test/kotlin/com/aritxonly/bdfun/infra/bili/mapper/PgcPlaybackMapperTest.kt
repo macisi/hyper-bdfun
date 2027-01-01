@@ -47,6 +47,7 @@ class PgcPlaybackMapperTest {
         assertEquals(1146763843L, first.cid)
         assertEquals("BV1KN4y1w784", first.bvid)
         assertEquals("微痕之下", first.longTitle)
+        assertEquals("限免", first.badge)
         assertTrue(first.showTitle.isNotBlank())
         assertEquals(first.showTitle, first.displayName)
         assertEquals(2747000L, first.durationMs)
@@ -67,11 +68,27 @@ class PgcPlaybackMapperTest {
         assertTrue(detail.pages.isEmpty())
         assertEquals(3, detail.episodes.size)
         assertEquals(689147L, detail.episodes.first().epId)
+        assertEquals("正片", detail.episodes.first().sectionTitle)
+        assertEquals("第 1 集", detail.episodes.first().shortTitle)
+        assertEquals("微痕之下", detail.episodes.first().longTitle)
+        assertEquals("限免", detail.episodes.first().badge)
         // 评论区身份是单集 aid（用 ep_id 当 oid 会返回 0 条）。
         assertEquals(detail.aid.toString(), videoCommentTarget(detail).oid)
         assertEquals(1, videoCommentTarget(detail).type)
         // 封面不能用列表缩略图（@320w）当详情大图。
         assertTrue(detail.cover.endsWith("@1200w_675h_1c.webp"))
+    }
+
+    @Test fun mainListSectionType1SeparatesPreviewIntoPreviewSection() {
+        val raw = JSONObject(sample().toString())
+        val episodes = raw.getJSONArray("episodes")
+        episodes.getJSONObject(1).put("section_type", 1)
+        raw.put("new_ep", JSONObject().put("title", "206").put("desc", "6月13日起 每周六11:00"))
+        val mapped = mapBangumiSeason(raw)
+        assertEquals("更新至第206话 · 6月13日起 每周六11:00", mapped.updateDesc)
+        assertEquals("正片", mapped.episodes[0].sectionTitle)
+        assertEquals("预告", mapped.episodes[1].sectionTitle)
+        assertEquals("特别企划", mapped.episodes[2].sectionTitle)
     }
 
     @Test fun missingSectionKeyStillKeepsMainEpisodes() {

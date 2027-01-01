@@ -27,10 +27,10 @@ internal fun HomeTopBarLeft(
         label = "left-slot",
     ) { searching ->
         if (searching) {
-            // 搜索态和设置、收藏页共用当前主题的返回键尺寸。
+            // 搜索落地页保持无底色纯返回箭头（对齐系统设置/时钟），展开结果列表时再渐显玻璃圆底。
             TeakGlassBackButton(
                 onClick = onCancelSearch,
-                revealed = true,
+                revealed = search.resultsVisible,
             )
         } else {
             TeakAvatar(

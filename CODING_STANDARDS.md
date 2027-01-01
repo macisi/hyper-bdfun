@@ -18,6 +18,9 @@
 - **悬浮顶栏保护与大字号对齐**：`FloatingStatusBarChrome` 渐隐保护层须覆盖状态栏加整行顶栏高度，防止滚动内容在浮岛间隙硬切穿帮；双/多列网格标题设 `minLines = 2` 对齐底线，文字行高按 `fontScale` 动态保底以适配 `120%` 字号，操作按钮热区 ≥ `28–32dp`。
 - **顶栏与操作行居中对齐**：自定义顶栏/操作行 `Row` 槽位（`navigationIcon`、`leading`、`actions`）显式声明 `verticalAlignment = Alignment.CenterVertically`，保持图标、头像与文字垂直中线一致。
 - **平板竖屏导航边界**：`isWideFoldTopBar()` 覆盖 `16:10` 平板竖屏；底部导航左右拆分须走 `usesSplitWideNavigation`（横屏或宽度 ≥ `840dp`），`600–840dp` 平板竖屏保持居中收拢浮岛。
+- **HyperOS 4 四层色阶与弹层规约**：遵循浅色 `Canvas #F3F3F3 / Card #FFFFFF / Sheet #F3F3F3→#FFFFFF`、深色 `Canvas #000000 / Card & Sheet #242424 / Sheet 二级容器 #363636–#434343` 的色阶递进；分组卡片与气泡菜单项间不画硬分割线；平底顶栏用无框图标，BottomSheet 顶栏对称且右侧操作 ≤ `2` 枚（完整 6 款系统 App 实测规范见 `.agents/skills/hyperos4-design-spec/SKILL.md`）。
+- **刷新反馈与冗余控件克制**：下拉刷新后的提示横幅须等待刷新指示器完全回弹至 `Idle` 后再展示，避免与“刷新成功”文案重叠；分段/筛选条在仅剩 1 组时直接隐藏，不渲染无效控制行。
+- **BottomSheet 排版阶梯与局部主题透传**：在 `HyperActionSheet` / `HyperWindowBottomSheet` 等紧凑弹层内使用 Miuix `BasicComponent`、`SwitchPreference`、`SmallTitle` 或 `MiuixTheme.textStyles.button` 时，不得直接沿用默认 `17sp`/`14sp` 排版（几乎与 `18sp` 弹层标题同大）；须通过局部 `MiuixTheme(colors = MiuixTheme.colorScheme, textStyles = ...)` 保留 `title4 = 18sp` 并将内部字号收紧至 `headline1 = 15sp` / `subtitle = 13sp` / `body2 = 12.5sp` / `button = 15sp`（整页设置用 `hyperSettingsTextStyles`），且**必须显式透传 `colors = MiuixTheme.colorScheme`** 防止深色配色丢失；弹层内二级卡片统一调用 `hyperSheetCardColor()`。
 
 ---
 

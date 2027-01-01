@@ -41,6 +41,7 @@ import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.design.HyperAlertDialog
 import com.aritxonly.bdfun.design.HyperDialogButton
 import com.aritxonly.bdfun.design.HyperWindowBottomSheet
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.bdfun.feature.library.application.FavoriteEditorTarget
 import com.aritxonly.teakui.TeakIconButton
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
@@ -186,7 +187,7 @@ private fun EditorFormBody(
             } else {
                 Box(
                     Modifier.fillMaxWidth()
-                        .squircleSurface(colors.surface, 20.dp)
+                        .squircleSurface(hyperSheetCardColor(), 20.dp)
                         .clickable(enabled = !busy, onClick = { if (!busy) onRequestDelete() })
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
@@ -314,7 +315,7 @@ private fun EditorDoneButton(isEdit: Boolean, busy: Boolean, enabled: Boolean, o
 private fun EditorFieldCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth()
-            .squircleSurface(MiuixTheme.colorScheme.surface, 20.dp)
+            .squircleSurface(hyperSheetCardColor(), 20.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         content = content,
     )

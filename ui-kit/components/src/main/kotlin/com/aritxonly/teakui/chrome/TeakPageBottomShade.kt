@@ -52,8 +52,10 @@ fun BoxScope.TeakPageBottomShade(
             .background(
                 Brush.verticalGradient(
                     0f to background.copy(alpha = 0f),
-                    0.45f to background.copy(alpha = 0.58f),
-                    1f to background.copy(alpha = 0.96f),
+                    0.28f to background.copy(alpha = 0.36f),
+                    0.58f to background.copy(alpha = 0.80f),
+                    0.85f to background.copy(alpha = 0.96f),
+                    1f to background.copy(alpha = 1f),
                 ),
             ),
     )

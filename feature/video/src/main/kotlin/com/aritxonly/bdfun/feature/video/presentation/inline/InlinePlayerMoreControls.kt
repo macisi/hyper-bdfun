@@ -21,15 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.icons.AppGlyph
 import com.kyant.shapes.Capsule
 import kotlin.math.abs
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.aritxonly.bdfun.design.HyperCornerShape
 
 internal val HALF_SPEEDS = listOf(3f, 2f, 1.5f, 1.25f, 1f)
 
@@ -39,12 +44,13 @@ internal fun HalfSpeedRow(speed: Float, onSelect: (Float) -> Unit, accentColor: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpeedGlyph(colors.onBackground)
         Spacer(Modifier.width(12.dp))
-        Text("倍速", color = colors.onBackground, fontSize = 14.sp)
+        Text("倍速", color = colors.onBackground, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -68,34 +74,36 @@ internal fun HalfSpeedRow(speed: Float, onSelect: (Float) -> Unit, accentColor: 
 @Composable
 internal fun HalfQuickAction(
     label: String,
-    tint: Color,
+    glyph: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-
+    val colors = MiuixTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(HyperCornerShape(10.dp))
+        modifier = modifier
+            .clip(HyperCornerShape(12.dp))
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(HyperCornerShape(14.dp))
-                .background(tint.copy(alpha = 0.06f)),
+                .size(48.dp)
+                .clip(HyperCornerShape(16.dp))
+                .background(hyperSheetCardColor()),
             contentAlignment = Alignment.Center,
         ) {
-            when (label) {
-                "不感兴趣" -> DislikeGlyph(tint)
-                "稍后再看" -> androidx.compose.material3.Icon(teakIcons.SearchDevice, null, Modifier.size(24.dp), tint = tint)
-                "缓存" -> androidx.compose.material3.Icon(teakIcons.Download, null, Modifier.size(24.dp), tint = tint)
-                "小窗播放" -> PipGlyphSmall(tint)
-                else -> CastGlyphSmall(tint)
-            }
+            glyph()
         }
-        Spacer(Modifier.height(4.dp))
-        Text(text = label, color = tint.copy(alpha = 0.8f), fontSize = 10.5.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            color = colors.onBackgroundVariant,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -107,34 +115,29 @@ internal fun HalfMoreSwitchRow(
     glyph: @Composable () -> Unit,
     onToggle: () -> Unit,
 ) {
-
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 54.dp)
             .clickable(interactionSource = null, indication = null, onClick = onToggle)
-            .padding(horizontal = 4.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         glyph()
         Spacer(Modifier.width(12.dp))
-        Text(text = label, color = colors.onBackground, fontSize = 14.sp)
+        Text(text = label, color = colors.onBackground, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .width(40.dp)
-                .height(22.dp)
-                .clip(Capsule())
-                .background(if (checked) accentColor else colors.onBackgroundVariant.copy(alpha = 0.22f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(start = if (checked) 20.dp else 2.dp, top = 2.dp)
-                    .size(18.dp)
-                    .clip(Capsule())
-                    .background(Color.White),
-            )
-        }
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            colors = SwitchDefaults.switchColors(
+                checkedThumbColor = Color.White,
+                uncheckedThumbColor = Color.White.copy(alpha = 0.94f),
+                checkedTrackColor = accentColor,
+                uncheckedTrackColor = colors.onSurface.copy(alpha = 0.16f),
+            ),
+        )
     }
 }
 
@@ -144,12 +147,13 @@ internal fun HalfLoopRow(loopMode: Int, onSelect: (Int) -> Unit, accentColor: Co
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LoopGlyph(colors.onBackground)
         Spacer(Modifier.width(12.dp))
-        Text("循环播放", color = colors.onBackground, fontSize = 14.sp)
+        Text("循环播放", color = colors.onBackground, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -203,8 +207,11 @@ private fun MoreTonalCapsule(
         Text(
             text = label,
             color = labelColor,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                fontFeatureSettings = "tnum",
+            ),
             maxLines = 1,
         )
     }
@@ -217,21 +224,27 @@ internal fun HalfMoreChoiceRow(
     glyph: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
-
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 54.dp)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         glyph()
         Spacer(Modifier.width(12.dp))
-        Text(text = label, color = colors.onBackground, fontSize = 14.sp)
+        Text(text = label, color = colors.onBackground, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Spacer(Modifier.weight(1f))
         if (value.isNotBlank()) {
-            Text(text = value, color = colors.onBackgroundVariant, fontSize = 12.sp)
+            Text(
+                text = value,
+                color = colors.onBackgroundVariant,
+                fontSize = 12.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.width(4.dp))
         }
         AppGlyph(teakIcons.ArrowRight, size = 16.dp, tint = colors.onBackgroundVariant)

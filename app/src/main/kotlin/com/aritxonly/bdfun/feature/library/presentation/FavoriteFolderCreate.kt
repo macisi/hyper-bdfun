@@ -21,11 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.state.ToggleableState
+import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.material.TeakSlotButton
 import com.aritxonly.teakui.rememberSyncedTextFieldState
 import com.aritxonly.teakui.settings.TeakCheckbox
@@ -41,7 +43,7 @@ internal fun FavoriteFolderCreateEntry(enabled: Boolean, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
-            .squircleSurface(colors.surface.copy(alpha = 0.65f), 24.dp)
+            .squircleSurface(hyperSheetCardColor(), 24.dp)
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -76,7 +78,7 @@ internal fun FavoriteFolderCreateEditor(
     val titleState = rememberSyncedTextFieldState(title, onTitleChange)
     Column(
         Modifier.fillMaxWidth()
-            .squircleSurface(colors.surface.copy(alpha = 0.65f), 24.dp)
+            .squircleSurface(hyperSheetCardColor(), 24.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -94,7 +96,10 @@ internal fun FavoriteFolderCreateEditor(
                 decorator = { inner ->
                     Box(
                         Modifier.fillMaxWidth()
-                            .squircleSurface(colors.surface.copy(alpha = 0.9f), 16.dp)
+                            .squircleSurface(
+                                if (colors.background.luminance() < 0.5f) colors.surfaceContainerHighest else colors.surface,
+                                16.dp,
+                            )
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {

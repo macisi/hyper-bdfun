@@ -120,7 +120,7 @@ object TeakChromeDefaults {
     val BottomShadeSpacing: Dp = 4.dp
 
     /** 页面底部内容渐隐在底栏之外再多压的收尾留白。 */
-    val BottomShadeTail: Dp = 24.dp
+    val BottomShadeTail: Dp = 36.dp
 }
 
 internal val TeakBarProgressiveBlur = ProgressiveBlur.Top.copy(

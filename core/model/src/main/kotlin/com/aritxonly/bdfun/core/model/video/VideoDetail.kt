@@ -33,6 +33,7 @@ data class VideoDetail(
     val pages get() = info.pages
     val episodes get() = info.episodes
     val seasonTitle get() = info.seasonTitle
+    val seasonUpdateDesc get() = extras.seasonUpdateDesc
     val ugcSeasonId get() = info.ugcSeasonId
     /** 1 = 原创，2 = 转载；接口缺失时为 0。 */
     val copyright get() = info.copyright
@@ -58,6 +59,8 @@ data class VideoDetail(
 data class VideoDetailExtras(
     val argue: VideoArgueInfo = VideoArgueInfo(),
     val staff: List<VideoStaff> = emptyList(),
+    /** PGC 更新进度描述（来自 `new_ep`）。 */
+    val seasonUpdateDesc: String = "",
 )
 
 data class VideoArgueInfo(val msg: String = "", val link: String = "")

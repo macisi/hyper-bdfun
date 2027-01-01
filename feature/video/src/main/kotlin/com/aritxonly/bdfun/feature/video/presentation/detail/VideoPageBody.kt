@@ -1,12 +1,15 @@
 package com.aritxonly.bdfun.ui
 
+import com.aritxonly.teakui.chrome.teakPageCapture
+import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.theme.LocalTeakContentColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -15,28 +18,46 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import com.aritxonly.teakui.navigation.TeakFloatingTabBarDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 private val VideoTabShadeHeight = VideoTabRowHeight *
     (1f + TeakChromeDefaults.BottomShadeTail / TeakFloatingTabBarDefaults.Height)
+
+data class VideoBackdropState(
+    val overlayAlpha: Float = 1f,
+    val suppressCapture: Boolean = false,
+    val playerBottomPx: () -> Float = { 0f },
+)
+
+val LocalVideoBackdropState = staticCompositionLocalOf { VideoBackdropState() }
 
 @Composable
 fun VideoPageBody(
     layout: VideoActivityLayout, ui: VideoActivityPageStateHolder, playerBottomPx: () -> Float,
     detail: @Composable () -> Unit, comments: @Composable (VideoDetail, () -> Unit) -> Unit,
 ) {
+    var current by ui.comments
+    val c = if (layout.pictureInPicture || layout.freeform.isFreeformCanvas) null else current
+    val backdropState = VideoBackdropState(
+        overlayAlpha = layout.overlayAlpha,
+        suppressCapture = c != null,
+        playerBottomPx = playerBottomPx,
+    )
     Box(modifier = Modifier.fillMaxSize().background(LocalTeakContentColors.current.background)) {
-        detail()
+        CompositionLocalProvider(LocalVideoBackdropState provides backdropState) {
+            detail()
+        }
         Box(modifier = Modifier.fillMaxSize()) {
-            if (layout.overlayAlpha > 0f && !layout.freeform.isFreeformCanvas) {
-                if (layout.splitPanes) VideoCommentTopFade(layout)
-                VideoPageTopFade(layout, playerBottomPx)
-            }
-            var current by ui.comments
-            val c = if (layout.pictureInPicture || layout.freeform.isFreeformCanvas) null else current
             if (c != null) {
+                val pageBackdrop = LocalTeakBackdrop.current as? LayerBackdrop
+                val commentsCapture = if (pageBackdrop != null) {
+                    Modifier.teakPageCapture().layerBackdrop(pageBackdrop)
+                } else Modifier
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(commentsCapture)
                         .graphicsLayer {
                             val p = ui.commentBackProgress.floatValue.coerceIn(0f, 1f)
                             if (p > 0f) {
@@ -57,17 +78,37 @@ fun VideoPageBody(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.VideoCommentTopFade(layout: VideoActivityLayout) {
-    val pipMode = layout.pictureInPicture
-    val pageOverlayAlpha = layout.overlayAlpha
-    val paneLayout = layout.paneLayout
+fun BoxScope.VideoDetailTopFades(
+    paneLayout: VideoPaneLayout,
+    statusBarTop: androidx.compose.ui.unit.Dp,
+    pictureInPicture: Boolean,
+    freeformCanvas: Boolean,
+    overlayAlpha: Float,
+    playerBottomPx: () -> Float,
+) {
+    if (overlayAlpha <= 0f || freeformCanvas) return
+    val splitPanes = paneLayout.isSplit && !pictureInPicture
+    if (splitPanes) {
+        VideoCommentTopFade(paneLayout, statusBarTop, pictureInPicture, overlayAlpha)
+    } else {
+        VideoPageTopFade(pictureInPicture, overlayAlpha, playerBottomPx)
+    }
+}
+
+@Composable
+private fun BoxScope.VideoCommentTopFade(
+    paneLayout: VideoPaneLayout,
+    statusBarTop: androidx.compose.ui.unit.Dp,
+    pipMode: Boolean,
+    pageOverlayAlpha: Float,
+) {
     val fadeColor = LocalTeakContentColors.current.background
     // 横屏分栏：评论区顶部也要有一层和底部对称的渐变，内容滚到 tab 下面时被盖住。
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .width(paneLayout.detailsWidthDp.dp)
-            .height(layout.statusBarTop + VideoTabShadeHeight)
+            .height(statusBarTop + VideoTabShadeHeight)
             .graphicsLayer { alpha = if (pipMode) 0f else pageOverlayAlpha }
             .background(
                 Brush.verticalGradient(
@@ -79,14 +120,14 @@ private fun androidx.compose.foundation.layout.BoxScope.VideoCommentTopFade(layo
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.VideoPageTopFade(layout: VideoActivityLayout, playerBottomPx: () -> Float) {
-    val pipMode = layout.pictureInPicture
-    val pageOverlayAlpha = layout.overlayAlpha
-    val paneLayout = layout.paneLayout
-    val splitPanes = layout.splitPanes
+private fun BoxScope.VideoPageTopFade(
+    pipMode: Boolean,
+    pageOverlayAlpha: Float,
+    playerBottomPx: () -> Float,
+) {
     // 视频底边的白色渐变放进页面录制层，Tab 玻璃采样时会把它和下方内容
     // 当成同一张底片一起模糊，避免 Tab 内外一亮一白。
-    if (!splitPanes) VideoTabFade(
+    VideoTabFade(
         Modifier.align(Alignment.TopStart).graphicsLayer {
             alpha = if (pipMode) 0f else pageOverlayAlpha
             translationY = playerBottomPx()

@@ -44,23 +44,25 @@ data class HyperSheetSurfaceStyle(
     val blurBehindRadiusDp: Dp,
 )
 
+/** HyperOS 4 弹层内二级卡片色：浅色 `#FFFFFF`（浮于 `#F3F3F3`），深色 `#363636`（浮于 `#242424`）。 */
+fun resolveHyperSheetCardColor(surfaceContainer: Color, surfaceContainerHigh: Color, isDark: Boolean): Color =
+    if (isDark) surfaceContainerHigh else surfaceContainer
+
+@Composable
+fun hyperSheetCardColor(): Color = MiuixTheme.colorScheme.let {
+    resolveHyperSheetCardColor(it.surfaceContainer, it.surfaceContainerHigh, it.background.luminance() < 0.5f)
+}
+
 /**
  * 纯函数：根据主题明暗、模糊开关与是否启用背后压暗，解析 BottomSheet 与底页的视觉分离样式。
- * 无压暗（播放器/全半屏浮层）时提高不透明度并轻微提亮暗色面，强化圆角边缘与防透底阅读性。
+ * 无压暗（播放器/半屏浮层）时提高不透明度并强化边框与顶阴影，同时严格保持 `#242424` 暗色底板与二级卡片的色阶差。
  */
 fun resolveHyperSheetSurfaceStyle(
     baseSurfaceContainer: Color,
-    surfaceContainerHigh: Color,
     blurActive: Boolean,
     isDark: Boolean,
     dimBehind: Boolean,
 ): HyperSheetSurfaceStyle {
-    val liftedDark = if (isDark) {
-        val ratio = if (dimBehind) 0.45f else 0.75f
-        lerp(baseSurfaceContainer, surfaceContainerHigh, ratio)
-    } else {
-        baseSurfaceContainer
-    }
     val alpha = when {
         !blurActive -> 1f
         !dimBehind && isDark -> 0.92f
@@ -68,7 +70,7 @@ fun resolveHyperSheetSurfaceStyle(
         dimBehind && isDark -> 0.86f
         else -> 0.90f
     }
-    val containerColor = if (alpha < 1f) liftedDark.copy(alpha = alpha) else liftedDark
+    val containerColor = if (alpha < 1f) baseSurfaceContainer.copy(alpha = alpha) else baseSurfaceContainer
     val edgeBorderColor = when {
         isDark && !dimBehind -> Color.White.copy(alpha = 0.16f)
         isDark && dimBehind -> Color.White.copy(alpha = 0.12f)
@@ -151,11 +153,11 @@ fun HyperWindowBottomSheet(
     val headerAllowance = if (title != null || startAction != null || endAction != null) 82.dp else 24.dp
     val innerHeight = (bodyHeight - headerAllowance).coerceAtLeast(160.dp)
     val scheme = MiuixTheme.colorScheme
+    val isDark = scheme.background.luminance() < 0.5f
     val surfaceStyle = resolveHyperSheetSurfaceStyle(
-        baseSurfaceContainer = scheme.surfaceContainer,
-        surfaceContainerHigh = scheme.surfaceContainerHigh,
+        baseSurfaceContainer = if (isDark) scheme.surfaceContainer else scheme.background,
         blurActive = rememberHyperModalBlurActive(enabled = enableWindowBlur),
-        isDark = scheme.background.luminance() < 0.5f,
+        isDark = isDark,
         dimBehind = enableWindowDim,
     )
     val sheetCorner = 32.dp
