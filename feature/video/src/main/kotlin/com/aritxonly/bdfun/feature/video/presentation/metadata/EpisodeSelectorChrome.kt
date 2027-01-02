@@ -41,12 +41,12 @@ import com.aritxonly.bdfun.design.hyperSheetCardColor
 import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.theme.rememberTeakTapFeedback
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.LocationPositioning
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.icon.symbol.Sort
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -88,7 +88,7 @@ internal fun EpisodeSheetCloseButton(onClick: () -> Unit) {
             .clickable(interactionSource = null, indication = null) { tapFeedback(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        AppGlyph(MiuixIcons.Symbol.Close1, colors.onBackground, size = 20.dp, contentDescription = "关闭")
+        AppGlyph(MiuixIcons.Symbol.Close, colors.onBackground, size = 20.dp, contentDescription = "关闭")
     }
 }
 
@@ -223,7 +223,7 @@ private fun EpisodeSearchBar(queryState: TextFieldState, filteredCount: Int, onC
                             .clickable(interactionSource = null, indication = null) { tapFeedback(); queryState.clearText() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        AppGlyph(MiuixIcons.Symbol.Close1, colors.onBackgroundVariant, size = 16.dp, contentDescription = "清空搜索")
+                        AppGlyph(MiuixIcons.Symbol.Close, colors.onBackgroundVariant, size = 16.dp, contentDescription = "清空搜索")
                     }
                 }
             }
@@ -287,7 +287,7 @@ private fun EpisodeSectionAndActionsRow(state: EpisodeHeaderControlsState, callb
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val reverseTint = if (state.reversed) colors.primary else colors.onBackgroundVariant
-            AppGlyph(MiuixIcons.Symbol.Sort1, reverseTint, size = 15.dp, contentDescription = if (state.reversed) "切回正序" else "倒序查看")
+            AppGlyph(MiuixIcons.Symbol.Sort, reverseTint, size = 15.dp, contentDescription = if (state.reversed) "切回正序" else "倒序查看")
             Text(text = if (state.reversed) "倒序" else "正序", color = reverseTint, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
         Box(

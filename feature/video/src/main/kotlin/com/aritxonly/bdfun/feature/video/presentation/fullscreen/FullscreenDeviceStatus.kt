@@ -49,19 +49,19 @@ internal fun FullscreenDeviceStatusBadge(status: FullscreenDeviceStatus, modifie
     }
 }
 
-/** 图标集按 10% 一档提供；向下取档，99% 不会画成满电，0~9% 落到 BatteryNew10。 */
+/** 图标集按 10% 一档提供；向下取档，99% 不会画成满电，0~9% 落到 Battery10。 */
 private fun batterySymbol(percent: Int, charging: Boolean): VariableSymbol {
     val level = ((percent / 10).coerceIn(1, 10)) * 10
     return when (level) {
-        10 -> if (charging) MiuixIcons.Symbol.BatteryNew10Charging else MiuixIcons.Symbol.BatteryNew10Normal
-        20 -> if (charging) MiuixIcons.Symbol.BatteryNew20Charging else MiuixIcons.Symbol.BatteryNew20Normal
-        30 -> if (charging) MiuixIcons.Symbol.BatteryNew30Charging else MiuixIcons.Symbol.BatteryNew30Normal
-        40 -> if (charging) MiuixIcons.Symbol.BatteryNew40Charging else MiuixIcons.Symbol.BatteryNew40Normal
-        50 -> if (charging) MiuixIcons.Symbol.BatteryNew50Charging else MiuixIcons.Symbol.BatteryNew50Normal
-        60 -> if (charging) MiuixIcons.Symbol.BatteryNew60Charging else MiuixIcons.Symbol.BatteryNew60Normal
-        70 -> if (charging) MiuixIcons.Symbol.BatteryNew70Charging else MiuixIcons.Symbol.BatteryNew70Normal
-        80 -> if (charging) MiuixIcons.Symbol.BatteryNew80Charging else MiuixIcons.Symbol.BatteryNew80Normal
-        90 -> if (charging) MiuixIcons.Symbol.BatteryNew90Charging else MiuixIcons.Symbol.BatteryNew90Normal
-        else -> if (charging) MiuixIcons.Symbol.BatteryNew100Charging else MiuixIcons.Symbol.BatteryNew100Normal
+        10 -> if (charging) MiuixIcons.Symbol.Battery10Charging else MiuixIcons.Symbol.Battery10
+        20 -> if (charging) MiuixIcons.Symbol.Battery20Charging else MiuixIcons.Symbol.Battery20
+        30 -> if (charging) MiuixIcons.Symbol.Battery30Charging else MiuixIcons.Symbol.Battery30
+        40 -> if (charging) MiuixIcons.Symbol.Battery40Charging else MiuixIcons.Symbol.Battery40
+        50 -> if (charging) MiuixIcons.Symbol.Battery50Charging else MiuixIcons.Symbol.Battery50
+        60 -> if (charging) MiuixIcons.Symbol.Battery60Charging else MiuixIcons.Symbol.Battery60
+        70 -> if (charging) MiuixIcons.Symbol.Battery70Charging else MiuixIcons.Symbol.Battery70
+        80 -> if (charging) MiuixIcons.Symbol.Battery80Charging else MiuixIcons.Symbol.Battery80
+        90 -> if (charging) MiuixIcons.Symbol.Battery90Charging else MiuixIcons.Symbol.Battery90
+        else -> if (charging) MiuixIcons.Symbol.Battery100Charging else MiuixIcons.Symbol.Battery100
     }
 }

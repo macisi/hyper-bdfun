@@ -30,7 +30,7 @@ include(":ui-kit:teakui")
 val miuixSource = file(
     System.getenv("MIUIX_SOURCE")
         ?: gradle.startParameter.projectProperties["miuixSource"]
-        ?: file(".local/miuix-fd21be92e00c385788c02f24e6f3eb75209f5a6f").path,
+        ?: file(".local/miuix-14a5fe7c8f897f65f3041bc3348b19a1b7fc89cd").path,
 )
 check(miuixSource.resolve("settings.gradle.kts").isFile) {
     "Run python3 tools/setup-miuix.py before building"

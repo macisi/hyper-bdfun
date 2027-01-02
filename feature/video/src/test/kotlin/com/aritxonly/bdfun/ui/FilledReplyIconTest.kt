@@ -6,14 +6,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 class FilledReplyIconTest {
     @Test
     fun replySymbolOuterContourRemainsExtractable() {
-        val symbol = MiuixIcons.Symbol.Reply.toImageVector(SymbolWeights.Regular)
+        val symbol = MiuixIcons.Symbol.Messages.toImageVector(SymbolWeights.Regular)
         val firstPath = symbol.root.firstOrNull() as? VectorPath
         assertTrue(firstPath != null)
         assertTrue(firstPath!!.pathData.any { it is PathNode.Close })

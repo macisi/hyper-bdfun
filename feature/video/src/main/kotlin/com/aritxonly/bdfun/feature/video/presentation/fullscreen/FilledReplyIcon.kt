@@ -8,11 +8,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorPath
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
-private val replySymbolVector by lazy { MiuixIcons.Symbol.Reply.toImageVector(SymbolWeights.Regular) }
+private val replySymbolVector by lazy { MiuixIcons.Symbol.Messages.toImageVector(SymbolWeights.Regular) }
 
 /** 符号外轮廓为首条闭合路径，只保留首条闭合轮廓并填充白色。 */
 internal fun buildFilledReplyIcon(): ImageVector {

@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-COMMIT = 'fd21be92e00c385788c02f24e6f3eb75209f5a6f'
+COMMIT = '14a5fe7c8f897f65f3041bc3348b19a1b7fc89cd'
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / '.local' / ('miuix-' + COMMIT)
 OVERRIDES = ROOT / 'tools' / 'miuix-patches'

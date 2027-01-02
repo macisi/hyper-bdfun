@@ -36,7 +36,7 @@ import com.aritxonly.teakui.theme.rememberTeakTapFeedback
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.ListView
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.icon.symbol.Sort
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 @Composable
@@ -67,7 +67,7 @@ internal fun FullscreenEpisodesHeaderBar(
         )
         if (count > 1) {
             FullscreenEpisodeToolButton(
-                symbol = MiuixIcons.Symbol.Sort1,
+                symbol = MiuixIcons.Symbol.Sort,
                 description = if (reversed) "切回正序" else "倒序查看",
                 tint = if (reversed) accentColor else Color.White.copy(alpha = 0.85f),
                 onClick = onToggleReverse,

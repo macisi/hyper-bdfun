@@ -36,8 +36,8 @@ import com.aritxonly.teakui.icons.AppGlyph
 import com.aritxonly.teakui.navigation.teakPressScale
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Starred
-import top.yukonga.miuix.kmp.icon.symbol.Unstar
+import top.yukonga.miuix.kmp.icon.symbol.Star
+import top.yukonga.miuix.kmp.icon.symbol.StarFill
 
 @Composable
 internal fun PlayerEndedOverlay(
@@ -110,7 +110,7 @@ private fun FullscreenEndedContent(
                         if (info.favorited) accent else Color.White,
                     ) {
                         AppGlyph(
-                            if (info.favorited) MiuixIcons.Symbol.Unstar else MiuixIcons.Symbol.Starred,
+                            if (info.favorited) MiuixIcons.Symbol.StarFill else MiuixIcons.Symbol.Star,
                             if (info.favorited) accent else Color.White,
                             size = 18.dp,
                         )

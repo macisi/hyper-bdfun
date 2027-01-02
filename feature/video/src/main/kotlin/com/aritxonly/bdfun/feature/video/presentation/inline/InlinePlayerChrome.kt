@@ -3,7 +3,7 @@ package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore
 
 import com.aritxonly.bdfun.design.PlayGlyph
 import com.aritxonly.bdfun.design.PauseGlyph
@@ -206,7 +206,7 @@ private fun BoxScope.InlineChromeTransport(state: InlineChromeState, actions: In
         }
         val portraitMode = LocalPortraitMode.current
         CompactIconButton(onClick = { portraitMode?.detailTab = null; actions.onFullscreen() }, size = 29.dp) {
-            AppGlyph(MiuixIcons.Symbol.ExpandMore1, Color.White, size = 20.dp, contentDescription = "全屏")
+            AppGlyph(MiuixIcons.Symbol.ExpandMore, Color.White, size = 20.dp, contentDescription = "全屏")
         }
     }
 }
