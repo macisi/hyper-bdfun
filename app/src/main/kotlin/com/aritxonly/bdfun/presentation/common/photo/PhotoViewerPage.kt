@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -84,18 +85,28 @@ internal fun PhotoViewerPage(
                 scaleY = backScale
             },
     ) {
-        CoilZoomAsyncImage(
-            model = if (loadDetail) detailRequest else null,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            placeholder = previewPainter,
-            fallback = previewPainter,
-            contentScale = ContentScale.Fit,
-            zoomState = zoomState,
-            scrollBar = null,
-            onTap = { onDismiss() },
-            onLongPress = { offset -> onLongPress(url, offset) },
-        )
+        if (loadDetail) {
+            CoilZoomAsyncImage(
+                model = detailRequest,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                placeholder = previewPainter,
+                fallback = previewPainter,
+                contentScale = ContentScale.Fit,
+                zoomState = zoomState,
+                scrollBar = null,
+                onTap = { onDismiss() },
+                onLongPress = { offset -> onLongPress(url, offset) },
+            )
+        } else if (previewPainter != null) {
+            // 形变落位前仅展示已缓存缩略图，避免向 Coil 传入 null model 触发 NullRequestDataException 日志噪音。
+            Image(
+                painter = previewPainter,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        }
     }
 }
 

@@ -18,6 +18,7 @@ internal fun mapFavoriteFolderIds(root: JSONObject): Set<Long> {
             when (item) {
                 is Number -> out.add(item.toLong())
                 is JSONObject -> {
+                    if (item.has("fav_state") && item.optInt("fav_state", 0) != 1) continue
                     val id = item.l("id").takeIf { it > 0 } ?: item.l("media_id")
                     if (id > 0) out.add(id)
                 }

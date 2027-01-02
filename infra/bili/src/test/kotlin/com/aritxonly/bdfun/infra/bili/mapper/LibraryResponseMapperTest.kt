@@ -92,6 +92,12 @@ class LibraryResponseMapperTest {
         val ids = JSONArray("""[-1,0,7,7,"8",{"id":9},{"id":0,"media_id":10},{"id":-2}]""")
         assertEquals(setOf(-1L, 0L, 7L, 9L, 10L), mapFavoriteFolderIds(JSONObject().put("data", ids)))
         assertEquals(setOf(5L), mapFavoriteFolderIds(JSONObject("""{"data":{"list":[{"media_id":5}]}}""")))
+        assertEquals(
+            setOf(11L),
+            mapFavoriteFolderIds(
+                JSONObject("""{"data":{"list":[{"id":11,"fav_state":1},{"id":12,"fav_state":0}]}}"""),
+            ),
+        )
         val folder = mapFavoriteFolders(JSONObject("""{"list":[{"id":9,"title":"收藏夹","media_count":3}]}""")).single()
         assertEquals(9L, folder.id)
         assertEquals("收藏夹", folder.title)

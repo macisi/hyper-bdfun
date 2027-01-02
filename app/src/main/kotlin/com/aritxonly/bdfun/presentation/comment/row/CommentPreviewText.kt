@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.comment.CommentItem
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -73,29 +74,30 @@ private fun PreviewRichText(
     trailingWidth: TextUnit, colors: Colors, actions: CommentPreviewActions,
 ) {
     val context = LocalContext.current
+    val brandText = LocalBdFunTokens.current.brandText
     EmoteText(
         content = EmoteTextContent(
             text = message,
             prefix = reply.uname,
             extraEmotes = reply.emotes,
             mentions = remember(reply.mentions) { reply.mentions.associate { it.name to it.mid } },
-            // 被 @ 的人是大会员时，引用目标用主题色（和大会员名字一致），不要灰/黑。
+            // 被 @ 的人是大会员时，引用目标用满足对比度的品牌文字色，避免浅色粉底上发白。
             vipMentions = remember(reply.mentions) { reply.mentions.filter { it.isVip }.map { it.name }.toSet() },
         ),
         style = EmoteTextStyle(
             color = colors.onBackground,
             maxLines = 2,
-            // 折叠回复的用户名：大会员保持主题色，普通用户和主评论区用户名同一个灰色。
-            prefixColor = if (reply.isVip) colors.primary else colors.onBackgroundVariant,
+            // 折叠回复的用户名：大会员使用 WCAG AA 级品牌文字色，普通用户与主评论区保持一致。
+            prefixColor = if (reply.isVip) brandText else colors.onBackgroundVariant,
             fontSize = CommentTypography.previewBodySize,
             lineHeight = CommentTypography.previewLineHeight,
             prefixFontSize = CommentTypography.previewNameSize,
             fontWeight = FontWeight.Normal,
-            // 评论区不再用「我的」页那支蓝：普通 @ 跟随用户名灰，大会员 @ 用主题色。
+            // 评论区不再用「我的」页那支蓝：普通 @ 跟随用户名灰，大会员 @ 用品牌文字色。
             mentionColor = colors.onBackgroundVariant,
             // 只有正文确实是「 回复 @某人 :」时，开头的 @ 才是引用目标；直接回复楼主的正文不算。
             replyTargetMentionColor = if (replyPrefix) colors.onBackgroundVariant else null,
-            vipMentionColor = colors.primary,
+            vipMentionColor = brandText,
             trailingWidth = trailingWidth,
         ),
         modifier = Modifier.fillMaxWidth(),

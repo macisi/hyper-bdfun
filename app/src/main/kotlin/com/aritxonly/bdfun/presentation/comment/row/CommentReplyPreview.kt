@@ -15,6 +15,7 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,13 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.comment.CommentItem
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import com.aritxonly.teakui.interaction.blockTouches
-import com.aritxonly.teakui.theme.LocalTeakContentColors
 import com.aritxonly.bdfun.design.HyperCornerShape
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val CommentReplyFoldDurationMs = 240
 
@@ -45,21 +47,26 @@ internal fun ReplyBlock(item: CommentItem, actions: CommentPreviewActions) {
         transitionSpec = { if (animate) tween(CommentReplyFoldDurationMs) else snap() },
         label = "comment-reply-fold-progress",
     ) { if (it) 1f else 0f }
-    // 全屏面板没有内容页的分组底色：浅色主题的 groupedBackground 是近白色，会在黑面板上糊成一块白斑。
-    // 面板里改用和倍速/画质面板相同的半透明灰，和下面的输入框保持一致。
-    val replyBackground = if (LocalFullscreenCommentPanel.current) {
-        FullscreenCommentPanelFill
-    } else {
-        LocalTeakContentColors.current.groupedBackground
+    val fullscreen = LocalFullscreenCommentPanel.current
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.background.luminance() < 0.5f
+    // 全屏面板改用半透明灰与输入框一致；常规页面使用主题容器阶色 + 细描边，
+    // 确保浅色白底与深色纯黑/光晕底上的楼中楼回复预览块均具备清晰层级与可读性。
+    val replyBackground = when {
+        fullscreen -> FullscreenCommentPanelFill
+        isDark -> colors.surfaceContainer
+        else -> colors.surfaceContainerHigh
     }
+    val replyBorder = if (fullscreen) null else colors.outline.copy(alpha = if (isDark) 0.45f else 0.55f)
+    val replyShape = HyperCornerShape(12.dp)
     Spacer(Modifier.height(8.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (animate) Modifier.animateContentSize() else Modifier)
-            .clip(HyperCornerShape(12.dp))
-            // 非面板入口沿用分组底色，和详情合集保持一致，避免透明叠色随父背景变化。
+            .clip(replyShape)
             .background(replyBackground)
+            .then(if (replyBorder != null) Modifier.border(0.5.dp, replyBorder, replyShape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         if (item.previewReplies.isNotEmpty()) {

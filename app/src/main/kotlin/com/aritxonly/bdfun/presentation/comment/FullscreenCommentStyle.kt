@@ -3,9 +3,13 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.aritxonly.bdfun.design.BrandPaletteRegistry
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
+import com.aritxonly.teakui.material.LocalMaterialTier
 import com.aritxonly.teakui.theme.LocalTeakContentColors
 import com.aritxonly.teakui.theme.TeakContentColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -32,9 +36,14 @@ internal val FullscreenCommentPanelFill = Color.White.copy(alpha = 0.055f)
 @Composable
 internal fun FullscreenCommentTheme(content: @Composable () -> Unit) {
     val style = LocalSettingsBindings.current.colorStyle
+    val materialTier = LocalMaterialTier.current
+    val darkTokens = remember(style, materialTier) {
+        BrandPaletteRegistry.resolveTokens(dark = true, storedStyle = style, materialTier = materialTier)
+    }
     MiuixTheme(colors = com.aritxonly.bdfun.hyperDarkColors(style)) {
         MaterialTheme(colorScheme = com.aritxonly.bdfun.appMaterialColors(dark = true, style = style)) {
             CompositionLocalProvider(
+                LocalBdFunTokens provides darkTokens,
                 LocalTeakContentColors provides TeakContentColors(Color.Black, Color(0xFF161616)),
                 LocalFullscreenCommentPanel provides true,
                 content = content,

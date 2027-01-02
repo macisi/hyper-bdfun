@@ -48,7 +48,9 @@ internal fun VideoScreenLayout(
                     val backdropModifier = if (captureBackdrop && pageBackdrop != null) {
                         Modifier.teakPageCapture().layerBackdrop(pageBackdrop)
                     } else Modifier
-                    Box(Modifier.fillMaxSize().background(pageBg).then(backdropModifier)) {
+                    // background 放在 backdropModifier 之后，确保纯白/纯黑详情画布画在 LayerBackdrop 录制层内部，
+                    // 避免 rememberLayerBackdrop 的底色（Miuix background）把 pageBg 覆盖导致回复区/合集底色融底。
+                    Box(Modifier.fillMaxSize().then(backdropModifier).background(pageBg)) {
                         VideoAmbientGlow(
                             coverUrl = coverUrl,
                             playerBlockHeight = inlineLayout.playerBlockHeight,

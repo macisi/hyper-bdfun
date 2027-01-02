@@ -61,10 +61,11 @@ import com.aritxonly.bdfun.infra.bili.parseBiliDurationText as parseDurationText
 import com.aritxonly.bdfun.infra.bili.biliQualityLabel as qualityLabel
 
 internal suspend fun BiliApiContext.favoriteFolderIds(aid: Long): Set<Long> = withContext(Dispatchers.IO) {
+    if (!isLoggedIn || mid <= 0L || aid <= 0L) return@withContext emptySet()
     cancellableCatching {
         val root = rawRequest(
-            "/x/v3/fav/resource/ids",
-            mapOf("rid" to aid.toString(), "type" to "2"),
+            "/x/v3/fav/folder/created/list-all",
+            mapOf("up_mid" to mid.toString(), "rid" to aid.toString(), "type" to "2"),
         )
         if (root.optInt("code", 0) != 0) return@cancellableCatching emptySet()
         mapFavoriteFolderIds(root)
