@@ -8,8 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.InlineTextContent
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.core.application.*
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 
 @Composable
 internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifier: Modifier = Modifier,
@@ -21,7 +21,7 @@ internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifie
     // 动态和独立评论页也会直接渲染正文，不应依赖先打开播放器或表情面板。
     androidx.compose.runtime.LaunchedEffect(dependencies.emotes) { dependencies.emotes.ensure() }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val linkColor = MiuixTheme.colorScheme.primary
+    val linkColor = LocalBdFunTokens.current.brandText
     val text = content.text
     val videoTokens = remember(text) { videoTextTokens(text) }
     val biliTitles = rememberBiliLinkTitles(videoTokens)
@@ -43,7 +43,7 @@ internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifie
     val annotated = remember(map, text, decorations.endGap, content.prefix, style.prefixColor, style.prefixWeight,
         decorations.prefixBadge != null, decorations.prefixColon, decorations.onPrefixClick != null, style.fontSize, decorations.trailingContent != null,
         analysis.mentionList, style.mentionColor, style.replyTargetMentionColor, style.vipMentionColor,
-        content.vipMentions, onMentionClick != null, analysis.hasUrl, linkColor, biliTitles, onSeek != null) {
+        content.vipMentions, onMentionClick != null, analysis.hasUrl, analysis.hasHashtag, linkColor, biliTitles, onSeek != null) {
         buildRichText(runtime, inline)
     }
     AnnotatedEmoteText(annotated, inline, style, modifier, decorations.overflow, onTextLayout)

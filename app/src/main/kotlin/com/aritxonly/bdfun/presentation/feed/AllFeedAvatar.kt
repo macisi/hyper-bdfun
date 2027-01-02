@@ -15,15 +15,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.LocalBdFunTokens
+import com.aritxonly.bdfun.design.contrastOnAccent
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.material.diffuseBrandGlow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 头像排最左边的「全部动态」：粉色渐变圆 + 四宫格图标，尺寸/描边和 UP 头像一致。
+ * 头像排最左边的「全部动态」：斜向光感渐变圆 + 同色系弥散光晕 + 四宫格图标，尺寸和 UP 头像一致。
  *
  * 选中环由头像行共用的 [FeedAvatarRingOverlay] 统一绘制，这里不再自己画一圈。
  */
@@ -33,6 +36,12 @@ internal fun AllFeedAvatar(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val tokens = LocalBdFunTokens.current
+    val gradient = Brush.linearGradient(
+        colors = listOf(tokens.brandGradientStart, tokens.brandGradientMid, tokens.brandGradientEnd),
+        start = Offset.Zero,
+        end = Offset.Infinite,
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -43,28 +52,24 @@ internal fun AllFeedAvatar(
             modifier = Modifier
                 .size(46.dp)
                 .then(avatarModifier)
-                .clip(CircleShape),
+                .diffuseBrandGlow(
+                    glowColor = tokens.brandGlow,
+                    shape = CircleShape,
+                    tightRadius = 8.dp,
+                    wideRadius = 20.dp,
+                    yOffset = 3.dp,
+                ),
         ) {
-            val accent = colors.primary
-            val accentDeep = colors.primaryVariant
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accent.copy(alpha = 0.72f),
-                                accent,
-                                accentDeep,
-                            ),
-                        ),
-                    ),
+                    .background(gradient),
                 contentAlignment = Alignment.Center,
             ) {
-                AppGlyph(teakIcons.All, colors.onPrimary, size = 20.dp)
+                AppGlyph(teakIcons.All, contrastOnAccent(tokens.brandGradientMid), size = 20.dp)
+                FeedAvatarHighlight()
             }
-            FeedAvatarHighlight()
         }
         Text(
             text = "全部动态",

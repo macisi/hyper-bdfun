@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.design
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
@@ -8,7 +9,10 @@ import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
-/** bdFun 唯一品牌色板数据：提供 HyperOS 4 原生「澎湃蓝」与克制自然的官方「哔哩粉」，表面严格保持 HyperOS 4 纯净中性 4 阶。 */
+/**
+ * bdFun 品牌色板兼容门面：底层全部由 `BrandPaletteRegistry` 驱动，
+ * 同时保留全部既有常量与辅助函数以确保向后兼容。
+ */
 object BdFunPalette {
     const val StyleHyperBlue = 0
     const val StyleBiliPink = 1
@@ -27,139 +31,144 @@ object BdFunPalette {
 
     fun isBiliPink(style: Int): Boolean = style == StyleBiliPink
 
-    fun brand(style: Int, dark: Boolean = false): Color = when {
-        isBiliPink(style) && dark -> BiliPinkDark
-        isBiliPink(style) -> BiliPink
-        dark -> HyperBlueDark
-        else -> HyperBlueLight
+    fun brand(style: Int, dark: Boolean = false): Color = when (val def = BrandPaletteRegistry.fromStoredStyle(style)) {
+        HyperBlueBrandDefinition -> if (dark) HyperBlueDark else HyperBlueLight
+        BiliPinkBrandDefinition -> if (dark) BiliPinkDark else BiliPink
+        else -> (if (dark) def.dark else def.light).brand.brandCore
     }
 
-    fun brandDeep(style: Int, dark: Boolean = false): Color = when {
-        isBiliPink(style) && dark -> BiliPinkDarkDeep
-        isBiliPink(style) -> BiliPinkDeep
-        dark -> HyperBlueDarkDeep
-        else -> HyperBlueLightDeep
+    fun brandDeep(style: Int, dark: Boolean = false): Color = when (val def = BrandPaletteRegistry.fromStoredStyle(style)) {
+        HyperBlueBrandDefinition -> if (dark) HyperBlueDarkDeep else HyperBlueLightDeep
+        BiliPinkBrandDefinition -> if (dark) BiliPinkDarkDeep else BiliPinkDeep
+        else -> (if (dark) def.dark else def.light).brand.brandGradientEnd
     }
 
-    fun pageBackground(dark: Boolean): Color = if (dark) Color(0xFF000000) else Color(0xFFF3F3F3)
+    fun pageBackground(dark: Boolean, style: Int = StyleHyperBlue): Color =
+        pageBackground(dark, BrandPaletteRegistry.fromStoredStyle(style).id)
+
+    fun pageBackground(dark: Boolean, brandId: BrandPaletteId): Color {
+        val definition = BrandPaletteRegistry.resolve(brandId)
+        return (if (dark) definition.dark else definition.light).neutrals.background
+    }
 }
 
-/** 浅色主题 Miuix 色板：补全所有主色/禁用/滑块/容器槽位，杜绝未覆写槽位泄漏默认蓝。 */
-fun hyperLightColors(style: Int = BdFunPalette.StyleHyperBlue): Colors {
-    val pink = BdFunPalette.isBiliPink(style)
-    val primary = if (pink) BdFunPalette.BiliPink else BdFunPalette.HyperBlueLight
-    val primaryDeep = if (pink) BdFunPalette.BiliPinkDeep else BdFunPalette.HyperBlueLightDeep
-    val disabledPrimary = if (pink) Color(0xFFE9C9D3) else Color(0xFFC7DAFD)
-    val disabledPrimaryButton = if (pink) Color(0xFFE9C9D3) else Color(0xFFC7DAFD)
-    val disabledOnPrimary = if (pink) Color(0xFF9C5D70) else Color(0xFFF5F8FF)
-    val disabledSlider = if (pink) Color(0xFFE9C9D3) else Color(0xFFBBD2FB)
-    val primaryContainer = if (pink) Color(0xFFFCE8EE) else Color(0xFFEAF1FE)
-    val onPrimaryContainer = if (pink) Color(0xFFC83E67) else Color(0xFF2B63DC)
+/** 浅色主题 Miuix 色板：按持久化 `style` 解析至 `BrandPaletteRegistry`。 */
+fun hyperLightColors(style: Int = BdFunPalette.StyleHyperBlue): Colors =
+    hyperLightColors(BrandPaletteRegistry.fromStoredStyle(style).id)
+
+/** 浅色主题 Miuix 色板：完整映射方案 A 有色中性与四级品牌色槽位，杜绝硬编码分支与默认蓝泄漏。 */
+fun hyperLightColors(brandId: BrandPaletteId): Colors {
+    val mode = BrandPaletteRegistry.resolve(brandId).light
+    val brand = mode.brand
+    val controls = mode.controls
+    val neutrals = mode.neutrals
     return miuixLightColorScheme(
-        primary = primary,
-        onPrimary = Color.White,
-        primaryVariant = primaryDeep,
-        onPrimaryVariant = Color.White,
-        disabledPrimary = disabledPrimary,
-        disabledOnPrimary = disabledOnPrimary,
-        disabledPrimaryButton = disabledPrimaryButton,
-        disabledOnPrimaryButton = disabledOnPrimary,
-        disabledPrimarySlider = disabledSlider,
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = onPrimaryContainer,
-        secondary = Color(0xFFE5E5E5),
-        onSecondary = Color.White,
-        secondaryVariant = Color(0xFFE8E8E8),
-        onSecondaryVariant = BdFunPalette.DarkInk,
-        disabledSecondary = Color(0xFFEFEFEF),
-        disabledOnSecondary = Color(0xFFA8A8A8),
-        disabledSecondaryVariant = Color(0xFFEFEFEF),
-        disabledOnSecondaryVariant = Color(0xFFA8A8A8),
-        background = Color(0xFFF3F3F3),
-        onBackground = Color(0xFF141414),
-        onBackgroundVariant = Color(0xFF757575),
-        surface = Color(0xFFF3F3F3),
-        onSurface = Color(0xFF141414),
-        surfaceVariant = Color(0xFFE8E8E8),
-        onSurfaceSecondary = Color(0xFF141414).copy(alpha = 0.78f),
-        onSurfaceVariantSummary = Color(0xFF757575),
-        onSurfaceVariantActions = Color(0xFF8C8C8C),
-        disabledOnSurface = Color(0xFF757575).copy(alpha = 0.45f),
-        surfaceContainer = Color(0xFFFFFFFF),
-        onSurfaceContainer = Color(0xFF141414),
-        onSurfaceContainerVariant = Color(0xFF757575),
-        surfaceContainerHigh = Color(0xFFE8E8E8),
-        onSurfaceContainerHigh = Color(0xFF141414),
-        surfaceContainerHighest = Color(0xFFDCDCDC),
-        onSurfaceContainerHighest = Color(0xFF141414),
-        outline = Color(0xFFE5E5E5),
-        dividerLine = Color(0xFFEAEAEA),
-        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDeep else Color(0xFF7AA3FA),
-        sliderKeyPointForeground = primary,
-        sliderBackground = Color(0xFFEAEAEA),
+        primary = brand.brandCore,
+        onPrimary = controls.onPrimary,
+        primaryVariant = brand.brandGradientEnd,
+        onPrimaryVariant = controls.onPrimary,
+        disabledPrimary = controls.disabledPrimary,
+        disabledOnPrimary = controls.disabledOnPrimary,
+        disabledPrimaryButton = controls.disabledPrimaryButton,
+        disabledOnPrimaryButton = controls.disabledOnPrimary,
+        disabledPrimarySlider = controls.disabledPrimarySlider,
+        primaryContainer = brand.brandContainer,
+        onPrimaryContainer = brand.onBrandContainer,
+        secondary = neutrals.secondaryControl,
+        onSecondary = controls.onPrimary,
+        secondaryVariant = neutrals.surfaceContainerHigh,
+        onSecondaryVariant = neutrals.textPrimary,
+        disabledSecondary = neutrals.disabledControl,
+        disabledOnSecondary = neutrals.textTertiary,
+        disabledSecondaryVariant = neutrals.disabledControl,
+        disabledOnSecondaryVariant = neutrals.textTertiary,
+        background = neutrals.background,
+        onBackground = neutrals.textPrimary,
+        onBackgroundVariant = neutrals.textSecondary,
+        surface = neutrals.background,
+        onSurface = neutrals.textPrimary,
+        surfaceVariant = neutrals.surfaceContainerHigh,
+        onSurfaceSecondary = neutrals.textPrimary.copy(alpha = 0.78f),
+        onSurfaceVariantSummary = neutrals.textSecondary,
+        onSurfaceVariantActions = neutrals.textTertiary,
+        disabledOnSurface = neutrals.textSecondary.copy(alpha = 0.45f),
+        surfaceContainer = neutrals.surfaceContainer,
+        onSurfaceContainer = neutrals.textPrimary,
+        onSurfaceContainerVariant = neutrals.textSecondary,
+        surfaceContainerHigh = neutrals.surfaceContainerHigh,
+        onSurfaceContainerHigh = neutrals.textPrimary,
+        surfaceContainerHighest = neutrals.surfaceContainerHighest,
+        onSurfaceContainerHighest = neutrals.textPrimary,
+        outline = neutrals.outline,
+        dividerLine = neutrals.dividerLine,
+        sliderKeyPoint = controls.sliderKeyPoint,
+        sliderKeyPointForeground = brand.brandCore,
+        sliderBackground = neutrals.dividerLine,
     )
 }
 
-/** 深色主题 Miuix 色板：补全所有主色/禁用/滑块/容器槽位，确保澎湃蓝与哔哩粉对比度和容器层级统一。 */
-fun hyperDarkColors(style: Int = BdFunPalette.StyleHyperBlue): Colors {
-    val pink = BdFunPalette.isBiliPink(style)
-    val primary = if (pink) BdFunPalette.BiliPinkDark else BdFunPalette.HyperBlueDark
-    val onPrimary = Color.White
-    val primaryDeep = if (pink) BdFunPalette.BiliPinkDarkDeep else BdFunPalette.HyperBlueDarkDeep
-    val disabledPrimary = if (pink) Color(0xFF3E2930) else Color(0xFF263759)
-    val disabledPrimaryButton = if (pink) Color(0xFF3E2930) else Color(0xFF263759)
-    val disabledOnPrimary = if (pink) Color(0xFFB38B97) else Color(0xFF7C94C4)
-    val disabledSlider = if (pink) Color(0xFF5A3541) else Color(0xFF334B78)
-    val primaryContainer = if (pink) Color(0xFF3B232B) else Color(0xFF1F2D4A)
-    val onPrimaryContainer = if (pink) Color(0xFFF7A8BF) else Color(0xFF9EBCFC)
+/** 深色主题 Miuix 色板：按持久化 `style` 解析至 `BrandPaletteRegistry`。 */
+fun hyperDarkColors(style: Int = BdFunPalette.StyleHyperBlue): Colors =
+    hyperDarkColors(BrandPaletteRegistry.fromStoredStyle(style).id)
+
+/** 深色主题 Miuix 色板：完整映射方案 A 暗夜中性与四级品牌色槽位，确保任意已注册品牌对比度与层级统一。 */
+fun hyperDarkColors(brandId: BrandPaletteId): Colors {
+    val mode = BrandPaletteRegistry.resolve(brandId).dark
+    val brand = mode.brand
+    val controls = mode.controls
+    val neutrals = mode.neutrals
     return miuixDarkColorScheme(
-        primary = primary,
-        onPrimary = onPrimary,
-        primaryVariant = primaryDeep,
-        onPrimaryVariant = onPrimary,
-        disabledPrimary = disabledPrimary,
-        disabledOnPrimary = disabledOnPrimary,
-        disabledPrimaryButton = disabledPrimaryButton,
-        disabledOnPrimaryButton = disabledOnPrimary,
-        disabledPrimarySlider = disabledSlider,
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = onPrimaryContainer,
-        secondary = Color(0xFF3A3A3C),
-        onSecondary = Color(0xFFF5F5F5),
-        secondaryVariant = Color(0xFF363636),
-        onSecondaryVariant = Color(0xFFF5F5F5),
-        disabledSecondary = Color(0xFF2C2C2E),
-        disabledOnSecondary = Color(0xFF6E6E73),
-        disabledSecondaryVariant = Color(0xFF2C2C2E),
-        disabledOnSecondaryVariant = Color(0xFF6E6E73),
-        background = Color(0xFF000000),
-        onBackground = Color(0xFFF5F5F5),
-        onBackgroundVariant = Color(0xFF8F8F8F),
-        surface = Color(0xFF000000),
-        onSurface = Color(0xFFF5F5F5),
-        surfaceVariant = Color(0xFF363636),
-        onSurfaceSecondary = Color(0xFFF5F5F5).copy(alpha = 0.80f),
-        onSurfaceVariantSummary = Color(0xFF8F8F8F),
-        onSurfaceVariantActions = Color(0xFF8E8E93),
-        disabledOnSurface = Color(0xFF8F8F8F).copy(alpha = 0.45f),
-        surfaceContainer = Color(0xFF242424),
-        onSurfaceContainer = Color(0xFFF5F5F5),
-        onSurfaceContainerVariant = Color(0xFF8F8F8F),
-        surfaceContainerHigh = Color(0xFF363636),
-        onSurfaceContainerHigh = Color(0xFFF5F5F5),
-        surfaceContainerHighest = Color(0xFF434343),
-        onSurfaceContainerHighest = Color(0xFFF5F5F5),
-        outline = Color(0xFF3D3D3D),
-        dividerLine = Color(0xFF303030),
-        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDarkDeep else BdFunPalette.HyperBlueDarkDeep,
-        sliderKeyPointForeground = primary,
-        sliderBackground = Color(0xFF2C2C2E),
+        primary = brand.brandCore,
+        onPrimary = controls.onPrimary,
+        primaryVariant = brand.brandGradientEnd,
+        onPrimaryVariant = controls.onPrimary,
+        disabledPrimary = controls.disabledPrimary,
+        disabledOnPrimary = controls.disabledOnPrimary,
+        disabledPrimaryButton = controls.disabledPrimaryButton,
+        disabledOnPrimaryButton = controls.disabledOnPrimary,
+        disabledPrimarySlider = controls.disabledPrimarySlider,
+        primaryContainer = brand.brandContainer,
+        onPrimaryContainer = brand.onBrandContainer,
+        secondary = neutrals.secondaryControl,
+        onSecondary = neutrals.textPrimary,
+        secondaryVariant = neutrals.surfaceContainerHigh,
+        onSecondaryVariant = neutrals.textPrimary,
+        disabledSecondary = neutrals.disabledControl,
+        disabledOnSecondary = neutrals.textTertiary,
+        disabledSecondaryVariant = neutrals.disabledControl,
+        disabledOnSecondaryVariant = neutrals.textTertiary,
+        background = neutrals.background,
+        onBackground = neutrals.textPrimary,
+        onBackgroundVariant = neutrals.textSecondary,
+        surface = neutrals.background,
+        onSurface = neutrals.textPrimary,
+        surfaceVariant = neutrals.surfaceContainerHigh,
+        onSurfaceSecondary = neutrals.textPrimary.copy(alpha = 0.80f),
+        onSurfaceVariantSummary = neutrals.textSecondary,
+        onSurfaceVariantActions = neutrals.textTertiary,
+        disabledOnSurface = neutrals.textSecondary.copy(alpha = 0.45f),
+        surfaceContainer = neutrals.surfaceContainer,
+        onSurfaceContainer = neutrals.textPrimary,
+        onSurfaceContainerVariant = neutrals.textSecondary,
+        surfaceContainerHigh = neutrals.surfaceContainerHigh,
+        onSurfaceContainerHigh = neutrals.textPrimary,
+        surfaceContainerHighest = neutrals.surfaceContainerHighest,
+        onSurfaceContainerHighest = neutrals.textPrimary,
+        outline = neutrals.outline,
+        dividerLine = neutrals.dividerLine,
+        sliderKeyPoint = controls.sliderKeyPoint,
+        sliderKeyPointForeground = brand.brandCore,
+        sliderBackground = neutrals.disabledControl,
     )
 }
 
-/** Material 控件与 Miuix 共用中性表面和主题主色，避免独立页面沿用旧色板。 */
-fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleHyperBlue): androidx.compose.material3.ColorScheme {
-    val colors = if (dark) hyperDarkColors(style) else hyperLightColors(style)
+/** Material 控件与 Miuix 共用方案 A 有色中性表面和品牌主色，按持久化 `style` 解析。 */
+fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleHyperBlue): ColorScheme =
+    appMaterialColors(dark, BrandPaletteRegistry.fromStoredStyle(style).id)
+
+/** Material 控件与 Miuix 共用方案 A 有色中性表面和品牌主色，按 `BrandPaletteId` 解析。 */
+fun appMaterialColors(dark: Boolean, brandId: BrandPaletteId): ColorScheme {
+    val colors = if (dark) hyperDarkColors(brandId) else hyperLightColors(brandId)
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = colors.primary,

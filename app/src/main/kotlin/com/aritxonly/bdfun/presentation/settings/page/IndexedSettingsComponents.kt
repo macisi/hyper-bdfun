@@ -1,9 +1,13 @@
 package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.settings.*
 import com.aritxonly.bdfun.feature.settings.application.IndexedSettingsStateHolder
@@ -74,20 +78,33 @@ private fun IndexedDropdown(entry: Setting, value: SettingValue, runtime: Settin
         original.options.getOrNull(indexedOptionIndex(original, value, fallback = -1))?.title
     } else null
     val optionTitles = remember(entry.options) { entry.options.map { it.title } }
-    TeakSettingsDropdownRow(title = entry.title, description = description,
-        options = optionTitles,
-        selected = selected,
-        closedValue = closedValue,
-        onSelected = { index ->
-            if (entry.prefName in setOf("dark_mode", "color_style")) {
-                ui.pendingDark = index
-                runtime.scope.launch {
-                    delay(260)
-                    updateIndexedSetting(controller, runtime, entry.prefName, entry.options[index].value)
-                }
-            } else updateIndexedSetting(controller, runtime, entry.prefName, entry.options[index].value)
+    val reveal = LocalThemeRevealController.current
+    var rowAnchor by remember { mutableStateOf<Offset?>(null) }
+    Box(
+        modifier = Modifier.onGloballyPositioned { coords ->
+            val topLeft = coords.positionInRoot()
+            rowAnchor = Offset(topLeft.x + coords.size.width * 0.78f, topLeft.y + coords.size.height * 0.5f)
         },
-    )
+    ) {
+        TeakSettingsDropdownRow(title = entry.title, description = description,
+            options = optionTitles,
+            selected = selected,
+            closedValue = closedValue,
+            onSelected = { index ->
+                if (entry.prefName in setOf("dark_mode", "color_style")) {
+                    val nextValue = entry.options[index].value
+                    if (nextValue != value) {
+                        ui.pendingDark = index
+                        runtime.scope.launch {
+                            delay(180)
+                            val apply = { updateIndexedSetting(controller, runtime, entry.prefName, nextValue) }
+                            if (reveal != null) reveal.transition(rowAnchor, apply) else apply()
+                        }
+                    }
+                } else updateIndexedSetting(controller, runtime, entry.prefName, entry.options[index].value)
+            },
+        )
+    }
 }
 
 @Composable

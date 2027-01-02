@@ -88,8 +88,18 @@ fun TeakUITheme(
     val retainPage = remember { movableContentOf<@Composable () -> Unit> { page -> page() } }
     val host: @Composable () -> Unit = {
         retainPage {
-            TeakContentTheme(dark, lightColors, darkColors, materialColors, blurEnabled,
-                refractionEnabled, fontScale, hapticsEnabled, predictiveBackEnabled, content)
+            TeakContentTheme(
+                dark = dark,
+                lightColors = lightColors,
+                darkColors = darkColors,
+                materialColors = materialColors,
+                blurEnabled = blurEnabled,
+                refractionEnabled = refractionEnabled,
+                fontScale = fontScale,
+                hapticsEnabled = hapticsEnabled,
+                predictiveBackEnabled = predictiveBackEnabled,
+                content = content,
+            )
         }
     }
     val theme = registeredTheme(mode)

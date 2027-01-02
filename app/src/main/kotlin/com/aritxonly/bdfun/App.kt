@@ -112,6 +112,8 @@ fun BdFunApp(settings: SettingsStore, overlay: @Composable () -> Unit = {}) {
             fontScale = settings.fontScale,
             hapticsEnabled = settings.vibrationEnabled,
             predictiveBackEnabled = settings.predictiveBackEnabled,
+            colorStyle = settings.colorStyle,
+            animationsEnabled = settings.animationsEnabled,
         ) {
             com.aritxonly.bdfun.ui.WithOfficialMiuixGlass {
                 val background = androidx.compose.material3.MaterialTheme.colorScheme.background

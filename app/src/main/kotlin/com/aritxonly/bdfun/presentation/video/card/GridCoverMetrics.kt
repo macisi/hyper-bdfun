@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.teakui.theme.tabularNumbers
 
 @Composable
 internal fun BoxScope.GridCoverMetrics(
@@ -49,17 +50,16 @@ internal fun BoxScope.GridCoverMetrics(
         fontSize = 10.5.sp * metricScale,
         lineHeight = 12.5.sp * metricScale,
         fontWeight = FontWeight.Medium,
-        fontFeatureSettings = "tnum",
         shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 3f),
         platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
+    ).tabularNumbers()
 
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(38.dp)
-            .background(CoverBottomScrim),
+            .background(rememberCoverBottomScrim()),
     )
     Row(
         modifier = Modifier
@@ -127,8 +127,7 @@ private fun BoxScope.CompactDurationPill(video: VideoItem, metricScale: Float) {
                 fontSize = 10.5.sp * metricScale,
                 lineHeight = 12.sp * metricScale,
                 fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum",
-            ),
+            ).tabularNumbers(),
         )
     }
 }

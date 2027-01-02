@@ -38,9 +38,10 @@ internal fun FeedLiveCard(live: FeedLiveRecommendation) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AsyncImage(model = rememberImageRequest(live.cover), contentDescription = live.title,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Text(if (live.live) "直播中" else "直播结束", color = colors.onPrimary,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(Capsule())
-                    .background(colors.primary).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp)
+            LiveStatusPill(
+                live = live.live,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
         }
         Text(live.title, color = colors.onSurfaceContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))

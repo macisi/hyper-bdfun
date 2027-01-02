@@ -47,7 +47,6 @@ import com.aritxonly.bdfun.navigateToSpace
 import com.aritxonly.bdfun.presentation.common.RankMedalBadge
 import com.aritxonly.bdfun.ui.CardBoundsHolder
 import com.aritxonly.bdfun.ui.CardPressPoint
-import com.aritxonly.bdfun.ui.CoverBottomScrim
 import com.aritxonly.bdfun.ui.FeedCardCornerRadius
 import com.aritxonly.bdfun.ui.FeedCardShape
 import com.aritxonly.bdfun.ui.LocalVideoCardMorphMenu
@@ -56,6 +55,7 @@ import com.aritxonly.bdfun.ui.UpBadge
 import com.aritxonly.bdfun.ui.VideoCardMoreButton
 import com.aritxonly.bdfun.ui.VideoChargeBadge
 import com.aritxonly.bdfun.ui.dispatchCardLongClick
+import com.aritxonly.bdfun.ui.rememberCoverBottomScrim
 import com.aritxonly.bdfun.ui.rememberFeedCardHairline
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.bdfun.ui.rememberOneTakeAnchor
@@ -195,7 +195,7 @@ private fun PopularVideoCover(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(34.dp)
-                .background(CoverBottomScrim),
+                .background(rememberCoverBottomScrim()),
         )
         if (video.duration > 0) {
             Text(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.navigation.rememberTeakReactionPress
+import com.aritxonly.teakui.theme.tabularNumbers
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -52,6 +54,7 @@ internal fun FeedAction(
                 Text(
                     text = countText,
                     color = tint ?: colors.onBackgroundVariant,
+                    style = LocalTextStyle.current.tabularNumbers(),
                     fontSize = 12.sp,
                     modifier = Modifier.offset(y = 1.dp),
                 )

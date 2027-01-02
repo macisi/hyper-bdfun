@@ -112,4 +112,25 @@ class RichTextPolicyTest {
         assertEquals(0, analyzeRichText("13:99 100:200", emptyMap(), emptyMap(), false, timestampClick = true)
             .hits.count { it.timestampSeconds != null })
     }
+
+    @Test fun hashtagsHighlightInlineAndRejectInvalidOrOverlappingTokens() {
+        val plan = analyzeRichText("今天逛 #HyperOS4# 和 #质感打磨# 真不错", emptyMap(), emptyMap(), false)
+        assertTrue(plan.hasHashtag)
+        assertFalse(plan.plainText(false))
+        assertEquals(listOf("HyperOS4", "质感打磨"), plan.hits.map { it.hashtag })
+        assertEquals(listOf("#HyperOS4#", "#质感打磨#"), plan.hits.map {
+            "今天逛 #HyperOS4# 和 #质感打磨# 真不错".substring(it.start, it.end)
+        })
+
+        for (invalid in listOf("未闭合 #话题", "空标签 ##", "空白 #   #", "跨行 #a\nb#")) {
+            val invalidPlan = analyzeRichText(invalid, emptyMap(), emptyMap(), false)
+            assertFalse(invalid, invalidPlan.hasHashtag)
+            assertTrue(invalid, invalidPlan.plainText(false))
+        }
+
+        val urlWins = analyzeRichText("https://example.test/#tag#", emptyMap(), emptyMap(), false)
+        assertFalse(urlWins.hasHashtag)
+        assertEquals(1, urlWins.hits.size)
+        assertNotNull(urlWins.hits.single().linkUrl)
+    }
 }

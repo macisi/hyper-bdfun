@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.design.BdFunPalette
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 
 @Composable
 internal fun GridVideoCover(
@@ -42,12 +40,7 @@ internal fun GridVideoCover(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .height(3.dp)
-                    .background(
-                        BdFunPalette.brand(
-                            com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.colorStyle,
-                            dark = true,
-                        ),
-                    ),
+                    .background(LocalBdFunTokens.current.brandCore),
             )
         }
 

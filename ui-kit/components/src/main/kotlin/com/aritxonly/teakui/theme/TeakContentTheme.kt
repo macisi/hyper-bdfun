@@ -10,15 +10,25 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.aritxonly.teakui.chrome.LocalAppAnimationsEnabled
+import com.aritxonly.teakui.chrome.LocalReducedMotion
+import com.aritxonly.teakui.chrome.TeakMotion
+import com.aritxonly.teakui.chrome.isReducedMotion
+import com.aritxonly.teakui.chrome.rememberSystemAnimatorDurationScale
+import com.aritxonly.teakui.material.LocalMaterialTier
 import com.aritxonly.teakui.material.LocalTeakMaterialSpec
 import com.aritxonly.teakui.material.TeakMaterialFineTuning
 import com.aritxonly.teakui.material.TeakMaterialSpec
+import com.aritxonly.teakui.material.resolveMaterialTier
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -56,31 +66,16 @@ fun TeakContentTheme(
     fontScale: Float = 1f,
     hapticsEnabled: Boolean = true,
     predictiveBackEnabled: Boolean = false,
+    animationsEnabled: Boolean = LocalAppAnimationsEnabled.current,
     content: @Composable () -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val activity = remember(context) {
-        var owner = context
-        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
-        owner as? android.app.Activity
+    ConfigureTeakActivityWindow(materialColors.background)
+    val materialTier = remember(blurEnabled) {
+        resolveMaterialTier(blurEnabled, isRuntimeShaderSupported())
     }
-    androidx.compose.runtime.DisposableEffect(activity, materialColors.background) {
-        activity?.window?.let { window ->
-            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-            if (Build.VERSION.SDK_INT >= 30) {
-                window.attributes = window.attributes.apply {
-                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
-            }
-            val typed = activity.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
-            val isTranslucent = try { typed.getBoolean(0, false) } finally { typed.recycle() }
-            if (!isTranslucent) {
-                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(materialColors.background.toArgb()))
-            }
-        }
-        onDispose { }
-    }
+    val systemDurationScale = rememberSystemAnimatorDurationScale()
+    val reducedMotion = isReducedMotion(animationsEnabled, systemDurationScale)
+    SideEffect { TeakMotion.sync(animationsEnabled, systemDurationScale) }
     val mode = if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
     val controller = remember(mode, lightColors, darkColors) {
         ThemeController(
@@ -96,17 +91,7 @@ fun TeakContentTheme(
             fontScale = baseDensity.fontScale * fontScale,
         )
     }
-    val materialSpec = remember(blurEnabled, refractionEnabled) {
-        TeakMaterialSpec(
-            enabled = blurEnabled,
-            blurEnabled = blurEnabled && Build.VERSION.SDK_INT >= 33,
-            navigationTintAlpha = 0.72f,
-            fineTuning = TeakMaterialFineTuning.Default.copy(
-                refractionEnabled = refractionEnabled,
-                postRefractionBlurEnabled = refractionEnabled,
-            ),
-        )
-    }
+    val materialSpec = rememberTeakMaterialSpec(blurEnabled, refractionEnabled)
     // 文字字重完全交给系统默认：不写死 350 / Light，用户系统里调粗调细会跟着变。
     val systemHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val haptics = if (hapticsEnabled) systemHaptics else SilentHapticFeedback
@@ -116,6 +101,9 @@ fun TeakContentTheme(
         SegmentSelection.channel(activeColors.primary, activeColors.onPrimary),
     )
     CompositionLocalProvider(
+        LocalMaterialTier provides materialTier,
+        LocalReducedMotion provides reducedMotion,
+        LocalAppAnimationsEnabled provides animationsEnabled,
         LocalSegmentPalette provides segmentPalette,
         LocalTeakPredictiveBackEnabled provides predictiveBackEnabled,
         top.yukonga.miuix.kmp.glass.LocalGlassPopupPredictiveBack provides predictiveBackEnabled,
@@ -139,5 +127,46 @@ fun TeakContentTheme(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberTeakMaterialSpec(blurEnabled: Boolean, refractionEnabled: Boolean): TeakMaterialSpec =
+    remember(blurEnabled, refractionEnabled) {
+        TeakMaterialSpec(
+            enabled = blurEnabled,
+            blurEnabled = blurEnabled && Build.VERSION.SDK_INT >= 33,
+            navigationTintAlpha = 0.72f,
+            fineTuning = TeakMaterialFineTuning.Default.copy(
+                refractionEnabled = refractionEnabled,
+                postRefractionBlurEnabled = refractionEnabled,
+            ),
+        )
+    }
+
+@Composable
+private fun ConfigureTeakActivityWindow(background: Color) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) {
+        var owner = context
+        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
+        owner as? android.app.Activity
+    }
+    androidx.compose.runtime.DisposableEffect(activity, background) {
+        activity?.window?.let { window ->
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            }
+            val typed = activity.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+            val isTranslucent = try { typed.getBoolean(0, false) } finally { typed.recycle() }
+            if (!isTranslucent) {
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background.toArgb()))
+            }
+        }
+        onDispose { }
     }
 }

@@ -30,6 +30,7 @@ object TeakIcons {
     val Delete: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Delete
     val Download: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Download
     val ExpandMore: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.ExpandMore
+    val Favorites: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Favorites
     val Filter: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Filter
     val Folder: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Folder
     val Home: ImageVector @Composable get() = AdaptiveTeakUIIcons.current.Home

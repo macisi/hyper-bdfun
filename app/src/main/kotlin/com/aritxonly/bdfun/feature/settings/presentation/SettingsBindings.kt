@@ -22,7 +22,7 @@ open class SettingsBindings internal constructor(
     override val message: com.aritxonly.bdfun.core.domain.MessageSettings get() = this
     override val general: com.aritxonly.bdfun.core.domain.GeneralSettings get() = this
     val state get() = controller.state
-    private val projection = SettingsPresentationStateHolder(scope, state) { TeakMotion.enabled = controller.animationsEnabled }
+    private val projection = SettingsPresentationStateHolder(scope, state) { TeakMotion.sync(controller.animationsEnabled) }
     override var dynamicColor: Boolean by projection.property("dynamicColorState", { controller.dynamicColor }, { controller.dynamicColor = it })
     override var previewNoticeAcked: Boolean by projection.property("previewAckState", { controller.previewNoticeAcked }, { controller.previewNoticeAcked = it })
     override var refractionEnabled: Boolean by projection.property("refractionState", { controller.refractionEnabled }, { controller.refractionEnabled = it })

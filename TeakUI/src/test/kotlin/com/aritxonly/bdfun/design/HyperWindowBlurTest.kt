@@ -112,7 +112,7 @@ class HyperWindowBlurTest {
         val light = hyperLightColors(BdFunPalette.StyleBiliPink)
         val dark = hyperDarkColors(BdFunPalette.StyleBiliPink)
         assertEquals(Color.White, resolveHyperSheetCardColor(light.surfaceContainer, light.surfaceContainerHigh, isDark = false))
-        assertEquals(Color(0xFF363636), resolveHyperSheetCardColor(dark.surfaceContainer, dark.surfaceContainerHigh, isDark = true))
+        assertEquals(dark.surfaceContainerHigh, resolveHyperSheetCardColor(dark.surfaceContainer, dark.surfaceContainerHigh, isDark = true))
     }
 
     @Test

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.teakui.theme.tabularNumbers
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.core.model.user.UserProfile
 import com.aritxonly.bdfun.feature.mine.application.*
@@ -137,7 +138,7 @@ private fun androidx.compose.foundation.layout.RowScope.MineIdentity(shown: User
                 color = colors.onBackgroundVariant,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)).tabularNumbers(),
             )
         }
     }

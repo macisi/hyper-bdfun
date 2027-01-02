@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -23,7 +24,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import com.aritxonly.bdfun.design.contrastOnAccent
+import com.aritxonly.teakui.material.diffuseBrandGlow
+import com.aritxonly.teakui.material.periodicDiagonalShimmer
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.PI
@@ -53,26 +57,50 @@ internal fun FansMedal(name: String, level: Int, rgb: Int) {
     }
 }
 
-/** 个人空间与「我的」页共用的大会员胶囊：主题主色胶囊配高对比文字，非会员为灰色。 */
+/** 个人空间与「我的」页共用的大会员胶囊：斜向微渐变 + 同色系弥散光晕 + 周期性斜向扫光（非会员为灰色）。 */
 @Composable
 internal fun AccountVipBadge(text: String, active: Boolean = true, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
-    val activeBg = colors.primary
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(if (active) activeBg else colors.onBackground.copy(alpha = 0.10f))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = if (active) contrastOnAccent(activeBg) else colors.onBackgroundVariant,
-            fontSize = 8.5.sp,
-            lineHeight = 11.sp,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            maxLines = 1,
+    val tokens = LocalBdFunTokens.current
+    val gradient = Brush.linearGradient(
+        colors = listOf(tokens.brandGradientStart, tokens.brandGradientMid, tokens.brandGradientEnd),
+        start = Offset.Zero,
+        end = Offset.Infinite,
+    )
+    val outerModifier = if (active) {
+        modifier.diffuseBrandGlow(
+            glowColor = tokens.brandGlow,
+            shape = CircleShape,
+            tightRadius = 8.dp,
+            wideRadius = 18.dp,
+            yOffset = 3.dp,
         )
+    } else {
+        modifier
+    }
+    val innerModifier = if (active) {
+        Modifier
+            .clip(CircleShape)
+            .background(gradient)
+            .periodicDiagonalShimmer(shape = CircleShape)
+            .padding(horizontal = 6.dp, vertical = 1.5.dp)
+    } else {
+        Modifier
+            .clip(CircleShape)
+            .background(colors.onBackground.copy(alpha = 0.10f))
+            .padding(horizontal = 6.dp, vertical = 1.5.dp)
+    }
+    Box(modifier = outerModifier, contentAlignment = Alignment.Center) {
+        Box(modifier = innerModifier, contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                color = if (active) contrastOnAccent(tokens.brandGradientMid) else colors.onBackgroundVariant,
+                fontSize = 8.5.sp,
+                lineHeight = 11.sp,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                maxLines = 1,
+            )
+        }
     }
 }
 

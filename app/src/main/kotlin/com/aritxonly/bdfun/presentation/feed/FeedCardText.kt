@@ -13,15 +13,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.core.model.feed.FeedItem
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun FeedCardText(item: FeedItem, expanded: Boolean) {
     val colors = MiuixTheme.colorScheme
+    val tokens = LocalBdFunTokens.current
     val context = LocalContext.current
 
     if (item.moduleTag.isNotBlank()) {
-        Text(item.moduleTag, color = colors.primary, fontSize = 12.sp,
+        Text(item.moduleTag, color = tokens.brandText, fontSize = 12.sp,
             modifier = Modifier.padding(top = 8.dp))
     }
 
@@ -51,7 +53,7 @@ internal fun FeedCardText(item: FeedItem, expanded: Boolean) {
             onMentionClick = { mid -> if (mid > 0) navigateToSpace(context, mid) },
             style = EmoteTextStyle(
                 color = colors.onBackground,
-                mentionColor = colors.primary,
+                mentionColor = tokens.brandText,
                 fontSize = 15.5.sp,
                 lineHeight = 23.sp,
                 maxLines = if (expanded) Int.MAX_VALUE else 6,

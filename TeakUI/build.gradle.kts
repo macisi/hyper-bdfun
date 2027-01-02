@@ -36,7 +36,7 @@ composeCompiler {
 }
 
 dependencies {
-    implementation(project(":ui-kit:teakui"))
+    api(project(":ui-kit:teakui"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.compose.material3)

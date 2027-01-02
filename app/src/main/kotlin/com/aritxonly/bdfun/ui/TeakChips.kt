@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import com.aritxonly.teakui.material.TeakGlassRecipes
 import com.aritxonly.teakui.material.TeakGlassSurface
 import com.aritxonly.teakui.material.LocalTeakBackdrop
@@ -51,26 +52,34 @@ fun UpBadge() = RoleBadge("UP")
 @Composable
 fun AnchorBadge() = RoleBadge("主播")
 
-/** 身份小胶囊的统一实现：UP / 主播 都用它，避免两处样式漂移。 */
+/** 身份小胶囊的统一实现：UP / 主播 默认消费浅色品牌容器底色与无障碍主色文字，自定义色调时保留原色。 */
 @Composable
 fun RoleBadge(
     text: String,
-    color: Color = MiuixTheme.colorScheme.primary,
+    color: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     backgroundAlpha: Float = 0.14f,
-    textColor: Color = color,
+    textColor: Color = Color.Unspecified,
     fontSize: androidx.compose.ui.unit.TextUnit = 9.sp,
 ) {
+    val tokens = LocalBdFunTokens.current
+    val useBrandSemantic = color == Color.Unspecified
+    val resolvedBg = if (useBrandSemantic) tokens.brandContainer else color.copy(alpha = backgroundAlpha)
+    val resolvedText = when {
+        textColor != Color.Unspecified -> textColor
+        useBrandSemantic -> tokens.onBrandContainer
+        else -> color
+    }
     Box(
         modifier = modifier
             .clip(Capsule())
-            .background(color.copy(alpha = backgroundAlpha))
+            .background(resolvedBg)
             .padding(horizontal = 4.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = textColor,
+            color = resolvedText,
             fontSize = fontSize,
             lineHeight = if (fontSize == 9.sp) 10.sp else fontSize * 1.2f,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),

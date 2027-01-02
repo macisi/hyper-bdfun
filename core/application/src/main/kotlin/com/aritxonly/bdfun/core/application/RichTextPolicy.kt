@@ -11,13 +11,30 @@ data class RichTextHit(
     val mentionName: String? = null, val mentionMid: Long = 0L, val linkUrl: String? = null, val video: Boolean = false,
     /** 评论里的时间点（如 13:10）：点了跳到视频对应进度。 */
     val timestampSeconds: Int? = null,
+    /** 动态正文中的话题标签（如 `#话题#` 内的文本）。 */
+    val hashtag: String? = null,
 )
 data class RichTextAnalysis(
     val hits: List<RichTextHit>, val hasEmote: Boolean, val hasMention: Boolean, val hasUrl: Boolean,
     val mentionList: List<Map.Entry<String, Long>>,
     val hasTimestamp: Boolean = false,
+    val hasHashtag: Boolean = false,
 ) {
-    fun plainText(trailing: Boolean) = !hasEmote && !hasMention && !hasUrl && !hasTimestamp && !trailing
+    fun plainText(trailing: Boolean) = !hasEmote && !hasMention && !hasUrl && !hasTimestamp && !hasHashtag && !trailing
+}
+
+private val HashtagToken = Regex("#([^#\\r\\n]{1,40})#")
+
+private fun addRichHashtags(hits: MutableList<RichTextHit>, text: String) {
+    if ('#' !in text) return
+    for (match in HashtagToken.findAll(text)) {
+        val inner = match.groupValues[1]
+        if (inner.isBlank()) continue
+        val start = match.range.first
+        val end = match.range.last + 1
+        if (hits.any { it.start < end && start < it.end }) continue
+        hits += RichTextHit(start, end, hashtag = inner)
+    }
 }
 
 /**
@@ -58,6 +75,7 @@ fun analyzeRichText(
     /** 只有当前页面能把时间点转成 seek 时才标色；动态详情等无播放器的地方保持纯文本。 */
     timestampClick: Boolean = false,
     videoTokens: List<String> = videoTextTokens(text),
+    hashtagHighlight: Boolean = true,
 ): RichTextAnalysis {
     val compiled = mentionPattern(mentions, mentionClick)
     val mentionRegex = compiled.pattern
@@ -68,10 +86,12 @@ fun analyzeRichText(
     if (mayHaveEmote) addRichEmotes(hits, text, emotes)
     if (mentionRegex != null) addRichMentions(hits, text, mentionRegex, mentions)
     if (timestampClick) addRichTimestamps(hits, text)
+    if (hashtagHighlight) addRichHashtags(hits, text)
     if (hits.size > 1) hits.sortBy { it.start }
     return RichTextAnalysis(hits, mayHaveEmote && EmoteToken.containsMatchIn(text),
         mentionClick && mentionRegex?.containsMatchIn(text) == true, hasUrl, mentionList,
-        timestampClick && hits.any { it.timestampSeconds != null })
+        timestampClick && hits.any { it.timestampSeconds != null },
+        hashtagHighlight && hits.any { it.hashtag != null })
 }
 
 fun collectRichLinks(text: String): List<RichTextHit> {

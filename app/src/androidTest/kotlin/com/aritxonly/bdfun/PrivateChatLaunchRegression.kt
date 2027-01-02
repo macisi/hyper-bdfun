@@ -29,6 +29,11 @@ class PrivateChatLaunchRegression : Instrumentation() {
         if (suite == "adaptive-icons") { AdaptiveShellRegression(this, "device").captureIcons(); return }
         if (suite == "update-page") { UpdatePageRegression(this).run(); return }
         if (suite == "message-navigation") { MessageNavigationRegression(this).run(); return }
+        val focusedSuite = suite
+        if (focusedSuite in setOf("theme-switch", "home-dock", "capped-video-sheet")) {
+            AppearanceDockSheetRegression(this).run(checkNotNull(focusedSuite))
+            return
+        }
         if (suite in setOf("adaptive-shell", "adaptive-interactions", "settings-material")) {
             AdaptiveShellRegression(this, material).run(
                 interactions = suite == "adaptive-interactions", settingsMaterial = suite == "settings-material",

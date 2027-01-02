@@ -203,7 +203,9 @@ fun TeakBareTheme(
         refractionEnabled = settings.refractionEnabled,
         fontScale = settings.fontScale,
         hapticsEnabled = settings.vibrationEnabled,
-            predictiveBackEnabled = settings.predictiveBackEnabled,
+        predictiveBackEnabled = settings.predictiveBackEnabled,
+        colorStyle = settings.colorStyle,
+        animationsEnabled = settings.animationsEnabled,
     ) {
         WithOfficialMiuixGlass {
             androidx.compose.runtime.CompositionLocalProvider(

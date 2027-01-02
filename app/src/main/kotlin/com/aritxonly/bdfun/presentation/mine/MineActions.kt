@@ -1,8 +1,12 @@
 package com.aritxonly.bdfun.ui
 
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,26 +14,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aritxonly.bdfun.feature.mine.application.*
+import com.aritxonly.bdfun.design.LocalBdFunTokens
+import com.aritxonly.teakui.chrome.LocalReducedMotion
+import com.aritxonly.teakui.chrome.TeakMotionTokens
 import com.aritxonly.teakui.icons.AppGlyph
-import com.aritxonly.teakui.icons.ResourceGlyph
+import com.aritxonly.teakui.theme.tabularNumbers
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val QuickActionIconBaseShape = RoundedCornerShape(14.dp)
+
 @Composable
-internal fun MineQuickActions(cardShape: androidx.compose.ui.graphics.Shape, navigation: MineNavigation) {
+internal fun MineQuickActions(cardShape: Shape, navigation: MineNavigation) {
     val colors = MiuixTheme.colorScheme
-    val accent = colors.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -38,18 +53,10 @@ internal fun MineQuickActions(cardShape: androidx.compose.ui.graphics.Shape, nav
             .padding(vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickAction("离线缓存", Modifier.weight(1f), onClick = navigation.onOpenCache) {
-            androidx.compose.material3.Icon(teakIcons.Download, null, Modifier.size(26.dp), tint = accent)
-        }
-        QuickAction("历史记录", Modifier.weight(1f), onClick = navigation.onOpenHistory) {
-            androidx.compose.material3.Icon(teakIcons.Recent, null, Modifier.size(26.dp), tint = accent)
-        }
-        QuickAction("我的收藏", Modifier.weight(1f), onClick = navigation.onOpenLibrary) {
-            ResourceGlyph(res = TeakIcon.Star, tint = accent, size = 26.dp)
-        }
-        QuickAction("稍后再看", Modifier.weight(1f), onClick = navigation.onOpenWatchLater) {
-            androidx.compose.material3.Icon(teakIcons.SearchDevice, null, Modifier.size(26.dp), tint = accent)
-        }
+        QuickAction("离线缓存", teakIcons.Download, Modifier.weight(1f), onClick = navigation.onOpenCache)
+        QuickAction("历史记录", teakIcons.Recent, Modifier.weight(1f), onClick = navigation.onOpenHistory)
+        QuickAction("我的收藏", teakIcons.Favorites, Modifier.weight(1f), onClick = navigation.onOpenLibrary)
+        QuickAction("稍后再看", teakIcons.Playlist, Modifier.weight(1f), onClick = navigation.onOpenWatchLater)
     }
 }
 
@@ -63,6 +70,7 @@ internal fun StatCell(label: String, value: Long, modifier: Modifier = Modifier)
         Text(
             text = formatCount(value),
             color = colors.onBackground,
+            style = LocalTextStyle.current.tabularNumbers(),
             fontSize = 20.sp,
             lineHeight = 28.sp,
             fontWeight = FontWeight.Medium,
@@ -74,19 +82,62 @@ internal fun StatCell(label: String, value: Long, modifier: Modifier = Modifier)
 @Composable
 private fun QuickAction(
     label: String,
+    icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
-    icon: @Composable () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val tokens = LocalBdFunTokens.current
+    val reducedMotion = LocalReducedMotion.current
     val haptics = rememberTeakHaptics()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.90f else 1f,
+        animationSpec = if (pressed) {
+            TeakMotionTokens.microTween(durationMillis = 80)
+        } else {
+            TeakMotionTokens.resolveMicroSpec(reducedMotion)
+        },
+        label = "mine_quick_action_scale",
+    )
+    val pressSinkY by animateDpAsState(
+        targetValue = if (pressed && !reducedMotion) 1.5.dp else 0.dp,
+        animationSpec = if (pressed) {
+            TeakMotionTokens.microTween(durationMillis = 80)
+        } else {
+            TeakMotionTokens.resolveMicroSpec(reducedMotion)
+        },
+        label = "mine_quick_action_sink",
+    )
     Column(
-        modifier = modifier.clickable(interactionSource = null, indication = null) { haptics.tap(); onClick() },
+        modifier = modifier
+            .clickable(interactionSource = interactionSource, indication = null) {
+                haptics.tap()
+                onClick()
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.height(11.dp))
-        Text(text = label, color = colors.onBackground, fontSize = 11.5.sp)
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = pressSinkY.toPx()
+                }
+                .clip(QuickActionIconBaseShape)
+                .background(tokens.brandContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = tokens.brandCore,
+            )
+        }
+        Spacer(Modifier.height(9.dp))
+        Text(text = label, color = tokens.neutrals.textPrimary, fontSize = 11.5.sp)
     }
 }
 

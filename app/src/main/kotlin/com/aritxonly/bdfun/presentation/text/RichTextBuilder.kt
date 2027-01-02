@@ -26,6 +26,7 @@ private fun AnnotatedString.Builder.appendRichBody(runtime: RichTextRenderContex
         if (hit.emoteUrl != null) appendRichEmote(runtime, inline, hit, "emote-${position++}")
         else if (hit.linkUrl != null) appendRichLink(runtime, inline, hit)
         else if (hit.timestampSeconds != null) appendRichTimestamp(runtime, hit)
+        else if (hit.hashtag != null) appendRichHashtag(runtime, hit)
         else appendRichMention(runtime, inline, hit)
         index = hit.end
     }

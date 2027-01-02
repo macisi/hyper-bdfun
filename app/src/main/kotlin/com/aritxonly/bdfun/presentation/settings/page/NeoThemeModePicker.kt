@@ -16,16 +16,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.design.LocalBdFunTokens
 import com.aritxonly.teakui.settings.TeakSettingsSwitchRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -37,6 +44,24 @@ internal fun NeoThemeModePicker(mode: Int, onSelectMode: (Int) -> Unit) {
         2 -> true
         else -> systemDark
     }
+    val reveal = LocalThemeRevealController.current
+    var lightCenter by remember { mutableStateOf<Offset?>(null) }
+    var darkCenter by remember { mutableStateOf<Offset?>(null) }
+    var followCenter by remember { mutableStateOf<Offset?>(null) }
+
+    fun selectWithReveal(next: Int, origin: Offset?) {
+        val nextDark = when (next) {
+            1 -> false
+            2 -> true
+            else -> systemDark
+        }
+        if (nextDark != effectiveDark && reveal != null) {
+            reveal.transition(origin) { onSelectMode(next) }
+        } else {
+            onSelectMode(next)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -47,29 +72,47 @@ internal fun NeoThemeModePicker(mode: Int, onSelectMode: (Int) -> Unit) {
             NeoSettingsPreviewTile(
                 label = "浅色模式",
                 selected = !effectiveDark,
-                onClick = { onSelectMode(1) },
+                onClick = { selectWithReveal(1, lightCenter) },
                 previewHeight = 132.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { coords ->
+                        val topLeft = coords.positionInRoot()
+                        lightCenter = Offset(topLeft.x + coords.size.width * 0.5f, topLeft.y + coords.size.height * 0.5f)
+                    },
             ) {
                 NeoThemePreviewArtwork(darkPreview = false)
             }
             NeoSettingsPreviewTile(
                 label = "深色模式",
                 selected = effectiveDark,
-                onClick = { onSelectMode(2) },
+                onClick = { selectWithReveal(2, darkCenter) },
                 previewHeight = 132.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { coords ->
+                        val topLeft = coords.positionInRoot()
+                        darkCenter = Offset(topLeft.x + coords.size.width * 0.5f, topLeft.y + coords.size.height * 0.5f)
+                    },
             ) {
                 NeoThemePreviewArtwork(darkPreview = true)
             }
         }
-        TeakSettingsSwitchRow(
-            title = "跟随系统",
-            checked = mode == 0,
-            onCheckedChange = { follow ->
-                onSelectMode(if (follow) 0 else if (systemDark) 2 else 1)
+        Box(
+            modifier = Modifier.onGloballyPositioned { coords ->
+                val topLeft = coords.positionInRoot()
+                followCenter = Offset(topLeft.x + coords.size.width * 0.85f, topLeft.y + coords.size.height * 0.5f)
             },
-        )
+        ) {
+            TeakSettingsSwitchRow(
+                title = "跟随系统",
+                checked = mode == 0,
+                onCheckedChange = { follow ->
+                    val next = if (follow) 0 else if (systemDark) 2 else 1
+                    selectWithReveal(next, followCenter)
+                },
+            )
+        }
     }
 }
 
@@ -83,9 +126,10 @@ internal fun NeoSettingsPreviewTile(
     artwork: @Composable () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val tokens = LocalBdFunTokens.current
     val outerShape = HyperCornerShape(18.dp)
     val innerShape = HyperCornerShape(15.dp)
-    val borderModifier = if (selected) Modifier.border(2.5.dp, colors.primary, outerShape) else Modifier
+    val borderModifier = if (selected) Modifier.border(2.5.dp, tokens.brandCore, outerShape) else Modifier
     Column(
         modifier = modifier.clickable(interactionSource = null, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,7 +149,7 @@ internal fun NeoSettingsPreviewTile(
             text = label,
             fontSize = 13.5.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) colors.primary else colors.onBackground,
+            color = if (selected) tokens.brandText else colors.onBackground,
             maxLines = 1,
         )
     }
@@ -113,14 +157,9 @@ internal fun NeoSettingsPreviewTile(
 
 @Composable
 private fun NeoThemePreviewArtwork(darkPreview: Boolean) {
-    val gradient = if (darkPreview) {
-        listOf(Color(0xFF20293B), Color(0xFF151C2B))
-    } else {
-        listOf(Color(0xFFEDF2FD), Color(0xFFD9E6FC))
-    }
-    val cardColor = if (darkPreview) Color(0xFF2B3548) else Color.White
-    val primaryBar = if (darkPreview) Color(0xFF6B7487) else Color(0xFFB5C2D6)
-    val secondaryBar = if (darkPreview) Color(0xFF474F61) else Color(0xFFD6E0EE)
+    val tokens = LocalBdFunTokens.current
+    val palette = if (darkPreview) tokens.previewDarkPalette else tokens.previewLightPalette
+    val gradient = listOf(palette.backgroundStart, palette.backgroundEnd)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -134,12 +173,24 @@ private fun NeoThemePreviewArtwork(darkPreview: Boolean) {
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(cardColor)
+                    .background(palette.cardSurface)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
             ) {
-                Box(Modifier.fillMaxWidth(0.72f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(primaryBar))
-                Box(Modifier.fillMaxWidth(0.46f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(secondaryBar))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.accentBarPrimary),
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.46f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.accentBarSecondary),
+                )
             }
         }
     }

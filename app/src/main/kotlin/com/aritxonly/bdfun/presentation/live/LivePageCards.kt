@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.aritxonly.bdfun.core.model.live.LiveCard
 import com.aritxonly.bdfun.ui.AnchorBadge
-import com.aritxonly.bdfun.ui.CoverBottomScrim
 import com.aritxonly.bdfun.ui.FeedCardShape
 import com.aritxonly.bdfun.ui.FeedCardTopCoverShape
+import com.aritxonly.bdfun.ui.rememberCoverBottomScrim
 import com.aritxonly.bdfun.ui.rememberFeedCardHairline
 import com.aritxonly.bdfun.ui.rememberImageRequest
 import com.aritxonly.bdfun.ui.rememberPressScale
@@ -166,7 +166,7 @@ private fun BoxScope.LiveCoverOverlay(live: LiveCard) {
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(38.dp)
-            .background(CoverBottomScrim),
+            .background(rememberCoverBottomScrim()),
     )
     Row(
         modifier = Modifier

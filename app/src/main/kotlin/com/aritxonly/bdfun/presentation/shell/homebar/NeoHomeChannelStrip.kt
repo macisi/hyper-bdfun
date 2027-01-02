@@ -1,7 +1,6 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,17 +36,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.teakui.chrome.LocalReducedMotion
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
+import com.aritxonly.teakui.chrome.TeakMotionTokens
 import com.aritxonly.teakui.material.GlassMaterialRecipe
 import com.aritxonly.teakui.material.TeakGlassDefaults
 import com.aritxonly.teakui.material.TeakGlassSurface
 import com.aritxonly.teakui.systemMaterial
 import com.kyant.shapes.Capsule
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.sin
 
 private val ChannelCapsuleShape = Capsule()
 
@@ -111,12 +115,21 @@ internal fun NeoGlassChannelCapsule(
 ) {
     val selectedIndex = selected.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
-    val fallbackPos = animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-        label = "channel_indicator_pos",
-    )
-    val posState = position ?: fallbackPos
+    val reducedMotion = LocalReducedMotion.current
+    val fallbackAnim = remember { Animatable(selectedIndex.toFloat()) }
+    LaunchedEffect(selectedIndex, reducedMotion, position) {
+        if (position == null) {
+            fallbackAnim.animateTo(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = TeakMotionTokens.resolveComponentSpec(
+                    reducedMotion = reducedMotion,
+                    visibilityThreshold = 0.001f,
+                ),
+            )
+        }
+    }
+    val posState = position ?: fallbackAnim.asState()
+    val velocityProvider: () -> Float = { if (position == null) fallbackAnim.velocity else 0f }
     val slots = remember(options.size) { ChannelSlotMetrics(options.size) }
     val pillColor = if (isDark) Color(0x2EFFFFFF) else Color(0x16000000)
 
@@ -138,12 +151,18 @@ internal fun NeoGlassChannelCapsule(
                 .drawBehind {
                     // 读取 version 以在布局测量完成后重绘指示器；放在 padding 之后与 child.positionInParent() 坐标系完全一致。
                     slots.version
-                    val bounds = slots.interpolate(posState.value) ?: return@drawBehind
+                    val pos = posState.value
+                    val bounds = slots.interpolate(pos) ?: return@drawBehind
                     val pillHeight = size.height.coerceAtLeast(0f)
+                    val velocity = velocityProvider()
+                    val stretch = computeSegmentThumbStretch(pos, velocity, reducedMotion)
+                    val originX = computeSegmentThumbOriginX(velocity, stretch)
+                    val stretchedWidth = bounds.second * (1f + stretch)
+                    val stretchedLeft = bounds.first - (stretchedWidth - bounds.second) * originX
                     drawRoundRect(
                         color = pillColor,
-                        topLeft = Offset(bounds.first, 0f),
-                        size = Size(bounds.second, pillHeight),
+                        topLeft = Offset(stretchedLeft, 0f),
+                        size = Size(stretchedWidth, pillHeight),
                         cornerRadius = CornerRadius(pillHeight / 2f, pillHeight / 2f),
                     )
                 },
@@ -162,6 +181,19 @@ internal fun NeoGlassChannelCapsule(
             }
         }
     }
+}
+
+private fun computeSegmentThumbStretch(pos: Float, velocity: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion) return 0f
+    val frac = (pos - floor(pos)).coerceIn(0f, 1f)
+    val phaseStretch = sin(PI * frac).toFloat().coerceAtLeast(0f) * 0.11f
+    val velocityStretch = (abs(velocity) * 0.025f).coerceIn(0f, 0.13f)
+    return maxOf(phaseStretch, velocityStretch).coerceIn(0f, 0.14f)
+}
+
+private fun computeSegmentThumbOriginX(velocity: Float, stretch: Float): Float {
+    if (stretch <= 0.001f || velocity == 0f) return 0.5f
+    return if (velocity > 0f) 0.35f else 0.65f
 }
 
 @Composable

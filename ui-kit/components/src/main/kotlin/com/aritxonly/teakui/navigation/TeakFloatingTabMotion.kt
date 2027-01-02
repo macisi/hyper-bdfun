@@ -1,23 +1,82 @@
 package com.aritxonly.teakui.navigation
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.aritxonly.teakui.chrome.TeakMotionTokens
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** 直接移植自 HyperPiliPlus 的 `FloatingTabMotion.kt`；来源见 docs/PROVENANCE.md。 */
 internal object FloatingTabMotionDefaults {
     const val PressedScale = 52f / 56f
     const val MaximumStretch = 0.18f
     const val FullStretchTabsPerSecond = 8f
+    const val SpringFullStretchTabsPerSecond = 7.5f
+    const val SpringMidFlightStretch = 0.11f
+    const val DropletSquashRatio = 0.24f
     const val MaximumPanelOffsetDp = 4f
     const val SelectedIconPressedScale = 0.90f
+}
+
+@Immutable
+internal data class FloatingTabDropletDeformation(
+    val stretchX: Float,
+    val squashY: Float,
+    val originX: Float,
+)
+
+/**
+ * 计算液态水珠在拖拽或弹簧切页过程中的水平拉伸与体积守恒微压扁形变。
+ * 减弱动态效果开启时恒返回静止值。
+ */
+internal fun floatingTabDropletDeformation(
+    dragVelocityPxPerSecond: Float,
+    springVelocityTabsPerSecond: Float,
+    tabWidthPx: Float,
+    position: Float,
+    isDragging: Boolean,
+    reducedMotion: Boolean,
+): FloatingTabDropletDeformation {
+    if (reducedMotion || tabWidthPx <= 0f) {
+        return FloatingTabDropletDeformation(stretchX = 0f, squashY = 0f, originX = 0.5f)
+    }
+    if (isDragging) {
+        val stretch = floatingTabStretch(dragVelocityPxPerSecond, tabWidthPx)
+        return FloatingTabDropletDeformation(
+            stretchX = stretch,
+            squashY = stretch * FloatingTabMotionDefaults.DropletSquashRatio,
+            originX = floatingTabTransformOriginX(dragVelocityPxPerSecond, stretch),
+        )
+    }
+    val velocityStretch = (
+        abs(springVelocityTabsPerSecond) /
+            FloatingTabMotionDefaults.SpringFullStretchTabsPerSecond *
+            FloatingTabMotionDefaults.MaximumStretch
+        ).coerceIn(0f, FloatingTabMotionDefaults.MaximumStretch)
+    val frac = (position - floor(position)).coerceIn(0f, 1f)
+    val phaseStretch = sin(PI * frac).toFloat().coerceAtLeast(0f) *
+        FloatingTabMotionDefaults.SpringMidFlightStretch
+    val stretch = maxOf(velocityStretch, phaseStretch).coerceIn(0f, FloatingTabMotionDefaults.MaximumStretch)
+    val originX = if (stretch <= 0.001f || springVelocityTabsPerSecond == 0f) {
+        0.5f
+    } else {
+        val direction = if (springVelocityTabsPerSecond > 0f) 1f else -1f
+        val normalized = (stretch / FloatingTabMotionDefaults.MaximumStretch).coerceIn(0f, 1f)
+        (0.5f + direction * normalized * 0.28f).coerceIn(0.22f, 0.78f)
+    }
+    return FloatingTabDropletDeformation(
+        stretchX = stretch,
+        squashY = stretch * FloatingTabMotionDefaults.DropletSquashRatio,
+        originX = originX,
+    )
 }
 
 internal fun floatingTabSelectedIconScale(pressProgress: Float): Float {
@@ -146,31 +205,31 @@ internal class FloatingTabMotionState(
         selectionSync.clear()
     }
 
-    suspend fun settleTo(index: Int) {
+    suspend fun settleTo(index: Int, reducedMotion: Boolean = false) {
         directPosition?.let { draggedPosition ->
             position.snapTo(draggedPosition)
             directPosition = null
         }
-        animateTo(index)
+        animateTo(index, reducedMotion)
     }
 
-    private suspend fun animateTo(index: Int) {
+    private suspend fun animateTo(index: Int, reducedMotion: Boolean) {
         position.animateTo(
             targetValue = index.toFloat(),
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow,
+            animationSpec = TeakMotionTokens.resolveComponentSpec(
+                reducedMotion = reducedMotion,
+                visibilityThreshold = 0.001f,
             ),
         )
     }
 
-    suspend fun syncExternalSelection(index: Int) {
+    suspend fun syncExternalSelection(index: Int, reducedMotion: Boolean = false) {
         if (isDragging) return
         if (!selectionSync.shouldAnimateExternalSelection(index)) {
             return
         }
         if (abs(position.value - index) > 0.001f) {
-            settleTo(index)
+            settleTo(index, reducedMotion)
         }
     }
 }

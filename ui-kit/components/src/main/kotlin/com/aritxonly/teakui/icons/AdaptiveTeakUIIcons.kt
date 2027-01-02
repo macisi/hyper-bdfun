@@ -28,6 +28,7 @@ class AdaptiveTeakUIIcons private constructor(private val mode: ThemeMode) {
     val Delete: ImageVector get() = TeakIconMapping.Delete.resolve(mode)
     val Download: ImageVector get() = TeakIconMapping.Download.resolve(mode)
     val ExpandMore: ImageVector get() = TeakIconMapping.ExpandMore.resolve(mode)
+    val Favorites: ImageVector get() = TeakIconMapping.Favorites.resolve(mode)
     val Filter: ImageVector get() = TeakIconMapping.Filter.resolve(mode)
     val Folder: ImageVector get() = TeakIconMapping.Folder.resolve(mode)
     val Home: ImageVector get() = TeakIconMapping.Home.resolve(mode)

@@ -97,6 +97,13 @@ internal fun AnnotatedString.Builder.appendRichTimestamp(runtime: RichTextRender
     }
 }
 
+internal fun AnnotatedString.Builder.appendRichHashtag(runtime: RichTextRenderContext, hit: RichTextHit) {
+    val raw = runtime.content.text.substring(hit.start, hit.end)
+    pushStyle(SpanStyle(color = runtime.linkColor, fontWeight = FontWeight.Medium))
+    append(raw)
+    pop()
+}
+
 internal fun AnnotatedString.Builder.appendRichMention(runtime: RichTextRenderContext, inline: MutableMap<String, InlineTextContent>, hit: RichTextHit) {
     val text = runtime.content.text
     val mentionColor = runtime.style.mentionColor

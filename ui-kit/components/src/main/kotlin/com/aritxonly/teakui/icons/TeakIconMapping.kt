@@ -38,6 +38,7 @@ internal enum class TeakIconMapping(
     Delete(MiuixFamily.Delete),
     Download(MiuixFamily.Download),
     ExpandMore(MiuixFamily.ExpandMore),
+    Favorites(MiuixFamily.Favorites),
     Filter(MiuixFamily.Filter),
     Folder(MiuixFamily.Folder),
     Home(MiuixFamily.Home),

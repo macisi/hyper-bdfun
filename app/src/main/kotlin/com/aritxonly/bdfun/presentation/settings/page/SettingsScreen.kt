@@ -22,7 +22,9 @@ internal fun SettingsScreen(settings: SettingsBindings, navigation: SettingsNavi
     val pickWallpaper = rememberSettingsWallpaperPicker(settings)
     val runtime = SettingsPageRuntime(settings, cdn, cdnState, navigation, scope, pickWallpaper, dependencies.mineLayout, extensions)
     val browser = rememberSettingsBrowser()
-    SettingsBrowser(indexed, runtime, loggedIn, browser)
+    ThemeRevealHost(animationsEnabled = settings.animationsEnabled) {
+        SettingsBrowser(indexed, runtime, loggedIn, browser)
+    }
 }
 
 @Composable

@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.aritxonly.teakui.theme.tabularNumbers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -148,6 +150,7 @@ private fun BadgeNumber(label: String, modifier: Modifier = Modifier) {
     Text(
         text = label,
         color = MaterialTheme.colorScheme.onError,
+        style = LocalTextStyle.current.tabularNumbers(),
         fontSize = 10.sp,
         lineHeight = 12.sp,
         fontWeight = FontWeight.Medium,
