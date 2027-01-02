@@ -114,6 +114,16 @@ Release：
 bash ./gradlew :app:assembleRelease
 ```
 
+本地校验：
+
+```bash
+bash tools/local-check.sh --fast
+bash tools/local-check.sh --changed HEAD
+bash tools/local-check.sh --ci
+```
+
+其中 `--fast` 是快速静态门禁，`--changed [ref]` 只运行受变更影响的模块测试，`--ci` 对齐完整 Android CI。三者都要求 JDK 21。
+
 如果本机没有配置 Android SDK，请在项目根目录创建 `local.properties`：
 
 ```properties
