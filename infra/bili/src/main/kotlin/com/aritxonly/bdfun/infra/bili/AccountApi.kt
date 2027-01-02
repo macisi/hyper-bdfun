@@ -120,12 +120,12 @@ internal fun BiliApiContext.logout() {
 
 // ---------------------------------------------------------------- feed
 
-internal suspend fun BiliApiContext.ensureBuvid() {
-    if (cookieJar.value("buvid3").isNotBlank()) return
-    if (System.currentTimeMillis() < buvidRetryAt) return
+internal suspend fun BiliApiContext.ensureBuvid() = withContext(Dispatchers.IO) {
+    if (cookieJar.value("buvid3").isNotBlank()) return@withContext
+    if (System.currentTimeMillis() < buvidRetryAt) return@withContext
     buvidMutex.withLock {
-        if (cookieJar.value("buvid3").isNotBlank()) return
-        if (System.currentTimeMillis() < buvidRetryAt) return
+        if (cookieJar.value("buvid3").isNotBlank()) return@withContext
+        if (System.currentTimeMillis() < buvidRetryAt) return@withContext
         val ok = try {
             val request = Request.Builder()
                 .url("$API/x/frontend/finger/spi")

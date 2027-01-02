@@ -226,17 +226,18 @@ internal suspend fun BiliApiContext.danmakuWindow(cid: Long, indices: List<Int>)
 }
 
 /** 单段弹幕；空分段与失败都返回 null，交由调用方决定是否回退。 */
-internal suspend fun BiliApiContext.danmakuSegmentOrNull(cid: Long, index: Int): List<DanmakuItem>? {
-    if (cid <= 0L || index <= 0) return null
-    danmakuSegmentCache.get(cid, index)?.let { return it }
-    val bytes = cancellableCatching { fetchDanmakuSegment(cid, index) }.getOrNull()
-        ?: return null
-    val items = cancellableCatching {
-        mapDanmakuSegments(listOf(bytes), danmakuUserHash(mid))
-    }.getOrNull() ?: return null
-    danmakuSegmentCache.put(cid, index, items)
-    return items
-}
+internal suspend fun BiliApiContext.danmakuSegmentOrNull(cid: Long, index: Int): List<DanmakuItem>? =
+    withContext(Dispatchers.IO) {
+        if (cid <= 0L || index <= 0) return@withContext null
+        danmakuSegmentCache.get(cid, index)?.let { return@withContext it }
+        val bytes = cancellableCatching { fetchDanmakuSegment(cid, index) }.getOrNull()
+            ?: return@withContext null
+        val items = cancellableCatching {
+            mapDanmakuSegments(listOf(bytes), danmakuUserHash(mid))
+        }.getOrNull() ?: return@withContext null
+        danmakuSegmentCache.put(cid, index, items)
+        items
+    }
 
 /** 公共入口：单段请求只返回该段（不再整支视频重下）。 */
 internal suspend fun BiliApiContext.danmakuSegment(cid: Long, index: Int): List<DanmakuItem> =
@@ -253,7 +254,7 @@ private suspend fun BiliApiContext.danmakuXmlForWindow(cid: Long, indices: List<
     return all.filter { item -> ranges.any { item.timeMs in it } }
 }
 
-internal suspend fun BiliApiContext.fetchDanmakuSegment(cid: Long, index: Int): ByteArray? {
+internal suspend fun BiliApiContext.fetchDanmakuSegment(cid: Long, index: Int): ByteArray? = withContext(Dispatchers.IO) {
     val request = Request.Builder()
         .url(
             "https://api.bilibili.com/x/v2/dm/web/seg.so" +
@@ -263,8 +264,8 @@ internal suspend fun BiliApiContext.fetchDanmakuSegment(cid: Long, index: Int): 
         .header("Referer", "https://www.bilibili.com/")
         .get()
         .build()
-    return http.await(request).use { response ->
-        if (!response.isSuccessful) return null
+    http.await(request).use { response ->
+        if (!response.isSuccessful) return@withContext null
         response.body?.bytes()?.takeIf { it.isNotEmpty() }
     }
 }

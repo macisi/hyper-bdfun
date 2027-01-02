@@ -15,15 +15,16 @@ internal suspend fun BiliApiContext.danmakuCommands(aid: Long, cid: Long): List<
     danmakuView(aid, cid).commandDms.mapNotNull(::mapDanmakuCommand).sortedBy { it.startMs }
 }
 
-internal suspend fun BiliApiContext.danmakuView(aid: Long, cid: Long): DanmakuProto.DmWebViewReply {
-    val request = Request.Builder().url("$BILI_API/x/v2/dm/web/view?type=1&oid=$cid&pid=$aid")
-        .header("User-Agent", BILI_UA).header("Referer", "https://www.bilibili.com/").build()
-    val bytes = http.await(request).use {
-        check(it.isSuccessful) { "弹幕元数据请求失败（${it.code}）" }
-        it.body?.bytes() ?: error("弹幕元数据为空")
+internal suspend fun BiliApiContext.danmakuView(aid: Long, cid: Long): DanmakuProto.DmWebViewReply =
+    withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("$BILI_API/x/v2/dm/web/view?type=1&oid=$cid&pid=$aid")
+            .header("User-Agent", BILI_UA).header("Referer", "https://www.bilibili.com/").build()
+        val bytes = http.await(request).use {
+            check(it.isSuccessful) { "弹幕元数据请求失败（${it.code}）" }
+            it.body?.bytes() ?: error("弹幕元数据为空")
+        }
+        DanmakuProto.parseWebViewReply(bytes)
     }
-    return DanmakuProto.parseWebViewReply(bytes)
-}
 
 /**
  * 互动投票的实时票数。命令弹幕本身只带选项文案，比例要投完票后从 vote_info 取。

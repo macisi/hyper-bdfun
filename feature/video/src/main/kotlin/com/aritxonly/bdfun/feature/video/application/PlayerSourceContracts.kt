@@ -135,15 +135,7 @@ internal fun describeMediaUrlForLog(url: String?): String {
     }
 }
 
-internal fun Quality.videoTarget() = PlaybackVideoTarget(
-    qualityId = id,
-    mode = when {
-        isDolbyVisionQuality(this) -> PlaybackVideoOutputMode.DolbyVision
-        id == 125 || codec.contains("hdr", ignoreCase = true) ||
-            codec.contains("dovi", ignoreCase = true) -> PlaybackVideoOutputMode.Hdr
-        else -> PlaybackVideoOutputMode.Standard
-    },
-)
+internal fun Quality.videoTarget() = com.aritxonly.bdfun.core.application.resolvePlaybackVideoTarget(this)
 
 internal data class ResetAnchor(
     val bvid: String,

@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -22,17 +22,30 @@ import com.aritxonly.bdfun.feature.video.presentation.VideoPlaybackPlatform
 
 val LocalPortraitSlot = staticCompositionLocalOf<PortraitPlaybackSlot?> { null }
 
+/** 竖屏切到 PinnedOutput 图层输出时返回 true；此时上层不可画不透明黑底，以免遮住底层 SurfaceView。 */
+@Composable
+fun isUsingPinnedPortraitOutput(pictureInPicture: Boolean): Boolean {
+    val slot = LocalPortraitSlot.current
+    return slot != null && LocalPortraitMode.current?.active == true &&
+        !slot.directAllowed && !pictureInPicture
+}
+
 /** 每个分页独占播放器和原生输出。只有当前页挂载媒体会话、进度上报和手势。 */
 class PortraitPlaybackSlot(
     directAllowed: Boolean = true,
     reclaimed: ReclaimedPlayback? = null,
-    create: () -> VideoPlaybackPlatform,
+    private val preferTextureOutput: Boolean = false,
+    private val releasePlayer: (VideoPlaybackPlatform) -> Unit = { it.release() },
+    private val onTransfer: (VideoPlaybackPlatform) -> Unit = {},
+    private val acquirePlayer: (onEvict: () -> Unit) -> VideoPlaybackPlatform,
 ) {
     internal val handedOffState: HandedOffPlaybackState? = reclaimed?.state
     private val reclaimedController = reclaimed?.controller as? VideoPlaybackPlatform
     private var reclaimedMediaKey: String? = reclaimed?.state?.mediaKey
-    private val engine = lazy { reclaimedController ?: create() }
-    internal val player get() = engine.value
+    private var boundPlayer: VideoPlaybackPlatform? = reclaimedController
+    private var listenerAttached = false
+    internal val player: VideoPlaybackPlatform
+        get() = boundPlayer ?: acquirePlayer(::onEvicted).also { boundPlayer = it }
     private var source: PlaybackSource? = null
     private var handedOff = false
     private var attached = false
@@ -49,16 +62,46 @@ class PortraitPlaybackSlot(
     }
 
     private var output by mutableStateOf<com.aritxonly.bdfun.feature.video.presentation.VideoOutput?>(null)
-    private var rootOrigin by mutableStateOf(IntOffset.Zero)
+    private var rootCoords: LayoutCoordinates? = null
+    private var targetCoords: LayoutCoordinates? = null
     private var pinnedBounds by mutableStateOf<IntRect?>(null)
+
+    private fun updatePinnedBounds() {
+        val root = rootCoords
+        val target = targetCoords
+        pinnedBounds = if (root != null && target != null && root.isAttached && target.isAttached &&
+            target.size.width > 0 && target.size.height > 0) {
+            IntRect(root.localPositionOf(target).round(), target.size)
+        } else {
+            null
+        }
+    }
+
+    private fun onEvicted() {
+        val current = boundPlayer ?: return
+        if (listenerAttached) {
+            current.removeListener(listener)
+            listenerAttached = false
+        }
+        boundPlayer = null
+        source = null
+        frame = null
+    }
 
     // 零拷贝 SurfaceView 固定在本页同一个位置，由 DrawOutput 回传实际矩形驱动偏移与尺寸。
     @Composable
     fun PinnedOutput() {
         val density = LocalDensity.current
+        DisposableEffect(this) {
+            onDispose {
+                rootCoords = null
+                pinnedBounds = null
+            }
+        }
         Box(
             Modifier.fillMaxSize().onGloballyPositioned { coords ->
-                rootOrigin = coords.positionInWindow().round()
+                rootCoords = coords
+                updatePinnedBounds()
             },
         ) {
             val bounds = pinnedBounds
@@ -73,7 +116,11 @@ class PortraitPlaybackSlot(
                 factory = { PlayerOutputHost(it) },
                 modifier = placement,
                 update = { host ->
-                    host.bind(player) { player.createOutput(host.context) }
+                    val current = player
+                    host.bind(current) {
+                        if (preferTextureOutput) current.createPortraitOutput(host.context)
+                        else current.createOutput(host.context)
+                    }
                     output = host.currentOutput
                 },
                 onRelease = { host ->
@@ -94,35 +141,44 @@ class PortraitPlaybackSlot(
             view?.mirrored = mirror
         }
         DisposableEffect(this) {
-            onDispose { pinnedBounds = null }
+            onDispose {
+                targetCoords = null
+                pinnedBounds = null
+            }
         }
         Box(
             Modifier.fillMaxSize().onGloballyPositioned { coords ->
-                val pos = coords.positionInWindow().round()
-                val size = coords.size
-                pinnedBounds = if (size.width > 0 && size.height > 0) {
-                    IntRect(pos - rootOrigin, size)
-                } else {
-                    null
-                }
+                targetCoords = coords
+                updatePinnedBounds()
             },
         )
     }
 
-    internal fun prepare(next: PlaybackSource, refresher: PlaybackSourceRefresher? = null) {
+    fun prepare(next: PlaybackSource, refresher: PlaybackSourceRefresher? = null) {
         if (disposed) return
+        val current = player
         val previous = source
-        if (previous == null) player.addListener(listener)
+        if (!listenerAttached) {
+            current.addListener(listener)
+            listenerAttached = true
+        }
         if (previous != null && previous.mediaKey == next.mediaKey && previous.videoUrl == next.videoUrl &&
-            previous.audioUrl == next.audioUrl && player.refresh().error == null) {
-            player.setSpeed(next.speed)
-            if (next.autoPlay) player.play()
+            previous.audioUrl == next.audioUrl && previous.videoTarget == next.videoTarget &&
+            current.refresh().error == null) {
+            if (refresher != null) current.updateSourceRefresher(refresher)
+            current.setSpeed(next.speed)
+            if (next.autoPlay) current.play()
             return
         }
-        frame = null
+        val previousBvid = (previous?.mediaKey ?: reclaimedMediaKey)?.substringBefore(":")
+        val nextBvid = next.mediaKey?.substringBefore(":")
+        // 仅在真正切换到不同视频时清空首帧标记；同视频切画质/音轨/刷新 URL 保持上一帧，防止闪回黑屏。
+        if (previousBvid == null || nextBvid == null || previousBvid != nextBvid) {
+            frame = null
+        }
         source = next
         reclaimedMediaKey = null
-        player.prepare(next, refresher)
+        current.prepare(next, refresher)
     }
 
     fun activate(bvid: String) {
@@ -130,7 +186,8 @@ class PortraitPlaybackSlot(
     }
 
     fun pause() {
-        if (engine.isInitialized() && !disposed && !handedOff) player.pause()
+        val current = boundPlayer ?: return
+        if (!disposed && !handedOff) current.pause()
     }
 
     internal fun attach() { attached = true }
@@ -138,14 +195,36 @@ class PortraitPlaybackSlot(
     internal fun detach(transfer: Boolean) {
         attached = false
         handedOff = transfer
-        if (transfer) player.removeListener(listener)
-        else if (disposed) player.release()
-        else pause()
+        val current = boundPlayer ?: return
+        if (transfer) {
+            if (listenerAttached) {
+                current.removeListener(listener)
+                listenerAttached = false
+            }
+            onTransfer(current)
+            boundPlayer = null
+        } else if (disposed) {
+            if (listenerAttached) {
+                current.removeListener(listener)
+                listenerAttached = false
+            }
+            boundPlayer = null
+            releasePlayer(current)
+        } else {
+            current.pause()
+        }
     }
 
     fun dispose() {
         disposed = true
-        val target = if (engine.isInitialized()) engine.value else reclaimedController
-        if (target != null && !attached && !handedOff) target.release()
+        val current = boundPlayer
+        if (current != null && !attached && !handedOff) {
+            if (listenerAttached) {
+                current.removeListener(listener)
+                listenerAttached = false
+            }
+            boundPlayer = null
+            releasePlayer(current)
+        }
     }
 }

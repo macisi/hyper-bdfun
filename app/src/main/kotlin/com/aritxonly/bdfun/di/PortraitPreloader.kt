@@ -132,6 +132,29 @@ internal class PortraitPreloader(
         }
     }
 
+    fun buildPlaybackSource(info: PlayInfo, quality: Int, bvid: String, cid: Long): PlaybackSource? {
+        if (bvid.isBlank() || cid <= 0L) return null
+        val selected = if (quality == 0) {
+            automatic.select(info.qualities)
+        } else {
+            selectManualVideoQuality(info.qualities, quality)
+        }
+        val urls = resolvePlaybackSourceUrls(selected, info, false, false, supportsDolbyAudioDecoder()) ?: return null
+        val audioOnly = audioOnlyDefault()
+        if (audioOnly && urls.audioUrl.isNullOrBlank()) return null
+        return PlaybackSource(
+            videoUrl = urls.videoUrl,
+            audioUrl = urls.audioUrl,
+            mediaKey = "$bvid:$cid",
+            headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
+            userAgent = BILI_UA,
+            autoPlay = false,
+            dash = buildPlaybackPreloadDashSource(info, selected, audioOnly),
+            videoTarget = selected?.let { com.aritxonly.bdfun.core.application.resolvePlaybackVideoTarget(it) },
+            audioOnly = audioOnly,
+        )
+    }
+
     suspend fun warmMedia(
         info: PlayInfo,
         quality: Int,
@@ -140,30 +163,11 @@ internal class PortraitPreloader(
         waitForBuffer: suspend () -> Unit,
     ) {
         val app = context ?: return
-        if (bvid.isBlank() || cid <= 0L) return
         try {
-            val selected = if (quality == 0) {
-                automatic.select(info.qualities)
-            } else {
-                selectManualVideoQuality(info.qualities, quality)
-            }
-            val urls = resolvePlaybackSourceUrls(selected, info, false, false, supportsDolbyAudioDecoder()) ?: return
+            val source = buildPlaybackSource(info, quality, bvid, cid) ?: return
             waitForBuffer()
-            val audioOnly = audioOnlyDefault()
-            if (audioOnly && urls.audioUrl.isNullOrBlank()) return
-            val mediaKey = "$bvid:$cid"
-            val source = PlaybackSource(
-                videoUrl = urls.videoUrl,
-                audioUrl = urls.audioUrl,
-                mediaKey = mediaKey,
-                headers = mapOf("Referer" to "https://www.bilibili.com/video/$bvid/"),
-                userAgent = BILI_UA,
-                autoPlay = false,
-                dash = buildPlaybackPreloadDashSource(info, selected, audioOnly),
-                audioOnly = audioOnly,
-            )
             withContext(Dispatchers.Main.immediate) {
-                HyperMediaPreloadManager.preload(app, mediaKey, source)
+                HyperMediaPreloadManager.preload(app, source.mediaKey.orEmpty(), source)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

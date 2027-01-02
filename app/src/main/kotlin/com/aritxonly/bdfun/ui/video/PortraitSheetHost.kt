@@ -72,7 +72,8 @@ internal fun PortraitSheetHost(
     } else {
         androidx.activity.compose.BackHandler(enabled = sheetBackEnabled) { mode?.detailTab = null }
     }
-    Box(Modifier.fillMaxSize().then(if (height > 0f) Modifier.background(Color.Black) else Modifier)) {
+    val usePinnedOutput = isUsingPinnedPortraitOutput(presentation.pictureInPicture)
+    Box(Modifier.fillMaxSize().then(if (height > 0f && !usePinnedOutput) Modifier.background(Color.Black) else Modifier)) {
         CompositionLocalProvider(LocalPortraitSheetHeight provides height, content = body)
         if (mode != null && (tab != null || height > 0f)) {
             val pager = rememberPagerState(initialPage = tab ?: 0) { 2 }

@@ -22,14 +22,14 @@ class MainActivity : BdFunActivity() {
     private lateinit var settings: SettingsStore
     private val startupUpdate = MutableStateFlow<UpdateRelease?>(null)
 
-    private lateinit var incomingLinks: com.aritxonly.bdfun.core.application.IncomingVideoLinkStateHolder
+    private val incomingLinksLazy = lazy(LazyThreadSafetyMode.NONE) { AppGraph.incomingVideoLinks() }
+    private val incomingLinks get() = incomingLinksLazy.value
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val hasExternalPayload = intent?.data != null || intent?.getStringExtra(Intent.EXTRA_TEXT) != null
         val isSystemEntry = com.aritxonly.bdfun.widget.SystemEntryRouter.isSystemEntryIntent(intent)
         if (handleNonRootEntryIfNeeded(hasExternalPayload, isSystemEntry)) return
-        incomingLinks = AppGraph.incomingVideoLinks()
         settings = AppGraph.settings
         if (savedInstanceState == null &&
             shouldLaunchOnboarding(settings.onboardingAcked, hasExternalPayload, isSystemEntry)
@@ -281,7 +281,7 @@ class MainActivity : BdFunActivity() {
     }
 
     override fun onDestroy() {
-        if (::incomingLinks.isInitialized) incomingLinks.close()
+        if (incomingLinksLazy.isInitialized()) incomingLinks.close()
         super.onDestroy()
     }
 

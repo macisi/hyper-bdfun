@@ -28,9 +28,10 @@ class PortraitMode(
     /** 竖屏模式的画面上长按加速；由播放器布局写入，退出竖屏时清理。 */
     var boostActions: StoryBoostActions? = null
 
-    /** 落到下一个视频时清掉上一页的暂停标记；清屏属于观看会话，保持原状。 */
+    /** 落到下一个视频时清掉上一页的暂停与缓冲就绪标记；清屏属于观看会话，保持原状。 */
     fun onVideoSwitched() {
         manualPause = false
+        bufferReady = false
     }
 
     /** 退出竖屏后清屏状态不能留给下一次进入。 */

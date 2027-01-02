@@ -203,6 +203,10 @@ class Media3PlaybackController(
         prepareSource(source, recovering = false, refresher = refresher)
     }
 
+    override fun updateSourceRefresher(refresher: PlaybackSourceRefresher?) {
+        if (!released) sourceRefresh.updateRefresher(sourceRevision, refresher)
+    }
+
     override fun selectVideoQuality(qualityId: Int): Boolean =
         !released && dashMediaKey != null && dashMediaKey == mediaKey && selectDashQuality(qualityId)
 

@@ -44,7 +44,10 @@ fun VideoPageBody(
         suppressCapture = c != null,
         playerBottomPx = playerBottomPx,
     )
-    Box(modifier = Modifier.fillMaxSize().background(LocalTeakContentColors.current.background)) {
+    val pageBg = if (isUsingPinnedPortraitOutput(layout.pictureInPicture)) {
+        androidx.compose.ui.graphics.Color.Transparent
+    } else LocalTeakContentColors.current.background
+    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
         CompositionLocalProvider(LocalVideoBackdropState provides backdropState) {
             detail()
         }

@@ -25,6 +25,8 @@ internal fun VideoScreenLayout(
     actions: VideoDetailViewActions, scope: CoroutineScope,
 ) {
     val background = LocalVideoPageState.current.dependencies.background
+    val portraitFeed = LocalPortraitMode.current?.active == true &&
+        holders.ui.fullscreen.value && !presentation.pictureInPicture && !presentation.freeform.isFreeformCanvas
     PortraitSheetHost(content, presentation, holders.ui) {
         VideoDetailLayout(presentation, inlineLayout, holders.ui, content.read.loading,
             VideoDetailLayoutSlots(
@@ -37,6 +39,7 @@ internal fun VideoScreenLayout(
                         !presentation.paneLayout.isTheaterWindow
                     val pageBg = LocalTeakContentColors.current.background
                     val isDark = pageBg.luminance() < 0.2f
+                    val pinnedPortrait = isUsingPinnedPortraitOutput(presentation.pictureInPicture)
                     val pageScroll = LocalTeakPageScrollState.current
                     val pageBackdrop = LocalTeakBackdrop.current as? LayerBackdrop
                     val backdropState = LocalVideoBackdropState.current
@@ -50,15 +53,18 @@ internal fun VideoScreenLayout(
                     } else Modifier
                     // background 放在 backdropModifier 之后，确保纯白/纯黑详情画布画在 LayerBackdrop 录制层内部，
                     // 避免 rememberLayerBackdrop 的底色（Miuix background）把 pageBg 覆盖导致回复区/合集底色融底。
-                    Box(Modifier.fillMaxSize().then(backdropModifier).background(pageBg)) {
+                    // 竖屏切到 PinnedOutput 时不画不透明底色，否则会盖住底层 SurfaceView 视频画面。
+                    Box(Modifier.fillMaxSize().then(backdropModifier).then(if (pinnedPortrait) Modifier else Modifier.background(pageBg))) {
                         VideoAmbientGlow(
                             coverUrl = coverUrl,
                             playerBlockHeight = inlineLayout.playerBlockHeight,
                             visible = ambientVisible,
                         )
-                        key(request.video.bvid, request.video.aid) {
-                            VideoScreenPager(request, presentation, pager, inlineLayout, holders.ui,
-                                holders.description, content, actions, events.onBrowseRelated)
+                        if (!(presentation.fullscreen && LocalPortraitMode.current?.active == true)) {
+                            key(request.video.bvid, request.video.aid) {
+                                VideoScreenPager(request, presentation, pager, inlineLayout, holders.ui,
+                                    holders.description, content, actions, events.onBrowseRelated)
+                            }
                         }
                         VideoDetailTopFades(
                             paneLayout = presentation.paneLayout,
@@ -78,6 +84,8 @@ internal fun VideoScreenLayout(
                 accentColor = BdFunPalette.brand(LocalVideoPageState.current.settings.colorStyle, dark = true),
                 playIcon = TeakIcon.PlayerPlay,
                 onBack = { actions.leaveVideo() }, onHome = { actions.openHome() },
-            ))
+            ),
+            portraitFeed = portraitFeed,
+        )
     }
 }

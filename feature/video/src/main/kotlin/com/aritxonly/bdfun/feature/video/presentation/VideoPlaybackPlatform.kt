@@ -25,6 +25,8 @@ interface VideoPlaybackPlatform : PlaybackController {
         get() = DefaultZeroVideoFrameRate
 
     fun createOutput(context: Context): VideoOutput
+    /** 竖屏信息流专用输出：默认复用 [createOutput]；平台实现可对标准 SDR 启用纹理表面以避免 SurfaceView 穿透闪烁。 */
+    fun createPortraitOutput(context: Context): VideoOutput = createOutput(context)
     fun setVideoEnabled(enabled: Boolean)
     fun setTunneledPlayback(enabled: Boolean) {}
     fun createMediaSession(

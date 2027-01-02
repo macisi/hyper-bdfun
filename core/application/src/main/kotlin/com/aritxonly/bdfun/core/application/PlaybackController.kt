@@ -16,6 +16,17 @@ data class PlaybackVideoTarget(
     val mode: PlaybackVideoOutputMode,
 )
 
+fun resolvePlaybackVideoTarget(quality: com.aritxonly.bdfun.core.model.video.Quality): PlaybackVideoTarget =
+    PlaybackVideoTarget(
+        qualityId = quality.id,
+        mode = when {
+            com.aritxonly.bdfun.core.domain.isDolbyVisionQuality(quality) -> PlaybackVideoOutputMode.DolbyVision
+            quality.id == 125 || quality.codec.contains("hdr", ignoreCase = true) ||
+                quality.codec.contains("dovi", ignoreCase = true) -> PlaybackVideoOutputMode.Hdr
+            else -> PlaybackVideoOutputMode.Standard
+        },
+    )
+
 /** 播放器当前真正选中的视频轨，来自 Media3 的 Format，不是设置里的期望档位。 */
 data class PlaybackVideoTrack(
     val id: String? = null,
@@ -126,6 +137,8 @@ interface PlaybackController {
     fun prepare(source: PlaybackSource, refresher: PlaybackSourceRefresher?) {
         prepare(source)
     }
+    /** 复用已预热播放源时就地绑定最新续期回调，不重建底层媒体源。 */
+    fun updateSourceRefresher(refresher: PlaybackSourceRefresher?) {}
     /**
      * 只换视频档位：当前已经是同一内容的 DASH 自适应源时，直接改轨道选择。
      *

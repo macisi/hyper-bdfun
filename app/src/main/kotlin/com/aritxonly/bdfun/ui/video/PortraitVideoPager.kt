@@ -36,25 +36,94 @@ internal fun PortraitVideoPager(
         return
     }
     val context = LocalContext.current
-    val mode = remember(context) {
-        PortraitMode(settings.bottomBarRaise, search = {
-            context.startActivity(android.content.Intent(context, com.aritxonly.bdfun.PortraitSearchActivity::class.java))
-        }, enteredFromDetail = directFeed == null).apply {
-            active = directFeed != null
-            if (active) directExit = onExit
+    val dependencies = LocalVideoPageState.current.dependencies
+    val mode = rememberPortraitMode(context, settings, directFeed != null, onExit)
+    val pool = remember(mode) {
+        PortraitPlayerPool(maxSize = PortraitPlayerPool.MAX_POOL_SIZE) {
+            dependencies.createPlayback(context, settings.decoderMode)
         }
     }
-    mode.showEntry = settings.showPortraitEntry && !settings.portraitModeDisabled
-    val dependencies = LocalVideoPageState.current.dependencies
     val feed = directFeed ?: remember { PortraitFeedStateHolder(dependencies.portrait.preloader.feed) }
     val items by feed.items.collectAsStateWithLifecycle()
     var shown by remember { mutableIntStateOf(0) }
-    val pager = rememberPagerState { maxOf(1, items.size + if (mode.active && !pip) 1 else 0) }
     val active = mode.active && !pip
-    LaunchedEffect(mode, active) { if (!active) mode.onLeavePortrait() }
-    DisposableEffect(mode) { onDispose { mode.onLeavePortrait() } }
+    val pager = rememberPagerState { maxOf(1, items.size + if (active) 1 else 0) }
     var retry by remember { mutableIntStateOf(0) }
     var appendFailed by remember { mutableStateOf(false) }
+    BindPortraitPagerLifecycle(mode, pool, active, video, feed, items, pager, browsing, shown) { shown = it }
+    val preparationScope = rememberCoroutineScope()
+    if (active) {
+        PortraitPagination(feed, shown, pager.settledPage, items, settings, cellular, mode, isLoggedIn(), preparationScope, retry) {
+            appendFailed = it
+        }
+    }
+    CompositionLocalProvider(LocalPortraitMode provides mode) {
+        TeakBareTheme(settings) { _, _ ->
+            VerticalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                pageNestedScrollConnection = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} },
+                userScrollEnabled = active && mode.detailTab == null &&
+                    (!mode.blocked || mode.failedVideo == items.getOrNull(shown)?.bvid && mode.failedVideo != null),
+                beyondViewportPageCount = if (active) 1 else 0,
+            ) { index ->
+                if (active && kotlin.math.abs(index - shown) > 1) return@VerticalPager
+                if (active && index == items.size) {
+                    Box(Modifier.fillMaxSize().background(Color.Black).clickable { retry++ }, contentAlignment = Alignment.Center) {
+                        Text(if (appendFailed) "加载失败，点击重试" else "正在加载…", color = Color.White)
+                    }
+                } else {
+                    PortraitPage(
+                        index, items.getOrNull(index), mode, pool, active,
+                        index == shown, index == shown + 1, video.bvid, settings, content,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberPortraitMode(
+    context: android.content.Context,
+    settings: SettingsBindings,
+    directEntry: Boolean,
+    onExit: () -> Unit,
+): PortraitMode {
+    val mode = remember(context) {
+        PortraitMode(settings.bottomBarRaise, search = {
+            context.startActivity(android.content.Intent(context, com.aritxonly.bdfun.PortraitSearchActivity::class.java))
+        }, enteredFromDetail = !directEntry).apply {
+            active = directEntry
+            if (active) directExit = onExit
+        }
+    }
+    SideEffect {
+        mode.showEntry = settings.showPortraitEntry && !settings.portraitModeDisabled
+    }
+    return mode
+}
+
+@Composable
+private fun BindPortraitPagerLifecycle(
+    mode: PortraitMode,
+    pool: PortraitPlayerPool,
+    active: Boolean,
+    video: VideoItem,
+    feed: PortraitFeedStateHolder,
+    items: List<VideoItem>,
+    pager: androidx.compose.foundation.pager.PagerState,
+    browsing: VideoBrowsingSession,
+    shown: Int,
+    onShownChanged: (Int) -> Unit,
+) {
+    LaunchedEffect(mode, active) { if (!active) mode.onLeavePortrait() }
+    DisposableEffect(mode, pool) {
+        onDispose {
+            mode.onLeavePortrait()
+            pool.releaseAll()
+        }
+    }
     LaunchedEffect(active, mode.failedVideo, shown, items.size) {
         val failed = mode.failedVideo
         if (active && failed != null && items.getOrNull(shown)?.bvid == failed && mode.consecutiveFailures < 3) {
@@ -71,36 +140,17 @@ internal fun PortraitVideoPager(
     val scrollFeedback = rememberHyperScrollFeedback()
     LaunchedEffect(mode.active, video.bvid) {
         if (!mode.active && items.getOrNull(shown)?.bvid != video.bvid) {
-            shown = 0; pager.requestScrollToPage(0); mode.detailTab = null; feed.start(video)
+            onShownChanged(0); pager.requestScrollToPage(0); mode.detailTab = null; feed.start(video)
         }
     }
-    val preparationScope = androidx.compose.runtime.rememberCoroutineScope()
     if (active) {
-        PortraitPagination(feed, shown, page, items, settings, cellular, mode, isLoggedIn(), preparationScope, retry) { appendFailed = it }
         LaunchedEffect(page, items.size) {
             if (shown != page) {
                 val target = items.getOrNull(page) ?: return@LaunchedEffect
                 scrollFeedback.onSnapToItem(isVertical = true)
                 mode.foreground?.pause(); mode.onVideoSwitched()
                 mode.selected = mode.prepared[target.bvid]?.takeIf { it.playable }
-                browsing.replacePortrait(target); shown = page
-            }
-        }
-    }
-    CompositionLocalProvider(LocalPortraitMode provides mode) {
-        VerticalPager(state = pager, modifier = Modifier.fillMaxSize(),
-            pageNestedScrollConnection = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} },
-            userScrollEnabled = active && mode.detailTab == null &&
-                (!mode.blocked || mode.failedVideo == items.getOrNull(shown)?.bvid && mode.failedVideo != null),
-            beyondViewportPageCount = if (active) 1 else 0,
-        ) { index ->
-            if (active && kotlin.math.abs(index - shown) > 1) return@VerticalPager
-            if (active && index == items.size) {
-                Box(Modifier.fillMaxSize().background(Color.Black).clickable { retry++ }, contentAlignment = Alignment.Center) {
-                    Text(if (appendFailed) "加载失败，点击重试" else "正在加载…", color = Color.White)
-                }
-            } else {
-                PortraitPage(items.getOrNull(index), mode, active, index == shown, index == shown + 1, video.bvid, settings, content)
+                browsing.replacePortrait(target); onShownChanged(page)
             }
         }
     }
@@ -130,7 +180,7 @@ private fun PortraitPagination(
         }
     }
     val window = items.slice((page - 1).coerceAtLeast(0)..minOf(page + 1, items.lastIndex))
-    LaunchedEffect(window, page, foreground, loggedIn, settings.codecPreference, settings.cdnService,
+    LaunchedEffect(window, page, foreground, mode.bufferReady, loggedIn, settings.codecPreference, settings.cdnService,
         settings.wifiQualityPreference, settings.cellularQualityPreference,
     ) {
         val ids = window.map { it.bvid }
@@ -139,7 +189,7 @@ private fun PortraitPagination(
                 mode.prepared.remove(id)?.let { if (it !== mode.selected) it.close() else it.loading?.cancel() }
             }
         }
-        if (foreground != androidx.lifecycle.Lifecycle.State.RESUMED) return@LaunchedEffect
+        if (foreground != androidx.lifecycle.Lifecycle.State.RESUMED || !mode.bufferReady) return@LaunchedEffect
         val limited = cellular()
         val quality = if (limited) settings.cellularQualityPreference else settings.wifiQualityPreference
         for (item in window) {
@@ -169,18 +219,27 @@ private fun PortraitPagination(
 
 @Composable
 private fun PortraitPage(
-    item: VideoItem?, mode: PortraitMode, active: Boolean, current: Boolean, next: Boolean, bvid: String,
+    index: Int, item: VideoItem?, mode: PortraitMode, pool: PortraitPlayerPool,
+    active: Boolean, current: Boolean, next: Boolean, bvid: String,
     settings: SettingsBindings, content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
     val page = LocalVideoPageState.current
     val dependencies = page.dependencies
-    val reclaimed = remember {
+    val ownerKey = "page:$index"
+    val reclaimed = remember(index) {
         if (current) dependencies.background.reclaim(bvid) else null
     }
-    val slot = remember {
-        PortraitPlaybackSlot(directAllowed = current && mode.enteredFromDetail, reclaimed = reclaimed) {
-            dependencies.createPlayback(context, settings.decoderMode)
+    val slot = remember(index, pool) {
+        val pagePool = if (reclaimed == null) pool else null
+        PortraitPlaybackSlot(
+            directAllowed = current && mode.enteredFromDetail,
+            reclaimed = reclaimed,
+            preferTextureOutput = !(current && mode.enteredFromDetail),
+            releasePlayer = { player -> pagePool?.releaseOwner(ownerKey) ?: player.release() },
+            onTransfer = { player -> pagePool?.detachPlayer(player) },
+        ) { onEvict ->
+            pagePool?.acquire(ownerKey, onEvict)
+                ?: error("Reclaimed PortraitPlaybackSlot should not acquire a pooled player")
         }
     }
     DisposableEffect(slot) { onDispose { slot.dispose() } }
@@ -190,9 +249,10 @@ private fun PortraitPage(
     }
     // 进入竖屏的瞬间 feed 可能还没把当前视频放进 items；当前页仍要保留详情内容，不能先黑屏。
     val ownsPage = current && (item == null || !active || item.bvid == bvid)
-    DisposableEffect(ownsPage, active, slot) {
+    DisposableEffect(ownsPage, active, slot, ownerKey) {
         if (ownsPage) {
             mode.foreground = slot
+            if (reclaimed == null) pool.markActive(ownerKey)
             if (active) slot.activate(bvid)
         }
         // 当前页从详情页直接进竖屏时保留直连输出；滑走后再换成图层输出。
@@ -202,8 +262,11 @@ private fun PortraitPage(
     }
     CompositionLocalProvider(LocalPortraitSlot provides slot) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (active && item != null && (ownsPage || slot.frame != null) && !(ownsPage && slot.directAllowed)) {
+            if (active && item != null && (ownsPage || next || slot.frame != null) && !(ownsPage && slot.directAllowed)) {
                 slot.PinnedOutput()
+            }
+            if (active && ownsPage && !slot.directAllowed && slot.frame == null && item != null) {
+                PortraitLoadingCover(item.cover)
             }
             if (ownsPage) content()
             if (!active || item == null) return@Box
@@ -212,24 +275,33 @@ private fun PortraitPage(
                 val info = pending?.session?.state?.collectAsStateWithLifecycle()?.value?.read?.playInfo
                 if (next && pending != null && info != null) {
                     val foreground by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-                    LaunchedEffect(pending, info, foreground) {
-                        if (foreground == androidx.lifecycle.Lifecycle.State.RESUMED) {
-                            dependencies.portrait.preloader.warmMedia(
-                                info, pending.preferredQuality, item.bvid, pending.cid, mode::awaitBuffer,
-                            )
+                    LaunchedEffect(slot, item.bvid, pending, info, foreground, mode.bufferReady) {
+                        if (foreground == androidx.lifecycle.Lifecycle.State.RESUMED && mode.bufferReady) {
+                            dependencies.portrait.preloader.buildPlaybackSource(
+                                info, pending.preferredQuality, item.bvid, pending.cid,
+                            )?.let { slot.prepare(it.copy(autoPlay = false)) }
                         }
                     }
                 }
 
                 val previews by dependencies.portrait.preloader.previews.collectAsStateWithLifecycle()
-                TeakBareTheme(settings) { _, _ ->
-                    val chrome = rememberFullscreenChromeAssembly()
-                    PortraitPreview(item, previews[item.bvid], chrome.appearance, chrome.slots,
-                        settings.danmakuOn, hasVideoFrame = slot.frame != null)
-                }
+                val chrome = rememberFullscreenChromeAssembly()
+                PortraitPreview(item, previews[item.bvid], chrome.appearance, chrome.slots,
+                    settings.danmakuOn, hasVideoFrame = slot.frame != null)
             }
         }
     }
+}
+
+@Composable
+private fun PortraitLoadingCover(cover: String) {
+    if (cover.isBlank()) return
+    coil3.compose.AsyncImage(
+        model = rememberImageRequest(cover, size = PLAYER_COVER_CACHE_SIZE),
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 private suspend fun PortraitMode.awaitBuffer() {

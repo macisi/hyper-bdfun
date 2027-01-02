@@ -288,6 +288,12 @@ private fun VideoBrowsingSceneScaffold(
     topOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
     body: @Composable () -> Unit,
 ) {
+    val latestBody by rememberUpdatedState(body)
+    val sharedBody = remember { androidx.compose.runtime.movableContentOf { latestBody() } }
+    if (LocalPortraitMode.current?.active == true && !pipMode) {
+        PortraitFeedStage(sharedBody)
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         TeakActivityScaffold(
             settings = settings, onBack = navigation.onBack,
@@ -301,7 +307,7 @@ private fun VideoBrowsingSceneScaffold(
             ),
             captureContentBackdrop = false,
         ) {
-            body()
+            sharedBody()
         }
     }
 }

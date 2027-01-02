@@ -62,15 +62,15 @@ fun VideoPlayerLayout(
         !freeformCanvas && !ui.fsAudioOnly.value && LocalInlineExternalChapterStrip.current
     val outputTarget by playback.videoOutputTarget.collectAsState()
     val effectiveOutputMode = resolveEffectiveVideoOutputMode(outputTarget?.mode, telemetry.dynamicRange)
-    val disableSurfaceBlur = effectiveOutputMode != PlaybackVideoOutputMode.Standard
     val blurRegistry = rememberVideoSurfaceBlurRegistry(
         output = playerViewRef,
-        enabled = !disableSurfaceBlur && !presentation.pictureInPicture && !ui.fsAudioOnly.value && !freeformCanvas,
+        enabled = effectiveOutputMode == PlaybackVideoOutputMode.Standard && !presentation.pictureInPicture && !ui.fsAudioOnly.value && !freeformCanvas,
     )
+    val bgModifier = if (isUsingPinnedPortraitOutput(presentation.pictureInPicture)) Modifier else Modifier.background(Color.Black)
     CompositionLocalProvider(LocalVideoSurfaceBlurRegistry provides blurRegistry) {
         Box(
             modifier = modifier
-                .background(Color.Black)
+                .then(bgModifier)
                 .onGloballyPositioned { ui.danmakuHit.coordinates = it }
                 .then(
                     if (story || freeformCanvas) Modifier else playerInteractionModifier(

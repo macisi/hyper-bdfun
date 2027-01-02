@@ -73,10 +73,10 @@ internal fun PlayerFullscreenOverlay(
     val mode = LocalPortraitMode.current
     val story = mode?.active == true
     if (story) {
-        val blocked = fsPanel != FullscreenPanel.None || fsInputOpen || fsScrubbing || fsAudioOnly
+        val ready = LocalPortraitSlot.current?.frame != null || !ui.showBuffering.value
+        val buffered = bufferedMs - positionMs >= 3000L || (durationMs > 0 && bufferedMs >= durationMs - 250L)
         androidx.compose.runtime.SideEffect {
-            mode.blocked = blocked
-            mode.bufferReady = bufferedMs - positionMs >= 2200L || (durationMs > 0 && bufferedMs >= durationMs - 250L)
+            mode.blocked = fsPanel != FullscreenPanel.None || fsInputOpen || fsScrubbing || fsAudioOnly; mode.bufferReady = ready && buffered
         }
     }
     val chromeVisible = rememberFullscreenChromeVisible(fullscreen, controlsVisible, story, fsAudioOnly)

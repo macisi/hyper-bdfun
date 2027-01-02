@@ -29,8 +29,7 @@ internal fun PlayerVideoLayer(
     directSurface: Boolean = false,
 ) {
     val slot = LocalPortraitSlot.current
-    val usePinnedOutput = slot != null && LocalPortraitMode.current?.active == true &&
-        !slot.directAllowed && !pictureInPicture
+    val usePinnedOutput = slot != null && isUsingPinnedPortraitOutput(pictureInPicture)
     var size by remember(usePinnedOutput) { mutableStateOf(IntSize.Zero) }
     val measure = if (usePinnedOutput) Modifier.onSizeChanged { size = it } else Modifier
     var output by ui.playerViewRef

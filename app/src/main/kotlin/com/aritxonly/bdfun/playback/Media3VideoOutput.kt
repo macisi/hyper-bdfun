@@ -38,9 +38,10 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class Media3VideoOutput(
     context: Context,
     private val controller: Media3PlaybackController,
-    /** 保留构造签名兼容；HyperOS 4 专版已全路径锁定硬件解码 + 零拷贝 SurfaceView。 */
+    /** 保留构造签名兼容；HyperOS 4 专版已全路径锁定硬件解码，标准 SDR 竖屏流支持纹理表面避免孔洞穿透。 */
     @Suppress("unused")
     private val decoderMode: Int = 0,
+    private val preferTexture: Boolean = false,
 ) : VideoOutput, Media3VideoHandoffOutput {
     override val view = FrameLayout(context)
     private val viewportState = MutableStateFlow<VideoOutputViewport?>(null)
@@ -51,6 +52,7 @@ internal class Media3VideoOutput(
     private var visibleMode = PlaybackVideoOutputMode.Standard
     private var trackedHolder: SurfaceHolder? = null
     private var trackedSurfaceView: SurfaceView? = null
+    private var trackedTextureView: TextureView? = null
     private var requestedBlurRequests: List<WindowOverlayBlurRequest> = emptyList()
     private var appliedBlurSpecs: List<SurfaceBlurRegionSpec> = emptyList()
     private val surfaceJankTracker = SurfaceJankTracker()
@@ -87,6 +89,11 @@ internal class Media3VideoOutput(
             val current = visible ?: return
             val player = current.player ?: return
             if (visibleMode != PlaybackVideoOutputMode.Standard) return
+            val existingTexture = current.videoSurfaceView as? TextureView
+            if (preferTexture && existingTexture != null) {
+                existingTexture.scaleX = if (value) -1f else 1f
+                return
+            }
             // SurfaceView 的视频由系统单独合成。仅在标准 SDR 镜像期间使用可变换的纹理，
             // 保护 HDR / 杜比视界的 HWC 直通；关闭镜像后恢复零拷贝 SurfaceView。
             remove(current)
@@ -128,22 +135,28 @@ internal class Media3VideoOutput(
 
     override fun captureThirdSize(): Bitmap? {
         if (visibleMode == PlaybackVideoOutputMode.DolbyVision) return null
-        val surfaceView = visible?.videoSurfaceView as? SurfaceView ?: return null
-        if (surfaceView.width <= 0 || surfaceView.height <= 0) return null
-        if (!surfaceView.holder.surface.isValid) return null
-        val width = (surfaceView.width / 3).coerceAtLeast(1)
-        val height = (surfaceView.height / 3).coerceAtLeast(1)
-        return copySurfaceBitmap(surfaceView, width, height)
+        val surface = visible?.videoSurfaceView ?: return null
+        if (surface.width <= 0 || surface.height <= 0) return null
+        val width = (surface.width / 3).coerceAtLeast(1)
+        val height = (surface.height / 3).coerceAtLeast(1)
+        return when (surface) {
+            is SurfaceView -> if (surface.holder.surface.isValid) copySurfaceBitmap(surface, width, height) else null
+            is TextureView -> if (surface.isAvailable) runCatching { surface.getBitmap(width, height) }.getOrNull() else null
+            else -> null
+        }
     }
 
     override fun captureFrame(maxWidthPx: Int): Bitmap? {
         if (visibleMode != PlaybackVideoOutputMode.Standard) return null
-        val surfaceView = visible?.videoSurfaceView as? SurfaceView ?: return null
-        if (surfaceView.width <= 0 || surfaceView.height <= 0) return null
-        if (!surfaceView.holder.surface.isValid) return null
-        val targetW = surfaceView.width.coerceAtMost(maxWidthPx.coerceAtLeast(64))
-        val targetH = (surfaceView.height.toLong() * targetW / surfaceView.width).toInt().coerceAtLeast(1)
-        return copySurfaceBitmap(surfaceView, targetW, targetH, timeoutMs = 250L)
+        val surface = visible?.videoSurfaceView ?: return null
+        if (surface.width <= 0 || surface.height <= 0) return null
+        val targetW = surface.width.coerceAtMost(maxWidthPx.coerceAtLeast(64))
+        val targetH = (surface.height.toLong() * targetW / surface.width).toInt().coerceAtLeast(1)
+        return when (surface) {
+            is SurfaceView -> if (surface.holder.surface.isValid) copySurfaceBitmap(surface, targetW, targetH, timeoutMs = 250L) else null
+            is TextureView -> if (surface.isAvailable) runCatching { surface.getBitmap(targetW, targetH) }.getOrNull() else null
+            else -> null
+        }
     }
 
     override fun release() {
@@ -158,7 +171,7 @@ internal class Media3VideoOutput(
     private fun newSurfacePlayerView(player: Player, mode: PlaybackVideoOutputMode): PlayerView {
         // 正常及 HDR/杜比视界路径锁定零拷贝 SurfaceView：由 SurfaceFlinger 硬件合成器按原片 dataspace 直通转换色彩与 HDR；
         // 仅标准 SDR 镜像翻转期间临时使用纹理表面（TextureView）以支持 scaleX = -1f 水平镜像。
-        val layout = if (mirrored && mode == PlaybackVideoOutputMode.Standard) {
+        val layout = if ((preferTexture || mirrored) && mode == PlaybackVideoOutputMode.Standard) {
             R.layout.teak_player_view
         } else {
             R.layout.teak_player_view_surface
@@ -177,20 +190,30 @@ internal class Media3VideoOutput(
     }
 
     private fun bindSurfaceHolder(playerView: PlayerView) {
-        val surfaceView = playerView.videoSurfaceView as? SurfaceView ?: return
-        trackedSurfaceView = surfaceView
-        trackedHolder = surfaceView.holder
-        surfaceView.addOnLayoutChangeListener(surfaceLayoutListener)
-        surfaceView.holder.addCallback(holderCallback)
-        surfaceJankTracker.reset()
-        detachSurfaceJankListener = attachVideoSurfaceJankListener(surfaceView, surfaceJankTracker)
-        frameRateAdapter.attach(surfaceView)
-        syncSurfaceBlurRegions()
+        when (val videoView = playerView.videoSurfaceView) {
+            is SurfaceView -> {
+                trackedSurfaceView = videoView
+                trackedHolder = videoView.holder
+                videoView.addOnLayoutChangeListener(surfaceLayoutListener)
+                videoView.holder.addCallback(holderCallback)
+                surfaceJankTracker.reset()
+                detachSurfaceJankListener = attachVideoSurfaceJankListener(videoView, surfaceJankTracker)
+                frameRateAdapter.attach(videoView)
+                syncSurfaceBlurRegions()
+                syncViewport()
+            }
+            is TextureView -> {
+                trackedTextureView = videoView
+                videoView.addOnLayoutChangeListener(surfaceLayoutListener)
+                syncViewport()
+            }
+        }
     }
 
     private fun syncViewport() {
-        val surface = trackedSurfaceView ?: return
-        if (!surface.holder.surface.isValid || !surface.isAttachedToWindow) return
+        val surface: View = trackedSurfaceView?.takeIf { it.holder.surface.isValid && it.isAttachedToWindow }
+            ?: trackedTextureView?.takeIf { it.isAttachedToWindow }
+            ?: return
         val hostWidth = view.width
         val hostHeight = view.height
         // 等比内容已经由 PlayerView 测量。裁剪模式下只计算宿主内可见的部分。
@@ -229,9 +252,11 @@ internal class Media3VideoOutput(
                 applyVideoSurfaceBlurRegions(surfaceView, emptyList())
             }
         }
+        trackedTextureView?.removeOnLayoutChangeListener(surfaceLayoutListener)
         trackedHolder?.removeCallback(holderCallback)
         frameRateAdapter.detach()
         trackedSurfaceView = null
+        trackedTextureView = null
         trackedHolder = null
         appliedBlurSpecs = emptyList()
         playerView.player = null

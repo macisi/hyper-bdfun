@@ -17,6 +17,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun VideoDetailLayout(
     presentation: VideoScreenPresentation, inlineLayout: VideoInlineLayout,
     pageUi: VideoDetailUiStateHolder, loading: Boolean, slots: VideoDetailLayoutSlots,
+    portraitFeed: Boolean = false,
 ) {
     val fullscreen by pageUi.fullscreen
     val playing by pageUi.playing
@@ -34,9 +35,11 @@ fun VideoDetailLayout(
     val animatedPlayerHeight = inlineLayout.animatedPlayerHeight
     val collapseState = inlineLayout.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
-        slots.pager(this)
+        if (!portraitFeed) {
+            slots.pager(this)
+        }
 
-        if (loading) {
+        if (!portraitFeed && loading && !fullscreen && !pictureInPicture && !freeformCanvas) {
             slots.loading(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -52,7 +55,7 @@ fun VideoDetailLayout(
         ))
         slots.player(this, viewport)
 
-        if (!freeformCanvas) {
+        if (!portraitFeed && !freeformCanvas) {
             VideoCollapseOverlay(
                 fullscreen = fullscreen,
                 collapseProgress = if (playing && collapsedPlayerHeight > statusTop + 56.dp) 0f else viewport.collapseProgress,

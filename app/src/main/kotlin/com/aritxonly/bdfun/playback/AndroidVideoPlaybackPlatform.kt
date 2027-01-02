@@ -32,6 +32,8 @@ internal class AndroidVideoPlaybackPlatform(
     override val videoOutputTarget = controller.videoOutputTarget
     override val videoFrameRate = controller.videoFrameRate
     override fun createOutput(context: Context) = Media3VideoOutput(context, controller, decoderMode)
+    override fun createPortraitOutput(context: Context) =
+        Media3VideoOutput(context, controller, decoderMode, preferTexture = true)
     override fun setVideoEnabled(enabled: Boolean) = controller.setVideoEnabled(enabled)
     override fun setTunneledPlayback(enabled: Boolean) = controller.setTunneledPlaybackEnabled(enabled)
     override fun createMediaSession(

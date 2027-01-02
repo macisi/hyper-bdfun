@@ -95,45 +95,47 @@ class BiliHttpClient(
     suspend fun executeOnce(
         request: Request,
         tolerateEmptyBody: Boolean,
-    ): JSONObject = client.newCall(request).awaitResponse().use { response ->
-        if (isRetryableHttpStatus(response.code)) {
-            throw RetryableHttpException(response.code)
+    ): JSONObject = withContext(Dispatchers.IO) {
+        client.newCall(request).awaitResponse().use { response ->
+            if (isRetryableHttpStatus(response.code)) {
+                throw RetryableHttpException(response.code)
+            }
+            if (response.code == 412) {
+                log("API", "risk control path=${request.url.encodedPath} http=412")
+                throw BiliException(-412, apiMessage(-412, ""))
+            }
+            if (response.code >= 400) {
+                throw BiliException(response.code, "网络错误 HTTP ${response.code}")
+            }
+            val body = response.body?.string().orEmpty()
+            if (debug && request.url.encodedPath.contains("playurl")) {
+                val safeBody = body.replace(playUrlPattern, "[url]")
+                    .replace(playUrlSecretPattern, "\"\$1\":\"[redacted]\"")
+                    .take(1600)
+                log(
+                    "API",
+                    "http playurl code=${response.code} type=${response.header("Content-Type")} " +
+                        "len=${response.header("Content-Length")} bodyLen=${body.length} " +
+                        "encoding=${response.header("Content-Encoding")} " +
+                        "server=${response.header("Server")} via=${response.header("Via")} " +
+                        "body=$safeBody",
+                )
+            }
+            if (body.isBlank()) {
+                // 点赞/投币/收藏等动作接口成功时偶尔返回 2xx 空 body，不能当成“解析失败”
+                if (tolerateEmptyBody && response.code in 200..299) return@withContext JSONObject()
+                throw BiliException(-1, "服务器返回为空")
+            }
+            val json = try {
+                JSONObject(body)
+            } catch (e: Exception) {
+                throw BiliException(-1, "数据解析失败")
+            }
+            if (debug) {
+                log("API", "response ${request.url} http=${response.code} code=${json.optInt("code", 0)}")
+            }
+            json
         }
-        if (response.code == 412) {
-            log("API", "risk control path=${request.url.encodedPath} http=412")
-            throw BiliException(-412, apiMessage(-412, ""))
-        }
-        if (response.code >= 400) {
-            throw BiliException(response.code, "网络错误 HTTP ${response.code}")
-        }
-        val body = response.body?.string().orEmpty()
-        if (debug && request.url.encodedPath.contains("playurl")) {
-            val safeBody = body.replace(playUrlPattern, "[url]")
-                .replace(playUrlSecretPattern, "\"\$1\":\"[redacted]\"")
-                .take(1600)
-            log(
-                "API",
-                "http playurl code=${response.code} type=${response.header("Content-Type")} " +
-                    "len=${response.header("Content-Length")} bodyLen=${body.length} " +
-                    "encoding=${response.header("Content-Encoding")} " +
-                    "server=${response.header("Server")} via=${response.header("Via")} " +
-                    "body=$safeBody",
-            )
-        }
-        if (body.isBlank()) {
-            // 点赞/投币/收藏等动作接口成功时偶尔返回 2xx 空 body，不能当成“解析失败”
-            if (tolerateEmptyBody && response.code in 200..299) return@use JSONObject()
-            throw BiliException(-1, "服务器返回为空")
-        }
-        val json = try {
-            JSONObject(body)
-        } catch (e: Exception) {
-            throw BiliException(-1, "数据解析失败")
-        }
-        if (debug) {
-            log("API", "response ${request.url} http=${response.code} code=${json.optInt("code", 0)}")
-        }
-        json
     }
 
 }
