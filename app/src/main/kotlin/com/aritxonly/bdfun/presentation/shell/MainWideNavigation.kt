@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -40,6 +41,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.MainWideNavigation(
     val hostModifier = Modifier
         .align(Alignment.BottomCenter)
         .fillMaxWidth()
+        // 停靠项和独立按钮一起避让平板任务栏，保留原有设计间距。
+        .navigationBarsPadding()
         .padding(MainWideNavigationEdgePadding)
         .graphicsLayer { alpha = visual.tabBarAlpha }
         .blockTouches(visual.tabBarCovered)

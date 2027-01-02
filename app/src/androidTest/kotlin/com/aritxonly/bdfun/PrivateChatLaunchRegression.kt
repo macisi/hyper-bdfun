@@ -30,7 +30,7 @@ class PrivateChatLaunchRegression : Instrumentation() {
         if (suite == "update-page") { UpdatePageRegression(this).run(); return }
         if (suite == "message-navigation") { MessageNavigationRegression(this).run(); return }
         val focusedSuite = suite
-        if (focusedSuite in setOf("theme-switch", "home-dock", "capped-video-sheet")) {
+        if (focusedSuite in setOf("theme-switch", "home-dock", "wide-dock-insets", "capped-video-sheet")) {
             AppearanceDockSheetRegression(this).run(checkNotNull(focusedSuite))
             return
         }

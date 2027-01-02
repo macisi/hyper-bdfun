@@ -5,9 +5,9 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.File
@@ -86,7 +86,12 @@ internal class UiRegressionDriver(private val test: Instrumentation) {
         }
     }
 
-    fun back() = test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    fun back() {
+        ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand("input keyevent BACK")).use {
+            val output = it.readBytes().decodeToString()
+            check(output.isBlank()) { "系统返回键命令失败：$output" }
+        }
+    }
 
     fun <T> screenshot(name: String? = null, sample: (Bitmap) -> T): T {
         val bitmap = checkNotNull(test.uiAutomation.takeScreenshot())
