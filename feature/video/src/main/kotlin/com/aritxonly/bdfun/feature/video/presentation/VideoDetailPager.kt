@@ -15,12 +15,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.Alignment
@@ -42,6 +45,7 @@ data class VideoDetailPaneState(
     val paneLayout: VideoPaneLayout, val playerBlockHeight: androidx.compose.ui.unit.Dp,
     val statusBarTop: androidx.compose.ui.unit.Dp,
     val freeformCanvas: Boolean = false,
+    val metaReady: Boolean = true,
 )
 val LocalVideoDetailListState = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
 
@@ -135,16 +139,42 @@ private fun VideoDetailPagerContent(
         snapPositionalThreshold = 0.35f,
         snapAnimationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 900f),
     )
+    // 先提交播放器和可见页。相邻页的预加载错开首帧，直接滑动时 Pager 仍会立即组合目标页。
+    var preload by remember(pager) { mutableStateOf(false) }
+    if (state.metaReady && !preload) {
+        LaunchedEffect(pager) {
+            val start = withFrameNanos { it }
+            var last = start
+            var stable = 0
+            while (stable < 3 && last - start < 800_000_000L) {
+                val now = withFrameNanos { it }
+                stable = if (now - last <= 20_000_000L) stable + 1 else 0
+                last = now
+            }
+            preload = true
+        }
+    }
+    val dragging by pager.interactionSource.collectIsDraggedAsState()
+    var settling by remember(pager) { mutableStateOf(false) }
+    val moving = pager.isScrollInProgress
+    LaunchedEffect(pager, moving, dragging) {
+        settling = false
+        if (moving && !dragging) {
+            withFrameNanos { }
+            if (pager.isScrollInProgress && !dragging) settling = true
+        }
+    }
     CompositionLocalProvider(LocalViewConfiguration provides pagerViewConfig) {
         HorizontalPager(
             state = pager,
+            userScrollEnabled = !settling || !moving || dragging,
             flingBehavior = flingBehavior,
             // 内层合集横滑到边界时，剩余惯性留给列表自己的回弹效果。
             pageNestedScrollConnection = androidx.compose.runtime.remember {
                 object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {}
             },
             // 两页都保持 compose：切到简介再回来，评论列表不重载
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = if (preload) 1 else 0,
             // 只有两页：到边后再往外滑不要任何回弹动画
             overscrollEffect = null,
             // 允许左右滑动；tab 直接读 pager.currentPage，会跟着一起动

@@ -10,6 +10,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryStateHolderTest {
+    @Test fun deletingFoldersKeepsTheActiveIdAndFallsBackOnlyWhenRemoved() = runBlocking {
+        val holder = LibraryStateHolder(Fake().apply {
+            videos = listOf(video(1))
+            folderList = listOf(
+                FavoriteFolder(1, "默认夹", 2, "", canDelete = false),
+                FavoriteFolder(2, "第二个", 2, "", canDelete = true),
+                FavoriteFolder(3, "第三个", 2, "", canDelete = true),
+                FavoriteFolder(4, "第四个", 2, "", canDelete = true),
+            )
+        })
+        holder.loadFavorites()
+        holder.loadFolder(3)
+        holder.foldersDeleted(setOf(1L, 3L))
+        val after = holder.state.value.favorites
+        assertEquals(listOf(1L, 2L, 4L), after.folders.map { it.id })
+        assertEquals(2, after.index)
+        holder.foldersDeleted(setOf(4L))
+        assertEquals(0, holder.state.value.favorites.index)
+        assertEquals(listOf(video(1)), holder.state.value.favorites.videos)
+    }
+
+    @Test fun deleteFolderRemoteUsesSingleRepositoryAndRejectsDefaultFolder() = runBlocking {
+        val fake = Fake().apply {
+            folderList = listOf(
+                FavoriteFolder(1, "默认夹", 1, "", canDelete = false),
+                FavoriteFolder(2, "自建夹", 1, "", canDelete = true),
+            )
+        }
+        val holder = LibraryStateHolder(fake)
+        holder.loadFavorites()
+        assertTrue(holder.deleteFolderRemote(1L) is Outcome.Failure)
+        assertTrue(holder.deleteFolderRemote(99L) is Outcome.Failure)
+        assertTrue(fake.deletedFolders.isEmpty())
+        assertTrue(holder.deleteFolderRemote(2L) is Outcome.Success)
+        assertEquals(listOf(2L), fake.deletedFolders)
+    }
+
     private fun video(id: Long) = VideoItem("BV$id", id, "标题", "", "UP", "", 1, 0, 0, 1, 0)
     private fun history(id: Long, business: String = "") = HistoryItem("BV$id", "标题", "", "UP", 0, 0, 10,
         source = com.aritxonly.bdfun.core.model.library.HistoryItemSource(aid = id, business = business))

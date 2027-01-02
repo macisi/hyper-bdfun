@@ -15,7 +15,8 @@ import java.util.concurrent.ConcurrentHashMap
 class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer: VideoCacheTransfer,
     private val scope: CoroutineScope, private val uiDispatcher: CoroutineDispatcher,
     private val startService: () -> Unit, private val now: () -> Long = System::currentTimeMillis,
-    private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+    private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val refreshSource: suspend (CachedVideo) -> PlayInfo = { error("未配置重试地址刷新器") }) {
     private val mutable = MutableStateFlow<List<CachedVideo>>(emptyList())
     val state = mutable.asStateFlow()
     val items get() = state.value
@@ -26,6 +27,7 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
     // 选集缓存会一次入队很多集；这里限制同时下载数，避免几十条连接一起跑。
     private val downloadSlots = Semaphore(2)
     private val deletedDuringLoad = ConcurrentHashMap.newKeySet<String>()
+    private val deleting = ConcurrentHashMap.newKeySet<String>()
     private val persistLock = Any()
     private var loadJob: Job? = null
     @Volatile private var loaded = false
@@ -66,16 +68,38 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
         val id = "${detail.bvid}_${cid}_${quality.id}"
         val existing = items.firstOrNull { it.id == id }
         if (existing != null && existing.status != CacheStatus.Failed) return false
-        val destination = storage.prepare(id)
         val entry = CachedVideo(id, CacheVideoInfo(detail.bvid, detail.aid, cid, detail.title, detail.cover,
-            detail.ownerName, detail.ownerMid, durationSec), CacheVideoFiles(quality.id, quality.label), CacheTransferState(), now())
-        mutable.update { it.filterNot { old -> old.id == id } + entry }
+            detail.ownerName, detail.ownerMid, durationSec, detail.epId), CacheVideoFiles(quality.id, quality.label), CacheTransferState(), now())
+        return schedule(entry) { CacheTracks(quality, audioUrl, rawAudioUrl.orEmpty()) }
+    }
+
+    fun retry(id: String): Boolean {
+        if (!started || closed) return false
+        val failed = items.firstOrNull { it.id == id && it.status == CacheStatus.Failed } ?: return false
+        val entry = failed.copy(transfer = CacheTransferState(), error = null,
+            files = CacheVideoFiles(failed.qualityId, failed.qualityLabel))
+        return schedule(entry) {
+            val info = refreshSource(entry)
+            val quality = info.qualities.firstOrNull { it.id == entry.qualityId && it.videoUrl.isNotBlank() }
+                ?: error("原清晰度不可用，请回到视频页重新选择")
+            val audio = info.audioUrl?.takeIf { it.isNotBlank() } ?: error("该视频暂无可缓存的音轨")
+            CacheTracks(quality, audio, info.rawAudioUrl.orEmpty())
+        }
+    }
+
+    private fun schedule(entry: CachedVideo, resolve: suspend () -> CacheTracks): Boolean {
+        val id = entry.id
+        if (id in deleting) return false
+        val request = CacheDownloadRequest(entry, storage.prepare(id), resolve)
+        mutable.update { list ->
+            if (list.any { it.id == id }) list.map { if (it.id == id) entry else it } else list + entry
+        }
         val token = Any()
         tokens[id] = token
         persistNow()
         startService()
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            downloadSlots.withPermit { run(CacheDownloadRequest(entry, quality.videoUrl, audioUrl, destination, quality.rawVideoUrl, rawAudioUrl.orEmpty()), token) }
+            downloadSlots.withPermit { run(request, token) }
         }
         jobs[id] = job
         job.start()
@@ -83,13 +107,18 @@ class DownloadQueueStateHolder(private val storage: VideoCacheStorage, transfer:
     }
     /** 删除一条缓存：递归删文件在 IO 上做，删完再更新列表并落盘，界面线程不再卡住。 */
     suspend fun delete(id: String) {
+        if (!deleting.add(id)) return
         if (!loaded) deletedDuringLoad += id
         tokens.remove(id)
         jobs.remove(id)?.cancel()
-        withContext(Dispatchers.IO) { storage.delete(id) }
-        withContext(uiDispatcher) {
-            mutable.update { it.filterNot { entry -> entry.id == id } }
-            persistNow()
+        try {
+            withContext(Dispatchers.IO) { storage.delete(id) }
+            withContext(uiDispatcher) {
+                mutable.update { it.filterNot { entry -> entry.id == id } }
+                persistNow()
+            }
+        } finally {
+            deleting.remove(id)
         }
     }
     fun close() {

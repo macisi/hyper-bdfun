@@ -23,7 +23,7 @@ internal data class CommentSessionRequest(
 /** 评论会话跨边界依赖。 */
 internal class CommentSessionDependencies(
     val profile: () -> UserProfile?,
-    val recordSentHistory: (text: String) -> Unit,
+    val recordSentHistory: (text: String, rpid: Long, root: Long) -> Unit,
     val clock: () -> Long = System::currentTimeMillis,
 )
 

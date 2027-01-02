@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -15,8 +16,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.feature.library.application.*
+import com.aritxonly.teakui.motion.TeakParticleBurstState
 import com.aritxonly.teakui.navigation.TeakChip
 import com.aritxonly.teakui.navigation.TeakSlidingChipRow
 
@@ -62,24 +65,31 @@ internal fun LibraryHistoryCategoryBar(
  * 右边界还是停在内容区（比屏幕少 12dp），最后一枚胶囊就被截在那儿。
  */
 @Composable
-private fun LibraryChipRow(
+internal fun LibraryChipRow(
     chips: List<TeakChip>,
     selectedKey: Any?,
     onSelect: (TeakChip) -> Unit,
+    inset: Dp = LibraryGridInset,
+    onLongClick: ((TeakChip) -> Unit)? = null,
+    particles: TeakParticleBurstState? = null,
+    badge: (@Composable BoxScope.(TeakChip) -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fullWidth = maxWidth + LibraryGridInset * 2
+        val fullWidth = maxWidth + inset * 2
         TeakSlidingChipRow(
             elasticTravel = true,
             chips = chips,
             selectedKey = selectedKey,
             onSelect = onSelect,
             bleed = 0.dp,
-            // 容器整体左移了 12dp，起点再补 24dp：净位移 12dp，和原来的首枚标签位置一致。
-            contentStartPadding = LibraryGridInset * 2,
+            // 容器整体左移了 inset，起点再补 2*inset：净位移 inset，和原来的首枚标签位置一致。
+            contentStartPadding = inset * 2,
             verticalPadding = 6.dp,
+            onLongClick = onLongClick,
+            particles = particles,
+            badge = badge,
             modifier = Modifier
-                .offset(x = -LibraryGridInset)
+                .offset(x = -inset)
                 .requiredWidth(fullWidth)
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                 .drawWithContent {

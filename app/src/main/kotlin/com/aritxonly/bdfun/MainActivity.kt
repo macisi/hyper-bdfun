@@ -26,10 +26,11 @@ class MainActivity : BdFunActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        incomingLinks = AppGraph.incomingVideoLinks()
-        settings = AppGraph.settings
         val hasExternalPayload = intent?.data != null || intent?.getStringExtra(Intent.EXTRA_TEXT) != null
         val isSystemEntry = com.aritxonly.bdfun.widget.SystemEntryRouter.isSystemEntryIntent(intent)
+        if (handleNonRootEntryIfNeeded(hasExternalPayload, isSystemEntry)) return
+        incomingLinks = AppGraph.incomingVideoLinks()
+        settings = AppGraph.settings
         if (savedInstanceState == null &&
             shouldLaunchOnboarding(settings.onboardingAcked, hasExternalPayload, isSystemEntry)
         ) {
@@ -96,14 +97,54 @@ class MainActivity : BdFunActivity() {
         installScrollToTopDispatcher()
     }
 
+    private fun handleNonRootEntryIfNeeded(
+        hasExternalPayload: Boolean,
+        isSystemEntry: Boolean,
+    ): Boolean {
+        val isLauncherIntent =
+            intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        val isBroughtToFront = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != 0
+        val alreadyRetargeted = intent?.getBooleanExtra(EXTRA_RETARGETED_TO_ROOT, false) == true
+        return when (
+            resolveMainEntryAction(
+                isTaskRoot = isTaskRoot,
+                isLauncherIntent = isLauncherIntent,
+                isBroughtToFront = isBroughtToFront,
+                hasExternalPayload = hasExternalPayload,
+                isSystemEntry = isSystemEntry,
+                alreadyRetargeted = alreadyRetargeted,
+            )
+        ) {
+            MainEntryAction.FinishDuplicateLauncher -> {
+                finish()
+                true
+            }
+            MainEntryAction.RetargetToRoot -> {
+                val forward = (intent?.let(::Intent) ?: Intent()).apply {
+                    setClass(this@MainActivity, MainActivity::class.java)
+                    putExtra(EXTRA_RETARGETED_TO_ROOT, true)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
+                }
+                startActivity(forward)
+                finish()
+                true
+            }
+            MainEntryAction.Proceed -> false
+        }
+    }
+
     /**
      * 垫一个透明全屏 ViewGroup 承接 MIUI 的系统回顶：状态栏点击本身进不了应用，
      * 但 MIUI 会在窗口里找满足条件的可滚动 ViewGroup 调 scroll 方法。
      */
     private fun installScrollToTopDispatcher() {
         val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
-        if (content.findViewWithTag<android.view.View>("scroll-top-dispatcher") != null) return
-        val dispatcher = ScrollToTopDispatcherGroup(this).apply { tag = "scroll-top-dispatcher" }
+        if (content.findViewWithTag<android.view.View>(SCROLL_TO_TOP_DISPATCHER_TAG) != null) return
+        val dispatcher = ScrollToTopDispatcherGroup(this).apply { tag = SCROLL_TO_TOP_DISPATCHER_TAG }
         content.addView(
             dispatcher,
             0,
@@ -225,6 +266,7 @@ class MainActivity : BdFunActivity() {
     }
 
     private companion object {
+        private const val EXTRA_RETARGETED_TO_ROOT = "com.aritxonly.bdfun.RETARGETED_TO_ROOT"
         /** 进程级：Activity 旋转重建不重复读剪贴板；进程重启后重新检查一次。 */
         var clipboardChecked = false
         /** 进程级：自动进入竖屏只做一次，退出竖屏回首页后不再弹回来。 */
@@ -259,3 +301,24 @@ internal fun shouldLaunchOnboarding(
     hasExternalPayload: Boolean,
     isSystemEntry: Boolean,
 ): Boolean = !onboardingAcked && !hasExternalPayload && !isSystemEntry
+
+internal enum class MainEntryAction {
+    Proceed,
+    FinishDuplicateLauncher,
+    RetargetToRoot,
+}
+
+internal fun resolveMainEntryAction(
+    isTaskRoot: Boolean,
+    isLauncherIntent: Boolean,
+    isBroughtToFront: Boolean,
+    hasExternalPayload: Boolean,
+    isSystemEntry: Boolean,
+    alreadyRetargeted: Boolean,
+): MainEntryAction {
+    if (isTaskRoot) return MainEntryAction.Proceed
+    if ((isLauncherIntent || isBroughtToFront) && !hasExternalPayload && !isSystemEntry) {
+        return MainEntryAction.FinishDuplicateLauncher
+    }
+    return if (alreadyRetargeted) MainEntryAction.Proceed else MainEntryAction.RetargetToRoot
+}

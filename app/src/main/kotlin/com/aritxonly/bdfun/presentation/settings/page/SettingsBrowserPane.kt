@@ -111,12 +111,13 @@ internal fun SettingsBrowserPane(session: SettingsBrowserSession, values: Map<St
 }
 
 /** 设置页搜索的一条时间线：列表、吸顶大标题和顶栏 chrome 共用。 */
-private class SettingsSearchMotion(
+internal class SettingsSearchMotion(
     val progress: State<Float>,
     val alpha: State<Float>,
     val searching: Boolean,
 ) {
-    val hasSearchTitle by derivedStateOf { searching || alpha.value > 0.001f }
+    // alpha 是原列表的不透明度，常态为 1。只在搜索及退出动画中保留搜索顶栏。
+    val hasSearchTitle by derivedStateOf { searching || progress.value > 0f }
     val titleProgress by derivedStateOf {
         if (!searching) progress.value else if (progress.value >= 0.999f) 1f else 0f
     }

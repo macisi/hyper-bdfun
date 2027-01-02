@@ -35,6 +35,7 @@ internal fun CommentEditorSheet(
     onPickEmoji: (String) -> Unit,
     status: @Composable () -> Unit,
     header: @Composable () -> Unit = {},
+    backProgress: Float? = null,
 ) {
     val density = LocalDensity.current
     val surface = composerSurfaceColor()
@@ -65,7 +66,10 @@ internal fun CommentEditorSheet(
         }
         if (expanded || (retained && ime > nav)) {
             Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-                .graphicsLayer { if (closing) translationY = editorHeight * (1f - progress) }
+                .graphicsLayer {
+                    val imeProgress = if (closing) progress else 1f
+                    translationY = editorHeight * (1f - minOf(imeProgress, backProgress ?: 1f))
+                }
                 .clip(TopContinuousCornerShape(22.dp))
                 .background(surface)
                 .clickable(interactionSource = null, indication = null) {}

@@ -12,12 +12,20 @@ class AndroidMineLayoutPreferences(context: Context) : MineLayoutPreferences {
         favorites = prefs.getBoolean("favorites", MineLayout().favorites),
         watchLater = prefs.getBoolean("watch_later", MineLayout().watchLater),
         order = MineSection.restoreOrder(prefs.getString("section_order", null)),
-        pgcFollow = prefs.getBoolean("pgc_follow", MineLayout().pgcFollow),
+        recentLikes = prefs.getBoolean("recent_likes", MineLayout().recentLikes),
+        subscriptions = prefs.getBoolean("subscriptions", MineLayout().subscriptions),
+        following = prefs.getBoolean("following", MineLayout().following),
     )
+
     override fun write(layout: MineLayout) {
-        prefs.edit().putBoolean("history", layout.history).putBoolean("favorites", layout.favorites)
+        prefs.edit()
+            .putBoolean("history", layout.history)
+            .putBoolean("favorites", layout.favorites)
             .putBoolean("watch_later", layout.watchLater)
-            .putBoolean("pgc_follow", layout.pgcFollow)
-            .putString("section_order", layout.order.joinToString(",") { it.key }).apply()
+            .putBoolean("recent_likes", layout.recentLikes)
+            .putBoolean("subscriptions", layout.subscriptions)
+            .putBoolean("following", layout.following)
+            .putString("section_order", layout.order.joinToString(",") { it.key })
+            .apply()
     }
 }

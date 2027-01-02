@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.feature.home.presentation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.grid.LazyGridDefaults
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,9 +31,8 @@ private class HomeGridFirstFill {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun rememberHomeGridCacheWindow(
-    state: HomeFeedState, width: Dp, largeCards: Boolean,
+    state: HomeFeedState, grid: LazyGridState, width: Dp, largeCards: Boolean,
 ): LazyLayoutCacheWindow {
-    val grid = state.gridState
     val defaultWindow = LazyGridDefaults.cacheWindow(grid)
     val density = LocalDensity.current
     val fill = remember(grid, width, largeCards, density) {

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +15,7 @@ import com.aritxonly.bdfun.ui.*
 @Composable
 internal fun HomeScreenRoute(
     state: HomeFeedState,
+    gridState: LazyGridState,
     onOpenVideo: (VideoItem) -> Unit,
     cardStyle: Int = 0,
     interactive: Boolean = true,
@@ -34,5 +36,5 @@ internal fun HomeScreenRoute(
             onExit = { if (BuildConfig.DEBUG) com.aritxonly.bdfun.data.LiveCounters.homeInstances-- },
         )
     }
-    HomeScreen(state, onOpenVideo, cardStyle, autoPlay, host, interactive)
+    HomeScreen(state, onOpenVideo, cardStyle, autoPlay, host, interactive, gridState)
 }

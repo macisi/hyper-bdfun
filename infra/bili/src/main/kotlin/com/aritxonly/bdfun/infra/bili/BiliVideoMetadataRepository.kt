@@ -10,6 +10,7 @@ internal class BiliVideoMetadataRepository(private val api: BiliApiContext) : Vi
         api.likeDanmaku(cid, id, like)
     }
     override suspend fun relation(mid: Long) = biliOutcome { api.relation(mid) }
+    override suspend fun relations(mids: List<Long>) = biliOutcome { api.relations(mids) }
     override suspend fun followers(mid: Long) = biliOutcome { api.relationStat(mid).second }
     override suspend fun videoCount(mid: Long) = biliOutcome { api.upVideoCount(mid) }
     override suspend fun online(aid: Long, cid: Long) = biliOutcome { api.onlineTotal(aid, cid) }

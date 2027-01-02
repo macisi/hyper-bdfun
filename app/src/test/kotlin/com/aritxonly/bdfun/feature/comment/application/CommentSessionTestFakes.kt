@@ -109,7 +109,7 @@ internal class CommentSessionTestEnv(
         request = request,
         dependencies = CommentSessionDependencies(
             profile = { currentProfile },
-            recordSentHistory = { text -> recordedHistory += text },
+            recordSentHistory = { text, _, _ -> recordedHistory += text },
             clock = { currentTimeMs },
         ),
         parentScope = scope,

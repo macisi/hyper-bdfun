@@ -9,8 +9,8 @@ import org.junit.Test
 class HyperSettingsThemeTest {
     @Test fun settingsColorsPreserveActivePrimaryAndDisabledButtonTokens() {
         listOf(
-            hyperLightColors(BdFunPalette.StyleInk),
-            hyperDarkColors(BdFunPalette.StyleInk),
+            hyperLightColors(BdFunPalette.StyleHyperBlue),
+            hyperDarkColors(BdFunPalette.StyleHyperBlue),
             hyperLightColors(BdFunPalette.StyleBiliPink),
             hyperDarkColors(BdFunPalette.StyleBiliPink),
         ).forEach { base ->

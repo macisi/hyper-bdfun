@@ -4,6 +4,7 @@ package com.aritxonly.bdfun.infra.playback
 
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import com.aritxonly.bdfun.core.application.PlaybackPhase
 import com.aritxonly.bdfun.core.application.PlaybackSnapshot
 import com.aritxonly.bdfun.core.application.reducePlaybackSnapshot
@@ -21,4 +22,8 @@ internal fun Player.capturePlaybackSnapshot(
     renderedSize: VideoSize,
 ): PlaybackSnapshot = reducePlaybackSnapshot(
     previous, phase, isPlaying, playWhenReady, currentPosition, bufferedPosition, duration, playbackParameters.speed,
-).copy(videoWidth = renderedSize.width.coerceAtLeast(0), videoHeight = renderedSize.height.coerceAtLeast(0))
+).copy(
+    videoFrame = renderedSize.toPlaybackVideoFrame(
+        resolveSelectedVideoFormat((this as? ExoPlayer)?.videoFormat, currentTracks),
+    ),
+)

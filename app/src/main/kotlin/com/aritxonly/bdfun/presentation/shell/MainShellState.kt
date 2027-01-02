@@ -57,6 +57,7 @@ internal data class MainShellChrome(
     val search: com.aritxonly.teakui.chrome.TeakPageScrollState,
     val mine: com.aritxonly.teakui.chrome.TeakPageScrollState,
     val mineList: androidx.compose.foundation.lazy.LazyListState,
+    val dynamicScrolls: com.aritxonly.bdfun.ui.DynamicFeedScrollRegistry,
 )
 
 internal data class MainShellFeeds(

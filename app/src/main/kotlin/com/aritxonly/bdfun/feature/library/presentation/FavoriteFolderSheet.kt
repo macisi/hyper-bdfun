@@ -46,6 +46,7 @@ internal data class FavoriteFolderOption(
     val title: String,
     val count: Int,
     val selected: Boolean? = null,
+    val unit: String = "个内容",
 )
 
 @Immutable
@@ -60,6 +61,7 @@ internal data class FavoriteFolderSheetUiState(
     val createdFolderId: Long? = null,
     /** 单选用于「移动/复制到收藏夹」：点按行即执行；多选用于视频页勾选后再保存。 */
     val singleChoice: Boolean = false,
+    val loadingMessage: String = "正在读取收藏夹…",
     val emptyMessage: String = "没有可用的收藏夹",
 )
 
@@ -81,6 +83,8 @@ internal fun FavoriteFolderSheet(
     onConfirm: (() -> Unit)? = null,
     /** 非 null 时面板顶部出现「新建收藏夹」入口。 */
     onCreateFolder: ((title: String, isPublic: Boolean) -> Unit)? = null,
+    createLabel: String = "新建收藏夹",
+    onCreate: (() -> Unit)? = null,
     maxBodyHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
     val holder = remember { FavoriteSheetStateHolder(state) }
@@ -88,53 +92,99 @@ internal fun FavoriteFolderSheet(
     val displayed = if (show) state else holder.displayed
     val busy = displayed.saving || displayed.pendingFolderId != null || displayed.creatingFolder
     val listState = rememberLazyListState()
+    var createSheetOpen by remember { mutableStateOf(false) }
+    var lastHandledCreatedId by remember { mutableStateOf(state.createdFolderId) }
+    LaunchedEffect(show) {
+        if (!show) createSheetOpen = false
+    }
+    LaunchedEffect(state.createdFolderId) {
+        val id = state.createdFolderId
+        if (id != null && id != lastHandledCreatedId) {
+            lastHandledCreatedId = id
+            createSheetOpen = false
+        }
+    }
     HyperWindowBottomSheet(
         show = show, title = displayed.title, onDismissRequest = onDismiss, allowDismiss = !busy,
         maxBodyHeight = maxBodyHeight,
         startAction = {
             TeakIconButton(onClick = onDismiss, enabled = !busy) { Icon(teakIcons.Close, "关闭") }
         },
+        endAction = if (onCreate != null || onCreateFolder != null) {
+            {
+                val canCreate = show && !busy && !displayed.loading
+                Text(
+                    createLabel,
+                    color = if (canCreate) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.disabledOnSurface,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable(enabled = canCreate, role = Role.Button) {
+                            if (onCreate != null) onCreate() else createSheetOpen = true
+                        }
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                )
+            }
+        } else null,
         bottomBar = { FavoriteFolderBottomBar(displayed, busy, onDismiss, onConfirm) },
     ) { padding ->
-        val direction = LocalLayoutDirection.current
-        val fadeBottom = listState.canScrollForward
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 4.dp)
-                .folderListBottomFade(enabled = fadeBottom),
-            contentPadding = PaddingValues(
-                start = 20.dp + padding.calculateStartPadding(direction),
-                end = 20.dp + padding.calculateEndPadding(direction),
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item("hint") {
-                Text(displayed.description, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp))
+        FavoriteFolderListContent(displayed, listState, padding, show && !busy, onSelect)
+    }
+    if (onCreateFolder != null) {
+        FavoriteFolderCreateSheet(
+            show = show && createSheetOpen,
+            creating = displayed.creatingFolder,
+            onDismiss = { if (!displayed.creatingFolder) createSheetOpen = false },
+            onSubmit = onCreateFolder,
+        )
+    }
+}
+
+@Composable
+private fun FavoriteFolderListContent(
+    displayed: FavoriteFolderSheetUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    padding: PaddingValues,
+    enabled: Boolean,
+    onSelect: (Long) -> Unit,
+) {
+    val direction = LocalLayoutDirection.current
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 4.dp)
+            .folderListBottomFade(enabled = listState.canScrollForward),
+        contentPadding = PaddingValues(
+            start = 20.dp + padding.calculateStartPadding(direction),
+            end = 20.dp + padding.calculateEndPadding(direction),
+            top = padding.calculateTopPadding(),
+            bottom = padding.calculateBottomPadding() + 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item("hint") {
+            Text(
+                displayed.description,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
+            )
+        }
+        if (displayed.loading && displayed.folders.isEmpty()) {
+            item("loading") {
+                FolderPlaceholder(displayed.loadingMessage)
             }
-            if (onCreateFolder != null) {
-                item("create") {
-                    FavoriteFolderCreateSection(show, displayed, busy, onCreateFolder)
-                }
-            }
-            if (displayed.loading && displayed.folders.isEmpty()) {
-                item("loading") { FolderPlaceholder("正在读取收藏夹…") }
-            } else if (displayed.folders.isEmpty()) {
-                item("empty") { FolderPlaceholder(displayed.emptyMessage) }
-            } else {
-                items(displayed.folders, key = { it.id }) { folder ->
-                    FolderRow(
-                        folder = folder,
-                        pending = displayed.pendingFolderId == folder.id,
-                        enabled = show && !busy,
-                        singleChoice = displayed.singleChoice,
-                        onClick = { onSelect(folder.id) },
-                    )
-                }
+        } else if (displayed.folders.isEmpty()) {
+            item("empty") { FolderPlaceholder(displayed.emptyMessage) }
+        } else {
+            items(displayed.folders, key = { it.id }) { folder ->
+                FolderRow(
+                    folder = folder,
+                    pending = displayed.pendingFolderId == folder.id,
+                    enabled = enabled,
+                    singleChoice = displayed.singleChoice,
+                    onClick = { onSelect(folder.id) },
+                )
             }
         }
     }
@@ -148,6 +198,7 @@ private fun FavoriteFolderBottomBar(
     onConfirm: (() -> Unit)?,
 ) {
     val secondary = displayed.singleChoice
+    val disabled = busy || (!secondary && displayed.loading)
     val label = when {
         displayed.saving -> "正在保存…"
         displayed.pendingFolderId != null -> "正在处理…"
@@ -157,7 +208,7 @@ private fun FavoriteFolderBottomBar(
     val buttonColors = if (secondary) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColorsPrimary()
     TeakSlotButton(
         onClick = if (secondary) onDismiss else (onConfirm ?: onDismiss),
-        enabled = !busy,
+        enabled = !disabled,
         colors = buttonColors,
         cornerRadius = 20.dp,
         modifier = Modifier
@@ -167,52 +218,7 @@ private fun FavoriteFolderBottomBar(
     ) {
         Text(
             label,
-            color = if (busy) buttonColors.disabledContentColor else buttonColors.contentColor,
-        )
-    }
-}
-
-@Composable
-private fun FavoriteFolderCreateSection(
-    show: Boolean,
-    displayed: FavoriteFolderSheetUiState,
-    busy: Boolean,
-    onCreateFolder: (String, Boolean) -> Unit,
-) {
-    var expanded by remember(show) { mutableStateOf(false) }
-    var title by remember(show) { mutableStateOf("") }
-    var isPublic by remember(show) { mutableStateOf(false) }
-    LaunchedEffect(displayed.createdFolderId) {
-        if (displayed.createdFolderId != null) {
-            expanded = false
-            title = ""
-            isPublic = false
-        }
-    }
-    if (expanded) {
-        FavoriteFolderCreateEditor(
-            title = title,
-            isPublic = isPublic,
-            creating = displayed.creatingFolder,
-            maxLength = FavoriteFolderTitlePolicy.MAX_LENGTH,
-            onTitleChange = { title = it },
-            onPublicChange = { isPublic = it },
-            onCancel = {
-                if (!displayed.creatingFolder) {
-                    expanded = false
-                    title = ""
-                    isPublic = false
-                }
-            },
-            onSubmit = {
-                val name = title.trim()
-                if (!displayed.creatingFolder && name.isNotEmpty()) onCreateFolder(name, isPublic)
-            },
-        )
-    } else {
-        FavoriteFolderCreateEntry(
-            enabled = show && !busy && !displayed.loading,
-            onClick = { expanded = true },
+            color = if (disabled) buttonColors.disabledContentColor else buttonColors.contentColor,
         )
     }
 }
@@ -242,7 +248,7 @@ private fun FolderRow(
                 when {
                     pending && singleChoice -> "正在处理…"
                     pending -> "正在保存…"
-                    else -> "${folder.count} 个内容"
+                    else -> "${folder.count} ${folder.unit}"
                 },
                 fontSize = 12.sp,
                 color = if (pending) colors.primary else colors.onSurfaceVariantSummary,

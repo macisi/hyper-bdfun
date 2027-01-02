@@ -2,6 +2,10 @@ package com.aritxonly.teakui.hyper
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import com.aritxonly.teakui.material.LocalTopBarOverlayAlpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -111,21 +115,33 @@ private fun WideBar(bar: TeakRootBar, transition: TeakRootTransition) {
 private fun Overlay(bar: TeakRootBar, state: TeakPageScrollState, transition: TeakRootTransition) {
     val back = bar.onBack.takeIf { bar.showBack }
     val revealed = bar.backRevealed ?: state.backRevealed
-    TeakTopOverlay(revealed = TeakUiStyle.isClassic || revealed, onBack = back, light = bar.backRevealed == false,
-        glyphColor = bar.glyphColor, leading = bar.slots.leading, center = bar.slots.center, trailing = bar.slots.actions,
-        modifier = Modifier.searchMotion(transition, incoming = false))
+    val latest = rememberUpdatedState(transition)
+    val outgoing = remember { { latest.value.overlayAlpha(incoming = false) } }
+    CompositionLocalProvider(LocalTopBarOverlayAlpha provides outgoing) {
+        TeakTopOverlay(revealed = TeakUiStyle.isClassic || revealed, onBack = back, light = bar.backRevealed == false,
+            glyphColor = bar.glyphColor, leading = bar.slots.leading, center = bar.slots.center, trailing = bar.slots.actions,
+            modifier = Modifier.searchMotion(transition, incoming = false))
+    }
     if (transition.searchTitle != null) {
-        TeakTopOverlay(revealed = revealed, onBack = back, light = bar.backRevealed == false, glyphColor = bar.glyphColor,
-            modifier = Modifier.searchMotion(transition, incoming = true))
+        val incoming = remember { { latest.value.overlayAlpha(incoming = true) } }
+        CompositionLocalProvider(LocalTopBarOverlayAlpha provides incoming) {
+            TeakTopOverlay(revealed = revealed, onBack = back, light = bar.backRevealed == false, glyphColor = bar.glyphColor,
+                modifier = Modifier.searchMotion(transition, incoming = true))
+        }
     }
 }
 
+private fun TeakRootTransition.overlayProgress() = maxOf(progress, contentSearchProgress()).coerceIn(0f, 1f)
+
+private fun TeakRootTransition.overlayAlpha(incoming: Boolean, p: Float = overlayProgress()): Float =
+    if (incoming) p * p else (1f - p) * (1f - p)
+
 private fun Modifier.searchMotion(transition: TeakRootTransition, incoming: Boolean) = graphicsLayer {
-    val p = maxOf(transition.progress, transition.contentSearchProgress()).coerceIn(0f, 1f)
+    val p = transition.overlayProgress()
     val scale = if (incoming) 1f else 1f - 0.1f * p
     scaleX = scale
     scaleY = scale
     translationY = if (incoming) 14.dp.toPx() * (1f - p) else 0f
     transformOrigin = TransformOrigin(0.5f, 0.35f)
-    alpha = if (incoming) p * p else (1f - p) * (1f - p)
+    alpha = transition.overlayAlpha(incoming, p)
 }

@@ -30,8 +30,12 @@ internal data class TopBarGlassShadow(
     val official: Boolean,
     val profile: TeakGlassShadowProfile,
     val preset: GlassShadowPreset,
+    val overlayAlpha: () -> Float,
     val alphaProvider: (() -> Float)? = null,
 )
+
+/** 宿主在按钮的转场图层之外，绘制时还要乘上对应图层的可见度。 */
+val LocalTopBarOverlayAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
 
 @Stable
 internal class TopBarGlassShadowState(val owner: View) {
@@ -75,7 +79,10 @@ internal fun TopBarGlassShadowHost(content: @Composable () -> Unit) {
                         // 投影层可以超过顶栏；否则内边距会把胶囊本身压扁。
                         .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
                         .size(widthDp, heightDp)
-                        .graphicsLayer { alpha = (shadow.alphaProvider?.invoke() ?: shadow.alpha).coerceIn(0f, 1f) }) {
+                        .graphicsLayer {
+                            alpha = (shadow.alphaProvider?.invoke() ?: shadow.alpha).coerceIn(0f, 1f) *
+                                shadow.overlayAlpha()
+                        }) {
                         Box(Modifier
                             .matchParentSize()
                             .padding(padDp)
@@ -101,9 +108,10 @@ internal fun Modifier.registerTopBarGlassShadow(
 ): Modifier {
     val id = remember(host) { Any() }
     var bounds by remember(host) { mutableStateOf<Rect?>(null) }
+    val overlayAlpha = LocalTopBarOverlayAlpha.current
     val measuredBounds = bounds
     SideEffect {
-        measuredBounds?.let { host.shadows[id] = TopBarGlassShadow(it, shape, isDark, alpha.coerceIn(0f, 1f), official, profile, preset, alphaProvider) }
+        measuredBounds?.let { host.shadows[id] = TopBarGlassShadow(it, shape, isDark, alpha.coerceIn(0f, 1f), official, profile, preset, overlayAlpha, alphaProvider) }
     }
     DisposableEffect(host, id) { onDispose { host.shadows.remove(id) } }
     return onGloballyPositioned { coordinates ->

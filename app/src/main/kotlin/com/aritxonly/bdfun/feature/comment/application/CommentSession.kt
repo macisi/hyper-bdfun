@@ -204,7 +204,7 @@ internal class CommentSession(
             ?: return false
         currentCoroutineContext().ensureActive()
         if (!isActive) return false
-        deps.recordSentHistory(input.text)
+        deps.recordSentHistory(input.text, result, root)
         val mentions = atNameToMid.map { (name, mid) -> CommentMention(mid, name) }
         val local = localCommentItem(
             rpid = result,
@@ -227,9 +227,15 @@ internal class CommentSession(
         val key = "$rootRpid:$targetRpid"
         if (consumedFocusKey == key) return
         val nested = targetRpid > 0L && targetRpid != rootRpid
-        if (nested && openMessageThread(rootRpid, targetRpid)) {
-            consumedFocusKey = key
-            return
+        if (nested) {
+            when (openMessageThread(rootRpid, targetRpid)) {
+                MessageThreadOpenResult.Opened -> { consumedFocusKey = key; return }
+                MessageThreadOpenResult.AlreadyOpen,
+                MessageThreadOpenResult.Inactive,
+                MessageThreadOpenResult.Superseded -> return
+                MessageThreadOpenResult.NotFound,
+                MessageThreadOpenResult.Failed -> Unit
+            }
         }
         while (currentCoroutineContext().isActive && isActive && !mutableThreadMeta.value.visible) {
             val current = listHolder.state.first { !it.loading && !it.loadingMore }
@@ -241,10 +247,32 @@ internal class CommentSession(
                 if (!nested) mutableEffects.tryEmit(CommentSessionEffect.ScrollMainToIndexAndFlash(index, rootRpid))
                 return
             }
-            if (current.end || current.error != null || current.page !in 1..4) return
+            if (current.end || current.error != null || current.page !in 1..4) {
+                if (resolveFallbackFocus(rootRpid, targetRpid, key)) return
+                continue
+            }
             listHolder.loadMore()
         }
     }
+
+    private suspend fun resolveFallbackFocus(rootRpid: Long, targetRpid: Long, key: String): Boolean =
+        when (openMessageThread(rootRpid, targetRpid)) {
+            MessageThreadOpenResult.Opened -> { consumedFocusKey = key; true }
+            MessageThreadOpenResult.NotFound -> {
+                consumedFocusKey = key
+                emitToast("未找到该评论，可能已被删除、折叠或屏蔽")
+                true
+            }
+            MessageThreadOpenResult.Failed -> {
+                emitToast("评论加载失败，请稍后重试")
+                listHolder.state.first { it.loading }
+                listHolder.state.first { !it.loading && !it.loadingMore }
+                false
+            }
+            MessageThreadOpenResult.AlreadyOpen,
+            MessageThreadOpenResult.Inactive,
+            MessageThreadOpenResult.Superseded -> true
+        }
 
     fun close() {
         if (closed) return
@@ -257,15 +285,17 @@ internal class CommentSession(
         sessionScope.cancel()
     }
 
-    private suspend fun openMessageThread(root: Long, focus: Long): Boolean {
-        if (mutableThreadMeta.value.visible || !isActive) return false
+    private suspend fun openMessageThread(root: Long, focus: Long): MessageThreadOpenResult {
+        if (mutableThreadMeta.value.visible) return MessageThreadOpenResult.AlreadyOpen
+        if (!isActive) return MessageThreadOpenResult.Inactive
         val query = request.query(root, sortHot = false)
         repliesHolder.reset(query)
         val loaded = repliesHolder.state.value
-        if (!isActive || mutableThreadMeta.value.visible || loaded.query != query) return false
-        val comment = loaded.threadRoot ?: return false
-        applyOpenThreadMeta(comment, focus)
-        return true
+        val result = classifyMessageThreadOpen(query, loaded, isActive, mutableThreadMeta.value.visible)
+        if (result == MessageThreadOpenResult.Opened) {
+            applyOpenThreadMeta(requireNotNull(loaded.threadRoot), focus)
+        }
+        return result
     }
 
     private fun applyOpenThreadMeta(target: CommentItem, focusRpid: Long) {
@@ -340,35 +370,4 @@ internal class CommentSession(
     private fun emitToast(message: String) {
         mutableEffects.tryEmit(CommentSessionEffect.ShowToast(message))
     }
-}
-
-private fun projectSessionState(
-    main: CommentListState,
-    replies: CommentListState,
-    action: CommentActionState,
-    meta: ThreadMetaState,
-    repliesCollapsed: Boolean,
-): CommentSessionState {
-    val ordered = orderThreadReplies(replies.items, replies.query.sortHot)
-    val merged = mergeThreadReplies(ordered, meta.extra, meta.deleted)
-    val thread = CommentThreadSessionState(
-        visible = meta.visible,
-        target = meta.target,
-        focusRpid = meta.focusRpid,
-        replies = merged,
-        localCount = meta.extra.size,
-        loading = replies.loading || replies.loadingMore,
-        end = replies.end || (meta.focusRpid > 0L && replies.error != null),
-        error = replies.error,
-        sortHot = replies.query.sortHot,
-        page = replies.page,
-        latestLocalRpid = meta.latestLocalRpid,
-        localRevision = meta.localRevision,
-    )
-    return CommentSessionState(
-        main = main,
-        thread = thread,
-        action = action,
-        repliesCollapsed = repliesCollapsed,
-    )
 }

@@ -211,7 +211,12 @@ private fun BoxScope.VideoPlayerStandardOverlays(
     androidx.compose.runtime.CompositionLocalProvider(LocalPortraitActions provides actions) {
         PlayerFullscreenOverlay(
             media, presentation, ui, fsActions, playing, positionMs, durationMs, bufferedMs, ports,
-            sponsor.segments, heatmap, availableAudio,
+            FullscreenOverlayExtras(
+                sponsorSegments = sponsor.segments,
+                heatmap = heatmap,
+                availableAudioPreferences = availableAudio,
+                actualQualityLabel = actualPlaybackQualityLabel(media.info, observed.videoTrack.value),
+            ),
         )
     }
     if (!story && !audioOnly) PlayerLockOverlay(ui, fullscreen, ports.page)
@@ -228,6 +233,35 @@ private fun BoxScope.VideoPlayerStandardOverlays(
             accentColor = ports.picture.accentColor,
         )
     }
+    VideoPlayerAuxOverlays(playback, observed, media, presentation, actions, ui, ports, playing, positionMs, story)
+    PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
+    PlayerManualPlayOverlay(observed, presentation, ui, story, ports.picture.playIcon, fsActions.onPlayPause)
+    PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
+    PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
+    ports.inlineMore()
+    if (!fullscreen && !presentation.pictureInPicture) {
+        HalfScreenAudioListenOverlays(
+            media, presentation, ui, listenUi, playing, danmakuVisible, ports, fsActions,
+        )
+    }
+    if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
+    if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
+}
+
+@Composable
+private fun BoxScope.VideoPlayerAuxOverlays(
+    playback: VideoPlaybackPlatform,
+    observed: PlayerObservedStateHolder,
+    media: VideoMediaInput,
+    presentation: VideoPlayerPresentation,
+    actions: VideoPlayerActions,
+    ui: VideoPlayerUiStateHolder,
+    ports: PlayerRenderPorts,
+    playing: Boolean,
+    positionMs: Long,
+    story: Boolean,
+) {
+    val fullscreen = presentation.fullscreen
     val subtitleAspectRatio = aspectRatioOf(observed.videoWidth.value, observed.videoHeight.value)
     BindRewindSubtitleLifecycle(
         ui = ui,
@@ -254,18 +288,6 @@ private fun BoxScope.VideoPlayerStandardOverlays(
         onClose = { ui.statsBridge.statsVisible.value = false },
         surfaceJankProvider = { ui.playerViewRef.value?.surfaceJankSnapshot() },
     )
-    PlayerInlineControls(playback, observed, presentation, actions, fsActions, ui, ports, sponsor.segments, heatmap)
-    PlayerManualPlayOverlay(observed, presentation, ui, story, ports.picture.playIcon, fsActions.onPlayPause)
-    PlayerInlineAudio(playback, observed, presentation, fsActions, ui, ports)
-    PlayerDanmakuInputOverlay(fullscreen, media.danmaku, ui, ports.danmakuComposer)
-    ports.inlineMore()
-    if (!fullscreen && !presentation.pictureInPicture) {
-        HalfScreenAudioListenOverlays(
-            media, presentation, ui, listenUi, playing, danmakuVisible, ports, fsActions,
-        )
-    }
-    if (!presentation.pictureInPicture) ports.danmakuOverlays(this, danmakuVisible)
-    if (!story) FullscreenRecommendations(media, presentation, actions.navigation, ui, ports)
 }
 
 private fun onPlayerRewindSeek(

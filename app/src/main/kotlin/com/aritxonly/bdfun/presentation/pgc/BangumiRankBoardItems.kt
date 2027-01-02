@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,8 +40,10 @@ import com.aritxonly.bdfun.presentation.common.AccentTagChip
 import com.aritxonly.bdfun.presentation.common.RankMedalBadge
 import com.aritxonly.bdfun.presentation.common.rememberSkeletonPulseAlpha
 import com.aritxonly.bdfun.ui.FeedCardShape
+import com.aritxonly.bdfun.ui.openSeason
 import com.aritxonly.bdfun.ui.rememberFeedCardHairline
 import com.aritxonly.bdfun.ui.rememberImageRequest
+import com.aritxonly.bdfun.ui.rememberOneTakeAnchor
 import com.aritxonly.bdfun.ui.rememberPressScale
 import com.aritxonly.bdfun.ui.reuseMediaCardLayer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -52,6 +55,8 @@ internal fun RankBoardRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val anchor = rememberOneTakeAnchor()
+    val context = LocalContext.current
     val colors = MiuixTheme.colorScheme
     val cardBorder = rememberFeedCardHairline()
     val interactionSource = remember { MutableInteractionSource() }
@@ -60,12 +65,15 @@ internal fun RankBoardRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(anchor.modifier)
             .reuseMediaCardLayer()
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(FeedCardShape)
             .background(colors.surfaceContainer)
             .border(0.5.dp, cardBorder, FeedCardShape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null) {
+                anchor.openSeason(context, entry.seasonId, fallback = onClick)
+            }
             .padding(8.dp),
         verticalAlignment = Alignment.Top,
     ) {

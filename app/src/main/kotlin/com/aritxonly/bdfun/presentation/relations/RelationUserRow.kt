@@ -44,6 +44,7 @@ internal fun RelationUserRow(user: RelationUser, busy: Boolean, showAction: Bool
             }
         }
         if (showAction) com.aritxonly.bdfun.design.FollowChip(
+            mid = user.mid.takeIf { user.attribute != null } ?: 0L,
             followed = user.followed || user.attribute == null,
             surface = colors.surfaceContainerHigh, accent = colors.primary, secondary = colors.onBackgroundVariant,
             enabled = !busy, onClick = onFollow,

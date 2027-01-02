@@ -106,7 +106,7 @@ class Media3PlaybackController(
         override fun onTracksChanged(tracks: Tracks) {
             pendingDashQuality?.let { applyDashVideoQuality(it, allowSupportedFallback = true) }
             if (audioPreference != PlaybackAudioPreference.Auto && dashMediaKey != null) applyDashAudioPreferenceOverride(player, audioPreference)
-            refreshVideoFrameRate(); syncAudioPolicy(); sampleTelemetry()
+            refreshVideoFrameRate(); syncAudioPolicy(); sampleTelemetry(); refresh()
         }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }

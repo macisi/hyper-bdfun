@@ -131,6 +131,7 @@ internal fun SearchFollowButton(user: SearchUser) {
     }
     var busy by remember(user.mid) { mutableStateOf(false) }
     com.aritxonly.bdfun.design.FollowChip(
+        mid = user.mid,
         followed = followed, surface = colors.surfaceContainerHigh, accent = colors.primary,
         secondary = colors.onBackgroundVariant, enabled = !busy, onClick = {
             busy = true

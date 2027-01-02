@@ -22,28 +22,40 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.aritxonly.bdfun.core.common.AppError
+import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.model.library.FavoriteFolder
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.HyperCornerShape
+import com.aritxonly.bdfun.feature.library.application.LibraryStateHolder
+import com.aritxonly.bdfun.feature.library.application.deleteFolderRemote
+import com.aritxonly.bdfun.feature.library.application.foldersDeleted
 import com.aritxonly.teakui.icons.AdaptiveTeakUIIcons.Companion.current as teakIcons
 import com.aritxonly.teakui.icons.AppGlyph
+import com.aritxonly.teakui.motion.teakParticleAnchor
 import com.aritxonly.teakui.navigation.LocalTeakMorphMenu
 import com.aritxonly.teakui.navigation.TeakMorphMenuItem
 import com.aritxonly.teakui.navigation.TeakMorphMenuState
+import com.aritxonly.teakui.settings.TeakCheckbox
 import com.aritxonly.teakui.teakContainerShape
 import com.aritxonly.teakui.theme.TeakUiStyle
 import top.yukonga.miuix.kmp.basic.Icon
@@ -88,6 +100,7 @@ internal fun LazyGridScope.libraryFavoriteOverviewItems(
         item(key = "favorite-folder-${folder.id}", span = { GridItemSpan(maxLineSpan) }) {
             FavoriteFolderCard(
                 folder = folder,
+                allFolders = content.folders,
                 previews = content.folderPreviews[folder.id],
                 failed = folder.id in content.previewFailedIds,
                 actions = actions,
@@ -101,66 +114,109 @@ internal fun LazyGridScope.libraryFavoriteOverviewItems(
 @Composable
 private fun FavoriteFolderCard(
     folder: FavoriteFolder,
+    allFolders: List<FavoriteFolder>,
     previews: List<VideoItem>?,
     failed: Boolean,
     actions: LibraryModeActions,
     modifier: Modifier = Modifier,
 ) {
     val menu = LocalTeakMorphMenu.current
+    val (folderEditor, editorState, eligibleIds) = rememberFolderCardEditor(allFolders, actions)
+    val selecting = editorState?.active == true
     val anchor = remember(folder.id) { TeakMorphMenuState() }
     val view = LocalView.current
     val bounds = remember(view) { CardBoundsHolder(view) }
     val press = remember(folder.id) { CardPressPoint() }
     val menuItems = buildList {
         add(TeakMorphMenuItem("编辑收藏夹") { actions.favorite.onOpenEditFolder(folder) })
+        if (folderEditor != null && eligibleIds.isNotEmpty()) {
+            add(TeakMorphMenuItem("批量删除收藏夹") {
+                folderEditor.begin(folder.id.takeIf { folder.canDelete })
+            })
+        }
         if (!folder.isDefault) {
             add(TeakMorphMenuItem("删除收藏夹", danger = true) { actions.favorite.onRequestDeleteFolder(folder) })
         }
     }
-    val onLongPress: (() -> Unit)? = menu?.let {
-        {
-            val point = bounds.value.topLeft + press.value
-            it.show(anchor, menuItems, onDismiss = {}, showAnchorCopy = false, point = point)
-        }
+    val onLongPress: (() -> Unit)? = if (selecting) null else menu?.let {
+        { it.show(anchor, menuItems, onDismiss = {}, showAnchorCopy = false, point = bounds.value.topLeft + press.value) }
     }
     LaunchedEffect(folder.id, folder.count) {
         if (folder.count > 0) actions.favorite.onLoadFolderPreview(folder.id)
     }
+    val cardColor = MiuixTheme.colorScheme.surfaceContainer
     Column(
         modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
             .onPlaced(bounds::attach)
+            .teakParticleAnchor(folderEditor?.particles, folder.id, cardColor)
             .then(if (onLongPress == null) Modifier else Modifier.pointerInput(folder.id) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    press.value = down.position
+                    press.value = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
                 }
             })
             .clip(TeakUiStyle.design.cardShape(teakContainerShape(20.dp)))
-            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .background(cardColor)
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                onClick = { actions.favorite.onOpenFolderDetail(folder) },
+                onClick = {
+                    if (selecting && folderEditor != null) {
+                        if (folder.canDelete) folderEditor.toggle(folder.id)
+                    } else {
+                        actions.favorite.onOpenFolderDetail(folder)
+                    }
+                },
                 onLongClick = onLongPress,
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        FavoriteFolderCardHeader(folder)
+        FavoriteFolderCardHeader(folder, selecting && folder.canDelete, editorState?.checked?.contains(folder.id) == true)
         if (folder.count > 0) {
             when {
-                previews != null && previews.isNotEmpty() ->
-                    FavoriteFolderPreviewRow(previews, folder, actions)
-                previews == null && !failed ->
-                    FavoriteFolderPreviewPlaceholder(minOf(folder.count, 3))
+                previews != null && previews.isNotEmpty() -> FavoriteFolderPreviewRow(
+                    previews = previews,
+                    folder = folder,
+                    actions = actions,
+                    selecting = selecting,
+                    onSelectFolder = { if (folder.canDelete) folderEditor?.toggle(folder.id) },
+                )
+                previews == null && !failed -> FavoriteFolderPreviewPlaceholder(minOf(folder.count, 3))
             }
         }
     }
 }
 
 @Composable
-private fun FavoriteFolderCardHeader(folder: FavoriteFolder) {
+private fun rememberFolderCardEditor(
+    allFolders: List<FavoriteFolder>,
+    actions: LibraryModeActions,
+): Triple<CollectionEditor?, com.aritxonly.bdfun.feature.library.application.CollectionSelectionState?, Set<Long>> {
+    val folderEditor = LocalCollectionEditor.current?.takeIf { !it.group }
+    val editorState = folderEditor?.selection?.state?.collectAsState()?.value
+    val eligibleIds = remember(allFolders) { allFolders.filter { it.canDelete }.map { it.id }.toSet() }
+    if (folderEditor != null) {
+        SideEffect {
+            folderEditor.bind(
+                ids = eligibleIds,
+                request = { id ->
+                    (actions.owner as? LibraryStateHolder)?.deleteFolderRemote(id)
+                        ?: Outcome.Failure(AppError.Unknown("媒体库页面已关闭"))
+                },
+                apply = { removed -> (actions.owner as? LibraryStateHolder)?.foldersDeleted(removed) },
+            )
+        }
+    }
+    return Triple(folderEditor, editorState, eligibleIds)
+}
+
+@Composable
+private fun FavoriteFolderCardHeader(
+    folder: FavoriteFolder,
+    showSelection: Boolean = false,
+    selected: Boolean = false,
+) {
     val colors = MiuixTheme.colorScheme
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -183,20 +239,38 @@ private fun FavoriteFolderCardHeader(folder: FavoriteFolder) {
         }
         Spacer(Modifier.width(8.dp))
         Text("${folder.count} 个内容", color = colors.onSurfaceVariantSummary, fontSize = 13.sp)
-        Spacer(Modifier.width(2.dp))
-        AppGlyph(teakIcons.ChevronForward, colors.onSurfaceVariantSummary, size = 15.dp)
+        Spacer(Modifier.width(6.dp))
+        if (showSelection) {
+            TeakCheckbox(
+                state = if (selected) ToggleableState.On else ToggleableState.Off,
+                onClick = null,
+                uncheckedBackground = Color.Transparent,
+            )
+        } else {
+            AppGlyph(teakIcons.ChevronForward, colors.onSurfaceVariantSummary, size = 15.dp)
+        }
     }
 }
 
 @Composable
-private fun FavoriteFolderPreviewRow(previews: List<VideoItem>, folder: FavoriteFolder, actions: LibraryModeActions) {
+private fun FavoriteFolderPreviewRow(
+    previews: List<VideoItem>,
+    folder: FavoriteFolder,
+    actions: LibraryModeActions,
+    selecting: Boolean,
+    onSelectFolder: () -> Unit,
+) {
     val shown = previews.take(3)
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { video ->
             FavoriteFolderPreviewItem(video, Modifier.weight(1f)) {
-                // 先按该夹前 3 条准备队列再打开：传入 folderId 校验，避免同名夹误补全。
-                actions.favorite.onOpenPreviewVideo(folder, previews, video)
+                if (selecting) {
+                    onSelectFolder()
+                } else {
+                    // 先按该夹前 3 条准备队列再打开：传入 folderId 校验，避免同名夹误补全。
+                    actions.favorite.onOpenPreviewVideo(folder, previews, video)
+                }
             }
         }
         repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }

@@ -14,7 +14,6 @@ import android.os.Looper
 import android.util.Log
 import android.view.PixelCopy
 import android.view.View
-import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.data.VideoItem
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
 import com.aritxonly.bdfun.navigation.createRouteIntent
@@ -104,21 +103,6 @@ object TeakOneTake {
         }
     }
 
-    /** 动态详情也使用同一套 SharedView 转场；起点是整张动态卡片。 */
-    @JvmStatic
-    fun openFeed(
-        context: Context,
-        dynamic: com.aritxonly.bdfun.data.FeedItem,
-        anchor: Rect?,
-        radiusPx: Float,
-        foregroundColor: Int = 0,
-        fallback: () -> Unit,
-    ) {
-        openWith(context, anchor, radiusPx, foregroundColor, fallback) { activity ->
-            createRouteIntent(activity, Route.Feed(dynamic.id, dynamic))
-        }
-    }
-
     /** 用官方 SharedView 协议覆盖当前页面的返回转场为系统默认动画（避免错位回缩）。 */
     internal fun overrideReturnToSystem(activity: Activity) {
         val supported = runCatching { ViewAnimationManager.isViewAnimationSupported() }.getOrDefault(0)
@@ -133,7 +117,7 @@ object TeakOneTake {
         }
     }
 
-    private fun openWith(
+    internal fun openWith(
         context: Context,
         anchor: Rect?,
         radiusPx: Float,

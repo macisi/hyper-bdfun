@@ -4,7 +4,6 @@ import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.Lifecycle
 import com.aritxonly.bdfun.core.application.ExitReason
 import com.aritxonly.bdfun.core.application.ForegroundPlaybackOwner
@@ -45,14 +44,6 @@ class LiveRoomActivity : BdFunActivity() {
                 background.live.roomId == requestedRoomId && (fromCapsule || background.detached))
         BackgroundPlayback.stopDetached()
         pageLifecycle.onPageCreated()
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (!playbackWindow.handleBack()) exitLivePage()
-                }
-            },
-        )
         setContent {
             LiveRoomTheme(AppGraph.settings) { LiveRoomRoute(this, requestedRoomId, initialAudioOnly = restoreAudioOnly) }
         }
@@ -114,6 +105,7 @@ class LiveRoomActivity : BdFunActivity() {
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        if (isInPictureInPictureMode) activitySlide?.dispose()
         window.releaseWindowBrightness()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pageLifecycle.onPictureInPictureModeChanged(

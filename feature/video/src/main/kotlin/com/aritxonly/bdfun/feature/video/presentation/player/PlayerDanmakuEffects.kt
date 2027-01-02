@@ -74,10 +74,12 @@ fun BindPlayerDanmakuClock(
         val frameIntervalNs = 16_666_667L // 弹幕最多 60 帧，降低 120Hz 下的无效重绘
         // 只读播放器位置：不走 refresh()，不再每秒 60 次发布播放状态、惊动整棵界面。
         var lastMs = playback.currentPositionMs()
+        var lastActualMs = lastMs
         while (true) {
             withFrameNanos { frameTimeNs ->
                 if (lastEmitNs == 0L) {
                     lastMs = playback.currentPositionMs()
+                    lastActualMs = lastMs
                     ui.frameMs.longValue = lastMs
                     lastEmitNs = frameTimeNs
                 } else if (frameTimeNs - lastEmitNs >= frameIntervalNs) {
@@ -88,13 +90,14 @@ fun BindPlayerDanmakuClock(
                     val predicted = lastMs + (deltaMs * rate).toLong()
                     val actual = playback.currentPositionMs()
                     val error = actual - predicted
-                    lastMs = if (abs(error) > 600L) {
-                        // 拖动进度条等跳变：直接回同步。
+                    lastMs = if (shouldSnapDanmakuFrame(lastActualMs, actual, error)) {
+                        // 播放器读数发生跳变时立即跟随，不把 seek 当作普通时钟抖动。
                         actual
                     } else {
                         // 小偏差每次最多修正 4ms，避免画面一卡一卡。
                         predicted + error.coerceIn(-4L, 4L)
                     }
+                    lastActualMs = actual
                     ui.frameMs.longValue = lastMs
                     lastEmitNs = frameTimeNs
                 }
@@ -103,3 +106,6 @@ fun BindPlayerDanmakuClock(
     }
 
 }
+
+internal fun shouldSnapDanmakuFrame(previousActual: Long, actual: Long, predictionError: Long): Boolean =
+    abs(actual - previousActual) > 700L || abs(predictionError) > 600L

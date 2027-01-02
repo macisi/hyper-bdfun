@@ -43,6 +43,7 @@ import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiState
 import com.aritxonly.bdfun.feature.localvideo.application.LocalVideoUiStateHolder
 import com.aritxonly.bdfun.playback.LocalVideoPlayerController
 import com.aritxonly.bdfun.ui.BindPlaybackWindowDisplay
+import com.aritxonly.bdfun.ui.FingerBackHandler
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.delay
 
@@ -66,7 +67,7 @@ internal fun LocalVideoScreen(
     val ui by uiHolder.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
 
-    BackHandler { if (!uiHolder.handleBack()) onBack() }
+    BindLocalVideoBackHandlers(activity, uiHolder, ui, onBack)
     BindLocalPlayerWindow(activity, state.playing && castingDeviceName == null)
     BindPlaybackWindowDisplay(
         spec = PlaybackDisplaySpec(
@@ -133,6 +134,26 @@ internal fun LocalVideoScreen(
             )
             LocalVideoOptionsSheet(ui.panel, state, panelActions)
         }
+    }
+}
+
+@Composable
+private fun BindLocalVideoBackHandlers(
+    activity: Activity?,
+    uiHolder: LocalVideoUiStateHolder,
+    ui: LocalVideoUiState,
+    onBack: () -> Unit,
+) {
+    val handlesInternally = ui.panel != LocalPlayerPanel.None || ui.locked
+    val slide = (activity as? com.aritxonly.bdfun.BdFunActivity)?.activitySlide
+    FingerBackHandler(
+        enabled = !handlesInternally && slide != null,
+        onPreview = { slide?.preview(it) },
+        onCancel = { slide?.cancelPreview() },
+        onCommit = onBack,
+    )
+    BackHandler(enabled = handlesInternally) {
+        uiHolder.handleBack()
     }
 }
 

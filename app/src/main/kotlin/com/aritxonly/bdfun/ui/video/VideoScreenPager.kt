@@ -23,7 +23,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoScreenPager(
                 navigateToSpace(context, mid)
             },
             onSpecBadgesClick = { pageUi.statsBridge.statsVisible.value = !pageUi.statsBridge.statsVisible.value },
-            onOpenAiSummary = { pageUi.aiSummarySheet.value = true }),
+            onOpenAiSummary = { pageUi.aiSummarySheet.value = true },
+            toggleMemberFollow = actions::toggleMemberFollow),
         onPage = actions::switchPage,
         onRelated = onRelated,
         onToggleSeasonFavorite = actions::toggleSeasonFavorite,

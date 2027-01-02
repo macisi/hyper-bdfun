@@ -40,6 +40,15 @@ import com.aritxonly.teakui.icons.AppGlyph
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.design.HyperCornerShape
 import com.kyant.shapes.Capsule
+/** 互动弹幕里的 UP 主信息，收口进独立对象以控制卡片交互参数数量。 */
+internal data class DanmakuCommandAuthor(
+    val mid: Long = 0L,
+    val face: String = "",
+    val followed: Boolean = false,
+    val avatar: @Composable (String, Modifier) -> Unit = { _, _ -> },
+    val onFollow: () -> Unit = {},
+)
+
 /** 互动卡里随视频/弹幕变化的一组状态与回调；集中成一个对象，避免卡片函数参数超限。 */
 internal data class DanmakuCommandInteraction(
     val selected: Int?,
@@ -50,10 +59,7 @@ internal data class DanmakuCommandInteraction(
     val showVoteRatio: Boolean,
     val onLink: () -> Unit,
     val onSubmit: (Int) -> Unit,
-    val authorFace: String = "",
-    val followed: Boolean = false,
-    val avatar: @Composable (String, Modifier) -> Unit = { _, _ -> },
-    val onFollow: () -> Unit = {},
+    val author: DanmakuCommandAuthor = DanmakuCommandAuthor(),
 )
 
 @Composable
@@ -117,7 +123,13 @@ private fun FollowCommandStrip(
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
         if (type !in 1..2) {
-            UpFollowChip(interaction.authorFace, interaction.followed, interaction.avatar, onClick = interaction.onFollow)
+            UpFollowChip(
+                authorFace = interaction.author.face,
+                followed = interaction.author.followed,
+                avatar = interaction.author.avatar,
+                mid = interaction.author.mid,
+                onClick = interaction.author.onFollow,
+            )
             return@Box
         }
 
@@ -135,8 +147,8 @@ private fun FollowCommandStrip(
             CapsuleIconButton(teakIcons.drawables.CoinsFilled, Color.White, "投币", actions.onCommandCoin)
             CapsuleIconButton(teakIcons.drawables.Star, Color.White, "收藏", actions.onCommandFavorite)
             if (type == 2) {
-                CapsuleIconButton(teakIcons.Add, if (interaction.followed) accent else Color.White,
-                    if (interaction.followed) "已关注" else "关注", interaction.onFollow)
+                CapsuleIconButton(teakIcons.Add, if (interaction.author.followed) accent else Color.White,
+                    if (interaction.author.followed) "已关注" else "关注", interaction.author.onFollow)
             }
             CapsuleIconButton(teakIcons.Close, Color.White.copy(alpha = 0.75f), "关闭", onDismiss)
         }

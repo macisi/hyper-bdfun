@@ -54,7 +54,7 @@ fun BoxScope.PlayerStatusOverlays(
     fullscreen: Boolean,
     playIcon: Int,
     buffering: @Composable (Modifier) -> Unit,
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
 ) {
     val showBuffering by ui.showBuffering
     if (showBuffering) buffering(Modifier.align(Alignment.Center))
@@ -110,7 +110,7 @@ internal fun PlayerSeekFeedback(
     chapters: List<VideoChapter> = emptyList(),
     thumbnail: @Composable (Long, Modifier) -> Boolean,
     filmstrip: (@Composable (Long, Boolean, Modifier) -> Boolean)? = null,
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
 ) {
     val gesturePosition by ui.seekPreviewMs
     val barPosition by ui.fsBarPreviewMs
@@ -134,7 +134,7 @@ internal fun PlayerSeekFeedback(
 }
 
 private val LocalSeekAccentColor = androidx.compose.runtime.staticCompositionLocalOf {
-    BdFunPalette.brand(BdFunPalette.StyleInk, dark = true)
+    BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true)
 }
 
 @Composable

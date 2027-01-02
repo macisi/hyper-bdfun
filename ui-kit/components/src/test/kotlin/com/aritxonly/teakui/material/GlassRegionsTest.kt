@@ -57,4 +57,11 @@ class GlassRegionsTest {
         assertTrue(planGlassRegions(List(2) { GlassRegion(0, 0, 2000, 2000) }).isEmpty())
         assertEquals(a, planGlassRegions(listOf(a, a)).single().region)
     }
+
+    @Test fun acceptsExactPixelBudgetAndRejectsOneExtraRow() {
+        val left = GlassRegion(0, 0, 750, 1000)
+        val right = GlassRegion(750, 0, 1500, 1000)
+        assertEquals(left.union(right), planGlassRegions(listOf(left, right)).single().region)
+        assertTrue(planGlassRegions(listOf(left, right.copy(bottom = 1001))).isEmpty())
+    }
 }

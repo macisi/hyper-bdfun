@@ -170,3 +170,31 @@ internal suspend fun LibraryStateHolder.deleteFolder(folderId: Long): Outcome<Un
         }
     }
 }
+
+/** 多选批量删除单条收藏夹：复用 LibraryRepository 单一写入口，默认收藏夹在此拦截。 */
+internal suspend fun LibraryStateHolder.deleteFolderRemote(folderId: Long): Outcome<Unit> {
+    if (!isActive) return Outcome.Failure(AppError.Unknown("媒体库页面已关闭"))
+    val folder = mutable.value.favorites.folders.firstOrNull { it.id == folderId }
+        ?: return Outcome.Failure(AppError.Unknown("收藏夹不存在或已删除"))
+    if (!folder.canDelete || folder.id <= 0L) {
+        return Outcome.Failure(AppError.Unknown("默认收藏夹不可删除"))
+    }
+    return request { repository.deleteFolder(folderId) }
+}
+
+/** 多选批量删除收藏夹后的同步：保留当前打开的夹，只有它被删才回落到第一个。 */
+internal suspend fun LibraryStateHolder.foldersDeleted(ids: Set<Long>) {
+    if (!isActive || ids.isEmpty()) return
+    val current = mutable.value.favorites
+    val remaining = current.folders.filterNot { it.canDelete && it.id in ids }
+    if (remaining.size == current.folders.size) return
+    val index = remaining.indexOfFirst { it.id == current.folders.getOrNull(current.index)?.id }
+    val next = if (index >= 0) {
+        current.copy(folders = remaining, index = index).withPrunedFolderPreviews(remaining)
+    } else {
+        FavoriteUiState(folders = remaining, ready = true, revision = current.revision + 1)
+            .withPrunedFolderPreviews(remaining)
+    }
+    mutable.update { it.copy(favorites = next) }
+    if (index < 0 && remaining.isNotEmpty()) loadFolder(0)
+}

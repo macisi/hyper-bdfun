@@ -211,4 +211,26 @@ class PopularPageStateHolderTest {
         assertEquals(listOf("BV10"), holder.videos.map { it.bvid })
         assertFalse(holder.loadingMore)
     }
+
+    @Test fun selectTabAdvancesScrollToTopRevisionOnlyWhenTabChanges() = runBlocking {
+        val source = Fake().apply {
+            pages[1] = PopularPage(listOf(video(1)), hasMore = false)
+            rankingVideos = listOf(video(10))
+        }
+        val holder = PopularPageStateHolder(source)
+        holder.ensureLoaded()
+        assertEquals(0, holder.scrollToTopRevision)
+
+        holder.selectTab(PopularTab.Comprehensive)
+        assertEquals(0, holder.scrollToTopRevision)
+
+        holder.selectTab(PopularTab.Ranking)
+        assertEquals(1, holder.scrollToTopRevision)
+
+        holder.selectTab(PopularTab.Ranking)
+        assertEquals(1, holder.scrollToTopRevision)
+
+        holder.selectTab(PopularTab.Comprehensive)
+        assertEquals(2, holder.scrollToTopRevision)
+    }
 }

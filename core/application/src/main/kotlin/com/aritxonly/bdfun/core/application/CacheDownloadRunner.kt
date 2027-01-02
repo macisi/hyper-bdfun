@@ -3,6 +3,7 @@ package com.aritxonly.bdfun.core.application
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.*
 import com.aritxonly.bdfun.core.model.cache.*
+import com.aritxonly.bdfun.core.model.video.Quality
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -18,15 +19,17 @@ internal class CacheDownloadRunner(private val storage: VideoCacheStorage, priva
         var progress: CacheDownloadProgress? = null
         var committed = false
         try {
-            val videoLength = transfer.contentLength(request.videoUrl)
+            val tracks = request.resolve()
             checkCurrent(current)
-            val audioLength = transfer.contentLength(request.audioUrl)
+            val videoLength = transfer.contentLength(tracks.quality.videoUrl)
+            checkCurrent(current)
+            val audioLength = transfer.contentLength(tracks.audioUrl)
             val total = (videoLength.coerceAtLeast(0L) + audioLength.coerceAtLeast(0L)).takeIf { it > 0L } ?: 0L
             val activeProgress = CacheDownloadProgress(entry, total, now)
             progress = activeProgress
-            downloadTrack(request.videoUrl, request.rawVideoUrl, destination.videoPart, false, activeProgress, current, publish, persist)
+            downloadTrack(tracks.quality.videoUrl, tracks.quality.rawVideoUrl, destination.videoPart, false, activeProgress, current, publish, persist)
             checkCurrent(current)
-            downloadTrack(request.audioUrl, request.rawAudioUrl, destination.audioPart, true, activeProgress, current, publish, persist)
+            downloadTrack(tracks.audioUrl, tracks.rawAudioUrl, destination.audioPart, true, activeProgress, current, publish, persist)
             checkCurrent(current)
             committed = true
             storage.commit(destination.videoPart, destination.videoFile)
@@ -78,8 +81,9 @@ internal class CacheDownloadRunner(private val storage: VideoCacheStorage, priva
         if (!current()) throw CancellationException("已删除")
     }
 }
-internal data class CacheDownloadRequest(val initial: CachedVideo, val videoUrl: String,
-    val audioUrl: String, val destination: CacheDestination, val rawVideoUrl: String = "", val rawAudioUrl: String = "")
+internal data class CacheDownloadRequest(val initial: CachedVideo, val destination: CacheDestination,
+    val resolve: suspend () -> CacheTracks)
+internal data class CacheTracks(val quality: Quality, val audioUrl: String, val rawAudioUrl: String)
 private class CacheTransferException(error: AppError) : Exception(when (error) {
     is AppError.Network -> error.message
     is AppError.Unknown -> error.message

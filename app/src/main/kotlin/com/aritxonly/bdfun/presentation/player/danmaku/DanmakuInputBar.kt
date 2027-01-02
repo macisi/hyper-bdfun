@@ -59,6 +59,7 @@ fun DanmakuInputBar(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
     CommentEditorSheet(
         expanded = true, showEmoji = false, bottomRaise = 0.dp, modifier = modifier,
+        backProgress = page.replyBackProgress,
         trigger = {},
         field = {
             Box(Modifier.fillMaxWidth().heightIn(min = 116.dp, max = 160.dp)

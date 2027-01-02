@@ -141,7 +141,10 @@ private class LivePageHostAdapter(
         activity.latestPipParams?.isAutoEnterEnabled == true
 
     override fun enterPictureInPicture(): Boolean =
-        activity.latestPipParams?.let { activity.tryEnterLivePip(it) } == true
+        activity.latestPipParams?.let {
+            activity.activitySlide?.dispose()
+            activity.tryEnterLivePip(it)
+        } == true
 
     override fun finishPage(reason: PageFinishReason) {
         when (reason) {

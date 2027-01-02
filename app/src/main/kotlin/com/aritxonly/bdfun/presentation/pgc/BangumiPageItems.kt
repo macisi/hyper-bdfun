@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,8 +42,10 @@ import com.aritxonly.bdfun.presentation.common.FullBleedRow
 import com.aritxonly.bdfun.presentation.common.PagingFeedFooter
 import com.aritxonly.bdfun.presentation.common.discover.DiscoverErrorState
 import com.aritxonly.bdfun.ui.FeedCardShape
+import com.aritxonly.bdfun.ui.openSeason
 import com.aritxonly.bdfun.ui.rememberFeedCardHairline
 import com.aritxonly.bdfun.ui.rememberImageRequest
+import com.aritxonly.bdfun.ui.rememberOneTakeAnchor
 import com.aritxonly.bdfun.ui.rememberPressScale
 import com.aritxonly.bdfun.ui.reuseMediaCardLayer
 import com.aritxonly.teakui.icons.AppGlyph
@@ -188,18 +191,23 @@ private fun BangumiFeedFooter(state: BangumiPageStateHolder, onRetry: () -> Unit
 /** 番剧/追番卡片：3:4 长封面 + 0.5dp 极细描边 + 按压缩放，适配系统字号缩放。 */
 @Composable
 internal fun BangumiCardItem(item: BangumiCard, onClick: () -> Unit) {
+    val anchor = rememberOneTakeAnchor()
+    val context = LocalContext.current
     val colors = MiuixTheme.colorScheme
     val cardBorder = rememberFeedCardHairline()
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interactionSource, pressedScale = 0.978f)
     Column(
         modifier = Modifier
+            .then(anchor.modifier)
             .reuseMediaCardLayer()
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(FeedCardShape)
             .background(colors.surfaceContainer)
             .border(0.5.dp, cardBorder, FeedCardShape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null) {
+                anchor.openSeason(context, item.seasonId, fallback = onClick)
+            },
     ) {
         BangumiCardCover(item)
         BangumiCardLabels(item)
@@ -302,7 +310,7 @@ private fun BangumiCardLabels(item: BangumiCard) {
 
 /** 与个人主页完全同款：主题主色胶囊 + 高对比文字。 */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.BangumiVipBadge() {
+internal fun androidx.compose.foundation.layout.BoxScope.BangumiVipBadge() {
     val bg = MiuixTheme.colorScheme.primary
     Box(
         modifier = Modifier

@@ -14,11 +14,11 @@ internal class AppThemePalette(private val currentStyle: () -> Int) {
     fun brandDeep(dark: Boolean): Color = BdFunPalette.brandDeep(style, dark)
 }
 
-internal fun hyperLightColors(style: Int = BdFunPalette.StyleInk) =
+internal fun hyperLightColors(style: Int = BdFunPalette.StyleHyperBlue) =
     com.aritxonly.bdfun.design.hyperLightColors(style)
 
-internal fun hyperDarkColors(style: Int = BdFunPalette.StyleInk) =
+internal fun hyperDarkColors(style: Int = BdFunPalette.StyleHyperBlue) =
     com.aritxonly.bdfun.design.hyperDarkColors(style)
 
-internal fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleInk) =
+internal fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleHyperBlue) =
     com.aritxonly.bdfun.design.appMaterialColors(dark, style)

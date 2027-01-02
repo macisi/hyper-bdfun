@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun CommentThreadDialog(
@@ -31,7 +33,10 @@ internal fun CommentThreadDialog(
     val fullscreen = LocalFullscreenCommentPanel.current
     CommentThreadPhotoHost(fullscreen, animationsEnabled) {
         if (fullscreen) {
-            Box(Modifier.fillMaxSize()) { CommentThreadContent(render) }
+            Box(Modifier.fillMaxSize()) {
+                CommentThreadScrim(layout.progress)
+                CommentThreadContent(render)
+            }
         } else {
             // 页面内覆盖层：几何和原来的独立窗口逐值一致（顶边贴播放器底边、底边到屏幕底）。
             // 换成同层后 Tab 条 / 回复条才盖得住，面板也不会再比播放器慢一帧。
@@ -68,11 +73,18 @@ internal fun CommentThreadDialog(
                         // 面板区域的空白点击不能再落到下面的评论列表：原来的窗口天然挡住，覆盖层要自己兜住。
                         .clickable(interactionSource = null, indication = null) {},
                 ) {
+                    CommentThreadScrim(layout.progress)
                     CommentThreadContent(render)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CommentThreadScrim(progress: Float) {
+    val dim = MiuixTheme.colorScheme.windowDimming
+    Box(Modifier.fillMaxSize().background(dim.copy(alpha = dim.alpha * progress.coerceIn(0f, 1f))))
 }
 
 @Composable

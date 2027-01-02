@@ -59,8 +59,11 @@ class BiliData private constructor(
     val library: LibraryRepository by lazy { BiliLibraryRepository(api) }
     val space: SpaceRepository by lazy { BiliSpaceRepository(api) }
     val relation: RelationRepository by lazy { BiliRelationRepository(api) }
+    val followGroups: FollowGroupRepository by lazy { BiliFollowGroupRepository(api) }
+    val followResults: kotlinx.coroutines.flow.SharedFlow<Pair<Long, Boolean>> get() = api.followResults
     val search: SearchRepository by lazy { BiliSearchRepository(api) }
     val mine: MineRepository by lazy { BiliMineRepository(api) }
+    val mineCollection: MineCollectionRepository by lazy { BiliMineCollectionRepository(api) }
     val live: LiveRepository by lazy { BiliLiveRepository(api) }
     val liveDiscover: LiveDiscoverRepository by lazy { BiliLiveDiscoverRepository(api) }
     val bangumiDiscover: PgcDiscoverRepository by lazy { BiliPgcDiscoverRepository(api, cinema = false) }

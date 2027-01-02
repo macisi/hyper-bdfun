@@ -6,38 +6,40 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class BdFunPaletteTest {
-    @Test fun inkThemeUsesPureMonochromeAccentAndNeutralSurfaces() {
-        assertEquals(Color(0xFF141414), BdFunPalette.brand(BdFunPalette.StyleInk, dark = false))
-        assertEquals(Color(0xFF2E2E2E), BdFunPalette.brandDeep(BdFunPalette.StyleInk, dark = false))
-        assertEquals(Color(0xFFF5F5F5), BdFunPalette.brand(BdFunPalette.StyleInk, dark = true))
-        assertEquals(Color(0xFFDCDCDC), BdFunPalette.brandDeep(BdFunPalette.StyleInk, dark = true))
+    @Test fun hyperBlueThemeUsesHyperOsNativeBlueAccentAndNeutralSurfaces() {
+        assertEquals(Color(0xFF4A80F7), BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = false))
+        assertEquals(Color(0xFF346CE6), BdFunPalette.brandDeep(BdFunPalette.StyleHyperBlue, dark = false))
+        assertEquals(Color(0xFF5786F7), BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true))
+        assertEquals(Color(0xFF4072E8), BdFunPalette.brandDeep(BdFunPalette.StyleHyperBlue, dark = true))
         assertEquals(BdFunPalette.brand(0), BdFunPalette.brand(9))
 
-        val light = hyperLightColors(BdFunPalette.StyleInk)
-        val dark = hyperDarkColors(BdFunPalette.StyleInk)
-        assertEquals(Color(0xFF141414), light.primary)
+        val light = hyperLightColors(BdFunPalette.StyleHyperBlue)
+        val dark = hyperDarkColors(BdFunPalette.StyleHyperBlue)
+        assertEquals(Color(0xFF4A80F7), light.primary)
         assertEquals(Color.White, light.onPrimary)
-        assertEquals(Color(0xFFD6D6D6), light.disabledPrimaryButton)
-        assertEquals(Color.White, light.disabledOnPrimaryButton)
-        assertEquals(Color(0xFFE6E6E6), light.primaryContainer)
+        assertEquals(Color(0xFFC7DAFD), light.disabledPrimaryButton)
+        assertEquals(Color(0xFFF5F8FF), light.disabledOnPrimaryButton)
+        assertEquals(Color(0xFFEAF1FE), light.primaryContainer)
+        assertEquals(Color(0xFF2B63DC), light.onPrimaryContainer)
         assertEquals(Color(0xFFE8E8E8), light.secondaryVariant)
         assertEquals(Color(0xFF141414), light.onSecondaryVariant)
         assertEquals(Color(0xFFF3F3F3), light.background)
         assertEquals(Color(0xFFFFFFFF), light.surfaceContainer)
 
         assertEquals(Color(0xFF000000), dark.background)
-        assertEquals(Color(0xFFF5F5F5), dark.primary)
-        assertEquals(Color(0xFF141414), dark.onPrimary)
-        assertEquals(Color(0xFF3E3E3E), dark.disabledPrimaryButton)
-        assertEquals(Color(0xFF8E8E8E), dark.disabledOnPrimaryButton)
-        assertEquals(Color(0xFF363636), dark.primaryContainer)
+        assertEquals(Color(0xFF5786F7), dark.primary)
+        assertEquals(Color.White, dark.onPrimary)
+        assertEquals(Color(0xFF263759), dark.disabledPrimaryButton)
+        assertEquals(Color(0xFF7C94C4), dark.disabledOnPrimaryButton)
+        assertEquals(Color(0xFF1F2D4A), dark.primaryContainer)
+        assertEquals(Color(0xFF9EBCFC), dark.onPrimaryContainer)
         assertEquals(Color(0xFF363636), dark.secondaryVariant)
         assertEquals(Color(0xFFF5F5F5), dark.onSecondaryVariant)
         assertEquals(Color(0xFF242424), dark.surfaceContainer)
         assertEquals(Color(0xFF363636), dark.surfaceContainerHigh)
         assertEquals(Color(0xFF434343), dark.surfaceContainerHighest)
-        assertEquals(light.surfaceContainer, appMaterialColors(false, BdFunPalette.StyleInk).surfaceContainer)
-        assertEquals(Color(0xFF141414), appMaterialColors(true, BdFunPalette.StyleInk).onPrimary)
+        assertEquals(light.surfaceContainer, appMaterialColors(false, BdFunPalette.StyleHyperBlue).surfaceContainer)
+        assertEquals(Color.White, appMaterialColors(true, BdFunPalette.StyleHyperBlue).onPrimary)
     }
 
     @Test fun bilibiliPinkThemeKeepsNeutralSurfacesAndOfficialPinkAccentWithoutBlueLeak() {
@@ -64,15 +66,19 @@ class BdFunPaletteTest {
         assertEquals(Color(0xFF000000), dark.background)
         assertEquals(Color(0xFF242424), dark.surfaceContainer)
 
-        val miuixDefaultBlues = setOf(
+        val blueTokens = setOf(
             Color(0xFF3482FF),
             Color(0xFFC2D9FF),
             Color(0xFF284171),
             Color(0xFF5D9BFF),
+            Color(0xFF4A80F7),
+            Color(0xFF5786F7),
+            Color(0xFFC7DAFD),
+            Color(0xFF263759),
+            Color(0xFFEAF1FE),
+            Color(0xFF1F2D4A),
         )
         listOf(
-            hyperLightColors(BdFunPalette.StyleInk),
-            hyperDarkColors(BdFunPalette.StyleInk),
             light,
             dark,
         ).forEach { scheme ->
@@ -84,7 +90,7 @@ class BdFunPaletteTest {
                 scheme.primaryContainer,
                 scheme.sliderKeyPointForeground,
             ).forEach { token ->
-                assertNotEquals(true, token in miuixDefaultBlues)
+                assertNotEquals(true, token in blueTokens)
             }
         }
     }

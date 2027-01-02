@@ -28,3 +28,7 @@ internal fun shouldCompleteFeedUpExit(
     velocityPxPerSec: Float,
     flingVelocityPxPerSec: Float,
 ): Boolean = progress <= FeedUpExitCompleteProgress || velocityPxPerSec >= flingVelocityPxPerSec
+
+/** 边缘手势按实际横向位移占窗宽的比例倒放，重新抓取时保留当前进度。 */
+internal fun feedUpBackProgress(start: Float, distance: Float): Float =
+    (start - distance.coerceIn(0f, 1f)).coerceIn(0f, 1f)

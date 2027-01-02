@@ -83,6 +83,7 @@ private fun LiveRoomRender.AnchorPill(modifier: Modifier) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (room.uid > 0) com.aritxonly.bdfun.design.FollowChip(
+            mid = room.uid,
             followed = following, surface = Color.White.copy(alpha = .16f),
             accent = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary, secondary = Color.White, onClick = onFollow,
         )

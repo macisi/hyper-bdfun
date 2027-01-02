@@ -85,7 +85,17 @@ internal fun VideoMetadataIdentifier(
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.weight(1f))
+        if (detail != null && detail.argueMsg.isNotBlank()) {
+            Spacer(Modifier.width(4.dp))
+            Box(Modifier.weight(1f)) {
+                VideoContentDeclaration(detail)
+            }
+            if (onOpenAiSummary != null || description.expandable) {
+                Spacer(Modifier.width(8.dp))
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         if (onOpenAiSummary != null) {
             AiSummaryEntryPill { tapFeedback(); onOpenAiSummary() }
             if (description.expandable) Spacer(Modifier.width(8.dp))

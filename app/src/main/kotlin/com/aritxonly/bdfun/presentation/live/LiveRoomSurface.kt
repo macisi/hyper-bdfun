@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,16 +112,19 @@ internal fun FollowButton(
     following: Boolean,
     onClick: () -> Unit,
     compact: Boolean = false,
+    mid: Long = 0L,
 ) {
+    val longPress = if (mid > 0L) com.aritxonly.bdfun.design.LocalFollowMenu.current?.invoke(mid, following, onClick) else null
     val primary = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
     val bg = if (following) Color.White.copy(alpha = 0.14f) else primary
     Box(
         modifier = Modifier
             .clip(Capsule())
             .background(bg)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = longPress,
                 onClick = onClick,
             )
             .padding(

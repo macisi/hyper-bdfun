@@ -38,7 +38,9 @@ internal class AppContainer(
             com.aritxonly.bdfun.infra.storage.AndroidVideoCacheStorage(app),
             com.aritxonly.bdfun.infra.bili.BiliVideoCacheTransfer(),
             CoroutineScope(SupervisorJob() + Dispatchers.IO), Dispatchers.Main.immediate,
-            { CacheService.start(app) }).also { it.initialize() }
+            { CacheService.start(app) },
+            refreshSource = { refreshCacheSource(bili, it, settings.codecPreference, settings.cdnService) { sessionController.identity } },
+        ).also { it.initialize() }
     } }
     val loginStatus: LoginStatus = bili.loginStatus
     /** 视频页「回到首页」需要跨 Activity 通知主壳切回推荐页。 */
@@ -63,6 +65,7 @@ internal class AppContainer(
             if (loginStatus.isLoggedIn()) session.value?.mid ?: 0L else 0L
         }
     val accountRepository: AccountRepository get() = bili.account
+    val collectionDependencies by lazy { createCollectionDependencies(bili) }
     fun relationFeedStateHolder(mid: Long, fans: Boolean, frequent: Boolean): com.aritxonly.bdfun.feature.relations.application.RelationFeedStateHolder {
         val identity = sessionController.identity
         return com.aritxonly.bdfun.feature.relations.application.RelationFeedStateHolder(
@@ -118,6 +121,8 @@ internal class AppContainer(
                 settings.loudnessEq,
                 if (BuildConfig.DEBUG) { message -> LogCollector.record("PLAYBACK_TRACE", message) } else null), mediaControls, playbackNotifications, decoderMode)
     private val playbackSession = com.aritxonly.bdfun.core.application.PlaybackSessionStateHolder(presentationScope)
+    val playbackSessionState get() = playbackSession.state
+    val appScope: CoroutineScope get() = presentationScope
     val liveUpdateNotifier = context?.let { com.aritxonly.bdfun.playback.HyperLiveUpdateNotifier(it.applicationContext) }
     private val backgroundQueueLoader by lazy {
         com.aritxonly.bdfun.core.application.BackgroundQueueLoader(videoRepository, videoPlaybackRepository, playbackQueue) {
@@ -313,6 +318,7 @@ internal class AppContainer(
         createMineDependencies(
             mineRepository = bili.mine,
             libraryRepository = bili.library,
+            mineCollectionRepository = bili.mineCollection,
             pgcFollowRepository = bili.pgcFollow,
             mineProfileStore = mineProfileStore,
             recent = sentHistory?.records ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()),

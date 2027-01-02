@@ -183,3 +183,21 @@ Lcom/bytedance/danmaku/render/engine/render/layer/bottom/BottomCenterLayer*;
 HPLcom/bytedance/danmaku/render/engine/render/layer/bottom/BottomCenterLayer*;->**(**)**
 Lcom/bytedance/danmaku/render/engine/render/layer/bottom/BottomCenterLine*;
 HPLcom/bytedance/danmaku/render/engine/render/layer/bottom/BottomCenterLine*;->**(**)**
+
+# ==============================================================================
+# 5. Batch 2 Navigation, Glass & Comment Hot Paths (Post-Startup Hot)
+# ==============================================================================
+Lcom/aritxonly/bdfun/ui/FingerBackHandlerKt*;
+HPLcom/aritxonly/bdfun/ui/FingerBackHandlerKt*;->**(**)**
+Lcom/aritxonly/bdfun/ui/FingerBackCallback*;
+HPLcom/aritxonly/bdfun/ui/FingerBackCallback*;->**(**)**
+Lcom/aritxonly/teakui/material/TopBarGlassShadowHostKt*;
+HSPLcom/aritxonly/teakui/material/TopBarGlassShadowHostKt*;->**(**)**
+Lcom/aritxonly/teakui/material/GlassGroup*;
+HSPLcom/aritxonly/teakui/material/GlassGroup*;->**(**)**
+Lcom/aritxonly/teakui/material/GlassSamplingRegistry*;
+HSPLcom/aritxonly/teakui/material/GlassSamplingRegistry*;->**(**)**
+Lcom/aritxonly/bdfun/feature/comment/application/CommentSession*;
+HPLcom/aritxonly/bdfun/feature/comment/application/CommentSession*;->**(**)**
+Lcom/aritxonly/bdfun/ui/VideoMetadataMembersKt*;
+HPLcom/aritxonly/bdfun/ui/VideoMetadataMembersKt*;->**(**)**

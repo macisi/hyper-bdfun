@@ -2,6 +2,7 @@ package com.aritxonly.bdfun.feature.relations.application
 
 import com.aritxonly.bdfun.core.common.*
 import com.aritxonly.bdfun.core.domain.RelationRepository
+import com.aritxonly.bdfun.core.model.user.FollowingGroup
 import com.aritxonly.bdfun.core.model.user.RelationUser
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.currentCoroutineContext
@@ -26,6 +27,18 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
     val loading get() = state.value.loading
     val error get() = state.value.error
     val nextPage get() = state.value.nextPage
+    val ownFollowing get() = !fans && owner == mid && mid > 0 && current() && isLoggedIn()
+    private var group: FollowingGroup? = null
+
+    suspend fun groups(): List<FollowingGroup>? {
+        if (!ownFollowing) return null
+        val result = repository.followingGroups()
+        return if (ownFollowing && result is Outcome.Success) result.value else null
+    }
+
+    val selectedGroupName get() = group?.name
+    fun selectGroup(value: FollowingGroup?) { group = value.takeIf { ownFollowing } }
+
     private var keyword: String? = null
     fun setSearchKeyword(value: String) { keyword = value }
     private var retryReset = false
@@ -39,11 +52,12 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
         retryReset = reset
         try {
             val result = keyword?.let { repository.searchFollowings(mid, it, page) }
+                ?: group?.takeIf { ownFollowing }?.let { repository.groupMembers(mid, it, page, frequent) }
                 ?: repository.users(mid, fans, page, frequent)
             currentCoroutineContext().ensureActive()
             if (!current()) return
-            val rows = if (result is Outcome.Success && fans && isLoggedIn()) {
-                resolveFanPage(result.value.items)
+            val rows = if (result is Outcome.Success && (fans || group != null && ownFollowing) && isLoggedIn()) {
+                resolvePageRelations(result.value.items)
             } else null
             currentCoroutineContext().ensureActive()
             if (!current()) return
@@ -62,8 +76,8 @@ internal class RelationFeedStateHolder(private val repository: RelationRepositor
 
     private val lookups = kotlinx.coroutines.sync.Semaphore(2)
 
-    /** 缺失的粉丝关系随整页一次取回、一起提交；逐行补查会让关注按钮先后出现。 */
-    private suspend fun resolveFanPage(rows: List<RelationUser>): List<RelationUser> {
+    /** 缺失的粉丝或关注分组关系随整页一次取回、一起提交；逐行补查会让关注按钮先后出现。 */
+    private suspend fun resolvePageRelations(rows: List<RelationUser>): List<RelationUser> {
         val missing = rows.filter { it.attribute == null && it.mid != owner }.map { it.mid }
         if (missing.isEmpty() || !isLoggedIn()) return rows
         val resolved = when (val result = repository.attributes(missing)) {

@@ -8,15 +8,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,17 +67,17 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 internal fun PopularPage(
     state: PopularPageStateHolder,
     topBarHeight: Dp = HomeTopBarHeight,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val morphMenu = rememberVideoCardMorphMenuHandler(rememberPopularVideoMorphItems(state))
     val statusBarTop = rememberStatusBarTop()
-    val gridState = state.gridState
     val videos = state.videos
     val activeTab = state.activeTab
     val videoKeys = remember(videos, activeTab) { stableVideoKeys(videos, "popular-${activeTab.key}-") }
     val contentSwitch = rememberContentSwitch(activeTab.key, state.contentDirection)
-    PopularPageEffects(state)
+    PopularPageEffects(state, gridState)
 
     CompositionLocalProvider(
         LocalContentSwitch provides contentSwitch,
@@ -164,12 +168,18 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.popularGridItems
 }
 
 @Composable
-private fun PopularPageEffects(state: PopularPageStateHolder) {
+private fun PopularPageEffects(state: PopularPageStateHolder, gridState: LazyGridState) {
     LaunchedEffect(state) { state.ensureLoaded() }
+    var lastScrollToTop by remember(state) { mutableIntStateOf(state.scrollToTopRevision) }
+    LaunchedEffect(state.scrollToTopRevision, gridState) {
+        if (state.scrollToTopRevision == lastScrollToTop) return@LaunchedEffect
+        lastScrollToTop = state.scrollToTopRevision
+        if (gridState.layoutInfo.totalItemsCount > 0) gridState.scrollToItem(0)
+    }
     NativeRefreshToTopEffect(
         request = state.refreshRequest,
         isBusy = { state.refreshing || state.loading },
-        scrollToTop = { state.gridState.animateScrollToItem(0) },
+        scrollToTop = { gridState.animateScrollToItem(0) },
         refresh = { state.refresh() },
     )
     // 使用 layoutInfo.totalItemsCount（包含顶部分类胶囊）判断触底，避免与视频数量混淆。
@@ -182,9 +192,9 @@ private fun PopularPageEffects(state: PopularPageStateHolder) {
             !state.refreshing &&
             state.error == null,
     )
-    LaunchedEffect(state.gridState) {
+    LaunchedEffect(state, gridState) {
         snapshotFlow {
-            val info = state.gridState.layoutInfo
+            val info = gridState.layoutInfo
             (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
         }
             .drop(1)

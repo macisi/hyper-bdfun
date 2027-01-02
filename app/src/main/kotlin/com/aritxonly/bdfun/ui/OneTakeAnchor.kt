@@ -56,18 +56,6 @@ class OneTakeAnchor internal constructor() {
         TeakOneTake.openVideo(context, video, screenRect(), radiusPx, color, fallback)
     }
 
-    /** 从整张动态卡片放大到动态详情。 */
-    fun openFeed(
-        context: Context,
-        dynamic: com.aritxonly.bdfun.data.FeedItem,
-        radiusPx: Float,
-        backgroundColor: Int = 0,
-        fallback: () -> Unit,
-    ) {
-        val color = if (backgroundColor != 0) backgroundColor else this.backgroundColor
-        TeakOneTake.openFeed(context, dynamic, screenRect(), radiusPx, color, fallback)
-    }
-
     /** 只在真正起飞时换算一次：布局坐标 → 屏幕矩形。 */
     internal fun screenRect(): Rect? {
         val coords = coordinates?.takeIf { it.isAttached } ?: return null
@@ -98,4 +86,19 @@ fun rememberOneTakeAnchor(): OneTakeAnchor {
         Modifier.onPlaced { coords -> anchor.coordinates = coords }
     }
     return anchor
+}
+
+internal fun OneTakeAnchor.openSeason(
+    context: Context,
+    id: Long,
+    radiusPx: Float = 12f * context.resources.displayMetrics.density,
+    fallback: () -> Unit,
+) {
+    if (id <= 0L) return fallback()
+    TeakOneTake.openWith(
+        context, screenRect(), radiusPx, backgroundColor, fallback,
+        closePictureInPicturePages = true,
+    ) { activity ->
+        com.aritxonly.bdfun.presentation.pgc.bangumiIntent(activity, id)
+    }
 }

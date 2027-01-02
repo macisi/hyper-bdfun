@@ -48,7 +48,7 @@ fun FullscreenSeekBar(
     externalLook: Float = 0f,
     scrub: FullscreenScrubActions = FullscreenScrubActions({}, {}, {}, {}),
     chapters: List<VideoChapter> = emptyList(),
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
     sponsorSegments: List<SponsorSegment> = emptyList(),
     heatmap: SeekHeatmapDisplay = SeekHeatmapDisplay(),
 ) {

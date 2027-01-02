@@ -97,6 +97,7 @@ internal class VideoPagePresentationState(
     /** 按需截取当前播放器纯净视频帧（受保护表面或未就绪时返回 null）；需在后台线程调用。 */
     var captureVideoFrame: (() -> android.graphics.Bitmap?)? = null
     override var replyAuxiliary by mutableStateOf(false)
+    override var replyBackProgress by mutableStateOf<Float?>(null)
     override var replyEditing: Boolean
         get() = snapshot.replyEditing
         set(value) = update { it.copy(

@@ -28,7 +28,7 @@ internal val FullscreenCommentPanelFill = Color.White.copy(alpha = 0.055f)
 
 // 面板底色是写死的黑色渐变，而页面主题可能是浅色：评论正文按 MiuixTheme.onBackground 取色，
 // 浅色主题下就是黑字压在黑底上。这里换成 App 的**深色**色板（沿用当前品牌色），
-// 不能用 miuixDarkColorScheme() 的无参默认值——那会把当前配色风格（素墨 / 哔哩粉）换成默认蓝。
+// 不能用 miuixDarkColorScheme() 的无参默认值——那会把当前配色风格（澎湃蓝 / 哔哩粉）换成通用蓝。
 @Composable
 internal fun FullscreenCommentTheme(content: @Composable () -> Unit) {
     val style = LocalSettingsBindings.current.colorStyle

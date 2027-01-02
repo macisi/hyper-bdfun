@@ -3,6 +3,7 @@ package com.aritxonly.bdfun
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -106,8 +107,13 @@ private fun MessageCenterPages(
     val stack = remember { navBackStackOf(*desired.toTypedArray()) }
     SideEffect { if (stack.toList() != desired) { stack.clear(); stack.addAll(desired) } }
     val systemCornerRadius = rememberNavSystemCornerRadius()
-    val effects = remember(split, systemCornerRadius) {
-        NavDisplayEffects(enableCornerClip = !split, cornerClipRadius = if (split) 0.dp else systemCornerRadius)
+    val backdrop = if (split) MiuixTheme.colorScheme.background else MaterialTheme.colorScheme.background
+    val effects = remember(split, systemCornerRadius, backdrop) {
+        NavDisplayEffects(
+            backdropColor = backdrop,
+            enableCornerClip = !split,
+            cornerClipRadius = if (split) 0.dp else systemCornerRadius,
+        )
     }
     val motion = if (AppGraph.settings.animationsEnabled) NavTransitions.MiuixDefault else NavTransitions.None
     val transition = remember(motion) {
@@ -118,18 +124,20 @@ private fun MessageCenterPages(
     }
     // 双栏里被压到后面的页面会向左平移，裁剪右栏边界以保护左栏绘制和点击。
     val paneModifier = if (split) Modifier.fillMaxSize().clipToBounds() else Modifier.fillMaxSize()
-    NavDisplay(
-        stack, paneModifier, onBack = onBack, transition = transition,
-        predictiveBackPreview = AppGraph.settings.predictiveBackEnabled,
-        effects = effects,
-    ) {
-        entry<MessagePaneRoute>(contentKey = { it.page?.id ?: "message-inbox" }) { route ->
-            val page = route.page
-            if (page == null) {
-                if (split) MessageCenterPlaceholder() else master()
-            } else {
-                CompositionLocalProvider(LocalMessageNavigation provides binding) {
-                    MessageCenterPage(page.destination, onBack)
+    com.aritxonly.bdfun.FingerBackPane(paneModifier) { tracked ->
+        NavDisplay(
+            stack, tracked, onBack = onBack, transition = transition,
+            predictiveBackPreview = AppGraph.settings.predictiveBackEnabled,
+            effects = effects,
+        ) {
+            entry<MessagePaneRoute>(contentKey = { it.page?.id ?: "message-inbox" }) { route ->
+                val page = route.page
+                if (page == null) {
+                    if (split) MessageCenterPlaceholder() else master()
+                } else {
+                    CompositionLocalProvider(LocalMessageNavigation provides binding) {
+                        MessageCenterPage(page.destination, onBack)
+                    }
                 }
             }
         }

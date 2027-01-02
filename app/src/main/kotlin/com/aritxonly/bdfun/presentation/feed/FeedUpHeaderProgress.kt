@@ -3,20 +3,19 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import com.aritxonly.bdfun.feature.feed.presentation.FeedState
 import com.aritxonly.teakui.chrome.TeakChromeDefaults
 
 /** 列表还停在最顶部（含下拉回弹归零之后）。 */
 @Composable
-internal fun rememberFeedUpAtTop(state: FeedState): State<Boolean> =
-    remember(state.listState) {
+internal fun rememberFeedUpAtTop(listState: LazyStaggeredGridState): State<Boolean> =
+    remember(listState) {
         derivedStateOf {
-            val list = state.listState
-            list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         }
     }
 

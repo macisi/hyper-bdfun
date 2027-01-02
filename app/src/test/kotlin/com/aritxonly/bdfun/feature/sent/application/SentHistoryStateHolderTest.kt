@@ -28,6 +28,19 @@ class SentHistoryStateHolderTest {
         assertEquals(record.bvid, video.bvid); assertEquals(record.title, video.title); assertEquals(4567L, video.startPositionMs)
         assertEquals(0L, video.aid); assertEquals(0L, video.cid); assertEquals("", video.cover); assertEquals(0, video.duration)
     }
+    @Test fun commentRecordCarriesAnchorAndDanmakuDoesNot() {
+        val holder = SentHistoryStateHolder(emptyList())
+        val top = record(1, "comment").copy(rpid = 111L)
+        val nested = record(2, "comment").copy(rpid = 222L, root = 111L)
+        val danmaku = record(3, "danmaku").copy(rpid = 333L)
+        val legacy = record(4, "comment")
+        assertEquals(111L, holder.videoFor(top)!!.extras.commentRootRpid)
+        assertEquals(111L, holder.videoFor(top)!!.extras.commentTargetRpid)
+        assertEquals(111L, holder.videoFor(nested)!!.extras.commentRootRpid)
+        assertEquals(222L, holder.videoFor(nested)!!.extras.commentTargetRpid)
+        assertEquals(0L, holder.videoFor(danmaku)!!.extras.commentRootRpid)
+        assertEquals(0L, holder.videoFor(legacy)!!.extras.commentTargetRpid)
+    }
     @Test fun timeFormattingKeepsNegativeClampHoursAndCurrentLocaleTimezone() {
         val locale = Locale.getDefault(); val zone = TimeZone.getDefault()
         try {

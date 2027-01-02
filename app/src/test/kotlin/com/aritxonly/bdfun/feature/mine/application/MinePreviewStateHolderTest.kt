@@ -38,8 +38,9 @@ class MinePreviewStateHolderTest {
     }
     @Test fun collapsedSectionsDoNotRequest() = runBlocking {
         val fake = Fake(); val holder = MinePreviewStateHolder(fake) { true }
-        holder.load(MineLayout()); assertTrue(fake.calls.isEmpty())
-        holder.load(MineLayout(favorites = true))
+        holder.load(MineLayout(recentLikes = false, subscriptions = false, following = false))
+        assertTrue(fake.calls.isEmpty())
+        holder.load(MineLayout(favorites = true, recentLikes = false, subscriptions = false, following = false))
         assertEquals(listOf("favorites"), fake.calls)
         assertTrue(holder.state.value[MinePreviewKind.Favorites].loaded)
     }
@@ -204,31 +205,29 @@ class MinePreviewStateHolderTest {
         assertEquals(4, holder.state.value[MinePreviewKind.Favorites].folders.size)
     }
 
-    @Test fun pgcFollowLoadsBangumiAndCinemaPreviewsWithTotals() = runBlocking {
-        val pgcRepo = object : com.aritxonly.bdfun.core.domain.PgcFollowRepository {
-            override suspend fun followingPage(
-                type: com.aritxonly.bdfun.core.model.pgc.PgcFollowType,
-                status: com.aritxonly.bdfun.core.model.pgc.PgcFollowStatus,
-                page: Int,
-                pageSize: Int,
-            ) = Outcome.Success(
-                com.aritxonly.bdfun.core.model.pgc.PgcFollowPage(
-                    items = listOf(com.aritxonly.bdfun.core.model.pgc.BangumiCard(seasonId = type.apiValue.toLong(), title = type.label, cover = "")),
-                    total = if (type == com.aritxonly.bdfun.core.model.pgc.PgcFollowType.Bangumi) 12 else 5,
-                    page = page,
-                    pageSize = pageSize,
-                    hasMore = false,
-                ),
+    @Test fun recentLikesLoadsBoundedEntriesAndPreservesFullList() = runBlocking {
+        val sampleVideos = (1..8).map { i ->
+            VideoItem(
+                bvid = "BV1$i",
+                aid = i.toLong(),
+                title = "Liked $i",
+                cover = "cover$i",
+                ownerName = "Author $i",
+                ownerFace = "",
+                ownerMid = i.toLong() * 10,
+                play = i.toLong() * 100,
+                danmaku = 0L,
+                duration = 90 + i,
+                pubdate = 1700000000L + i,
             )
         }
-        val holder = MinePreviewStateHolder(Fake(), pgcRepo) { true }
-        holder.load(MineLayout(pgcFollow = true))
-        val section = holder.state.value[MinePreviewKind.PgcFollow]
+        val holder = MinePreviewStateHolder(Fake(), recentLikes = { Outcome.Success(sampleVideos) }) { true }
+        holder.load(MineLayout(recentLikes = true))
+        val section = holder.state.value[MinePreviewKind.Likes]
         assertTrue(section.loaded)
-        assertEquals(12, section.bangumiTotal)
-        assertEquals(5, section.cinemaTotal)
-        assertEquals(1, section.bangumi.size)
-        assertEquals(1, section.cinema.size)
+        assertEquals(5, section.entries.size)
+        assertEquals(8, section.likes.size)
+        assertEquals("BV11", section.entries.first().bvid)
     }
 
 }

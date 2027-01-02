@@ -175,16 +175,21 @@ internal fun WithOfficialMiuixGlass(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun TeakBareTheme(
-    settings: SettingsBindings,
-    content: @Composable (dark: Boolean, materialColors: androidx.compose.material3.ColorScheme) -> Unit,
-) {
+internal fun usesDarkTheme(settings: SettingsBindings): Boolean {
     val systemDark = isSystemInDarkTheme()
-    val dark = when (settings.darkMode) {
+    return when (settings.darkMode) {
         1 -> false
         2 -> true
         else -> systemDark
     }
+}
+
+@Composable
+fun TeakBareTheme(
+    settings: SettingsBindings,
+    content: @Composable (dark: Boolean, materialColors: androidx.compose.material3.ColorScheme) -> Unit,
+) {
+    val dark = usesDarkTheme(settings)
     val lightColors = remember(settings.colorStyle) { hyperLightColors(settings.colorStyle) }
     val darkColors = remember(settings.colorStyle) { hyperDarkColors(settings.colorStyle) }
     val materialColors = remember(dark, settings.colorStyle) { appMaterialColors(dark, settings.colorStyle) }
@@ -204,6 +209,7 @@ fun TeakBareTheme(
             androidx.compose.runtime.CompositionLocalProvider(
                 com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
                 LocalRichTextDependencies provides com.aritxonly.bdfun.AppGraph.richTextDependencies,
+                LocalCollectionDependencies provides com.aritxonly.bdfun.AppGraph.collectionDependencies,
             ) { content(dark, androidx.compose.material3.MaterialTheme.colorScheme) }
         }
     }

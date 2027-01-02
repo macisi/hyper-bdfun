@@ -166,7 +166,7 @@ class VideoMetadataStateHolderTest {
     @Test fun absentRelationRetainsDetailFallback() = runBlocking {
         val holder = VideoMetadataStateHolder(Fake())
         var followed = false
-        holder.loadAuthor(1, true, true) { followed = it }
+        holder.loadAuthor(1, true, true) { f, _ -> followed = f }
         assertTrue(followed)
         assertEquals(100L, holder.state.value.followers)
     }

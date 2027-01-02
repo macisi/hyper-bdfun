@@ -83,7 +83,7 @@ internal fun BoxScope.PortraitChrome(
         if (mode.clearScreen.chromeVisible) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 VideoAuthorRow(
-                    identity = VideoAuthorIdentity(info.author, info.authorFace, info.video.authorSummary, info.followed, info.video.authorFollowers, info.video.authorVideos),
+                    identity = VideoAuthorIdentity(info.author, info.authorFace, info.video.authorSummary, info.followed, info.video.authorFollowers, info.video.authorVideos, mid = info.authorMid),
                     palette = VideoAuthorPalette(Color.White, Color.White.copy(alpha = .66f),
                         FullscreenOptionPanelFill, appearance.accentColor),
                     avatar = slots.avatar, onOpenSpace = player.navigation.onAuthorClick,

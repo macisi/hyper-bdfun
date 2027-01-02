@@ -7,6 +7,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VideoCacheCodecTest {
+    @Test fun episodeIdSurvivesRestartForRetry() {
+        val original = decodeVideoCache(legacy) { true }.single()
+        val episode = original.copy(video = original.video.copy(epId = 12345L))
+        assertEquals(episode, decodeVideoCache(encodeVideoCache(listOf(episode))) { true }.single())
+    }
     private val legacy = """[{"id":"BV1234567890_7_80","bvid":"BV1234567890","aid":3,"cid":7,"title":"标题","cover":"https://cover","coverPath":"/cover.jpg","ownerName":"UP","ownerMid":5,"durationSec":12,"qualityId":80,"qualityLabel":"1080P","videoPath":"/video.m4s","audioPath":"/audio.m4s","progress":1.0,"bytes":120,"totalBytes":120,"status":"Completed","createdAt":100,"error":""}]"""
     @Test fun legacyFlatRecordRoundTripsAllTwentyFields() {
         val entry = decodeVideoCache(legacy) { true }.single()

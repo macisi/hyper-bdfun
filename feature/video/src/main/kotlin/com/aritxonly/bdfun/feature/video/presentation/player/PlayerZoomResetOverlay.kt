@@ -31,7 +31,7 @@ import kotlin.math.abs
 fun BoxScope.PlayerZoomResetOverlay(
     ui: VideoPlayerUiStateHolder,
     fullscreen: Boolean,
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
 ) {
     val zoomScope = rememberCoroutineScope()
     var videoScale by ui.videoScale

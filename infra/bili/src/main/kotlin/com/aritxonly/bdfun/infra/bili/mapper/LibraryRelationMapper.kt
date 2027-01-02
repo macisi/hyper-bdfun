@@ -42,3 +42,17 @@ internal fun mapFollowings(data: JSONObject): List<FollowedUser> =
             sign = user.s("sign"),
         )
     }
+
+internal fun mapFollowingGroups(rows: org.json.JSONArray): List<FollowingGroup> =
+    rows.objects().mapNotNull { item ->
+        val id = item.optLong("tagid", Long.MIN_VALUE)
+        val name = item.s("name").trim()
+        if (id == Long.MIN_VALUE || name.isBlank()) null
+        else FollowingGroup(id, name, item.optInt("count").coerceAtLeast(0))
+    }.distinctBy { it.id }.sortedByDescending { it.name == "特别关注" }
+
+internal fun mapGroupMembers(rows: org.json.JSONArray, total: Int, page: Int): RelationPage {
+    // 分组接口的 attribute 可能全为 0，交给关系列表按页批量查询当前账号的实际关系。
+    val data = JSONObject().put("list", rows).put("total", total)
+    return mapRelationPage(data, null, { true }, page)
+}

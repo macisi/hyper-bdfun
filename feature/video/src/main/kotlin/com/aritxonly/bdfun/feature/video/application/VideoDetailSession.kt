@@ -160,14 +160,18 @@ class VideoDetailSession internal constructor(
                     metadataCoordinator.skipPortraitPageKey = d.aid to part
                     interactionHolder.bind(d)
                     val token = interactionHolder.relationToken()
+                    val staffToken = interactionHolder.staffRelationToken()
                     launch { metadataHolder.loadOnline(d.aid, part) }
                     launch { metadataHolder.loadTags(d.bvid) }
                     launch { metadataHolder.loadSubtitles(d.aid, part) }
                     if (d.ownerMid > 0) {
                         launch {
-                            metadataHolder.loadAuthor(d.ownerMid, loggedIn, d.isFollowed) {
-                                interactionHolder.restoreFollowed(it, token)
+                            val memberRelations = metadataHolder.loadAuthor(
+                                d.ownerMid, loggedIn, d.isFollowed, staffMids = d.staff.map { it.mid },
+                            ) { followed, mutual ->
+                                interactionHolder.restoreFollowed(followed, token, mutual)
                             }
+                            interactionHolder.restoreStaffRelations(memberRelations, staffToken)
                         }
                     }
                 },

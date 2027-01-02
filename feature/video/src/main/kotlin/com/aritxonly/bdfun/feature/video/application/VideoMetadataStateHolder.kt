@@ -43,14 +43,32 @@ internal class VideoMetadataStateHolder(private val repository: VideoMetadataRep
     private var aiSummaryRevision = 0L
     private var aiSummaryLoadingCid = 0L
 
-    suspend fun loadAuthor(mid: Long, loggedIn: Boolean, fallbackFollowed: Boolean, onRelation: (Boolean) -> Unit) {
+    suspend fun loadAuthor(
+        mid: Long,
+        loggedIn: Boolean,
+        fallbackFollowed: Boolean,
+        staffMids: List<Long> = emptyList(),
+        onRelation: (Boolean, Boolean) -> Unit,
+    ): Map<Long, AuthorRelation> {
         val version = ++authorRevision
         val relation = if (loggedIn) repository.relation(mid).valueOr(null) else null
-        if (version != authorRevision) return
-        onRelation(if (relation != null) relation == 2 || relation == 6 else fallbackFollowed)
+        if (version != authorRevision) return emptyMap()
+        val mutual = relation == 4 || relation == 6
+        onRelation(if (relation != null) relation == 2 || mutual else fallbackFollowed, mutual)
         val followers = repository.followers(mid).valueOr(0L)
         val videos = repository.videoCount(mid).valueOr(0L)
         if (version == authorRevision) mutableState.update { it.copy(followers = followers, videos = videos) }
+        val otherMids = staffMids.distinct().filter { it > 0 && it != mid }
+        if (!loggedIn || otherMids.isEmpty() || version != authorRevision) return emptyMap()
+        val attributes = repository.relations(otherMids).valueOr(emptyMap())
+        if (version != authorRevision) return emptyMap()
+        return attributes.mapValues { (_, attribute) ->
+            when (attribute) {
+                2 -> AuthorRelation(followed = true)
+                4, 6 -> AuthorRelation(followed = true, mutual = true)
+                else -> AuthorRelation()
+            }
+        }
     }
 
     suspend fun loadOnline(aid: Long, cid: Long) {

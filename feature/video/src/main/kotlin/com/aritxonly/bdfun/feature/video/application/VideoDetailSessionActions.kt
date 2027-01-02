@@ -28,6 +28,13 @@ fun VideoDetailSession.toggleFollow() {
     if (mid > 0L) performInteraction { interactionHolder.toggleFollow(mid) }
 }
 
+/** 切换联合投稿成员或 UP 主关注状态。 */
+fun VideoDetailSession.toggleMemberFollow(mid: Long) {
+    val ownerMid = detailHolder.state.value.detail?.ownerMid ?: launchRequest.video.ownerMid
+    if (mid == ownerMid) toggleFollow()
+    else if (mid > 0L) performInteraction { interactionHolder.toggleStaffFollow(mid) }
+}
+
 /** 切换合集订阅收藏。 */
 fun VideoDetailSession.toggleSeasonFavorite() = performInteraction { interactionHolder.toggleSeasonFavorite() }
 

@@ -98,11 +98,11 @@ private fun MainScaffoldContent(
                         },
                     ),
                     dynamic = DynamicTabPagerBindings(
-                        tab = ui.dynamicTab,
-                        clickTick = ui.dynamicTabClickTick,
+                        tab = ui.dynamicTab, clickTick = ui.dynamicTabClickTick, searchVisible = shell.isAnySearchActive,
                         onTabChange = { ui.dynamicTab = it },
                         onPositionChange = { ui.dynamicTabPosition.floatValue = it },
                     ),
+                    dynamicScrolls = shell.chrome.dynamicScrolls,
                     onDynamicUpProgress = { ui.dynamicUpProgress.floatValue = it },
                 )
             }

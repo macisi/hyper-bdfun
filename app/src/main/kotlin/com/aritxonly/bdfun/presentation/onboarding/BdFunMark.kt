@@ -32,6 +32,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.R
+import com.aritxonly.bdfun.core.domain.AppIconVariant
+import com.aritxonly.bdfun.core.domain.resolvedAppIcon
+import com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -104,8 +107,12 @@ internal fun BdFunMark(
 
 @Composable
 private fun OnboardingMarkImage(markSize: Dp, breath: androidx.compose.runtime.State<Float>) {
+    val iconRes = when (LocalSettingsBindings.current.resolvedAppIcon) {
+        AppIconVariant.HyperBlue -> R.drawable.ic_launcher_blue_foreground
+        AppIconVariant.BiliPink -> R.drawable.ic_launcher_foreground
+    }
     Image(
-        painter = painterResource(R.drawable.ic_launcher_foreground),
+        painter = painterResource(iconRes),
         contentDescription = "HyperBili",
         contentScale = ContentScale.Fit,
         modifier = Modifier

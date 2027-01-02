@@ -21,6 +21,7 @@ internal fun LiveRoomTheme(settings: SettingsBindings, content: @Composable () -
     CompositionLocalProvider(
         LocalSettingsBindings provides settings,
         LocalRichTextDependencies provides AppGraph.richTextDependencies,
+        LocalCollectionDependencies provides AppGraph.collectionDependencies,
     ) {
         BindHapticIntensity(settings)
         BdFunTheme(
@@ -76,6 +77,7 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
     LaunchedEffect(state.content.roomId, state.playback.reloadTick) { controller.receiveDanmaku() }
     LaunchedEffect(state.playback.url, playback) { state.playback.url?.let(controller::startPlaybackIfNotPrepared) }
     LiveRoomWindowEffects(activity, state.playback.playing)
+    BindLiveRoomBackHandler(activity, liveActivity, portrait)
     val actions = buildLiveRoomActions(
         activity = activity, liveActivity = liveActivity, context = context, scope = scope,
         controller = controller, playerBoundsProvider = { playerBounds },
@@ -102,6 +104,28 @@ internal fun LiveRoomRoute(activity: ComponentActivity, requestedRoomId: Long, i
             player = if (state.playback.url != null) playback else null,
         )
     }
+}
+
+@Composable
+private fun BindLiveRoomBackHandler(
+    activity: ComponentActivity,
+    liveActivity: LiveRoomActivity?,
+    portrait: Boolean,
+) {
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE && !portrait
+    FingerBackHandler(
+        enabled = true,
+        onPreview = { if (!landscape) liveActivity?.activitySlide?.preview(it) },
+        onCancel = { liveActivity?.activitySlide?.cancelPreview() },
+        onCommit = {
+            if (liveActivity == null) {
+                activity.finish()
+            } else if (!liveActivity.playbackWindow.handleBack()) {
+                liveActivity.exitLivePage()
+            }
+        },
+    )
 }
 
 @Composable

@@ -1,8 +1,13 @@
 package com.aritxonly.bdfun.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
 import com.aritxonly.bdfun.feature.comment.application.CommentComposerStateHolder
 import com.aritxonly.bdfun.input.DismissOnBlank
+import com.aritxonly.teakui.chrome.TeakMotion
 import kotlinx.coroutines.delay
 
 @Composable
@@ -38,10 +43,29 @@ internal fun CommentComposerEffects(
     // 由上面的 LaunchedEffect 统一执行 exit()，动画和收尾时序不会分叉。
     val requestExit: () -> Unit = { page.dismissReply++ }
     ComposerImeDismissEffect(page.replyEditing, page.replyAuxiliary || imagePickerOpen, requestExit)
-    // 按返回键和点空白处走同一个收起请求，动画与收尾时序完全一致。
-    androidx.activity.compose.BackHandler(enabled = page.replyEditing || page.replyTarget.name != null) {
-        requestExit()
+    // 提交时保留手势位置，直到 IME 退场，避免面板先回弹再跟随键盘下移。
+    val motion = rememberCommentThreadProgress(true, TeakMotion.enabled)
+    val preview = TeakMotion.enabled && com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current.predictiveBackEnabled
+    val density = LocalDensity.current
+    val docked = WindowInsets.ime.getBottom(density) > WindowInsets.navigationBars.getBottom(density)
+    var committed by remember { mutableStateOf(false) }
+    LaunchedEffect(committed, page.replyEditing, docked) {
+        if (committed && !page.replyEditing && !docked) {
+            committed = false
+            motion.reset()
+        }
     }
+    val progress = motion.value.takeIf { motion.dragging || it < .999f }
+    SideEffect { page.replyBackProgress = progress }
+    FingerBackHandler(
+        enabled = (page.replyEditing || page.replyTarget.name != null) && !imagePickerOpen,
+        onPreview = { if (preview && page.replyEditing) motion.preview(it) },
+        onCancel = motion::release,
+        onCommit = {
+            committed = motion.dragging
+            requestExit()
+        },
+    )
     DismissOnBlank(page.replyEditing && !imagePickerOpen) { requestExit() }
-    DisposableEffect(controller, page) { onDispose { page.replyEditing = false } }
+    DisposableEffect(controller, page) { onDispose { page.replyEditing = false; page.replyBackProgress = null } }
 }

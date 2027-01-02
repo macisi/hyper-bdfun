@@ -2,6 +2,7 @@ package com.aritxonly.bdfun
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -22,8 +23,10 @@ import com.aritxonly.bdfun.core.domain.DynamicTabPolicy
 import com.aritxonly.bdfun.core.domain.HomeChannelPolicy
 import com.aritxonly.bdfun.core.model.home.HomeChannel
 import com.aritxonly.bdfun.feature.feed.presentation.FeedState
+import com.aritxonly.bdfun.ui.DynamicFeedScrollRegistry
 import com.aritxonly.bdfun.ui.RegisterScrollTop
 import com.aritxonly.bdfun.ui.UiSwapDurationMs
+import com.aritxonly.bdfun.ui.rememberDynamicFeedScrollRegistry
 import com.aritxonly.bdfun.ui.rememberManualProgress
 import com.aritxonly.teakui.AdaptiveDockItem
 import com.aritxonly.teakui.chrome.TeakPageScrollState
@@ -68,8 +71,10 @@ internal fun rememberMainShellState(background: Color): MainShellState {
     val channels = rememberHomeChannelRegistry(homeFeed)
     // 动态页每个分类独立状态；顶栏和滚动跟踪跟随当前分类。
     val dynamicFeed = rememberDynamicTabState(ui).feed
-    RegisterActiveScrollTop(tabPagerState, ui, channels, dynamicFeed)
-    TrackMainShellPages(channels, dynamicFeed, mineList, dynamicChrome, mineChrome)
+    val dynamicScrolls = rememberDynamicFeedScrollRegistry()
+    val activeDynamicList = dynamicScrolls[ui.dynamicTab].activeListState(dynamicFeed)
+    RegisterActiveScrollTop(tabPagerState, ui, channels, activeDynamicList)
+    TrackMainShellPages(channels, activeDynamicList, mineList, dynamicChrome, mineChrome)
 
     val backdrop = rememberLayerBackdrop(backgroundColor = background)
     val searchBackdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(background) })
@@ -81,8 +86,8 @@ internal fun rememberMainShellState(background: Color): MainShellState {
         widthDp = windowSize.width / density,
         heightDp = windowSize.height / density,
     )
-    val chrome = remember(dynamicChrome, searchChrome, mineChrome, mineList) {
-        MainShellChrome(dynamicChrome, searchChrome, mineChrome, mineList)
+    val chrome = remember(dynamicChrome, searchChrome, mineChrome, mineList, dynamicScrolls) {
+        MainShellChrome(dynamicChrome, searchChrome, mineChrome, mineList, dynamicScrolls)
     }
     val navigation = remember(tabPagerState, destinations, tabItems, appScope) {
         MainShellNavigation(tabPagerState, destinations, tabItems, appScope)
@@ -176,14 +181,14 @@ private fun RegisterActiveScrollTop(
     pager: MainTabMotion,
     ui: MainShellUiStateHolder,
     channels: HomeChannelRegistry,
-    dynamicFeed: FeedState,
+    activeDynamicList: LazyStaggeredGridState,
 ) {
     when (pager.currentPage) {
         0 -> {
             val slot = channels[ui.homeChannel]
             RegisterScrollTop(slot.scrollState, slot.scrollTopKey)
         }
-        1 -> RegisterScrollTop(dynamicFeed.listState, "dynamic")
+        1 -> RegisterScrollTop(activeDynamicList, "dynamic")
     }
 }
 
@@ -227,13 +232,13 @@ internal class DynamicTabState(
 @Composable
 private fun TrackMainShellPages(
     channels: HomeChannelRegistry,
-    dynamicFeed: FeedState,
+    activeDynamicList: LazyStaggeredGridState,
     mineList: LazyListState,
     dynamic: TeakPageScrollState,
     mine: TeakPageScrollState,
 ) {
     channels.all.forEach { slot -> TrackTeakPageScroll(slot.scrollState, slot.chrome) }
-    TrackTeakPageScroll(dynamicFeed.listState, dynamic)
+    TrackTeakPageScroll(activeDynamicList, dynamic)
     TrackTeakPageScroll(mineList, mine)
 }
 

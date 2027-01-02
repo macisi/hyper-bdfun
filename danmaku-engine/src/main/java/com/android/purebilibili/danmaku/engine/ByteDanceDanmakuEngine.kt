@@ -222,6 +222,7 @@ internal class ByteDanceDanmakuEngine(
         val shouldResume = playbackState == DanmakuPlaybackState.PLAYING
         controller.pause()
         controller.clear()
+        controller.clearPendingImmediate()
         controller.start(currentPositionMs)
         if (!shouldResume) controller.pause()
     }

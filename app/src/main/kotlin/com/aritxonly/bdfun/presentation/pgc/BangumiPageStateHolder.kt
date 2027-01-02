@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.presentation.pgc
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,10 +14,9 @@ import kotlinx.coroutines.launch
 
 /**
  * 首页「番剧」段的状态：最近追番 + 推荐。
- * 刷新/滚动状态与推荐页同一套（shell 绑定 gridState，App 层绘制下拉指示器）。
+ * 刷新/滚动状态与推荐页同一套（shell 绑定界面树里的滚动状态，App 层绘制下拉指示器）。
  */
 internal class BangumiPageStateHolder(private val repository: PgcDiscoverRepository) {
-    val gridState = LazyGridState()
     var following by mutableStateOf<List<BangumiCard>>(emptyList())
         private set
     var cards by mutableStateOf<List<BangumiCard>>(emptyList())

@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
@@ -36,6 +37,8 @@ abstract class BdFunActivity : ComponentActivity() {
     private var foldPosture: FoldingFeature.State? = null
     private var displayCoordinatorInitialized = false
     internal val hasFoldPosture: Boolean get() = foldPosture != null
+    internal var activitySlide: ActivitySlide? = null
+        private set
     internal val playbackWindowAdapter by lazy { AndroidPlaybackWindowAdapter(this) }
     private val windowDisplayAdapter by lazy {
         AndroidWindowDisplayAdapter(window) { !isFinishing && !isDestroyed }
@@ -45,10 +48,43 @@ abstract class BdFunActivity : ComponentActivity() {
         createWindowDisplayCoordinator(windowDisplayAdapter)
     }
 
+    override fun startActivity(intent: Intent) = startActivity(intent, null)
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        if (options != null || !launchSlide(intent, ::launchNow)) super.startActivity(intent, options)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchNow(intent: Intent, slide: Boolean) {
+        super.startActivity(intent, null)
+        if (slide) overridePendingTransition(0, 0)
+    }
+
+    override fun finish() {
+        if (activitySlide?.close(::finishSlide) != true) super.finish()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun finishSlide() {
+        super.finish()
+        overridePendingTransition(0, 0)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 所有应用内 Activity 的依赖初始化只在这里发生；系统服务/组件仍各自 ensure。
         AppGraph.ensure(applicationContext)
+        if (savedInstanceState == null) {
+            activitySlide = ActivitySlide.consume(this)?.also { slide ->
+                // 最先注册，内容中的搜索、弹层和二级导航优先获得返回事件。
+                val handler = com.aritxonly.bdfun.ui.FingerBackCallback(
+                    { window.decorView.width }, slide::preview, slide::cancelPreview, ::finish,
+                )
+                handler.isBackEnabled = true
+                navigationEventDispatcher.addHandler(handler)
+                slide.open(onFailed = { handler.isBackEnabled = false })
+            }
+        }
         if (!managesEdgeToEdge) applyHyperEdgeToEdge()
         if (!usesPlaybackWindow) applyIdleOrientation()
         lifecycleScope.launch {
@@ -118,6 +154,8 @@ abstract class BdFunActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        activitySlide?.dispose()
+        activitySlide = null
         if (displayCoordinatorInitialized) windowDisplayCoordinator.onDestroy()
         playbackWindow?.onDestroy()
         super.onDestroy()

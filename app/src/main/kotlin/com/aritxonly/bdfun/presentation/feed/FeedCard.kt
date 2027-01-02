@@ -49,7 +49,7 @@ internal fun FeedCard(
             .reuseMediaCardLayer(enabled = !presentation.autoPlay, maxPixels = 1_500_000f)
             .fillMaxWidth()
             .then(if (flat) Modifier else Modifier.clip(shape).background(colors.surfaceContainer))
-            .feedCardGestures(item, actions, presentation, context, oneTake, cardRadiusPx)
+            .feedCardGestures(actions)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         FeedCardAuthor(
@@ -73,12 +73,7 @@ internal fun FeedCard(
  */
 @Composable
 private fun Modifier.feedCardGestures(
-    item: FeedItem,
     actions: FeedCardActions,
-    presentation: FeedCardPresentation,
-    context: android.content.Context,
-    oneTake: OneTakeAnchor,
-    cardRadiusPx: Float,
 ): Modifier {
     val bounds = remember { CardBoundsHolder() }
     val press = remember { CardPressPoint() }
@@ -95,13 +90,7 @@ private fun Modifier.feedCardGestures(
         .combinedClickable(
             interactionSource = null,
             indication = null,
-            onClick = {
-                if (presentation.animatedOpen && item.mid > 0L) {
-                    oneTake.openFeed(context, item, cardRadiusPx) { actions.onOpen() }
-                } else {
-                    actions.onOpen()
-                }
-            },
+            onClick = actions.onOpen,
             onLongClick = {
                 actions.onLongPressRect?.let { open ->
                     val origin = bounds.value

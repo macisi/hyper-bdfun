@@ -36,29 +36,57 @@ import com.aritxonly.bdfun.ui.VideoMediaInput
 import com.aritxonly.bdfun.ui.VideoPlayerUiStateHolder
 import com.aritxonly.bdfun.ui.findHostActivity
 
-internal const val ACTION_VIDEO_PIP_REWIND = "com.aritxonly.bdfun.action.VIDEO_PIP_REWIND"
-internal const val ACTION_VIDEO_PIP_TOGGLE_PLAY = "com.aritxonly.bdfun.action.VIDEO_PIP_TOGGLE_PLAY"
-internal const val ACTION_VIDEO_PIP_FORWARD = "com.aritxonly.bdfun.action.VIDEO_PIP_FORWARD"
+import java.util.UUID
 
 private const val VIDEO_PIP_SEEK_STEP_MS = 10_000L
 
-/** 普通视频页 PiP 参数与小窗内控制动作（快退 10s / 播停 / 快进 10s）宿主。 */
+internal data class VideoPipActionIds(val rewind: String, val togglePlay: String, val forward: String) {
+    companion object {
+        fun forInstance(token: String = UUID.randomUUID().toString()): VideoPipActionIds = VideoPipActionIds(
+            rewind = "com.aritxonly.bdfun.action.VIDEO_PIP_REWIND.$token",
+            togglePlay = "com.aritxonly.bdfun.action.VIDEO_PIP_TOGGLE_PLAY.$token",
+            forward = "com.aritxonly.bdfun.action.VIDEO_PIP_FORWARD.$token",
+        )
+    }
+}
+
+internal fun dispatchVideoPipAction(
+    ids: VideoPipActionIds,
+    receivedAction: String?,
+    onRewind: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onForward: () -> Unit,
+) {
+    when (receivedAction) {
+        ids.rewind -> onRewind()
+        ids.togglePlay -> onTogglePlay()
+        ids.forward -> onForward()
+    }
+}
+
+/** 普通视频页 PiP 参数与小窗内控制动作（快退 10s / 播停 / 快进 10s）宿主，按 Activity 实例隔离广播。 */
 internal class VideoPipHost : DefaultLifecycleObserver {
     var latestParams: PictureInPictureParams? = null
     var onTogglePlay: (() -> Unit)? = null
     var onRewind: (() -> Unit)? = null
     var onForward: (() -> Unit)? = null
 
+    val actionIds: VideoPipActionIds = VideoPipActionIds.forInstance()
+
     private var hostActivity: ComponentActivity? = null
     private var receiverRegistered = false
 
     private val actionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                ACTION_VIDEO_PIP_REWIND -> onRewind?.invoke()
-                ACTION_VIDEO_PIP_TOGGLE_PLAY -> onTogglePlay?.invoke()
-                ACTION_VIDEO_PIP_FORWARD -> onForward?.invoke()
-            }
+            val activity = hostActivity ?: return
+            if (!com.aritxonly.bdfun.ui.BackgroundPlayback.ownsForeground(activity)) return
+            dispatchVideoPipAction(
+                ids = actionIds,
+                receivedAction = intent?.action,
+                onRewind = { onRewind?.invoke() },
+                onTogglePlay = { onTogglePlay?.invoke() },
+                onForward = { onForward?.invoke() },
+            )
         }
     }
 
@@ -68,24 +96,38 @@ internal class VideoPipHost : DefaultLifecycleObserver {
         activity.lifecycle.addObserver(this)
     }
 
-    override fun onStart(owner: LifecycleOwner) {
-        val activity = hostActivity ?: return
-        if (receiverRegistered) return
+    fun ensureReceiverRegistered(): Boolean {
+        val activity = hostActivity ?: return false
+        if (receiverRegistered) return true
         val filter = IntentFilter().apply {
-            addAction(ACTION_VIDEO_PIP_REWIND)
-            addAction(ACTION_VIDEO_PIP_TOGGLE_PLAY)
-            addAction(ACTION_VIDEO_PIP_FORWARD)
+            addAction(actionIds.rewind)
+            addAction(actionIds.togglePlay)
+            addAction(actionIds.forward)
         }
-        ContextCompat.registerReceiver(activity, actionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        receiverRegistered = true
+        return runCatching {
+            ContextCompat.registerReceiver(activity, actionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun releaseReceiver() {
+        val activity = hostActivity ?: return
+        if (!receiverRegistered) return
+        receiverRegistered = false
+        runCatching { activity.unregisterReceiver(actionReceiver) }
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        val activity = hostActivity ?: return
-        if (!receiverRegistered) return
-        runCatching { activity.unregisterReceiver(actionReceiver) }
-        receiverRegistered = false
+        releaseReceiver()
     }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        releaseReceiver()
+        hostActivity = null
+    }
+
+    fun actionsReady(): Boolean = receiverRegistered || ensureReceiverRegistered()
 }
 
 internal fun buildVideoPipParams(
@@ -97,11 +139,14 @@ internal fun buildVideoPipParams(
     title: String,
     subtitle: String,
     sourceRect: Rect?,
+    actionIds: VideoPipActionIds? = null,
 ): PictureInPictureParams {
     val ar = resolveVideoPipAspectRatio(videoWidth, videoHeight)
     val builder = PictureInPictureParams.Builder()
         .setAspectRatio(Rational(ar.numerator, ar.denominator))
-        .setActions(buildVideoPipActions(context, playing))
+    if (actionIds != null) {
+        builder.setActions(buildVideoPipActions(context, playing, actionIds))
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         builder.setAutoEnterEnabled(autoEnter)
         builder.setSeamlessResizeEnabled(true)
@@ -126,6 +171,7 @@ internal fun buildFallbackVideoPipParams(context: Context): PictureInPicturePara
         title = "",
         subtitle = "",
         sourceRect = null,
+        actionIds = null,
     )
 
 internal fun readViewVisibleRect(view: View?): Rect? {
@@ -134,11 +180,15 @@ internal fun readViewVisibleRect(view: View?): Rect? {
     return if (view.getGlobalVisibleRect(rect) && !rect.isEmpty) rect else null
 }
 
-private fun buildVideoPipActions(context: Context, playing: Boolean): List<RemoteAction> {
+private fun buildVideoPipActions(
+    context: Context,
+    playing: Boolean,
+    actionIds: VideoPipActionIds,
+): List<RemoteAction> {
     val rewindAction = createPipRemoteAction(
         context = context,
         requestCode = 4201,
-        action = ACTION_VIDEO_PIP_REWIND,
+        action = actionIds.rewind,
         iconRes = R.drawable.ic_pip_rewind_10,
         title = "快退10秒",
         description = "视频快退 10 秒",
@@ -146,7 +196,7 @@ private fun buildVideoPipActions(context: Context, playing: Boolean): List<Remot
     val playAction = createPipRemoteAction(
         context = context,
         requestCode = 4202,
-        action = ACTION_VIDEO_PIP_TOGGLE_PLAY,
+        action = actionIds.togglePlay,
         iconRes = if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
         title = if (playing) "暂停" else "播放",
         description = if (playing) "暂停视频" else "继续播放",
@@ -154,7 +204,7 @@ private fun buildVideoPipActions(context: Context, playing: Boolean): List<Remot
     val forwardAction = createPipRemoteAction(
         context = context,
         requestCode = 4203,
-        action = ACTION_VIDEO_PIP_FORWARD,
+        action = actionIds.forward,
         iconRes = R.drawable.ic_pip_forward_10,
         title = "快进10秒",
         description = "视频快进 10 秒",
@@ -243,6 +293,8 @@ internal fun BindVideoPipParams(
             playing = intentPlaying,
             ended = playbackState.ended,
         )
+        val owned = com.aritxonly.bdfun.ui.BackgroundPlayback.ownsForeground(activity)
+        val ids = if (owned && activity.pipHost.actionsReady()) activity.pipHost.actionIds else null
         val params = buildVideoPipParams(
             context = activity,
             playing = intentPlaying,
@@ -252,6 +304,7 @@ internal fun BindVideoPipParams(
             title = media.title,
             subtitle = media.author,
             sourceRect = readViewVisibleRect(videoOutput?.view),
+            actionIds = ids,
         )
         activity.pipHost.latestParams = params
         runCatching { activity.setPictureInPictureParams(params) }

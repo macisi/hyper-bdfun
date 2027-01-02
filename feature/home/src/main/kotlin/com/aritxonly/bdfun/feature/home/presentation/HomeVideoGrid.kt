@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -41,7 +42,7 @@ internal fun resolveHomeGridColumnCount(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeVideoGrid(
-    state: HomeFeedState, largeCards: Boolean, autoPlay: HomeLargeCardAutoPlay,
+    state: HomeFeedState, gridState: LazyGridState, largeCards: Boolean, autoPlay: HomeLargeCardAutoPlay,
     width: Dp, height: Dp, statusBarTop: Dp,
     ui: HomePresentationStateHolder,
     scope: kotlinx.coroutines.CoroutineScope, onOpenVideo: (VideoItem) -> Unit, host: HomePresentationHost,
@@ -72,11 +73,11 @@ internal fun HomeVideoGrid(
             bottom = 104.dp,
         )
     }
-    BindLazyScrollLimitFeedback(state.gridState, isVertical = true)
+    BindLazyScrollLimitFeedback(gridState, isVertical = true)
     LazyVerticalGrid(
         columns = columns,
-        state = state.gridState,
-        cacheWindow = rememberHomeGridCacheWindow(state, width, largeCards),
+        state = gridState,
+        cacheWindow = rememberHomeGridCacheWindow(state, gridState, width, largeCards),
         // 在网格的 post-fling 回调处理剩余速度，不等待外层分页或刷新结束。
         modifier = Modifier.fillMaxSize().overScrollVertical(),
         overscrollEffect = null,

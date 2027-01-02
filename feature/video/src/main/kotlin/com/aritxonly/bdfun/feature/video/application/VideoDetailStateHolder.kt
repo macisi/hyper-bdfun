@@ -92,7 +92,10 @@ internal class VideoDetailStateHolder(
         is Outcome.Failure -> emptyList()
     }
 
-    suspend fun resumePosition(detail: VideoDetail): Long = playback.resumePosition(detail).valueOr(0L)
+    suspend fun resumePosition(detail: VideoDetail): Long {
+        val raw = playback.resumePosition(detail).valueOr(0L)
+        return normalizeResumePositionMs(raw, detail.duration.toLong() * 1000L)
+    }
 
     /**
      * 选集缓存用：解析某一集的详情和指定清晰度的播放信息。

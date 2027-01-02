@@ -7,7 +7,7 @@
   "no_production_println": {},
   "no_bili_api_stdlib_run_catching": {},
   "no_static_window_weak_map": {},
-  "main_activity_single_task": {},
+  "main_activity_single_top": {},
   "no_platform_media_session": {},
   "no_surface_view_graphics_layer_record": {},
   "no_header_unaware_cards_paging": {},
@@ -17,5 +17,6 @@
   "no_scattered_playback_insets_write": {},
   "no_scattered_window_vrr_write": {},
   "no_scattered_window_hdr_write": {},
-  "no_scattered_surface_frame_rate": {}
+  "no_scattered_surface_frame_rate": {},
+  "no_singleton_compose_scroll_state": {}
 }

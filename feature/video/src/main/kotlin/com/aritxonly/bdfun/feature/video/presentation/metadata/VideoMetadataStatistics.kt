@@ -5,7 +5,11 @@ import com.aritxonly.bdfun.core.common.formatCount
 import com.aritxonly.bdfun.core.common.formatDateTime
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -28,19 +32,22 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.aritxonly.bdfun.design.HyperCornerShape
 
 @Composable
-internal fun VideoMetadataTitle(content: VideoMetadataContent) {
+internal fun VideoMetadataTitle(content: VideoMetadataContent, slots: VideoMetadataSlots) {
     val colors = MiuixTheme.colorScheme
     val detail = content.detail
     val video = content.video
-    androidx.compose.foundation.text.selection.SelectionContainer {
-        Text(
-            text = detail?.title ?: video.title,
-            color = colors.onBackground,
-            fontSize = 17.sp,
-            lineHeight = 24.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+    val plainTitle = detail?.title?.takeIf { it.isNotBlank() } ?: video.title
+    val copyTitle = androidx.compose.runtime.rememberUpdatedState { slots.copyText(plainTitle) }
+    Text(
+        text = plainTitle,
+        color = colors.onBackground,
+        modifier = Modifier.pointerInput(plainTitle) {
+            detectTapGestures(onLongPress = { copyTitle.value() })
+        }.semantics { onLongClick("复制标题") { copyTitle.value(); true } },
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.Medium,
+    )
     if (video.isCharge || detail?.isCharge == true) {
         Text(
             text = "充电",

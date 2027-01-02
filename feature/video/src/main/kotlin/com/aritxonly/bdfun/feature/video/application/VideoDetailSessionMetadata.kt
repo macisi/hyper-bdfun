@@ -25,7 +25,7 @@ internal class SessionMetadataCoordinator(private val session: VideoDetailSessio
 
     private var metaTimerJob: Job? = null
     private var lastTagsBvid: String? = null
-    private var lastAuthorMid: Long = 0L
+    private var lastAuthorKey: List<Any?>? = null
     private var lastTimerBvid: String? = null
     private var lastSeasonKey: List<Any?>? = null
     private var lastPageKey: Pair<Long, Long>? = null
@@ -115,18 +115,24 @@ internal class SessionMetadataCoordinator(private val session: VideoDetailSessio
             }
         }
         val mid = d?.ownerMid ?: 0L
-        if (d != null && mid > 0L && mid != lastAuthorMid) {
-            lastAuthorMid = mid
+        val loggedIn = session.deps.isLoggedIn()
+        val staffMids = d?.staff.orEmpty().map { it.mid }
+        val authorKey = listOf(d?.bvid, mid, loggedIn, staffMids)
+        if (d != null && mid > 0L && authorKey != lastAuthorKey) {
+            lastAuthorKey = authorKey
             if (skipPortraitAuthorMid == mid) {
                 skipPortraitAuthorMid = null
                 session.mutableMetaReady.value = true
             } else {
-                val loggedIn = session.deps.isLoggedIn()
                 val token = session.interactionHolder.relationToken()
+                val staffToken = session.interactionHolder.staffRelationToken()
                 session.sessionScope.launch {
-                    session.metadataHolder.loadAuthor(mid, loggedIn, d.isFollowed) {
-                        session.interactionHolder.restoreFollowed(it, token)
+                    val memberRelations = session.metadataHolder.loadAuthor(
+                        mid, loggedIn, d.isFollowed, staffMids = staffMids,
+                    ) { followed, mutual ->
+                        session.interactionHolder.restoreFollowed(followed, token, mutual)
                     }
+                    session.interactionHolder.restoreStaffRelations(memberRelations, staffToken)
                     session.mutableMetaReady.value = true
                 }
             }

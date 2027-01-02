@@ -3,7 +3,6 @@ package com.aritxonly.bdfun.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -12,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: State<Float>? = null) {
+internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: ThreadMotion? = null) {
     val host = LocalCommentThreadOverlayHost.current
     // 全屏评论面板自己就在最上层，楼中楼直接铺在评论页上；页面没提供覆盖槽时同理。
     if (host == null || fullscreenProgress != null) {
@@ -30,7 +29,7 @@ internal fun CommentPageThread(runtime: CommentPageRuntime, layout: CommentScree
 
 /** 楼中楼宿主内容；评论页与页面顶层共用同一份。 */
 @Composable
-internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: State<Float>? = null) {
+internal fun CommentThreadSheetFor(runtime: CommentPageRuntime, layout: CommentScreenLayout, fullscreenProgress: ThreadMotion? = null) {
     val sessionState by key(runtime.session) { runtime.session.state.collectAsStateWithLifecycle() }
     val threadState = sessionState.thread
     val density = LocalDensity.current

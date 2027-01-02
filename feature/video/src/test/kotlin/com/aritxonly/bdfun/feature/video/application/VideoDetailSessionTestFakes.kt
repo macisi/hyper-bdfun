@@ -247,8 +247,8 @@ internal class FakeOfflineCachePort : VideoOfflineCachePort {
 internal class FakeSentHistory : SentHistoryRepository {
     val recorded = mutableListOf<SentRecord>()
     override fun all(): List<SentRecord> = recorded.toList()
-    override fun record(kind: String, text: String, bvid: String, title: String, videoTimeMs: Long) {
-        recorded += SentRecord(id = recorded.size + 1L, kind = kind, text = text, bvid = bvid, title = title, videoTimeMs = videoTimeMs, sentAt = 1L)
+    override fun record(kind: String, text: String, bvid: String, title: String, videoTimeMs: Long, rpid: Long, root: Long) {
+        recorded += SentRecord(id = recorded.size + 1L, kind = kind, text = text, bvid = bvid, title = title, videoTimeMs = videoTimeMs, sentAt = 1L, rpid = rpid, root = root)
     }
 
     override fun add(record: SentRecord) {

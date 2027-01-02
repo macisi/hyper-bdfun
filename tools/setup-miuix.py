@@ -20,6 +20,7 @@ URL = f'https://codeload.github.com/compose-miuix-ui/miuix/tar.gz/{COMMIT}'
 # refresh the file when bumping COMMIT.
 OVERRIDE_FILES = {
     'miuix-nav/src/commonMain/kotlin/top/yukonga/miuix/kmp/nav/core/NavDisplay.kt': 'NavDisplay.kt',
+    'miuix-nav/src/commonMain/kotlin/top/yukonga/miuix/kmp/nav/gesture/PredictiveBackHandler.kt': 'PredictiveBackHandler.kt',
     # 0.9.5 的 active 阈值会截掉锚点副本的收尾过冲，恢复旧版 transition 生命周期。
     'miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTransformPopup.kt': 'GlassTransformPopup.kt',
     'miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassPopupBackProgress.kt': 'GlassPopupBackProgress.kt',

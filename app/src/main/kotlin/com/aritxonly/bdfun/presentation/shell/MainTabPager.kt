@@ -27,9 +27,11 @@ import com.aritxonly.bdfun.core.model.user.UserProfile
 import com.aritxonly.bdfun.feature.home.presentation.HomeLargeCardAutoPlay
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.presentation.common.PageClickSpec
+import com.aritxonly.bdfun.ui.DynamicFeedScrollRegistry
 import com.aritxonly.bdfun.ui.FeedScreen
 import com.aritxonly.bdfun.ui.HomeTopBarHeight
 import com.aritxonly.bdfun.ui.MineScreen
+import com.aritxonly.bdfun.ui.rememberDynamicFeedScrollRegistry
 
 @androidx.compose.runtime.Stable
 internal data class HomeTabPagerBindings(
@@ -50,6 +52,7 @@ internal data class DynamicTabPagerBindings(
     val tab: String = "all",
     /** 顶部分段点击计数：点当前项也要能退出 UP 模式。 */
     val clickTick: Int = 0,
+    val searchVisible: Boolean = false,
     val onTabChange: (String) -> Unit = {},
     val onPositionChange: (Float) -> Unit = {},
 )
@@ -66,6 +69,7 @@ internal fun MainTabPager(
     home: HomeTabPagerBindings = HomeTabPagerBindings(),
     swipe: MainTabSwipeBindings = MainTabSwipeBindings(),
     dynamic: DynamicTabPagerBindings = DynamicTabPagerBindings(),
+    dynamicScrolls: DynamicFeedScrollRegistry = rememberDynamicFeedScrollRegistry(),
     /** UP 页一镜到底进度：主壳顶部动态分段和页面内容共用同一条时间线。 */
     onDynamicUpProgress: (Float) -> Unit = {},
 ) {
@@ -120,8 +124,9 @@ internal fun MainTabPager(
                 session = session,
                 dynamicRefreshTick = dynamicRefreshTick,
                 dynamic = dynamic,
+                scrollRegistry = dynamicScrolls,
                 onDynamicUpProgress = { if (pager.currentPage == 1) onDynamicUpProgress(it) },
-                visibleInShell = pager.settledPage == 1,
+                visibleInShell = pager.settledPage == 1 && !dynamic.searchVisible,
                 pagerScrollEnabled = !swipe.enabled,
             )
 
@@ -252,6 +257,7 @@ private fun MainFeedTab(
     session: UserProfile?,
     dynamicRefreshTick: Int,
     dynamic: DynamicTabPagerBindings,
+    scrollRegistry: DynamicFeedScrollRegistry,
     onDynamicUpProgress: (Float) -> Unit,
     visibleInShell: Boolean,
     pagerScrollEnabled: Boolean,
@@ -274,6 +280,7 @@ private fun MainFeedTab(
             onTabPositionChange = dynamic.onPositionChange,
             pagerScrollEnabled = pagerScrollEnabled,
         ),
+        scrollRegistry = scrollRegistry,
         onUpProgress = onDynamicUpProgress,
         sessionPending = com.aritxonly.bdfun.ui.SessionPendingBindings(
             loading = sessionLoading,

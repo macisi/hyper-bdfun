@@ -88,21 +88,28 @@ internal fun HistoryPill(
             maxLines = 1,
             softWrap = false,
         )
-        if (showCheck) {
-            // Miuix 原生勾选，压在胶囊右上角外沿。
-            TeakCheckbox(
-                state = if (selected) ToggleableState.On else ToggleableState.Off,
-                onClick = null,
-                uncheckedBackground = colors.onBackground.copy(alpha = 0.10f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    // Miuix 的 Checkbox 内部用 requiredSize(26.dp) 固定了尺寸，外层 size 不生效；
-                    // 用 0.5 倍缩放把它缩到 13dp。offset 同时补偿一半，并把圆心移到胶囊右上圆角起弧处再往右一点。
-                    .offset(x = 17.dp, y = (-10.5).dp)
-                    .scale(0.5f),
-            )
-        }
+        if (showCheck) PillCheck(selected, 16.dp)
     }
+}
+
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.PillCheck(
+    selected: Boolean,
+    endPadding: androidx.compose.ui.unit.Dp = 0.dp,
+) {
+    val colors = MiuixTheme.colorScheme
+    // Miuix 原生勾选，压在胶囊右上角外沿。
+    TeakCheckbox(
+        state = if (selected) ToggleableState.On else ToggleableState.Off,
+        onClick = null,
+        uncheckedBackground = colors.onBackground.copy(alpha = 0.10f),
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            // Miuix 的 Checkbox 内部用 requiredSize(26.dp) 固定了尺寸，外层 size 不生效；
+            // 用 0.5 倍缩放把它缩到 13dp。offset 同时补偿一半，并把圆心移到胶囊右上圆角起弧处再往右一点。
+            .offset(x = 1.dp + endPadding, y = (-10.5).dp)
+            .scale(0.5f),
+    )
 }
 
 /** 按 code point 截断，避免把 emoji 之类的代理对拆成半个字。 */

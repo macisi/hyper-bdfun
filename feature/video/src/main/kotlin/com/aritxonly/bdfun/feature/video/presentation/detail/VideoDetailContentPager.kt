@@ -26,17 +26,25 @@ fun androidx.compose.foundation.layout.BoxScope.VideoDetailContentPager(
     val splitPanes = paneLayout.isSplit && !fullscreen && !pictureInPicture && !freeformCanvas
     val statusBarTop = presentation.statusBarTop
     val playerBlockHeight = inlineLayout.playerBlockHeight
+    // 冷启动时先提交简介，再排版推荐列表。恢复已有详情时保留全部条目和滚动锚点。
+    var showRelated by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(metaReady) }
+    if (metaReady && !showRelated) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            androidx.compose.runtime.withFrameNanos { }
+            showRelated = true
+        }
+    }
     val tailSlots = slots.tail
     val collapseConnection = inlineLayout.collapseConnection
     val maxSheetHeight = tailSlots.sheetHeight()
     VideoDetailPager(
-        VideoDetailPaneState(fullscreen, pictureInPicture, splitPanes, paneLayout, playerBlockHeight, statusBarTop, freeformCanvas),
+        VideoDetailPaneState(fullscreen, pictureInPicture, splitPanes, paneLayout, playerBlockHeight, statusBarTop, freeformCanvas, metaReady),
         pager, collapseConnection,
         metadata = { VideoScreenMetadata(content, pageUi, description, actions.metadata, slots) },
         tail = {
             // 分P/收藏/更多/投屏统一以播放器下沿为最高点：顶边刚好贴着视频底部那条线，
             // 不再额外扣 32dp（拖拽条 + 间隙），否则永远差一截。
-            videoScreenTail(content, metaReady, colors.onBackgroundVariant, actions, tailSlots, maxSheetHeight)
+            videoScreenTail(content, metaReady, showRelated, colors.onBackgroundVariant, actions, tailSlots, maxSheetHeight)
         },
         comments = { paneWidth ->
             VideoScreenComments(request, presentation, pager, inlineLayout, pageUi, content, paneWidth, slots)
@@ -72,14 +80,14 @@ private fun VideoScreenMetadata(
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.videoScreenTail(
-    content: VideoScreenContent, metaReady: Boolean,
+    content: VideoScreenContent, metaReady: Boolean, showRelated: Boolean,
     textColor: Color, actions: VideoDetailRenderActions, tailSlots: VideoDetailTailSlots,
     maxSheetHeight: androidx.compose.ui.unit.Dp,
 ) {
     val detail = content.read.detail
     val currentCid = content.selection.cid
     val error = content.read.error?.messageOr("加载失败")
-    val related = content.read.related
+    val related = if (showRelated) content.read.related else emptyList()
     val subscription = if (detail != null && detail.ugcSeasonId > 0L && !detail.isPgc && content.read.localItems.isEmpty()) {
         VideoCollectionSubscription(content.interaction.seasonFav == true,
             !content.interaction.seasonFavBusy && (!content.loggedIn || content.interaction.seasonFav != null),

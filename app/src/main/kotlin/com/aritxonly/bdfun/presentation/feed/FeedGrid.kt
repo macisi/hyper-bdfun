@@ -40,7 +40,7 @@ internal fun FeedGrid(
      * 两列表（退让层 + UP 页）同时在场时不能共用一个 LazyStaggeredGridState。
      */
     items: List<FeedItem> = state.items,
-    listState: LazyStaggeredGridState = state.listState,
+    listState: LazyStaggeredGridState,
     /** 番剧分段不展示关注 UP 头像行与侧栏，避免点开普通 UP 看到空页。 */
     showAuthors: Boolean = true,
 ) {
@@ -85,7 +85,7 @@ internal fun FeedGrid(
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1f),
-                showSkeleton = state.items.isEmpty() && state.loading,
+                showSkeleton = items.isEmpty() && state.filterMid == null && state.loading,
                 showFooter = true,
             ) {
                 if (showAuthors && !showSidebar) item(key = "avatar-card", span = StaggeredGridItemSpan.FullLine, contentType = "avatar_card") {

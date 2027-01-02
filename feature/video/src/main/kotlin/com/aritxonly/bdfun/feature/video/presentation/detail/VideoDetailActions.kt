@@ -33,6 +33,7 @@ import com.aritxonly.bdfun.feature.video.application.toggleFavorite
 import com.aritxonly.bdfun.feature.video.application.toggleFolder
 import com.aritxonly.bdfun.feature.video.application.toggleFollow
 import com.aritxonly.bdfun.feature.video.application.toggleLike
+import com.aritxonly.bdfun.feature.video.application.toggleMemberFollow
 import com.aritxonly.bdfun.feature.video.application.toggleSeasonFavorite
 import com.aritxonly.bdfun.feature.video.application.tripleAction
 
@@ -52,6 +53,7 @@ class VideoDetailViewActions(
     fun addWatchLater() = session.addWatchLater()
     fun followFromDanmaku() = session.followFromDanmaku()
     fun toggleFollow() = session.toggleFollow()
+    fun toggleMemberFollow(mid: Long) = session.toggleMemberFollow(mid)
     fun toggleSeasonFavorite() = session.toggleSeasonFavorite()
     fun toggleLike() = session.toggleLike()
     fun toggleDislike() = session.toggleDislike()

@@ -267,6 +267,7 @@ internal fun BoxScope.FullscreenAuthor(
                     followed = info.followed,
                     avatar = slots.avatar,
                     consistentColors = true,
+                    mid = info.authorMid,
                     onAvatarClick = actions.onAuthorClick,
                 ) { actions.onOpenSpace() }
                 if (appearance.showViewerCount) {
@@ -286,6 +287,7 @@ internal fun BoxScope.FullscreenAuthor(
                 followed = info.followed,
                 avatar = slots.avatar,
                 consistentColors = true,
+                mid = info.authorMid,
                 onAvatarClick = actions.onAuthorClick,
             ) { actions.onOpenSpace() }
         }
@@ -303,6 +305,7 @@ fun UpFollowChip(
     followed: Boolean,
     avatar: @Composable (String, Modifier) -> Unit,
     consistentColors: Boolean = false,
+    mid: Long = 0L,
     onAvatarClick: (() -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
@@ -312,15 +315,16 @@ fun UpFollowChip(
     val hapticsEnabled = com.aritxonly.teakui.theme.LocalHapticsEnabled.current
     val haptics = remember(context, hapticsEnabled, view) { VideoActionHaptics(context, hapticsEnabled, view) }
     val followClick = { if (!followed) haptics.switchToggle() else haptics.tap(); onClick() }
+    val longPress = if (mid > 0L) com.aritxonly.bdfun.design.LocalFollowMenu.current?.invoke(mid, followed, followClick) else null
     val bg = if (followed && !consistentColors) colors.surfaceContainerHigh.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f)
     val labelColor = if (followed && !consistentColors) colors.onBackgroundVariant else Color.White
     val rowMod = Modifier.height(26.dp).clip(Capsule()).background(bg)
-        .let { if (onAvatarClick == null) it.clickable(interactionSource = null, indication = null, onClick = followClick) else it }
+        .let { if (onAvatarClick == null) it.combinedClickable(interactionSource = null, indication = null, onLongClick = longPress, onClick = followClick) else it }
     val avatarClickMod = if (onAvatarClick != null) {
         Modifier.clickable(interactionSource = null, indication = null) { haptics.tap(); onAvatarClick() }
     } else Modifier
     val labelClickMod = if (onAvatarClick != null) {
-        Modifier.clickable(interactionSource = null, indication = null, onClick = followClick)
+        Modifier.combinedClickable(interactionSource = null, indication = null, onLongClick = longPress, onClick = followClick)
     } else Modifier
     Row(verticalAlignment = Alignment.CenterVertically, modifier = rowMod) {
         Box(avatarClickMod.fillMaxHeight().padding(start = 2.dp, top = 2.dp, bottom = 2.dp, end = 4.dp), Alignment.Center) {
@@ -340,7 +344,7 @@ internal fun BoxScope.FullscreenTimeline(
     portrait: Boolean = false,
     chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
     onOpenChapters: () -> Unit = {},
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
     sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
 ) {
     val edge = if (portrait) 14.dp else 42.dp

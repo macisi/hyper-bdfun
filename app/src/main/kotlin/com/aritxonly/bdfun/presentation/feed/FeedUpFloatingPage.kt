@@ -52,7 +52,7 @@ internal fun FeedUpFloatingPage(
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
     val barContentTop = with(density) { barHeightPx.toDp() } + 8.dp
-    val atTop by rememberFeedUpAtTop(feed.state)
+    val atTop by rememberFeedUpAtTop(feed.upListState)
     val headerProgress = rememberFeedUpHeaderProgress(atTop, LocalSettingsBindings.current.animationsEnabled)
     val pageBackground = MiuixTheme.colorScheme.background
     val backdrop = rememberLayerBackdrop(onDrawUnderlay = { drawRect(pageBackground) })
@@ -63,7 +63,7 @@ internal fun FeedUpFloatingPage(
         val capture = if (materialVisible) Modifier.layerBackdrop(backdrop) else Modifier
         TeakPageSourceBox(Modifier.fillMaxSize().teakPageCapture().then(capture)) {
             UpPager(
-                navigation = feed.navigation, state = feed.state, actions = feed.actions,
+                navigation = feed.navigation, state = feed.state, upListState = feed.upListState, actions = feed.actions,
                 media = feed.media, liveMids = feed.liveMids, columns = feed.columns,
                 contentPadding = PaddingValues(
                     start = TeakUiStyle.design.contentInset(8.dp),

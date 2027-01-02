@@ -1,9 +1,14 @@
 package com.aritxonly.bdfun
 
 import android.content.Context
+import com.aritxonly.bdfun.core.domain.resolvedAppIcon
 import com.aritxonly.bdfun.data.SettingsStore
 import com.aritxonly.bdfun.data.UserProfile
 import com.aritxonly.bdfun.data.VideoItem
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * 进程级单例：多 Activity 共用同一套 api / settings / 登录态 / 待打开的视频。
@@ -35,6 +40,8 @@ object AppGraph {
         checkNotNull(container) { "AppGraph 尚未初始化" }.spaceRepository
     internal val relationRepository get() =
         checkNotNull(container) { "AppGraph 尚未初始化" }.relationRepository
+    internal val collectionDependencies get() =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.collectionDependencies
     internal val searchRepository get() =
         checkNotNull(container) { "AppGraph 尚未初始化" }.searchRepository
     val sentHistory: com.aritxonly.bdfun.core.domain.SentHistoryRepository
@@ -119,6 +126,23 @@ object AppGraph {
     internal suspend fun refreshSession() = checkNotNull(container) { "AppGraph 尚未初始化" }.sessionController.refresh()
     internal fun refreshRemoteSettings() { container?.refreshRemoteSettings() }
     internal fun logout() = checkNotNull(container) { "AppGraph 尚未初始化" }.sessionController.logout()
+    internal fun currentAppIconVariantOrNull(): com.aritxonly.bdfun.core.domain.AppIconVariant? =
+        container?.settings?.resolvedAppIcon
+
+    internal fun isPlaybackBlockingIconSync(): Boolean =
+        container?.playbackSessionState?.value?.let(::isPlaybackBlockingIconSync) == true
+
+    internal fun observePlaybackBlockingIconSync(onBusyChanged: (Boolean) -> Unit): Boolean {
+        val current = container ?: return false
+        current.appScope.launch {
+            current.playbackSessionState
+                .map(::isPlaybackBlockingIconSync)
+                .distinctUntilChanged()
+                .drop(1)
+                .collect(onBusyChanged)
+        }
+        return true
+    }
 
     @Synchronized
     fun ensure(context: Context) {

@@ -32,13 +32,20 @@ internal fun IndexedSettingComponent(entry: Setting, value: SettingValue?, runti
             }
         }
         "dropdown", "select" -> {
-            if (entry.prefName == "dark_mode") {
-                val mode = (value as? SettingValue.Number)?.value ?: 0
-                NeoThemeModePicker(mode = mode) { next ->
-                    updateIndexedSetting(controller, runtime, entry.prefName, SettingValue.Number(next))
+            when (entry.prefName) {
+                "dark_mode" -> {
+                    val mode = (value as? SettingValue.Number)?.value ?: 0
+                    NeoThemeModePicker(mode = mode) { next ->
+                        updateIndexedSetting(controller, runtime, entry.prefName, SettingValue.Number(next))
+                    }
                 }
-            } else {
-                IndexedDropdown(entry, value ?: entry.default, runtime, controller)
+                "app_icon" -> {
+                    val mode = (value as? SettingValue.Number)?.value ?: 0
+                    NeoAppIconPicker(entry = entry, mode = mode, colorStyle = runtime.settings.colorStyle) { next ->
+                        updateIndexedSetting(controller, runtime, entry.prefName, SettingValue.Number(next))
+                    }
+                }
+                else -> IndexedDropdown(entry, value ?: entry.default, runtime, controller)
             }
         }
         "cdn_dropdown" -> CdnIndexedDropdown(entry, runtime)
@@ -100,14 +107,18 @@ private fun CdnIndexedDropdown(entry: Setting, runtime: SettingsPageRuntime) {
 private fun MineIndexedSwitch(entry: Setting, runtime: SettingsPageRuntime) {
     val layout by runtime.mineLayout.state.collectAsStateWithLifecycle()
     val checked = when (entry.prefName) {
-        "pgc_follow" -> layout.pgcFollow
+        "recent_likes" -> layout.recentLikes
+        "subscriptions" -> layout.subscriptions
+        "following" -> layout.following
         "history" -> layout.history
         "favorites" -> layout.favorites
         else -> layout.watchLater
     }
     TeakSettingsSwitchRow(entry.title, entry.subtitle.orEmpty(), checked) { value ->
         when (entry.prefName) {
-            "pgc_follow" -> runtime.mineLayout.setPgcFollow(value)
+            "recent_likes" -> runtime.mineLayout.setRecentLikes(value)
+            "subscriptions" -> runtime.mineLayout.setSubscriptions(value)
+            "following" -> runtime.mineLayout.setFollowing(value)
             "history" -> runtime.mineLayout.setHistory(value)
             "favorites" -> runtime.mineLayout.setFavorites(value)
             "watch_later" -> runtime.mineLayout.setWatchLater(value)

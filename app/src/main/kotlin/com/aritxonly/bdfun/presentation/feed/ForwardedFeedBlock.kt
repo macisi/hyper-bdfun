@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 import com.aritxonly.bdfun.core.model.video.VideoItem
@@ -30,21 +28,15 @@ internal fun ForwardedFeedBlock(
     onMore: ((FeedItem, com.aritxonly.teakui.navigation.TeakMorphMenuState) -> Unit)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
-    val context = LocalContext.current
-    val forwardedOneTake = rememberOneTakeAnchor()
-    val forwardedRadiusPx = with(LocalDensity.current) { 12.dp.toPx() }
     val photo = LocalPhotoViewer.current
     val settings = LocalSettingsBindings.current
     val source = rememberPhotoViewerSource()
     Column(
         modifier = Modifier
-            .then(forwardedOneTake.modifier)
             .fillMaxWidth()
             .clip(teakContainerShape(12.dp))
             .background(colors.surfaceContainerHigh)
-            .clickable(interactionSource = null, indication = null) {
-                forwardedOneTake.openFeed(context, item, forwardedRadiusPx) { onOpen() }
-            }
+            .clickable(interactionSource = null, indication = null, onClick = onOpen)
             .padding(10.dp),
     ) {
         ForwardedFeedAuthor(item, onMore)

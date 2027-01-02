@@ -206,10 +206,8 @@ private fun VideoBrowsingStage(
     val scope = rememberCoroutineScope()
     val exitLog = LocalVideoExitLogger.current
     val commentThreadOverlayHost = remember { CommentThreadOverlayHost() }
-    val backModifier = rememberVideoDetailBackModifier(
+    BindVideoDetailBackHandler(
         enabled = !chrome.fullscreen && !chrome.portrait && !stackVisible && !chrome.multiWindowMode && !theaterMode,
-        videoKey = scene.video.bvid,
-        inSessionHistory = session.backStack.size > 1,
         onBack = { exitLog?.invoke("VIDEO_EXIT", "predictiveBack bvid=${scene.video.bvid} backStackSize=${session.backStack.size}"); navigation.onBack() },
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -243,7 +241,7 @@ private fun VideoBrowsingStage(
         ) {
             VideoBrowsingSceneScaffold(
                 settings, layout, ui, pager, scope, navigation,
-                hideDetailChrome = hideDetailChrome, pipMode = chrome.pipMode, backModifier = backModifier,
+                hideDetailChrome = hideDetailChrome, pipMode = chrome.pipMode,
                 topOverlay = {
                     VideoActivityStackOverlay(
                         visible = stackVisible && chrome.canOpenStack && !freeform.isFreeformCanvas,
@@ -276,11 +274,10 @@ private fun VideoBrowsingSceneScaffold(
     navigation: VideoBrowsingPageActions,
     hideDetailChrome: Boolean,
     pipMode: Boolean,
-    backModifier: Modifier,
     topOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
     body: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().then(backModifier)) {
+    Box(Modifier.fillMaxSize()) {
         TeakActivityScaffold(
             settings = settings, onBack = navigation.onBack,
             options = ActivityPageOptions(backRevealed = false, showBackButton = false,

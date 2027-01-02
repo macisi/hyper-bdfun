@@ -51,6 +51,7 @@ internal fun ChargeGlyph(size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 internal fun FollowCapsule(
+    mid: Long = 0L,
     isSelf: Boolean,
     followed: Boolean,
     busy: Boolean,
@@ -59,6 +60,7 @@ internal fun FollowCapsule(
 ) {
     val colors = MiuixTheme.colorScheme
     com.aritxonly.bdfun.design.FollowChip(
+        mid = if (isSelf) 0L else mid,
         followed = followed, surface = colors.surfaceContainerHigh, accent = colors.primary,
         secondary = colors.onBackgroundVariant, modifier = modifier.height(34.dp), enabled = !busy,
         label = when { isSelf -> "编辑资料"; busy -> "处理中…"; followed -> "已关注"; else -> "关注" },

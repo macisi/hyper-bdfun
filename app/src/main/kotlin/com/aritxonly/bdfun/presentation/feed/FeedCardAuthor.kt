@@ -4,6 +4,7 @@ import com.aritxonly.bdfun.navigateToSpace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,7 +75,7 @@ internal fun FeedCardAuthor(
         }
         if (onFollow != null && following != null) {
             Spacer(Modifier.width(8.dp))
-            FeedCardFollowPill(following = following, followBusy = followBusy, onFollow = onFollow)
+            FeedCardFollowPill(mid = item.mid, following = following, followBusy = followBusy, onFollow = onFollow)
         }
         // 省略号贴卡片最右；横排垂直居中，恰好和左边头像同高。
         if (moreMorphState != null) {
@@ -131,13 +132,21 @@ private fun FeedCardAvatarBadge(item: FeedItem, live: Boolean, onOpenSpace: () -
 }
 
 @Composable
-private fun FeedCardFollowPill(following: Boolean, followBusy: Boolean, onFollow: () -> Unit) {
+private fun FeedCardFollowPill(mid: Long, following: Boolean, followBusy: Boolean, onFollow: () -> Unit) {
     val colors = MiuixTheme.colorScheme
+    val longPress = if (mid > 0L) com.aritxonly.bdfun.design.LocalFollowMenu.current?.invoke(mid, following, onFollow) else null
     // 外层补齐 ≥ 32dp 垂直点击热区，内部胶囊保持 26dp 视觉高度。
     Box(
         modifier = Modifier
             .heightIn(min = 32.dp)
-            .clickable(interactionSource = null, indication = null, enabled = !followBusy, onClick = onFollow)
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                enabled = !followBusy,
+                onLongClick = longPress,
+                onLongClickLabel = "关注选项",
+                onClick = onFollow,
+            )
             .semantics { contentDescription = if (following) "取消关注" else "关注" },
         contentAlignment = Alignment.Center,
     ) {

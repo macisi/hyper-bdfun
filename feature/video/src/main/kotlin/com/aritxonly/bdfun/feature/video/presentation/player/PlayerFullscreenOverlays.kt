@@ -37,6 +37,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 
+internal data class FullscreenOverlayExtras(
+    val sponsorSegments: List<SponsorSegment> = emptyList(),
+    val heatmap: List<Float> = emptyList(),
+    val availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
+    val actualQualityLabel: String? = null,
+)
+
 @Composable
 internal fun PlayerFullscreenOverlay(
     media: VideoMediaInput,
@@ -44,9 +51,7 @@ internal fun PlayerFullscreenOverlay(
     ui: VideoPlayerUiStateHolder,
     fsActions: FullscreenActions,
     playing: Boolean, positionMs: Long, durationMs: Long, bufferedMs: Long, ports: PlayerRenderPorts,
-    sponsorSegments: List<SponsorSegment> = emptyList(),
-    heatmap: List<Float> = emptyList(),
-    availableAudioPreferences: List<PlaybackAudioPreference> = emptyList(),
+    extras: FullscreenOverlayExtras = FullscreenOverlayExtras(),
 ) {
     val PlayerUiState = ports.page
     val fullscreen = presentation.fullscreen
@@ -79,8 +84,8 @@ internal fun PlayerFullscreenOverlay(
     if (fullscreen && !pictureInPicture) {
         val chrome = ports.fullscreenVisuals()
         val confirmedQualityId = fullscreenInfo.media.confirmedQualityId
-        val quality = remember(media, confirmedQualityId, chrome.viewerVip) {
-            videoQualitySelection(media, confirmedQualityId, chrome.viewerVip)
+        val quality = remember(media, confirmedQualityId, chrome.viewerVip, extras.actualQualityLabel) {
+            videoQualitySelection(media, confirmedQualityId, chrome.viewerVip, extras.actualQualityLabel)
         }
         val portrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -92,7 +97,9 @@ internal fun PlayerFullscreenOverlay(
             ?: PlaybackAudioPreference.Auto
         val playbackSnapshot = fullscreenPlaybackProjection(
             media, presentation.fullscreenInfo, ui, playing, positionMs, durationMs, bufferedMs, chrome, quality, story,
-            FullscreenProjectionExtras(sponsorSegments, heatmap, availableAudioPreferences, listenUi, audioPreference),
+            FullscreenProjectionExtras(
+                extras.sponsorSegments, extras.heatmap, extras.availableAudioPreferences, listenUi, audioPreference,
+            ),
         )
         FullscreenChromeOverlayHost(
             fullscreenInfo, playbackSnapshot, fsActions, ui, chrome, portrait, positionMs, chromeVisible, controlsAlpha,

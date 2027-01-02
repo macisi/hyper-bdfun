@@ -38,6 +38,7 @@ internal fun CommentComposerBody(
         CommentEditorSheet(
             expanded = content.snapshot.editing, showEmoji = content.snapshot.showEmoji, bottomRaise = raise,
             modifier = modifier,
+            backProgress = LocalVideoPageState.current.replyBackProgress,
             trigger = { ComposerTrigger(triggerLabel, actions::openEditor) },
             field = { field(true) },
             header = {
@@ -82,7 +83,7 @@ internal fun CommentComposerBody(
     val animatedBottom = if (imeDp > navDp) imeDp else navDp + raiseDp
 
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth().commentComposerBackMotion(imeBottom)) {
         TeakComposerBackground()
         Column(
             modifier = Modifier

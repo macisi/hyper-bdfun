@@ -158,16 +158,24 @@ internal suspend fun BiliApiContext.favoriteVideo(aid: Long, folderIds: String):
 }
 
 internal suspend fun BiliApiContext.followUser(mid: Long, follow: Boolean): Boolean = withContext(Dispatchers.IO) {
-    postRequest(
-        "/x/relation/modify",
-        mapOf(
-            "fid" to mid.toString(),
-            "act" to if (follow) "1" else "2",
-            "re_src" to "11",
-            "csrf" to csrf,
-        ),
-    )
-    true
+    try {
+        postRequest(
+            "/x/relation/modify",
+            mapOf(
+                "fid" to mid.toString(),
+                "act" to if (follow) "1" else "2",
+                "re_src" to "11",
+                "csrf" to csrf,
+            ),
+        )
+        if (follow) followResults.tryEmit(mid to true)
+        true
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (failure: Exception) {
+        if (follow) followResults.tryEmit(mid to false)
+        throw failure
+    }
 }
 
 /**

@@ -151,6 +151,7 @@ internal class BiliApiContext(
     internal fun cdnServiceById(id: String) = cdnResolver(id)
     internal val messageUsers = MessageUserCache()
     internal val sponsorSegments = SponsorSegmentCache()
+    internal val followResults = kotlinx.coroutines.flow.MutableSharedFlow<Pair<Long, Boolean>>(extraBufferCapacity = 16)
 
     /**
      * 分段弹幕缓存：cid + 段号 -> 该段已解析的弹幕。

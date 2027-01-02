@@ -21,4 +21,20 @@ class VideoPipControllerLogicTest {
         assertEquals(VideoPipToggleAction.ReplayFromStart, resolveVideoPipToggleAction(ended = true, playWhenReady = true))
         assertEquals(VideoPipToggleAction.ReplayFromStart, resolveVideoPipToggleAction(ended = true, playWhenReady = false))
     }
+
+    @Test fun actionDispatchOnlyMatchesOwnActivityToken() {
+        val pageA = VideoPipActionIds.forInstance("page-a")
+        val pageB = VideoPipActionIds.forInstance("page-b")
+        var rewinds = 0
+        var toggles = 0
+        var forwards = 0
+        dispatchVideoPipAction(pageA, null, { rewinds++ }, { toggles++ }, { forwards++ })
+        dispatchVideoPipAction(pageA, pageB.togglePlay, { rewinds++ }, { toggles++ }, { forwards++ })
+        dispatchVideoPipAction(pageA, pageA.rewind, { rewinds++ }, { toggles++ }, { forwards++ })
+        dispatchVideoPipAction(pageA, pageA.togglePlay, { rewinds++ }, { toggles++ }, { forwards++ })
+        dispatchVideoPipAction(pageA, pageA.forward, { rewinds++ }, { toggles++ }, { forwards++ })
+        assertEquals(1, rewinds)
+        assertEquals(1, toggles)
+        assertEquals(1, forwards)
+    }
 }

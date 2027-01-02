@@ -47,6 +47,7 @@ import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.hyperDarkColors
 import com.aritxonly.bdfun.hyperLightColors
 import com.aritxonly.bdfun.presentation.EmotePresentationState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -118,6 +119,7 @@ private fun FeedPagePreviewSurface(dark: Boolean) {
                         ring = ring,
                         onSelectUp = {},
                         onExitUp = {},
+                        listState = rememberLazyStaggeredGridState(),
                     )
                     val sidebarInset = dynamicSidebarWidth(LocalConfiguration.current.screenWidthDp.toFloat()).dp
                     FeedTopBar(

@@ -37,16 +37,21 @@ internal fun CacheRow(
     video: VideoItem,
     modifier: Modifier,
     onOpen: () -> Unit,
+    onRetry: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val completed = entry.status == CacheStatus.Completed
+    val failed = entry.status == CacheStatus.Failed
     val menu = LocalTeakMorphMenu.current
     val anchor = remember(entry.id) { TeakMorphMenuState() }
     val pressAnchor = remember(entry.id) { TeakMorphMenuState() }
     val view = LocalView.current
     val bounds = remember(view) { CardBoundsHolder(view) }
     val press = remember(entry.id) { CardPressPoint() }
-    val menuItems = listOf(TeakMorphMenuItem("删除", danger = true, onClick = onDelete))
+    val menuItems = buildList {
+        if (failed) add(TeakMorphMenuItem("重试", onClick = onRetry))
+        add(TeakMorphMenuItem("删除", danger = true, onClick = onDelete))
+    }
     val onLongPress: (() -> Unit)? = if (selection == null && menu != null) {
         {
             val point = bounds.value.topLeft + press.value
@@ -67,8 +72,12 @@ internal fun CacheRow(
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                enabled = completed || selection != null || onLongPress != null,
-                onClick = { if (selection != null) onSelect() else if (completed) onOpen() },
+                enabled = completed || failed || selection != null || onLongPress != null,
+                onClick = {
+                    if (selection != null) onSelect()
+                    else if (completed) onOpen()
+                    else if (failed) onRetry()
+                },
                 onLongClick = onLongPress,
             )
             .padding(vertical = 6.dp),

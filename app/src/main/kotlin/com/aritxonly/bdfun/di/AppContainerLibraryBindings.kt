@@ -3,9 +3,12 @@ package com.aritxonly.bdfun.di
 import com.aritxonly.bdfun.core.application.LocalVideoCollectionStateHolder
 import com.aritxonly.bdfun.core.application.MineLayoutStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
+import com.aritxonly.bdfun.core.common.Outcome
 import com.aritxonly.bdfun.core.domain.LibraryRepository
+import com.aritxonly.bdfun.core.domain.MineCollectionRepository
 import com.aritxonly.bdfun.core.domain.MineRepository
 import com.aritxonly.bdfun.core.domain.PgcFollowRepository
+import com.aritxonly.bdfun.core.model.pgc.PgcFollowStatus
 import com.aritxonly.bdfun.core.model.pgc.PgcFollowType
 import com.aritxonly.bdfun.core.model.user.SentRecord
 import com.aritxonly.bdfun.core.model.user.UserProfile
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.map
 internal fun createMineDependencies(
     mineRepository: MineRepository,
     libraryRepository: LibraryRepository,
+    mineCollectionRepository: MineCollectionRepository,
     pgcFollowRepository: PgcFollowRepository,
     mineProfileStore: MineProfileStore,
     recent: StateFlow<List<SentRecord>>,
@@ -44,13 +48,23 @@ internal fun createMineDependencies(
     layout = mineLayout,
     createPreview = { profile ->
         val identity = currentIdentity()
+        val mid = profile?.mid?.takeIf { it > 0L }
         MinePreviewStateHolder(
             repository = libraryRepository,
+            recentLikes = { mid?.let { mineCollectionRepository.recentLikes(it, 1) } ?: Outcome.Success(emptyList()) },
             currentOwner = { isActive() && currentIdentity() == identity && identity.mid == profile?.mid },
-            pgcFollowRepository = pgcFollowRepository,
         )
     },
     playbackQueue = playbackQueue,
+    subscriptions = mineCollectionRepository::subscriptions,
+    firstSeasonVideo = mineCollectionRepository::firstSeasonVideo,
+    following = { page ->
+        when (val res = pgcFollowRepository.followingPage(PgcFollowType.Bangumi, PgcFollowStatus.All, page, 20)) {
+            is Outcome.Success -> Outcome.Success(res.value.items to res.value.hasMore)
+            is Outcome.Failure -> res
+        }
+    },
+    recentLikes = mineCollectionRepository::recentLikes,
 )
 
 internal fun createLibraryDependencies(

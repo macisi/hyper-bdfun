@@ -54,7 +54,7 @@ internal fun VoteOptionRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    // 投票选项：用当前配色主题在深色播放器上的强调色填充，素墨为亮白，哔哩粉为浅粉。
+    // 投票选项：用当前配色主题在深色播放器上的强调色填充，澎湃蓝为高亮蓝，哔哩粉为浅粉。
     val shape = HyperCornerShape(8.dp)
     val accent = danmakuOverlayAccent()
     val optionFont = (height.value * 0.7f).coerceIn(8f, 12f).sp

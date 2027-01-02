@@ -15,17 +15,21 @@ private const val FeedAutoPlayDelayMs = 1_500L
 
 /** 动态卡片的自动播放/静音投影；普通列表和 UP pager 共用同一份。 */
 @Composable
-internal fun rememberFeedMedia(state: FeedState, active: Boolean): FeedMedia {
+internal fun rememberFeedMedia(
+    state: FeedState,
+    scrollStates: FeedTabScrollStates,
+    active: Boolean,
+): FeedMedia {
     // 只在滚动停下来后判断：离屏幕中心最近的那条如果是视频，就静音自动播放。
     val ui = remember { FeedAutoPlayStateHolder() }
     val dynamicAutoPlay = active && AppGraph.settings.dynamicAutoPlay &&
         androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val autoPlayMuted = AppGraph.settings.dynamicAutoPlayMuted
-    LaunchedEffect(state, state.filterMid, dynamicAutoPlay) {
+    LaunchedEffect(state, scrollStates, state.filterMid, dynamicAutoPlay) {
         ui.select(null)
         if (!dynamicAutoPlay) return@LaunchedEffect
         snapshotFlow {
-            val list = state.listState
+            val list = scrollStates.activeListState(state)
             if (list.isScrollInProgress) return@snapshotFlow null
             val info = list.layoutInfo
             val center = (info.viewportStartOffset + info.viewportEndOffset) / 2f
@@ -68,7 +72,7 @@ internal fun FeedContent(
     onSelectUp: (Long) -> Unit,
     onExitUp: () -> Unit,
     items: List<com.aritxonly.bdfun.core.model.feed.FeedItem> = state.items,
-    listState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState = state.listState,
+    listState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
     showAuthors: Boolean = true,
 ) {
     FeedGrid(state, statusTop, actions, media, ring, onSelectUp, onExitUp,

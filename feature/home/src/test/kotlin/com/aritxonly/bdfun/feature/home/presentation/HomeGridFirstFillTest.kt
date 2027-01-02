@@ -54,6 +54,17 @@ class HomeGridFirstFillTest {
         assertTrue(restored.shouldLoadMore(restored.copy(last = 26)))
     }
 
+    @Test fun scrollingThePartlyVisibleFooterToTheEndRequestsOnePage() {
+        val partial = first.copy(last = first.total, optimized = false)
+        val bottom = partial.copy(canScrollBackward = true, canScrollForward = false)
+        assertFalse(partial.shouldLoadMore(null))
+        assertTrue(bottom.shouldLoadMore(partial))
+        assertFalse(bottom.shouldLoadMore(bottom))
+        assertFalse(bottom.shouldLoadMore(null))
+        assertFalse(bottom.shouldLoadMore(partial.copy(viewport = IntSize(800, 1200))))
+        assertFalse(bottom.copy(busy = true).shouldLoadMore(partial))
+    }
+
     @Test fun scrollingUsesFullBatchAndCountsOnlyRealRefreshBoundaries() {
         val scrolled = first.copy(canScrollBackward = true, optimized = false, last = 26)
         assertTrue(scrolled.shouldLoadMore(first))

@@ -24,7 +24,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** 遮罩透明度直接读取系统 IME 动画进度，收起期间保留到键盘完全退出。 */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun BoxScope.CommentEditorScrim(editing: Boolean, auxiliary: Boolean = false, dismiss: () -> Unit) {
+fun BoxScope.CommentEditorScrim(editing: Boolean, auxiliary: Boolean = false, backProgress: Float? = null, dismiss: () -> Unit) {
     val density = LocalDensity.current
     val nav = WindowInsets.navigationBars.getBottom(density)
     val current = (WindowInsets.ime.getBottom(density) - nav).coerceAtLeast(0)
@@ -58,7 +58,7 @@ fun BoxScope.CommentEditorScrim(editing: Boolean, auxiliary: Boolean = false, di
         val progress = if (editing && (holdingAuxiliary || auxiliary || standalone)) 1f
             else (current.toFloat() / (target.takeIf { it > 0 } ?: keyboardHeight)).coerceIn(0f, 1f)
         val dim = MiuixTheme.colorScheme.windowDimming
-        Box(Modifier.matchParentSize().background(dim.copy(alpha = dim.alpha * progress))
+        Box(Modifier.matchParentSize().background(dim.copy(alpha = dim.alpha * minOf(progress, backProgress ?: 1f)))
             .clickable(interactionSource = null, indication = null, onClick = dismiss))
     }
 }

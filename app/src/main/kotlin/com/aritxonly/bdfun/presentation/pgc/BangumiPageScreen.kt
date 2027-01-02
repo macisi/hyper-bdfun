@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,18 +52,18 @@ internal fun BangumiPage(
     followingSectionTitle: String = "最近追番",
     rankChannel: PgcRankChannel = PgcRankChannel.Bangumi,
     topBarHeight: Dp = HomeTopBarHeight,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val statusBarTop = com.aritxonly.bdfun.ui.rememberStatusBarTop()
-    val gridState = state.gridState
     val rankUi by rankState.state.collectAsStateWithLifecycle()
     LaunchedEffect(rankState) { rankState.ensureLoaded() }
     val bannerItems = remember(rankUi.sections, state.cards, state.timeline) {
         bangumiBannerItems(state, rankUi.sections)
     }
     LaunchedEffect(state.timeline) { state.ensureTimelineIntros() }
-    BangumiPageEffects(state)
+    BangumiPageEffects(state, gridState)
     BindLazyScrollLimitFeedback(gridState, isVertical = true)
 
     val sidePadding = 10.dp
@@ -139,6 +141,7 @@ internal fun BangumiPage(
 internal fun CinemaPage(
     state: BangumiPageStateHolder,
     topBarHeight: Dp = HomeTopBarHeight,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     BangumiPage(
         state = state,
@@ -146,6 +149,7 @@ internal fun CinemaPage(
         followingSectionTitle = "最近追剧",
         rankChannel = PgcRankChannel.Cinema,
         topBarHeight = topBarHeight,
+        gridState = gridState,
     )
 }
 
@@ -169,17 +173,17 @@ private fun bangumiBannerItems(
 }
 
 @Composable
-private fun BangumiPageEffects(state: BangumiPageStateHolder) {
+private fun BangumiPageEffects(state: BangumiPageStateHolder, gridState: LazyGridState) {
     LaunchedEffect(state) { state.ensureLoaded() }
     com.aritxonly.bdfun.feature.home.presentation.NativeRefreshToTopEffect(
         request = state.refreshRequest,
         isBusy = { state.refreshing || state.loading },
-        scrollToTop = { state.gridState.animateScrollToItem(0) },
+        scrollToTop = { gridState.animateScrollToItem(0) },
         refresh = { state.refresh() },
     )
-    LaunchedEffect(state) {
+    LaunchedEffect(state, gridState) {
         snapshotFlow {
-            val info = state.gridState.layoutInfo
+            val info = gridState.layoutInfo
             (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
         }
             .drop(1)
@@ -200,9 +204,8 @@ private fun BangumiPageEffects(state: BangumiPageStateHolder) {
     }
 }
 
-/** 打开番剧/影视：带 season_id（可选 ep_id）进视频详情页。 */
-internal fun openBangumi(context: android.content.Context, seasonId: Long, epId: Long = 0L) {
-    if (seasonId <= 0L) return
+/** 构造番剧/影视详情页 Intent：供普通跳转与一镜到底转场共用。 */
+internal fun bangumiIntent(context: android.content.Context, seasonId: Long, epId: Long = 0L): android.content.Intent {
     val snapshot = com.aritxonly.bdfun.core.model.video.VideoItem(
         bvid = "",
         aid = 0L,
@@ -216,17 +219,21 @@ internal fun openBangumi(context: android.content.Context, seasonId: Long, epId:
         duration = 0,
         pubdate = 0L,
     )
+    return com.aritxonly.bdfun.navigation.createRouteIntent(
+        context,
+        com.aritxonly.bdfun.navigation.videoRoute(
+            snapshot,
+            seasonId = seasonId,
+            epId = epId,
+        ),
+    )
+}
+
+/** 打开番剧/影视：带 season_id（可选 ep_id）进视频详情页。 */
+internal fun openBangumi(context: android.content.Context, seasonId: Long, epId: Long = 0L) {
+    if (seasonId <= 0L) return
     runCatching {
-        context.startActivity(
-            com.aritxonly.bdfun.navigation.createRouteIntent(
-                context,
-                com.aritxonly.bdfun.navigation.videoRoute(
-                    snapshot,
-                    seasonId = seasonId,
-                    epId = epId,
-                ),
-            ),
-        )
+        context.startActivity(bangumiIntent(context, seasonId, epId))
     }.onFailure {
         android.widget.Toast.makeText(context, "无法打开番剧", android.widget.Toast.LENGTH_SHORT).show()
     }

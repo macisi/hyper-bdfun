@@ -60,6 +60,7 @@ internal fun FeedScreen(
     onOpenFeed: (FeedItem) -> Unit,
     refreshTick: Int = 0,
     tabsBinding: FeedPagerTabBindings = FeedPagerTabBindings(),
+    scrollRegistry: DynamicFeedScrollRegistry = rememberDynamicFeedScrollRegistry(),
     /** UP 页一镜到底进度：主壳顶部「全部/视频/番剧」分段要跟同一条时间线淡出。 */
     onUpProgress: (Float) -> Unit = {},
     sessionPending: SessionPendingBindings = SessionPendingBindings(),
@@ -121,6 +122,7 @@ internal fun FeedScreen(
             FeedTabPage(
                 tabKey = tab.key,
                 state = AppGraph.dynamicFeedStateFor(tab.key),
+                scrollStates = scrollRegistry[tab.key],
                 loggedIn = loggedIn,
                 onNeedLogin = onNeedLogin,
                 onOpenVideo = onOpenVideo,
@@ -199,7 +201,9 @@ private fun FeedPagerSync(
 @Composable
 private fun FeedTabPage(
     tabKey: String,
-    state: FeedState, loggedIn: Boolean, onNeedLogin: () -> Unit,
+    state: FeedState,
+    scrollStates: FeedTabScrollStates,
+    loggedIn: Boolean, onNeedLogin: () -> Unit,
     onOpenVideo: (VideoItem) -> Unit, onOpenFeed: (FeedItem) -> Unit, refreshTick: Int,
     onUpProgress: (Float) -> Unit,
     active: Boolean,
@@ -209,16 +213,17 @@ private fun FeedTabPage(
     val emotes = LocalRichTextDependencies.current.emotes
     LaunchedEffect(Unit) { emotes.ensure() }
     val showRefresh = remember(state) { mutableStateOf(false) }
-    FeedRefreshEffect(state, loggedIn, refreshTick, active, showRefresh)
+    FeedRefreshEffect(state, scrollStates, loggedIn, refreshTick, active, showRefresh)
     val statusTop = rememberStatusBarTop()
-    FeedPaginationEffects(state, loggedIn, active)
+    FeedPaginationEffects(state, scrollStates, loggedIn, active)
     // 省略号/长按共用一份页面级菜单锚点；宿主挂在主壳采样树外的 MainFeedChrome。
     val menuUi = remember(state) { FeedCardMenuUi() }
     val actions = rememberFeedActions(
         state, scope, context, loggedIn, menuUi, onOpenVideo, onOpenFeed,
     )
-    val media = rememberFeedMedia(state, active && loggedIn)
-    val up = rememberFeedUpTransition(state, tabKey, loggedIn, scope, onUpProgress)
+    val media = rememberFeedMedia(state, scrollStates, active && loggedIn)
+    val up = rememberFeedUpTransition(state, scrollStates, tabKey, loggedIn, scope, onUpProgress, active)
+    FeedUpBackHandler(up, active && loggedIn)
     Box(Modifier.fillMaxSize()) {
         FeedCardMenuAnchorHost(menuUi)
         if (!loggedIn) {
@@ -231,7 +236,7 @@ private fun FeedTabPage(
         } else {
             // 底层列表 + UP 页两层的转场（退让 / 上移 / 淡入）都在 FeedUpTransition.kt。
             LivePulseHost(active) {
-                FeedUpLayers(state, statusTop, actions, media, up, loggedIn, showRefresh)
+                FeedUpLayers(state, scrollStates, statusTop, actions, media, up, loggedIn, showRefresh)
             }
             FeedIndicators(state, statusTop)
         }
@@ -256,6 +261,18 @@ private fun FeedCardMenuAnchorHost(menuUi: FeedCardMenuUi) {
             menuUi.pendingOpen = false
         }
     }
+}
+
+@Composable
+private fun FeedUpBackHandler(up: FeedUpVisual, active: Boolean) {
+    val settings = com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings.current
+    val predictive = settings.animationsEnabled && settings.predictiveBackEnabled
+    FingerBackHandler(
+        enabled = active && up.upFocus,
+        onPreview = { if (predictive) up.pull.previewBack(it) },
+        onCancel = up.pull::cancelBack,
+        onCommit = { if (predictive) up.pull.commitBack() else up.exitUp() },
+    )
 }
 
 /** 举报弹窗：菜单收起后仍由页面持有目标，独立于菜单宿主。 */

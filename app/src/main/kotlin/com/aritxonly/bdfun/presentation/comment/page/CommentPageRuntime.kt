@@ -77,8 +77,12 @@ internal fun rememberCommentPageRuntime(request: CommentScreenRequest): CommentP
             ),
             dependencies = CommentSessionDependencies(
                 profile = { latestPage.dependencies.comments.session.value },
-                recordSentHistory = { text ->
-                    latestPage.dependencies.sentHistory.record("comment", text, latestRequest.bvid, latestRequest.title)
+                recordSentHistory = { text, rpid, root ->
+                    latestPage.dependencies.sentHistory.record(
+                        "comment", text, latestRequest.bvid, latestRequest.title,
+                        rpid = if (latestRequest.commentType == 1) rpid else 0L,
+                        root = if (latestRequest.commentType == 1) root else 0L,
+                    )
                 },
             ),
             parentScope = parent,

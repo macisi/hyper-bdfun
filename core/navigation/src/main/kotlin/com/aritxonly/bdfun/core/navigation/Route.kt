@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.core.navigation
 
 import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
+import com.aritxonly.bdfun.core.model.settings.MineSection
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.model.feed.FeedItem
 
@@ -35,6 +36,7 @@ sealed interface Route {
         val channel: PgcRankChannel = PgcRankChannel.None,
     ) : Route
     data class MessageDetail(val kind: String) : Route
+    data class MineList(val section: MineSection, val mid: Long) : Route
     data class Terms(val replay: Boolean = false) : Route
     data class Update(val forced: Boolean = false, val forceMessage: String = "") : Route
 }

@@ -164,7 +164,7 @@ private fun ComposerInputRow(
                 contentAlignment = Alignment.Center,
             ) {
                 val primary = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
-                val sendTint = if (primary.luminance() > 0.7f) BdFunPalette.InkLight else primary
+                val sendTint = if (primary.luminance() > 0.7f) BdFunPalette.DarkInk else primary
                 AppGlyph(teakIcons.drawables.SendHorizontalFilled, size = 20.dp, tint = if (text.isBlank()) Color.Black.copy(alpha = 0.25f) else sendTint)
             }
         }
@@ -189,7 +189,7 @@ private fun ComposerTextField(
         ),
         cursorBrush = SolidColor(
             top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary.let {
-                if (it.luminance() > 0.7f) BdFunPalette.InkLight else it
+                if (it.luminance() > 0.7f) BdFunPalette.DarkInk else it
             },
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),

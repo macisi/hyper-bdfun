@@ -9,7 +9,11 @@ import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun FeedRefreshEffect(
-    state: FeedState, loggedIn: Boolean, refreshTick: Int, active: Boolean,
+    state: FeedState,
+    scrollStates: FeedTabScrollStates,
+    loggedIn: Boolean,
+    refreshTick: Int,
+    active: Boolean,
     showRefresh: androidx.compose.runtime.MutableState<Boolean>,
 ) {
     val currentActive = rememberUpdatedState(active)
@@ -20,7 +24,7 @@ internal fun FeedRefreshEffect(
     NativeRefreshToTopEffect(
         request = refreshTick,
         isBusy = { !active || state.refreshing || state.loading },
-        scrollToTop = { state.listState.animateScrollToItem(0) },
+        scrollToTop = { scrollStates.activeListState(state).animateScrollToItem(0) },
         refresh = {
             val show = state.filterMid == null
             if (show) showRefresh.value = true

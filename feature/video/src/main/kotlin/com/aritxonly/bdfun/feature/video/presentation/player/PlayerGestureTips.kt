@@ -27,7 +27,7 @@ internal fun GestureIconTip(
     brightness: Boolean,
     value: Float,
     modifier: Modifier = Modifier,
-    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleInk, dark = true),
+    accentColor: Color = BdFunPalette.brand(BdFunPalette.StyleHyperBlue, dark = true),
 ) {
 
     Row(

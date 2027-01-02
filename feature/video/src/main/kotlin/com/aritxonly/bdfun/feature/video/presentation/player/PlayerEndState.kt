@@ -57,8 +57,13 @@ internal fun BoxScope.PlayerEndState(
         },
     )
     if (ui.fsPanel.value != FullscreenPanel.None) {
-        PlayerFullscreenOverlay(media, presentation, ui, ports.fullscreenActions, observed.playing.value,
-            observed.positionMs.value, observed.durationMs.value, observed.bufferedMs.value, ports)
+        PlayerFullscreenOverlay(
+            media, presentation, ui, ports.fullscreenActions, observed.playing.value,
+            observed.positionMs.value, observed.durationMs.value, observed.bufferedMs.value, ports,
+            FullscreenOverlayExtras(
+                actualQualityLabel = actualPlaybackQualityLabel(media.info, observed.videoTrack.value),
+            ),
+        )
     }
     ports.inlineMore()
     return true

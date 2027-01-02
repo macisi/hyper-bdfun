@@ -38,7 +38,7 @@ internal fun androidx.compose.foundation.layout.RowScope.CacheRowContent(entry: 
             text = when (entry.status) {
                 CacheStatus.Completed ->
                     "${entry.qualityLabel} · ${formatCacheSize(entry.totalBytes)}"
-                CacheStatus.Failed -> entry.error ?: "缓存失败"
+                CacheStatus.Failed -> "点击重试 · ${entry.error ?: "缓存失败"}"
                 else -> "${entry.qualityLabel} · ${(entry.progress * 100).toInt()}%"
             },
             color = if (entry.status == CacheStatus.Failed) {

@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun
 
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -102,6 +103,11 @@ internal fun rememberHomeChannelRegistry(homeFeed: HomeFeedState): HomeChannelRe
     val popularChrome = rememberTeakPageScrollState()
     val bangumiChrome = rememberTeakPageScrollState()
     val cinemaChrome = rememberTeakPageScrollState()
+    val homeGrid = rememberLazyGridState()
+    val liveGrid = rememberLazyGridState()
+    val popularGrid = rememberLazyGridState()
+    val bangumiGrid = rememberLazyGridState()
+    val cinemaGrid = rememberLazyGridState()
     val liveState = AppGraph.livePageState
     val popularState = AppGraph.popularPageState
     val bangumiState = AppGraph.bangumiPageState
@@ -109,34 +115,44 @@ internal fun rememberHomeChannelRegistry(homeFeed: HomeFeedState): HomeChannelRe
     return remember(
         homeFeed, liveState, popularState, bangumiState, cinemaState,
         homeChrome, liveChrome, popularChrome, bangumiChrome, cinemaChrome,
+        homeGrid, liveGrid, popularGrid, bangumiGrid, cinemaGrid,
     ) {
         HomeChannelRegistry(
             listOf(
-                recommendChannelSlot(homeFeed, homeChrome),
-                liveChannelSlot(liveState, liveChrome),
-                popularChannelSlot(popularState, popularChrome),
-                bangumiChannelSlot(bangumiState, bangumiChrome),
-                cinemaChannelSlot(cinemaState, cinemaChrome),
+                recommendChannelSlot(homeFeed, homeGrid, homeChrome),
+                liveChannelSlot(liveState, liveGrid, liveChrome),
+                popularChannelSlot(popularState, popularGrid, popularChrome),
+                bangumiChannelSlot(bangumiState, bangumiGrid, bangumiChrome),
+                cinemaChannelSlot(cinemaState, cinemaGrid, cinemaChrome),
             ),
         )
     }
 }
 
-private fun recommendChannelSlot(home: HomeFeedState, chrome: TeakPageScrollState) = HomeChannelSlot(
+private fun recommendChannelSlot(
+    home: HomeFeedState,
+    gridState: LazyGridState,
+    chrome: TeakPageScrollState,
+) = HomeChannelSlot(
     channel = HomeChannel.Recommend,
     scrollTopKey = "home",
-    scrollState = home.gridState,
+    scrollState = gridState,
     chrome = chrome,
-    isBusy = { home.gridState.isScrollInProgress || home.loading || home.refreshing || home.loadingMore },
-    isIdleForNeighborWarmup = { !home.gridState.isScrollInProgress && !home.refreshing && !home.loadingMore },
+    isBusy = { gridState.isScrollInProgress || home.loading || home.refreshing || home.loadingMore },
+    isIdleForNeighborWarmup = { !gridState.isScrollInProgress && !home.refreshing && !home.loadingMore },
     hasFirstScreenContent = {
-        home.gridState.layoutInfo.visibleItemsInfo.isNotEmpty() || (!home.loading && home.videos.isEmpty())
+        gridState.layoutInfo.visibleItemsInfo.isNotEmpty() || (!home.loading && home.videos.isEmpty())
     },
-    ensureLoaded = { home.ensureLoaded() },
+    ensureLoaded = {
+        home.ensureLoaded {
+            gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+        }
+    },
     requestRefresh = { home.requestRefresh() },
     render = { ctx ->
         HomeScreenRoute(
             state = home,
+            gridState = gridState,
             onOpenVideo = ctx.onOpenVideo,
             cardStyle = ctx.settings.homeCardStyle,
             interactive = ctx.interactive,
@@ -146,56 +162,77 @@ private fun recommendChannelSlot(home: HomeFeedState, chrome: TeakPageScrollStat
     },
 )
 
-private fun liveChannelSlot(state: LivePageStateHolder, chrome: TeakPageScrollState) = HomeChannelSlot(
+private fun liveChannelSlot(
+    state: LivePageStateHolder,
+    gridState: LazyGridState,
+    chrome: TeakPageScrollState,
+) = HomeChannelSlot(
     channel = HomeChannel.Live,
     scrollTopKey = "live",
-    scrollState = state.gridState,
+    scrollState = gridState,
     chrome = chrome,
-    isBusy = { state.gridState.isScrollInProgress || state.loading || state.refreshing },
+    isBusy = { gridState.isScrollInProgress || state.loading || state.refreshing },
     ensureLoaded = { state.ensureLoaded() },
     requestRefresh = { state.requestRefresh() },
     render = { ctx ->
         LivePulseHost(ctx.interactive) {
-            LivePage(state = state, loggedIn = ctx.session != null, topBarHeight = ctx.topBarHeight)
+            LivePage(
+                state = state,
+                loggedIn = ctx.session != null,
+                topBarHeight = ctx.topBarHeight,
+                gridState = gridState,
+            )
         }
     },
 )
 
-private fun popularChannelSlot(state: PopularPageStateHolder, chrome: TeakPageScrollState) = HomeChannelSlot(
+private fun popularChannelSlot(
+    state: PopularPageStateHolder,
+    gridState: LazyGridState,
+    chrome: TeakPageScrollState,
+) = HomeChannelSlot(
     channel = HomeChannel.Popular,
     scrollTopKey = "popular",
-    scrollState = state.gridState,
+    scrollState = gridState,
     chrome = chrome,
-    isBusy = { state.gridState.isScrollInProgress || state.loading || state.refreshing },
+    isBusy = { gridState.isScrollInProgress || state.loading || state.refreshing },
     ensureLoaded = { state.ensureLoaded() },
     requestRefresh = { state.requestRefresh() },
     render = { ctx ->
-        PopularPage(state = state, topBarHeight = ctx.topBarHeight)
+        PopularPage(state = state, topBarHeight = ctx.topBarHeight, gridState = gridState)
     },
 )
 
-private fun bangumiChannelSlot(state: BangumiPageStateHolder, chrome: TeakPageScrollState) = HomeChannelSlot(
+private fun bangumiChannelSlot(
+    state: BangumiPageStateHolder,
+    gridState: LazyGridState,
+    chrome: TeakPageScrollState,
+) = HomeChannelSlot(
     channel = HomeChannel.Bangumi,
     scrollTopKey = "pgc",
-    scrollState = state.gridState,
+    scrollState = gridState,
     chrome = chrome,
-    isBusy = { state.gridState.isScrollInProgress || state.loading || state.refreshing },
+    isBusy = { gridState.isScrollInProgress || state.loading || state.refreshing },
     ensureLoaded = { state.ensureLoaded() },
     requestRefresh = { state.requestRefresh() },
     render = { ctx ->
-        BangumiPage(state = state, topBarHeight = ctx.topBarHeight)
+        BangumiPage(state = state, topBarHeight = ctx.topBarHeight, gridState = gridState)
     },
 )
 
-private fun cinemaChannelSlot(state: BangumiPageStateHolder, chrome: TeakPageScrollState) = HomeChannelSlot(
+private fun cinemaChannelSlot(
+    state: BangumiPageStateHolder,
+    gridState: LazyGridState,
+    chrome: TeakPageScrollState,
+) = HomeChannelSlot(
     channel = HomeChannel.Cinema,
     scrollTopKey = "cinema",
-    scrollState = state.gridState,
+    scrollState = gridState,
     chrome = chrome,
-    isBusy = { state.gridState.isScrollInProgress || state.loading || state.refreshing },
+    isBusy = { gridState.isScrollInProgress || state.loading || state.refreshing },
     ensureLoaded = { state.ensureLoaded() },
     requestRefresh = { state.requestRefresh() },
     render = { ctx ->
-        CinemaPage(state = state, topBarHeight = ctx.topBarHeight)
+        CinemaPage(state = state, topBarHeight = ctx.topBarHeight, gridState = gridState)
     },
 )

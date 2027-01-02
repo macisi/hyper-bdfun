@@ -87,7 +87,7 @@ class SettingsMigrationTest {
             assertEquals(1, state.designStyle)
             assertEquals(2, state.interfaceStyle)
             state.colorStyle = 8
-            // 配色风格收敛为素墨（0）与哔哩粉（1），越界值回退至默认素墨。
+            // 配色风格收敛为澎湃蓝（0）与哔哩粉（1），越界值回退至默认澎湃蓝。
             assertEquals(0, state.colorStyle)
         } finally { scope.cancel() }
     }

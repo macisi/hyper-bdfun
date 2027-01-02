@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -167,7 +167,7 @@ private fun CollapsibleTextOnly(
 /**
  * 正文 + 尾部内容（标签）共用一次高度动画。
  *
- * 标签是流式布局，高度要到测量阶段才知道，所以在 [SubcomposeLayout] 里按实际宽度
+ * 标签是流式布局，高度要到测量阶段才知道，所以在 [Layout] 里按实际宽度
  * 量出整块内容高度，再在「两行正文高度」和「全部内容高度」之间插值并裁剪。
  */
 @Composable
@@ -180,9 +180,9 @@ private fun CollapsibleDescriptionWithTrailing(
     progress: Float,
     trailing: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(Modifier.fillMaxWidth().clipToBounds()) { constraints ->
-        val width = constraints.maxWidth
-        val content = subcompose("description_content") {
+    Layout(
+        modifier = Modifier.fillMaxWidth().clipToBounds(),
+        content = {
             Column(Modifier.fillMaxWidth()) {
                 if (showText) {
                     Text(
@@ -194,13 +194,7 @@ private fun CollapsibleDescriptionWithTrailing(
                 }
                 trailing()
             }
-        }.first().measure(Constraints(maxWidth = width))
-        val fullContentPx = content.height.toFloat()
-        val shownPx = twoLinePx + (fullContentPx - twoLinePx) * progress
-        val shownHeight = shownPx.roundToInt().coerceAtLeast(0)
-        // 折叠态第二行末尾的省略号仍然叠在正文上，不参与内容高度。
-        val ellipsis = if (hasMore) {
-            subcompose("description_ellipsis") {
+            if (hasMore && progress < 1f) {
                 Text(
                     text = annotatedText,
                     style = style,
@@ -210,8 +204,17 @@ private fun CollapsibleDescriptionWithTrailing(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = 1f - progress },
                 )
-            }.first().measure(Constraints(maxWidth = width))
-        } else null
+            }
+        },
+    ) { children, constraints ->
+        val width = constraints.maxWidth
+        val bounds = Constraints(maxWidth = width)
+        val content = children.first().measure(bounds)
+        val fullContentPx = content.height.toFloat()
+        val shownPx = twoLinePx + (fullContentPx - twoLinePx) * progress
+        val shownHeight = shownPx.roundToInt().coerceAtLeast(0)
+        // 省略号仍覆盖在正文上，不参加高度插值。
+        val ellipsis = children.getOrNull(1)?.measure(bounds)
         layout(width, shownHeight) {
             content.place(0, 0)
             ellipsis?.place(0, 0)

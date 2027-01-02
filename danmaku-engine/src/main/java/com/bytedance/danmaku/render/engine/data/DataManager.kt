@@ -141,6 +141,12 @@ class DataManager(
         mFakeList.add(data)
     }
 
+    /** 跳转后不能把旧时间线中尚未绘制的即时弹幕带到新位置。 */
+    @UiThread
+    fun clearPendingImmediate() {
+        mFakeList.clear()
+    }
+
     @UiThread
     fun getData() : List<DanmakuData>{
         return mList

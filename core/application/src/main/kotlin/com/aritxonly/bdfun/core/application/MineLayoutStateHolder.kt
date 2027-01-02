@@ -12,7 +12,9 @@ class MineLayoutStateHolder(private val preferences: MineLayoutPreferences) {
     fun setHistory(enabled: Boolean) = save(mutable.value.copy(history = enabled))
     fun setFavorites(enabled: Boolean) = save(mutable.value.copy(favorites = enabled))
     fun setWatchLater(enabled: Boolean) = save(mutable.value.copy(watchLater = enabled))
-    fun setPgcFollow(enabled: Boolean) = save(mutable.value.copy(pgcFollow = enabled))
+    fun setRecentLikes(enabled: Boolean) = save(mutable.value.copy(recentLikes = enabled))
+    fun setSubscriptions(enabled: Boolean) = save(mutable.value.copy(subscriptions = enabled))
+    fun setFollowing(enabled: Boolean) = save(mutable.value.copy(following = enabled))
     fun move(section: MineSection, delta: Int) {
         val layout = mutable.value
         val order = layout.order.toMutableList()

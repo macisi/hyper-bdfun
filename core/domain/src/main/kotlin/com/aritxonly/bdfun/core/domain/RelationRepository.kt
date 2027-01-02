@@ -1,9 +1,13 @@
 package com.aritxonly.bdfun.core.domain
 
 import com.aritxonly.bdfun.core.common.Outcome
+import com.aritxonly.bdfun.core.model.user.FollowingGroup
 import com.aritxonly.bdfun.core.model.user.RelationPage
 
 interface RelationRepository {
+    suspend fun followingGroups(): Outcome<List<FollowingGroup>> = Outcome.Success(emptyList())
+    suspend fun groupMembers(mid: Long, group: FollowingGroup, page: Int, frequent: Boolean): Outcome<RelationPage> =
+        Outcome.Failure(com.aritxonly.bdfun.core.common.AppError.Unknown("不支持分组查看"))
     suspend fun users(mid: Long, fans: Boolean, page: Int, frequent: Boolean): Outcome<RelationPage>
     suspend fun followings(): Outcome<List<com.aritxonly.bdfun.core.model.user.FollowedUser>> =
         Outcome.Success(emptyList())

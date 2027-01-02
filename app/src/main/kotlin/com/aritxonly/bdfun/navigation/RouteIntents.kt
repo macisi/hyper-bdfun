@@ -8,6 +8,7 @@ import com.aritxonly.bdfun.LiveRoomActivity
 import com.aritxonly.bdfun.MessageDetailActivity
 import com.aritxonly.bdfun.MessageInboxActivity
 import com.aritxonly.bdfun.MessageToolsActivity
+import com.aritxonly.bdfun.MineListActivity
 import com.aritxonly.bdfun.PgcFollowActivity
 import com.aritxonly.bdfun.PrivateChatActivity
 import com.aritxonly.bdfun.RelationActivity
@@ -34,6 +35,7 @@ internal fun createRouteIntent(context: Context, route: Route): Intent {
         is Route.Relation -> RelationActivity::class.java
         is Route.BangumiRankBoard -> BangumiRankBoardActivity::class.java
         is Route.MessageDetail -> MessageDetailActivity::class.java
+        is Route.MineList -> MineListActivity::class.java
         is Route.Terms -> TermsActivity::class.java
         is Route.Update -> UpdateActivity::class.java
     }

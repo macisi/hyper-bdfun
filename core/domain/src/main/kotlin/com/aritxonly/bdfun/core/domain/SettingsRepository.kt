@@ -14,6 +14,8 @@ interface AppearanceSettings {
     var predictiveBackEnabled: Boolean
     var darkMode: Int
     var colorStyle: Int
+    /** 桌面图标：0 跟随主题 / 1 澎湃蓝 / 2 哔哩粉。 */
+    var appIcon: Int
     val designStyle: Int
     val interfaceStyle: Int
     var homeChannels: Set<String>

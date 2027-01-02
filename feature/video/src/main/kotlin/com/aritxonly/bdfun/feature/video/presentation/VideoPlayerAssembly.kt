@@ -70,6 +70,7 @@ private fun fullscreenPlayerInfo(content: VideoPlayerContent, qualityLabel: Stri
             authorSummary = videoAuthorSummary(metadata.followers, metadata.videos, detail),
             authorFollowers = metadata.followers,
             authorVideos = metadata.videos,
+            authorMid = detail?.ownerMid?.takeIf { it > 0L } ?: video.ownerMid,
         ),
         interaction = FullscreenInteractionInfo(
             coins = state.coinCount,

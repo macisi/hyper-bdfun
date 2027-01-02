@@ -160,6 +160,7 @@ private fun BoxScope.PlayerCommandOverlays(
     val info = presentation.fullscreenInfo
     DanmakuCommandOverlay(
         playback, aid, info.currentCid, interaction, info.liked,
+        authorMid = info.authorMid,
         authorFace = info.authorFace,
         followed = info.followed,
         avatar = avatar,

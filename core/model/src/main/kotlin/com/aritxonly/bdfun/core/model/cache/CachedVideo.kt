@@ -2,7 +2,7 @@ package com.aritxonly.bdfun.core.model.cache
 
 enum class CacheStatus { Queued, Downloading, Completed, Failed }
 data class CacheVideoInfo(val bvid: String, val aid: Long, val cid: Long, val title: String,
-    val cover: String, val ownerName: String, val ownerMid: Long, val durationSec: Int)
+    val cover: String, val ownerName: String, val ownerMid: Long, val durationSec: Int, val epId: Long = 0L)
 data class CacheVideoFiles(val qualityId: Int, val qualityLabel: String,
     val videoPath: String = "", val audioPath: String = "", val coverPath: String = "")
 data class CacheTransferState(val progress: Float = 0f, val bytes: Long = 0L,

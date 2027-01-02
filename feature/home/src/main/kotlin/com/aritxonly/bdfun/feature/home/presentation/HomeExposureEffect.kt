@@ -1,6 +1,7 @@
 package com.aritxonly.bdfun.feature.home.presentation
 
 import android.os.SystemClock
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
@@ -10,10 +11,10 @@ private class HomeExposureDwell(val startedAt: Long, var lastSeenAt: Long)
 
 /** 连续可见才提交曝光；预取、组合、相邻页和后台均不构成观看证据。 */
 @Composable
-internal fun HomeExposureEffect(state: HomeFeedState, interactive: Boolean) {
+internal fun HomeExposureEffect(state: HomeFeedState, gridState: LazyGridState, interactive: Boolean) {
     val view = LocalView.current
     if (!interactive || !state.optimizationEnabled) return
-    LaunchedEffect(state, view, state.exposureGeneration) {
+    LaunchedEffect(state, gridState, view, state.exposureGeneration) {
         val pending = HashMap<String, HomeExposureDwell>()
         val exposed = HashSet<String>()
         var previousTicket = state.exposureTicket()
@@ -31,7 +32,7 @@ internal fun HomeExposureEffect(state: HomeFeedState, interactive: Boolean) {
                 exposed.clear()
                 previousTicket = ticket
             }
-            val layout = state.gridState.layoutInfo
+            val layout = gridState.layoutInfo
             val time = SystemClock.elapsedRealtime()
             for (item in layout.visibleItemsInfo) {
                 val bvid = item.key as? String ?: continue
@@ -56,7 +57,7 @@ internal fun HomeExposureEffect(state: HomeFeedState, interactive: Boolean) {
             pending.entries.removeAll { it.value.lastSeenAt != time }
             if (pending.isEmpty()) {
                 // 静止时等待布局变化，账号或模式切换由 exposureGeneration 重启观察。
-                snapshotFlow { state.gridState.layoutInfo }.first { it !== layout }
+                snapshotFlow { gridState.layoutInfo }.first { it !== layout }
             }
         }
     }

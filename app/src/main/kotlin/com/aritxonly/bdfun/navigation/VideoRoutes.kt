@@ -22,8 +22,8 @@ internal fun episodeIdFromBvid(bvid: String): Long =
 internal fun videoRoute(
     video: VideoItem,
     fromVideoPage: Boolean = false,
-    commentRoot: Long = 0L,
-    commentTarget: Long = 0L,
+    commentRoot: Long = video.extras.commentRootRpid,
+    commentTarget: Long = video.extras.commentTargetRpid,
     seekMs: Long? = null,
     epId: Long = 0L,
     seasonId: Long = 0L,

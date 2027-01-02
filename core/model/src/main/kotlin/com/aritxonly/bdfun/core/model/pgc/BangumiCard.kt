@@ -1,5 +1,13 @@
 package com.aritxonly.bdfun.core.model.pgc
 
+/** 番剧附加元信息：首播时间、地区、风格、更新时间。 */
+data class BangumiMeta(
+    val premiere: String = "",
+    val areas: String = "",
+    val styles: String = "",
+    val renewalTime: String = "",
+)
+
 /** 番剧页卡片：最近追番与推荐共用。 */
 data class BangumiCard(
     val seasonId: Long,
@@ -19,4 +27,10 @@ data class BangumiCard(
     val progress: String = "",
     /** 追番状态：0 全部、1 想看、2 在看、3 看过。 */
     val followStatus: Int = 0,
-)
+    val meta: BangumiMeta = BangumiMeta(),
+) {
+    val premiere: String get() = meta.premiere
+    val areas: String get() = meta.areas
+    val styles: String get() = meta.styles
+    val renewalTime: String get() = meta.renewalTime
+}

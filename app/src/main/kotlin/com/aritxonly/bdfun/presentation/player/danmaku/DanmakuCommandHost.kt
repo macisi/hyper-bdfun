@@ -247,6 +247,7 @@ internal fun DanmakuCommandHost(
     videoHeight: Int,
     actions: VideoInteractionActions,
     videoLiked: Boolean,
+    authorMid: Long = 0L,
     authorFace: String = "",
     followed: Boolean = false,
     avatar: @Composable (String, Modifier) -> Unit = { _, _ -> },
@@ -294,10 +295,13 @@ internal fun DanmakuCommandHost(
                 onSubmit = { value ->
                     session.submit(command, value, { showVoteRatio = true }, { voteCounts = it })
                 },
-                authorFace = authorFace,
-                followed = followed,
-                avatar = avatar,
-                onFollow = actions.onCommandFollow,
+                author = DanmakuCommandAuthor(
+                    mid = authorMid,
+                    face = authorFace,
+                    followed = followed,
+                    avatar = avatar,
+                    onFollow = actions.onCommandFollow,
+                ),
             ),
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }

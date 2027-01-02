@@ -1,23 +1,17 @@
 package com.aritxonly.bdfun.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
 import com.aritxonly.bdfun.core.model.comment.CommentItem
 import com.aritxonly.bdfun.feature.comment.application.CommentSession
 import com.aritxonly.bdfun.feature.comment.application.CommentThreadSessionState
-import com.aritxonly.teakui.theme.LocalTeakPredictiveBackEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun CommentThreadEffects(
@@ -32,10 +26,9 @@ internal fun CommentThreadEffects(
     val allReplies = thread.replies
     val end = thread.end
     val loading = thread.loading
+    val loadFailed = thread.error != null
     val focusRpid = thread.focusRpid
-    // 返回键：输入框打开时先交给页面 composer 处理（它注册得更早、优先级更低），
-    // 只有没在回复时才由这里关闭展开页。
-    BindCommentThreadPredictiveBack(transient, thread.visible, navigation)
+    val context = LocalContext.current
 
     LaunchedEffect(session, listState, target.rpid, allReplies.size, end, loading) {
         snapshotFlow {
@@ -49,7 +42,7 @@ internal fun CommentThreadEffects(
     }
 
     // 消息页定位到楼中楼：回复列表里找到这条就直接滚过去。
-    LaunchedEffect(thread.visible, session, target.rpid, focusRpid, allReplies.size, loading, end) {
+    LaunchedEffect(thread.visible, session, target.rpid, focusRpid, allReplies.size, loading, end, loadFailed) {
         if (!thread.visible) {
             transient.consumedFocusRpid = 0L
             return@LaunchedEffect
@@ -70,9 +63,18 @@ internal fun CommentThreadEffects(
         } else if (!end && !loading) {
             navigation.onLoadMore()
         } else if (end && !loading) {
-            // 目标回复确实不在列表里（已删除/被折叠）：至少闪一下它所在的根评论楼。
-            transient.consumedFocusRpid = focusRpid
-            flash(target.rpid)
+            if (loadFailed && focusRpid != target.rpid) {
+                // 加载失败不消费目标：切换排序或重新加载后仍能继续定位。
+                context.showToast("评论加载失败，请稍后重试")
+            } else if (!loadFailed) {
+                // 目标回复确实不在列表里（已删除/被折叠/被屏蔽）：闪一下根评论楼并给出提示；
+                // focus 就是根评论本身时面板顶部已经是它，只闪不提示。
+                transient.consumedFocusRpid = focusRpid
+                flash(target.rpid)
+                if (focusRpid != target.rpid) {
+                    context.showToast("未找到该评论，可能已被删除、折叠或屏蔽")
+                }
+            }
         }
     }
 
@@ -92,44 +94,5 @@ internal fun CommentThreadEffects(
 
     LaunchedEffect(thread.visible, target.rpid) {
         if (thread.visible && focusRpid <= 0L) listState.scrollToItem(0)
-    }
-}
-
-@Composable
-private fun BindCommentThreadPredictiveBack(
-    transient: CommentThreadPresentationStateHolder,
-    visible: Boolean,
-    navigation: CommentThreadNavigation,
-) {
-    val page = LocalVideoPageState.current
-    val backScope = rememberCoroutineScope()
-    LaunchedEffect(visible) {
-        if (visible) transient.backProgress = 0f
-    }
-    val backEnabled = visible && !page.replyEditing && page.replyTarget.name == null
-    if (LocalTeakPredictiveBackEnabled.current) {
-        PredictiveBackHandler(enabled = backEnabled) { events ->
-            try {
-                events.collect { transient.backProgress = it.progress.coerceIn(0f, 1f) }
-                transient.consumedFocusRpid = 0L
-                navigation.onDismiss()
-            } catch (cancelled: CancellationException) {
-                backScope.launch {
-                    val start = transient.backProgress
-                    if (start > 0f) {
-                        animate(start, 0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)) { v, _ ->
-                            transient.backProgress = v
-                        }
-                        transient.backProgress = 0f
-                    }
-                }
-                throw cancelled
-            }
-        }
-    } else {
-        BackHandler(enabled = backEnabled) {
-            transient.consumedFocusRpid = 0L
-            navigation.onDismiss()
-        }
     }
 }

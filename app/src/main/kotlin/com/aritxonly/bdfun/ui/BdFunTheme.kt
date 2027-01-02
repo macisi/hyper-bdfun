@@ -2,8 +2,10 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import com.aritxonly.bdfun.BdFunContainerRadius
+import com.aritxonly.bdfun.design.LocalFollowMenu
 import com.aritxonly.teakui.TeakUITheme
 import com.aritxonly.teakui.ThemeMode
 import com.aritxonly.teakui.theme.TeakUiStyle
@@ -29,18 +31,22 @@ internal fun BdFunTheme(
     content: @Composable () -> Unit,
 ) {
     SideEffect { TeakUiStyle.style = 2 }
-    TeakUITheme(
-        mode = ThemeMode.Hyper,
-        cornerRadius = BdFunContainerRadius,
-        dark = dark,
-        lightColors = lightColors,
-        darkColors = darkColors,
-        materialColors = materialColors,
-        blurEnabled = blurEnabled,
-        refractionEnabled = refractionEnabled,
-        fontScale = fontScale,
-        hapticsEnabled = hapticsEnabled,
-        predictiveBackEnabled = predictiveBackEnabled,
-        content = content,
-    )
+    CompositionLocalProvider(
+        LocalFollowMenu provides { mid, followed, toggle -> followMenu(mid, followed, toggle) },
+    ) {
+        TeakUITheme(
+            mode = ThemeMode.Hyper,
+            cornerRadius = BdFunContainerRadius,
+            dark = dark,
+            lightColors = lightColors,
+            darkColors = darkColors,
+            materialColors = materialColors,
+            blurEnabled = blurEnabled,
+            refractionEnabled = refractionEnabled,
+            fontScale = fontScale,
+            hapticsEnabled = hapticsEnabled,
+            predictiveBackEnabled = predictiveBackEnabled,
+            content = content,
+        )
+    }
 }

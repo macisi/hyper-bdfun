@@ -190,7 +190,7 @@ private fun PortraitDescription(content: VideoScreenContent, open: (com.aritxonl
 private fun BoxScope.PortraitCommentOverlay() {
     val page = LocalVideoPageState.current
     CommentThreadBackdropLayers(page.commentThreadVisible, thread = { CommentThreadOverlaySlot() }) {
-        CommentEditorScrim(page.replyEditing, page.replyAuxiliary) { page.dismissReply++ }
+        CommentEditorScrim(page.replyEditing, page.replyAuxiliary, page.replyBackProgress) { page.dismissReply++ }
         CommentReplyBar(Modifier.align(Alignment.BottomCenter), expandedVideoStyle = true)
     }
 }

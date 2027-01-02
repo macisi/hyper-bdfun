@@ -15,7 +15,7 @@ EMPTY_RATCHET = {
     'no_production_println': {},
     'no_bili_api_stdlib_run_catching': {},
     'no_static_window_weak_map': {},
-    'main_activity_single_task': {},
+    'main_activity_single_top': {},
     'no_platform_media_session': {},
     'no_surface_view_graphics_layer_record': {},
     'no_header_unaware_cards_paging': {},
@@ -158,16 +158,35 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
         ok_paging = self.run_check({other_rel: 'val more = last >= total - 3\n'})
         self.assertEqual(ok_paging.returncode, 0, ok_paging.stdout + ok_paging.stderr)
 
-    def test_main_activity_single_task_enforced(self):
+    def test_main_activity_single_top_enforced(self):
         manifest = 'app/src/main/AndroidManifest.xml'
-        bad = self.run_check({
+        main_kt = 'app/src/main/kotlin/com/aritxonly/bdfun/MainActivity.kt'
+        valid_main_kt = 'class MainActivity { fun f() { resolveMainEntryAction(true, false, false, false, false, false) } }\n'
+
+        missing_mode = self.run_check({
             manifest: '<manifest><application><activity android:name=".MainActivity" android:exported="true" /></application></manifest>\n',
+            main_kt: valid_main_kt,
         })
-        self.assertNotEqual(bad.returncode, 0)
-        self.assertIn('main_activity_single_task', bad.stdout)
+        self.assertNotEqual(missing_mode.returncode, 0)
+        self.assertIn('main_activity_single_top', missing_mode.stdout)
+
+        single_task = self.run_check({
+            manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTask" /></application></manifest>\n',
+            main_kt: valid_main_kt,
+        })
+        self.assertNotEqual(single_task.returncode, 0)
+        self.assertIn('main_activity_single_top', single_task.stdout)
+
+        missing_guard = self.run_check({
+            manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTop" /></application></manifest>\n',
+            main_kt: 'class MainActivity {}\n',
+        })
+        self.assertNotEqual(missing_guard.returncode, 0)
+        self.assertIn('main_activity_single_top', missing_guard.stdout)
 
         ok = self.run_check({
-            manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTask" /></application></manifest>\n',
+            manifest: '<manifest><application><activity android:name=".MainActivity" android:launchMode="singleTop" /></application></manifest>\n',
+            main_kt: valid_main_kt,
         })
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
@@ -269,6 +288,18 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
             '}\n'
         )
         self.assertEqual(self.run_check({owner_rel: owner_src}).returncode, 0)
+
+    def test_bare_compose_scroll_state_rejected(self):
+        bad_home = 'feature/home/src/main/kotlin/HomeFeedState.kt'
+        for expr in ('LazyGridState()', 'LazyListState()', 'LazyStaggeredGridState()'):
+            bad = self.run_check({bad_home: f'class Holder {{ val s = {expr} }}\n'})
+            self.assertNotEqual(bad.returncode, 0, expr)
+            self.assertIn('no_singleton_compose_scroll_state', bad.stdout)
+
+        ok = self.run_check({
+            bad_home: '@Composable fun Screen() { val g = rememberLazyGridState(); val s = rememberLazyStaggeredGridState() }\n',
+        })
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
 
 if __name__ == '__main__':

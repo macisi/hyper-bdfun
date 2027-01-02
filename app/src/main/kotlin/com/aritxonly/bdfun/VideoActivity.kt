@@ -195,6 +195,7 @@ open class VideoActivity : VendorTransitionActivity() {
                 com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
                 com.aritxonly.teakui.navigation.LocalTeakMorphMenu provides morphMenu,
                 com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
+                com.aritxonly.bdfun.ui.LocalCollectionDependencies provides AppGraph.collectionDependencies,
                 com.aritxonly.bdfun.ui.LocalVideoExitLogger provides pageState.dependencies.log) {
             val videoMorph = com.aritxonly.bdfun.ui.rememberVideoCardMorphMenuHandler(
                 com.aritxonly.bdfun.ui.rememberRelatedVideoMorphItems(),

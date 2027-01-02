@@ -8,18 +8,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppThemePaletteTest {
-    @Test fun separateContainersExposeInkAndBiliPinkPalettes() {
+    @Test fun separateContainersExposeHyperBlueAndBiliPinkPalettes() {
         var firstStyle = 0
         val first = AppThemePalette { firstStyle }
         val second = AppThemePalette { 1 }
-        assertEquals(Color(0xFF141414), first.brand)
+        assertEquals(Color(0xFF4A80F7), first.brand)
         assertEquals(Color(0xFFFB7299), second.brand)
-        assertEquals(Color(0xFFF5F5F5), first.brand(dark = true))
+        assertEquals(Color(0xFF5786F7), first.brand(dark = true))
         assertEquals(Color(0xFFF06D93), second.brand(dark = true))
         firstStyle = 1
         assertEquals(second.brand, first.brand)
         firstStyle = 0
-        assertEquals(Color(0xFF2E2E2E), first.brandDeep)
+        assertEquals(Color(0xFF346CE6), first.brandDeep)
         assertEquals(Color(0xFFE05A82), second.brandDeep)
     }
 
@@ -31,7 +31,7 @@ class AppThemePaletteTest {
         observer.start()
         try {
             observer.observeReads(Unit, { invalidations++ }) {
-                assertEquals(Color(0xFF141414), palette.brand)
+                assertEquals(Color(0xFF4A80F7), palette.brand)
             }
             style.intValue = 1
             Snapshot.sendApplyNotifications()

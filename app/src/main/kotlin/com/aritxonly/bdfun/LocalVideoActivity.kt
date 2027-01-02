@@ -143,7 +143,10 @@ class LocalVideoActivity : BdFunActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (isInPictureInPictureMode) window.releaseWindowBrightness()
+        if (isInPictureInPictureMode) {
+            activitySlide?.dispose()
+            window.releaseWindowBrightness()
+        }
         pipWindow.onModeChanged(
             inPictureInPicture = isInPictureInPictureMode,
             isActivityStopped = lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED,

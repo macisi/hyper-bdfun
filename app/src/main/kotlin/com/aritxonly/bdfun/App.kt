@@ -40,12 +40,27 @@ class App : Application() {
                 onTrimImage = { trimAppImageMemory(this, it) },
             )
         }
+        val iconSync = AppIconSyncCoordinator {
+            AppGraph.currentAppIconVariantOrNull()?.let { syncAppIconAsync(applicationContext, it) }
+        }
+        var playbackObserverAttached = false
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityStarted(activity: Activity) = iconSync.onActivityStarted()
             override fun onActivityResumed(activity: Activity) = restoreStrategyLoadControlMemory()
             override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                val playbackBusy = AppGraph.isPlaybackBlockingIconSync()
+                iconSync.onActivityStopped(
+                    isChangingConfigurations = activity.isChangingConfigurations,
+                    playbackBusy = playbackBusy,
+                )
+                if (playbackBusy && !playbackObserverAttached) {
+                    playbackObserverAttached = AppGraph.observePlaybackBlockingIconSync { busy ->
+                        iconSync.onPlaybackBusyChanged(busy)
+                    }
+                }
+            }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
@@ -103,7 +118,8 @@ fun BdFunApp(settings: SettingsStore, overlay: @Composable () -> Unit = {}) {
                 val shell = rememberMainShellState(background)
                 CompositionLocalProvider(LocalTeakBackdrop provides shell.backdrops.main,
                     com.aritxonly.bdfun.feature.settings.presentation.LocalSettingsBindings provides settings,
-                    com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies) {
+                    com.aritxonly.bdfun.ui.LocalRichTextDependencies provides AppGraph.richTextDependencies,
+                    com.aritxonly.bdfun.ui.LocalCollectionDependencies provides AppGraph.collectionDependencies) {
                     MainShellEffects(shell)
                     MainScaffold(settings, shell, theme.dark, background)
                     // 全局形变菜单宿主：在 LocalTeakBackdrop（主壳玻璃底片）作用域内，

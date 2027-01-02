@@ -16,14 +16,35 @@ data class PlaybackVideoTarget(
     val mode: PlaybackVideoOutputMode,
 )
 
+/** 播放器当前真正选中的视频轨，来自 Media3 的 Format，不是设置里的期望档位。 */
+data class PlaybackVideoTrack(
+    val id: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
+    val bitrate: Int = 0,
+    val codecs: String? = null,
+)
+
+/** 解码后的画面尺寸与实际视频轨；轨信息用于显示自动档真正选中的清晰度。 */
+data class PlaybackVideoFrame(
+    val width: Int = 0,
+    val height: Int = 0,
+    val track: PlaybackVideoTrack? = null,
+)
+
 data class PlaybackSnapshot(
     val playing: Boolean = false, val playWhenReady: Boolean = false,
     val phase: PlaybackPhase = PlaybackPhase.Idle, val ready: Boolean = false, val ended: Boolean = false,
     val positionMs: Long = 0, val bufferedMs: Long = 0, val durationMs: Long = 0,
     val speed: Float = 1f, val error: PlaybackFailure? = null,
-    /** 解码后的视频画面尺寸；0 表示尚未就绪，用于把覆盖层限制在真实画面内。 */
-    val videoWidth: Int = 0, val videoHeight: Int = 0,
-)
+    /** 默认值表示画面尚未就绪。 */
+    val videoFrame: PlaybackVideoFrame = PlaybackVideoFrame(),
+) {
+    /** 0 表示尚未就绪，用于把覆盖层限制在真实画面内。 */
+    val videoWidth: Int get() = videoFrame.width
+    val videoHeight: Int get() = videoFrame.height
+    val videoTrack: PlaybackVideoTrack? get() = videoFrame.track
+}
 /** 自动恢复才检查此条件，用户手动点播放仍允许从头重播。 */
 fun PlaybackSnapshot.canResumeAfterInterruption(): Boolean =
     !ended && !playWhenReady && (phase == PlaybackPhase.Ready || phase == PlaybackPhase.Buffering)

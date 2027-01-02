@@ -11,6 +11,7 @@ import com.aritxonly.bdfun.core.model.feed.FeedAttachments
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 
 import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
+import com.aritxonly.bdfun.core.model.settings.MineSection
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.core.model.video.*
 import com.aritxonly.bdfun.core.model.feed.*
@@ -118,6 +119,7 @@ class RouteJsonCodecTest {
             Route.Relation(mid = 88L, fans = true),
             Route.BangumiRankBoard(rankId = 10L, oid = "500", title = "热门榜", channel = PgcRankChannel.Bangumi),
             Route.MessageDetail(kind = "at"),
+            Route.MineList(section = MineSection.Subscriptions, mid = 88L),
             Route.Terms(replay = true),
             Route.Update(forced = true, forceMessage = "请升级"),
         )

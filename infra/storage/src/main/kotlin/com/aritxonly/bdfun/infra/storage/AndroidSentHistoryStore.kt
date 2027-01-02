@@ -42,25 +42,7 @@ class SentHistoryStore internal constructor(
             cache?.takeIf { cachedAccount == freshAccount }?.let { return it }
             val key = storageKey(freshAccount)
             val raw = readRawWithLegacyMigration(freshAccount, key)
-            val parsed = if (raw == null) emptyList() else runCatching {
-                val array = JSONArray(raw)
-                buildList {
-                    for (i in 0 until array.length()) {
-                        val o = array.optJSONObject(i) ?: continue
-                        add(
-                            SentRecord(
-                                id = o.optLong("id"),
-                                kind = o.optString("kind", "comment"),
-                                text = o.optString("text"),
-                                bvid = o.optString("bvid"),
-                                title = o.optString("title"),
-                                videoTimeMs = o.optLong("videoTimeMs"),
-                                sentAt = o.optLong("sentAt"),
-                            ),
-                        )
-                    }
-                }
-            }.getOrDefault(emptyList())
+            val parsed = decodeSentHistory(raw)
             cachedAccount = freshAccount
             cache = parsed
             return parsed
@@ -99,6 +81,8 @@ class SentHistoryStore internal constructor(
         bvid: String,
         title: String,
         videoTimeMs: Long,
+        rpid: Long,
+        root: Long,
     ) {
         if (text.isBlank()) return
         val now = System.currentTimeMillis()
@@ -111,6 +95,8 @@ class SentHistoryStore internal constructor(
                 title = title,
                 videoTimeMs = videoTimeMs,
                 sentAt = now,
+                rpid = rpid,
+                root = root,
             ),
         )
     }
@@ -122,21 +108,7 @@ class SentHistoryStore internal constructor(
         cachedAccount = account
         cache = next
         recordState.publish(next)
-        val array = JSONArray()
-        next.forEach { item ->
-            array.put(
-                JSONObject().apply {
-                    put("id", item.id)
-                    put("kind", item.kind)
-                    put("text", item.text)
-                    put("bvid", item.bvid)
-                    put("title", item.title)
-                    put("videoTimeMs", item.videoTimeMs)
-                    put("sentAt", item.sentAt)
-                },
-            )
-        }
-        prefs.edit().putString(storageKey(account), array.toString()).apply()
+        prefs.edit().putString(storageKey(account), encodeSentHistory(next)).apply()
     }
 
     @Synchronized
@@ -152,6 +124,51 @@ class SentHistoryStore internal constructor(
         private const val KEY_RECORDS = "records"
         private const val MAX_RECORDS = 500
     }
+}
+
+internal fun decodeSentHistory(raw: String?): List<SentRecord> {
+    if (raw == null) return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val o = array.optJSONObject(i) ?: continue
+                add(
+                    SentRecord(
+                        id = o.optLong("id"),
+                        kind = o.optString("kind", "comment"),
+                        text = o.optString("text"),
+                        bvid = o.optString("bvid"),
+                        title = o.optString("title"),
+                        videoTimeMs = o.optLong("videoTimeMs"),
+                        sentAt = o.optLong("sentAt"),
+                        rpid = o.optLong("rpid"),
+                        root = o.optLong("root"),
+                    ),
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
+}
+
+internal fun encodeSentHistory(records: List<SentRecord>): String {
+    val array = JSONArray()
+    records.forEach { item ->
+        array.put(
+            JSONObject().apply {
+                put("id", item.id)
+                put("kind", item.kind)
+                put("text", item.text)
+                put("bvid", item.bvid)
+                put("title", item.title)
+                put("videoTimeMs", item.videoTimeMs)
+                put("sentAt", item.sentAt)
+                put("rpid", item.rpid)
+                put("root", item.root)
+            },
+        )
+    }
+    return array.toString()
 }
 
 internal fun mergeSentRecord(records: List<SentRecord>, record: SentRecord, limit: Int): List<SentRecord> =

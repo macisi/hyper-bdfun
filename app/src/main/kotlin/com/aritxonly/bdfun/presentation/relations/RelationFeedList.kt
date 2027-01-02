@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.ui.*
 import com.aritxonly.teakui.chrome.*
 import com.aritxonly.teakui.chrome.TeakListDivider
-import com.aritxonly.teakui.navigation.TeakPagerTabs
+import com.aritxonly.teakui.navigation.TeakChip
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -32,7 +32,6 @@ internal fun RelationFeedList(runtime: RelationScreenRuntime) {
     val title = runtime.title
     val fans = runtime.fans
     val order = runtime.order
-    val frequent = order.frequent
     val currentMid = runtime.currentMid
     val onOpenSpace = runtime.onOpenSpace
     val initialLoading = state.loading && state.items.isEmpty() && state.error == null
@@ -44,13 +43,25 @@ internal fun RelationFeedList(runtime: RelationScreenRuntime) {
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
         ) {
             item("title") { TeakLargeTitle(title = title); Spacer(Modifier.height(16.dp)) }
-            if (!fans) item("order") {
-                TeakPagerTabs(options = listOf("最近关注", "最常访问"), selected = if (frequent) 1 else 0,
-                    onSelect = { order.frequent = it == 1 }, itemWidth = 96.dp,
-                    plain = false, backdrop = null,
-                    modifier = Modifier.padding(bottom = 12.dp))
+            if (!fans && order.groups.isNotEmpty()) item("groups") {
+                val chips = remember(order.groups, order.allCount) {
+                    val all = order.allCount?.let { "全部（$it）" } ?: "全部"
+                    listOf(TeakChip("all", all)) + order.groups.map { TeakChip(it.id, "${it.name}（${it.count}）") }
+                }
+                val groupsRepository = LocalCollectionDependencies.current.groups
+                EditableCollectionChips(
+                    chips = chips,
+                    selectedKey = order.selected?.id ?: "all",
+                    eligible = order.groups.map { it.id }.filter { it > 0 }.toSet(),
+                    group = true,
+                    delete = groupsRepository::deleteGroup,
+                    onDeleted = { ids -> order.updateGroups(order.groups.filterNot { it.id in ids }) },
+                    onSelect = { chip -> order.selected = order.groups.firstOrNull { it.id == chip.key } },
+                    inset = TeakUiStyle.design.contentInset(16.dp),
+                )
+                Spacer(Modifier.height(6.dp))
             }
-            if (state.total > 0) item("total") {
+            if (fans && state.total > 0) item("total") {
                 Text("共 ${state.total} 人", color = colors.onBackgroundVariant, fontSize = 13.sp,
                     modifier = Modifier.padding(bottom = 12.dp))
             }

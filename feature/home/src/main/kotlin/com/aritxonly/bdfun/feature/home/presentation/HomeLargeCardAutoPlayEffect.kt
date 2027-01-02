@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.feature.home.presentation
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -17,13 +18,14 @@ private const val HomeLargeCardAutoPlayDelayMs = 2_000L
 @Composable
 internal fun HomeLargeCardAutoPlayEffect(
     state: HomeFeedState,
+    gridState: LazyGridState,
     ui: HomePresentationStateHolder,
     enabled: Boolean,
 ) {
-    LaunchedEffect(state, ui, enabled) {
+    LaunchedEffect(state, gridState, ui, enabled) {
         ui.selectAutoPlay(null)
         if (!enabled) return@LaunchedEffect
-        snapshotFlow { nearestAutoPlayCandidate(state) }.collectLatest { candidate ->
+        snapshotFlow { nearestAutoPlayCandidate(state, gridState) }.collectLatest { candidate ->
             ui.selectAutoPlay(null)
             if (candidate != null) {
                 delay(HomeLargeCardAutoPlayDelayMs)
@@ -34,8 +36,7 @@ internal fun HomeLargeCardAutoPlayEffect(
 }
 
 /** 滚动中不选；取可见项里中心距离最小的视频，跳过骨架、页脚和已模糊的卡片。 */
-private fun nearestAutoPlayCandidate(state: HomeFeedState): String? {
-    val grid = state.gridState
+private fun nearestAutoPlayCandidate(state: HomeFeedState, grid: LazyGridState): String? {
     if (grid.isScrollInProgress) return null
     val layout = grid.layoutInfo
     if (layout.visibleItemsInfo.isEmpty()) return null

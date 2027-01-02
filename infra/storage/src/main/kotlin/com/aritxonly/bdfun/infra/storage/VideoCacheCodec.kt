@@ -26,7 +26,8 @@ internal fun decodeVideoCache(raw: String, exists: (String) -> Boolean): List<Ca
 private fun cachedVideoFromJson(item: JSONObject) = CachedVideo(
     id = item.optString("id"),
     video = CacheVideoInfo(item.optString("bvid"), item.optLong("aid"), item.optLong("cid"), item.optString("title"),
-        item.optString("cover"), item.optString("ownerName"), item.optLong("ownerMid"), item.optInt("durationSec")),
+        item.optString("cover"), item.optString("ownerName"), item.optLong("ownerMid"), item.optInt("durationSec"),
+        item.optLong("epId")),
     files = CacheVideoFiles(item.optInt("qualityId"), item.optString("qualityLabel"), item.optString("videoPath"),
         item.optString("audioPath"), item.optString("coverPath")),
     transfer = CacheTransferState(item.optDouble("progress", 0.0).toFloat(), item.optLong("bytes"), item.optLong("totalBytes"),
@@ -41,6 +42,7 @@ private fun CachedVideo.toCacheJson() = JSONObject().apply {
     put("bvid", bvid)
     put("aid", aid)
     put("cid", cid)
+    if (video.epId > 0) put("epId", video.epId)
     put("title", title)
     put("cover", cover)
     put("coverPath", coverPath)

@@ -42,10 +42,12 @@ internal fun planGlassRegions(input: List<GlassRegion>, margin: Int = 0): List<G
         for (i in 0 until groups.lastIndex) for (j in i + 1..groups.lastIndex) {
             val a = groups[i].region
             val b = groups[j].region
-            val merged = a.union(b)
-            // 允许把上浮按钮并入相邻底栏，限制空白区和单块像素数。
-            if (merged.area > 1_500_000L) continue
-            val cost = costArea(merged).toDouble() / (costArea(a) + costArea(b))
+            // 候选对只比较面积，最终选定的一对才分配矩形。
+            val w = max(a.right, b.right) - min(a.left, b.left)
+            val h = max(a.bottom, b.bottom) - min(a.top, b.top)
+            if (w.toLong() * h > 1_500_000L) continue
+            val area = (w + 2L * margin) * (h + 2L * margin)
+            val cost = area.toDouble() / (costArea(a) + costArea(b))
             if (cost > 1.8) continue
             if (cost < best) {
                 first = i

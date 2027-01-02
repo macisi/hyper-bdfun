@@ -56,18 +56,24 @@ internal fun SearchResults(
         animationSpec = androidx.compose.animation.core.tween(220),
         label = "searchTabsAway",
     )
+    val videoMenu = androidx.compose.runtime.remember { com.aritxonly.teakui.navigation.TeakMorphMenuController() }
     TeakRootLayerPage(backdrop = presentation.backdrop, modifier = Modifier.fillMaxSize()) {
-        TeakPageSourceBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (editTransition != null) Modifier.teakSearchUnderlay(
-                    progress = { editTransition.progress.value },
-                    alpha = { editTransition.alpha.value },
-                    blurProgress = { editTransition.blur.value },
-                ) else Modifier)
-                .teakPageCapture().layerBackdrop(presentation.backdrop),
-        ) {
-            SearchResultPager(presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers, onLoadMoreLive)
+        CompositionLocalProvider(com.aritxonly.teakui.navigation.LocalTeakMorphMenu provides videoMenu) {
+            val videoMorph = rememberVideoCardMorphMenuHandler(rememberVideoShareMorphItems())
+            CompositionLocalProvider(LocalVideoCardMorphMenu provides videoMorph) {
+                TeakPageSourceBox(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (editTransition != null) Modifier.teakSearchUnderlay(
+                            progress = { editTransition.progress.value },
+                            alpha = { editTransition.alpha.value },
+                            blurProgress = { editTransition.blur.value },
+                        ) else Modifier)
+                        .teakPageCapture().layerBackdrop(presentation.backdrop),
+                ) {
+                    SearchResultPager(presentation, content, onOpenVideo, onOpenUser, onLoadMore, onLoadMoreUsers, onLoadMoreLive)
+                }
+            }
         }
 
         val liveBackdrop = rememberSearchHeaderBackdrop(presentation, wideResultsBar != null, tabsAway)
@@ -96,6 +102,7 @@ internal fun SearchResults(
                 onFiltersChange = onFiltersChange,
                 onApplyFilters = onApplyFilters,
             )
+            com.aritxonly.teakui.navigation.TeakMorphMenuOverlay(videoMenu)
         }
     }
 }

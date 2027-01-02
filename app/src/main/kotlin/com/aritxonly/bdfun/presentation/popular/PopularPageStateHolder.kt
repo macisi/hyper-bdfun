@@ -1,6 +1,5 @@
 package com.aritxonly.bdfun.presentation.popular
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +20,6 @@ internal enum class PopularTab(val key: Long, val label: String) {
  * 刷新状态与再次点击底栏的请求由页面绑定到原生下拉组件。
  */
 internal class PopularPageStateHolder(private val repository: PopularRepository) {
-    val gridState = LazyGridState()
-
     var activeTab by mutableStateOf(PopularTab.Comprehensive)
         private set
     var contentDirection by mutableIntStateOf(0)
@@ -46,6 +43,8 @@ internal class PopularPageStateHolder(private val repository: PopularRepository)
     var loadedOnce by mutableStateOf(false)
         private set
     var refreshRequest by mutableIntStateOf(0)
+        private set
+    var scrollToTopRevision by mutableIntStateOf(0)
         private set
 
     private var page = 0
@@ -73,7 +72,7 @@ internal class PopularPageStateHolder(private val repository: PopularRepository)
         loading = false
         loadingMore = false
         loadedOnce = false
-        if (gridState.layoutInfo.totalItemsCount > 0) gridState.scrollToItem(0)
+        scrollToTopRevision++
         if (switchToken != token) return
         reload()
     }

@@ -40,6 +40,7 @@ data class FullscreenPlayerInfo(
     val title get() = video.title
     val author get() = video.author
     val authorFace get() = video.authorFace
+    val authorMid get() = video.authorMid
     val onlineText get() = video.onlineText
     val onlineCount get() = video.onlineCount
     val followed get() = interaction.followed
@@ -96,6 +97,7 @@ data class FullscreenVideoInfo(
     val authorSummary: String = "",
     val authorFollowers: Long = 0,
     val authorVideos: Long = 0,
+    val authorMid: Long = 0L,
     val seasonTitle: String = "",
     val stats: FullscreenVideoStats = FullscreenVideoStats(),
 )

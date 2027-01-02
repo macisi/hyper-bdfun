@@ -5,23 +5,34 @@ data class MineLayout(
     val favorites: Boolean = false,
     val watchLater: Boolean = false,
     val order: List<MineSection> = MineSection.entries,
-    val pgcFollow: Boolean = true,
+    val recentLikes: Boolean = true,
+    val subscriptions: Boolean = true,
+    val following: Boolean = true,
 ) {
     fun visibleSections(showSentHistory: Boolean) = order.filter {
         when (it) {
             MineSection.Shortcuts -> true
-            MineSection.PgcFollow -> pgcFollow
             MineSection.History -> history
             MineSection.Favorites -> favorites
             MineSection.WatchLater -> watchLater
             MineSection.Sent -> showSentHistory
+            MineSection.Likes -> recentLikes
+            MineSection.Subscriptions -> subscriptions
+            MineSection.Following -> following
         }
     }
 }
 
 enum class MineSection(val key: String) {
-    Shortcuts("shortcuts"), PgcFollow("pgc_follow"), History("history"), Favorites("favorites"),
-    WatchLater("watch_later"), Sent("sent_history_entry");
+    Shortcuts("shortcuts"),
+    History("history"),
+    Favorites("favorites"),
+    WatchLater("watch_later"),
+    Sent("sent_history_entry"),
+    Likes("recent_likes"),
+    Subscriptions("subscriptions"),
+    Following("following"),
+    ;
 
     companion object {
         fun restoreOrder(value: String?): List<MineSection> {

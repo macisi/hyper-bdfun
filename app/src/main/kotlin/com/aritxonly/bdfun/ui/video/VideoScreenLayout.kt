@@ -7,7 +7,9 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import com.aritxonly.bdfun.design.BdFunPalette
+import com.aritxonly.teakui.chrome.LocalTeakPageScrollState
 import com.aritxonly.teakui.chrome.teakPageCapture
 import com.aritxonly.teakui.material.LocalTeakBackdrop
 import com.aritxonly.teakui.theme.LocalTeakContentColors
@@ -34,6 +36,8 @@ internal fun VideoScreenLayout(
                         !presentation.paneLayout.isSplit &&
                         !presentation.paneLayout.isTheaterWindow
                     val pageBg = LocalTeakContentColors.current.background
+                    val isDark = pageBg.luminance() < 0.2f
+                    val pageScroll = LocalTeakPageScrollState.current
                     val pageBackdrop = LocalTeakBackdrop.current as? LayerBackdrop
                     val backdropState = LocalVideoBackdropState.current
                     val captureBackdrop = !holders.ui.fullscreen.value &&
@@ -61,6 +65,7 @@ internal fun VideoScreenLayout(
                             freeformCanvas = presentation.freeform.isFreeformCanvas,
                             overlayAlpha = backdropState.overlayAlpha,
                             playerBottomPx = backdropState.playerBottomPx,
+                            scrollProgress = { if (ambientVisible && isDark) pageScroll.materialProgress else 1f },
                         )
                     }
                 },

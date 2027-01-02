@@ -48,7 +48,7 @@ RULE_MESSAGES = {
     'no_production_println': '禁止在生产代码中使用 println，请改用 LogCollector',
     'no_bili_api_stdlib_run_catching': '禁止在 infra/bili API 或传输文件中使用裸 runCatching（会吞掉 CancellationException），请改用 cancellableCatching',
     'no_static_window_weak_map': '禁止在全局/静态 WeakHashMap 中以 Window/Activity 为键（value 强引 key 会永久泄漏），请改用 decorView.setTag + WeakReference',
-    'main_activity_single_task': 'MainActivity 必须声明 android:launchMode="singleTask"，避免多实例冲突进程单例滚动状态',
+    'main_activity_single_top': 'MainActivity 必须声明 android:launchMode="singleTop"（禁止 singleTask 导致桌面回前台清栈停播），并由 resolveMainEntryAction 守卫非栈底多实例',
     'no_platform_media_session': '禁止在生产代码中使用旧平台 android.media.session.MediaSession，请统一走 Media3 PlaybackMediaNotificationCoordinator',
     'no_surface_view_graphics_layer_record': '禁止在视频播放层对零拷贝 SurfaceView 使用 rememberGraphicsLayer 录制，请直接驱动宿主布局尺寸',
     'no_header_unaware_cards_paging': '禁止用 last >= state.cards.size 判断带 Header 列表触底，请改用 layoutInfo.totalItemsCount',
@@ -59,6 +59,7 @@ RULE_MESSAGES = {
     'no_scattered_window_vrr_write': '禁止在 WindowDisplayAdapters 之外直接调用窗口帧率写入 API，请统一走 WindowDisplayCoordinator',
     'no_scattered_window_hdr_write': '禁止在 WindowDisplayAdapters 之外直接修改窗口 HDR 色彩模式或 Headroom，请统一走 WindowDisplayCoordinator',
     'no_scattered_surface_frame_rate': '禁止在 WindowDisplayAdapters 之外直接调用 Surface.setFrameRate/clearFrameRate，请统一走 VideoSurfaceFrameRatePort',
+    'no_singleton_compose_scroll_state': '禁止直接构造 LazyListState/LazyGridState/LazyStaggeredGridState()（避免进程单例持有 Compose 滚动状态），请改用 Compose 树内的 rememberLazy*State()',
 }
 
 
@@ -171,6 +172,11 @@ def scan_counts(root):
         record('no_live_disc_policy_bypass', rel, len(re.findall(r'\bliveDiscActive\s*\|\|', code)))
         record('no_production_println', rel, len(re.findall(r'\bprintln\s*\(', code)))
         record('no_static_window_weak_map', rel, len(re.findall(r'\bWeakHashMap\s*<\s*(?:Window|Activity)\b', code)))
+        record(
+            'no_singleton_compose_scroll_state',
+            rel,
+            len(re.findall(r'(?<!remember)\bLazy(?:Grid|List|StaggeredGrid)State\s*\(', code)),
+        )
         record('no_platform_media_session', rel, len(re.findall(r'\bandroid\.media\.session\.MediaSession\b', no_comments)))
         if rel.startswith('feature/video/src/main/'):
             record('no_surface_view_graphics_layer_record', rel, len(re.findall(r'\brememberGraphicsLayer\s*\(', code)))
@@ -213,8 +219,13 @@ def scan_counts(root):
     if manifest.is_file():
         xml = re.sub(r'<!--.*?-->', '', manifest.read_text(encoding='utf-8'), flags=re.S)
         main_tag = re.search(r'<activity\b[^>]*\bandroid:name\s*=\s*"\.MainActivity"[^>]*>', xml)
-        if main_tag and not re.search(r'\bandroid:launchMode\s*=\s*"singleTask"', main_tag.group(0)):
-            record('main_activity_single_task', 'app/src/main/AndroidManifest.xml', 1)
+        if main_tag and not re.search(r'\bandroid:launchMode\s*=\s*"singleTop"', main_tag.group(0)):
+            record('main_activity_single_top', 'app/src/main/AndroidManifest.xml', 1)
+    main_activity = root / 'app/src/main/kotlin/com/aritxonly/bdfun/MainActivity.kt'
+    if main_activity.is_file():
+        main_code = code_only(main_activity.read_text(encoding='utf-8'))
+        if 'resolveMainEntryAction(' not in main_code:
+            record('main_activity_single_top', 'app/src/main/kotlin/com/aritxonly/bdfun/MainActivity.kt', 1)
     return counts
 
 

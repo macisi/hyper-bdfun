@@ -87,7 +87,7 @@ private fun FullscreenEndedContent(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             val author: @Composable () -> Unit = {
                 VideoAuthorRow(
-                    identity = VideoAuthorIdentity(info.author, info.authorFace, info.video.authorSummary, info.followed, info.video.authorFollowers, info.video.authorVideos),
+                    identity = VideoAuthorIdentity(info.author, info.authorFace, info.video.authorSummary, info.followed, info.video.authorFollowers, info.video.authorVideos, mid = info.authorMid),
                     palette = VideoAuthorPalette(Color.White, Color.White.copy(alpha = 0.66f), FullscreenOptionPanelFill, accent),
                     avatar = chrome.slots.avatar,
                     onOpenSpace = navigation.onAuthorClick,

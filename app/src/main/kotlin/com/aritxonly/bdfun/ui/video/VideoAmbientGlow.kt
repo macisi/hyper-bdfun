@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -36,6 +37,33 @@ import android.graphics.Color as AndroidColor
 
 private object AmbientCoverColorCache {
     val lru = LruCache<String, Color>(16)
+}
+
+internal data class AmbientGlowGeometry(
+    val centerX: Float,
+    val centerY: Float,
+    val horizontalRadius: Float,
+    val verticalRadius: Float,
+) {
+    val scaleY: Float get() = verticalRadius / horizontalRadius
+}
+
+/** 保证竖向渐变在 Canvas 底边之内衰减到完全透明，避免大屏/小屏出现横向断层。 */
+internal fun computeAmbientGlowGeometry(
+    widthPx: Float,
+    heightPx: Float,
+    centerYPx: Float,
+): AmbientGlowGeometry {
+    val clampedCenterY = centerYPx.coerceIn(0f, heightPx)
+    val horizontalRadius = (widthPx * 0.88f).coerceAtLeast(1f)
+    val availableBelow = (heightPx - clampedCenterY).coerceAtLeast(1f)
+    val verticalRadius = (availableBelow * 0.96f).coerceAtLeast(1f)
+    return AmbientGlowGeometry(
+        centerX = widthPx * 0.5f,
+        centerY = clampedCenterY,
+        horizontalRadius = horizontalRadius,
+        verticalRadius = verticalRadius,
+    )
 }
 
 /**
@@ -88,19 +116,31 @@ internal fun BoxScope.VideoAmbientGlow(
         modifier = Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
-            .height(playerBlockHeight + 210.dp),
+            .height(playerBlockHeight + 300.dp),
     ) {
-        val centerY = playerBlockHeight.toPx().coerceIn(0f, size.height)
-        val radius = (size.width * 0.88f).coerceAtLeast(1f)
-        drawRect(
-            brush = Brush.radialGradient(
-                0f to animatedColor.copy(alpha = 0.28f),
-                0.48f to animatedColor.copy(alpha = 0.12f),
-                1f to Color.Transparent,
-                center = Offset(size.width * 0.5f, centerY),
-                radius = radius,
-            ),
+        val glow = computeAmbientGlowGeometry(
+            widthPx = size.width,
+            heightPx = size.height,
+            centerYPx = playerBlockHeight.toPx(),
         )
+        val brush = Brush.radialGradient(
+            0f to animatedColor.copy(alpha = 0.26f),
+            0.28f to animatedColor.copy(alpha = 0.17f),
+            0.55f to animatedColor.copy(alpha = 0.08f),
+            0.80f to animatedColor.copy(alpha = 0.02f),
+            1f to Color.Transparent,
+            center = Offset(glow.centerX, glow.centerY),
+            radius = glow.horizontalRadius,
+        )
+        withTransform({
+            scale(scaleX = 1f, scaleY = glow.scaleY, pivot = Offset(glow.centerX, glow.centerY))
+        }) {
+            drawCircle(
+                brush = brush,
+                radius = glow.horizontalRadius,
+                center = Offset(glow.centerX, glow.centerY),
+            )
+        }
     }
 }
 

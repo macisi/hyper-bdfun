@@ -16,10 +16,15 @@ internal class AppearanceSettingsStateHolder(
         set(value) { navigation.tabClickRefresh = value }
 
     private val darkModeState = stateCell("darkModeState", prefs.getInt("dark_mode", 0))
-    /** 配色风格：0 = 素墨，1 = 哔哩粉。 */
+    /** 配色风格：0 = 澎湃蓝，1 = 哔哩粉。 */
     private val colorStyleState = stateCell(
         "colorStyleState",
         prefs.getInt("color_style", 0).let { if (it in 0..1) it else 0 },
+    )
+    /** 桌面图标：0 = 跟随主题，1 = 澎湃蓝，2 = 哔哩粉。 */
+    private val appIconState = stateCell(
+        "appIconState",
+        AppIconPolicy.normalize(prefs.getInt("app_icon", AppIconPolicy.FollowTheme)),
     )
     /** 首页卡片样式：0 = 双排小卡，1 = 大卡（动态页视频卡同款）。 */
 
@@ -224,6 +229,13 @@ internal class AppearanceSettingsStateHolder(
         set(value) {
             colorStyleState.value = if (value in 0..1) value else 0
             prefs.edit().putInt("color_style", colorStyleState.value).apply()
+        }
+
+    override var appIcon: Int
+        get() = appIconState.value
+        set(value) {
+            appIconState.value = AppIconPolicy.normalize(value)
+            prefs.edit().putInt("app_icon", appIconState.value).apply()
         }
 
     /** 锁定为 HyperOS 4 + ThemeMode.Hyper 预设。 */

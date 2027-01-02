@@ -98,6 +98,7 @@ internal fun SpaceProfileNameActions(
             )
         }
         FollowCapsule(
+                mid = content.mid,
                 isSelf = isSelf,
                 followed = followed,
                 busy = followBusy,

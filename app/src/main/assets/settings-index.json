@@ -30,16 +30,37 @@
             "pref_name": "color_style",
             "type": "dropdown",
             "title": "配色风格",
-            "subtitle": "哔哩粉仅点缀按钮与激活控件，页面背景仍保持纯正中性色",
+            "subtitle": "选择界面强调色，可在澎湃蓝与哔哩粉之间切换",
             "default": 0,
             "options": [
               {
-                "title": "素墨",
+                "title": "澎湃蓝",
                 "value": 0
               },
               {
                 "title": "哔哩粉",
                 "value": 1
+              }
+            ]
+          },
+          {
+            "pref_name": "app_icon",
+            "type": "dropdown",
+            "title": "桌面图标",
+            "subtitle": "退回桌面后生效，部分系统桌面可能调整图标位置",
+            "default": 0,
+            "options": [
+              {
+                "title": "跟随主题",
+                "value": 0
+              },
+              {
+                "title": "澎湃蓝",
+                "value": 1
+              },
+              {
+                "title": "哔哩粉",
+                "value": 2
               }
             ]
           }
@@ -1082,9 +1103,23 @@
         "title": "入口与预览",
         "settings": [
           {
-            "pref_name": "pgc_follow",
+            "pref_name": "recent_likes",
             "type": "mine_switch",
-            "title": "展开追番与追剧",
+            "title": "展开最近点赞",
+            "storage": "mine_layout",
+            "default": true
+          },
+          {
+            "pref_name": "subscriptions",
+            "type": "mine_switch",
+            "title": "展开我的订阅",
+            "storage": "mine_layout",
+            "default": true
+          },
+          {
+            "pref_name": "following",
+            "type": "mine_switch",
+            "title": "展开我的追番",
             "storage": "mine_layout",
             "default": true
           },

@@ -28,10 +28,14 @@ data class VideoItem(
     val videoHeight get() = extras.videoDimension.height
 }
 
-/** 视频起始定位（显式跳转 / 预览交接）。 */
+/** 视频起始定位（显式跳转 / 预览交接 / 评论定位）。 */
 data class VideoStartPosition(
     val ms: Long = 0L,
     val isExplicit: Boolean = false,
+    /** 进入视频后要定位的根评论 rpid（楼中楼为所属楼，一级评论为自身）；0 表示不定位。 */
+    val commentRootRpid: Long = 0L,
+    /** 进入视频后要定位的目标评论 rpid；0 表示不定位。 */
+    val commentTargetRpid: Long = 0L,
 )
 
 /** 空间投稿卡片携带的观看进度与末条标记。 */
@@ -62,6 +66,8 @@ data class VideoItemExtras(
 ) {
     val startPositionMs: Long get() = startPosition.ms
     val startPositionIsExplicit: Boolean get() = startPosition.isExplicit
+    val commentRootRpid: Long get() = startPosition.commentRootRpid
+    val commentTargetRpid: Long get() = startPosition.commentTargetRpid
     val submissionProgress: Float? get() = submission.progress
     val lastSubmission: Boolean get() = submission.isLast
 }

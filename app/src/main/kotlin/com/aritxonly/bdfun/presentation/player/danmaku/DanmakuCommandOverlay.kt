@@ -32,6 +32,7 @@ internal data class CommandPlayerChrome(
 internal fun BoxScope.DanmakuCommandOverlay(
     playback: PlaybackController, aid: Long, cid: Long,
     actions: VideoInteractionActions, videoLiked: Boolean,
+    authorMid: Long = 0L,
     authorFace: String = "", followed: Boolean = false,
     avatar: @Composable (String, androidx.compose.ui.Modifier) -> Unit = { _, _ -> },
     chrome: CommandPlayerChrome,
@@ -58,6 +59,7 @@ internal fun BoxScope.DanmakuCommandOverlay(
             videoHeight = snapshot.videoHeight,
             actions = actions,
             videoLiked = videoLiked,
+            authorMid = authorMid,
             authorFace = authorFace,
             followed = followed,
             avatar = avatar,

@@ -85,13 +85,14 @@ fun BoxScope.VideoDetailTopFades(
     freeformCanvas: Boolean,
     overlayAlpha: Float,
     playerBottomPx: () -> Float,
+    scrollProgress: () -> Float = { 1f },
 ) {
     if (overlayAlpha <= 0f || freeformCanvas) return
     val splitPanes = paneLayout.isSplit && !pictureInPicture
     if (splitPanes) {
         VideoCommentTopFade(paneLayout, statusBarTop, pictureInPicture, overlayAlpha)
     } else {
-        VideoPageTopFade(pictureInPicture, overlayAlpha, playerBottomPx)
+        VideoPageTopFade(pictureInPicture, overlayAlpha, playerBottomPx, scrollProgress)
     }
 }
 
@@ -124,12 +125,14 @@ private fun BoxScope.VideoPageTopFade(
     pipMode: Boolean,
     pageOverlayAlpha: Float,
     playerBottomPx: () -> Float,
+    scrollProgress: () -> Float,
 ) {
     // 视频底边的白色渐变放进页面录制层，Tab 玻璃采样时会把它和下方内容
     // 当成同一张底片一起模糊，避免 Tab 内外一亮一白。
+    // 深色光晕开启时仅在列表滚动后渐入，避免静止状态下把播放器底部的光晕顶部切黑。
     VideoTabFade(
         Modifier.align(Alignment.TopStart).graphicsLayer {
-            alpha = if (pipMode) 0f else pageOverlayAlpha
+            alpha = if (pipMode) 0f else pageOverlayAlpha * scrollProgress().coerceIn(0f, 1f)
             translationY = playerBottomPx()
         },
     )

@@ -7,9 +7,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,20 +68,39 @@ internal fun LibraryPageShell(
     val menuState = remember { TeakMorphMenuState() }
     val session = rememberBoundLibrarySession(context, fixedMode)
     val state by session.state.collectAsStateWithLifecycle()
+    val folderEditor = rememberCollectionEditor(group = false)
+    val folderEditorState by folderEditor.selection.state.collectAsState()
+    val editingFolders = folderEditorState.active && state.topBar.mode == LibraryTopBarMode.FoldersOverview
+    LaunchedEffect(state.topBar.mode) {
+        if (state.topBar.mode != LibraryTopBarMode.FoldersOverview) folderEditor.close()
+    }
     val (search, overlayVisible) = rememberLibrarySearchTransition(state.interaction.searching)
     val handleBack = {
-        if (menuState.isOpen) {
+        if (editingFolders) {
+            folderEditor.close()
+        } else if (menuState.isOpen) {
             menuState.close()
         } else if (session.onBack(false) == LibraryBackOutcome.ExitPage) {
             onBack()
         }
     }
-    BackHandler(onBack = handleBack)
+    val handlesBackInternally = editingFolders ||
+        menuState.isOpen ||
+        state.favoritesView.confirmDeleteFolderId != null ||
+        state.favoritesView.editorTarget != null ||
+        state.interaction.transferMode != null ||
+        state.interaction.searching ||
+        state.interaction.batchMode ||
+        (state.mode == 0 && (state.collected.detail.activeItem != null || state.favoritesView.detailFolderId != null))
+    BackHandler(enabled = handlesBackInternally, onBack = handleBack)
     TeakActivityScaffold(
         settings = settings,
         onBack = handleBack,
         options = ActivityPageOptions(
-            title = state.topBar.titleOverride ?: title,
+            title = if (editingFolders) "已选择${folderEditorState.checked.size}项"
+            else state.topBar.titleOverride ?: title,
+            showBackButton = !editingFolders,
+            showScrollTop = !editingFolders,
             limitContentWidth = false,
             underlay = PageUnderlayOptions(
                 progress = search.progress,
@@ -88,7 +109,7 @@ internal fun LibraryPageShell(
                 topBarAlpha = search.topBarAlpha,
             ),
         ),
-        disc = ActivityDiscOptions(showBackgroundDisc = !overlayVisible),
+        disc = ActivityDiscOptions(showBackgroundDisc = !overlayVisible && !editingFolders),
         slots = libraryPageSlots(
             title = title,
             menuState = menuState,
@@ -96,16 +117,20 @@ internal fun LibraryPageShell(
             state = state,
             search = search,
             overlayVisible = overlayVisible,
+            folderEditor = folderEditor,
+            editingFolders = editingFolders,
         ),
     ) {
-        LibraryScreenRoute(
-            context = context,
-            session = session,
-            state = state,
-            loggedIn = AppGraph.session.value != null,
-            fixedMode = fixedMode,
-            title = title,
-        )
+        CompositionLocalProvider(LocalCollectionEditor provides folderEditor) {
+            LibraryScreenRoute(
+                context = context,
+                session = session,
+                state = state,
+                loggedIn = AppGraph.session.value != null,
+                fixedMode = fixedMode,
+                title = title,
+            )
+        }
     }
 }
 
@@ -116,18 +141,28 @@ private fun libraryPageSlots(
     state: com.aritxonly.bdfun.feature.library.application.LibrarySessionState,
     search: LibrarySearchTransition,
     overlayVisible: Boolean,
+    folderEditor: CollectionEditor,
+    editingFolders: Boolean,
 ): ActivityPageSlots = ActivityPageSlots(
+    topBarLeading = {
+        if (editingFolders) CollectionEditTopButton(cancel = true, editor = folderEditor)
+    },
     topBarActions = {
-        LibraryTopActions(
-            menuState = menuState,
-            mode = state.topBar.mode,
-            onSearch = session::toggleSearch,
-            onCreateFolder = session::openCreateFolder,
-        )
+        if (editingFolders) {
+            CollectionEditTopButton(cancel = false, editor = folderEditor)
+        } else {
+            LibraryTopActions(
+                menuState = menuState,
+                mode = state.topBar.mode,
+                onSearch = session::toggleSearch,
+                onCreateFolder = session::openCreateFolder,
+            )
+        }
     },
     overlay = {
+        CollectionDeleteDock(folderEditor)
         LibraryBatchOverlay(
-            visible = state.interaction.batchMode,
+            visible = !editingFolders && state.interaction.batchMode,
             selectedCount = state.interaction.selected.size,
             canTransfer = state.mode == 0,
             onAction = session::batchAction,

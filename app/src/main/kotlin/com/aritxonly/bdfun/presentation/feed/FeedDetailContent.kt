@@ -206,7 +206,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FeedDetailTopOverlay(
                     ),
                 ),
         )
-        CommentEditorScrim(pageState.replyEditing, pageState.replyAuxiliary) { pageState.dismissReply++ }
+        CommentEditorScrim(pageState.replyEditing, pageState.replyAuxiliary, pageState.replyBackProgress) { pageState.dismissReply++ }
         CommentReplyBar(
             modifier = Modifier.align(Alignment.BottomCenter).centeredListWidth(),
             expandedVideoStyle = true,

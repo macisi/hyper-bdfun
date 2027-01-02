@@ -32,6 +32,7 @@ class VideoMetadataActions(
     val tripleAction: () -> Unit, val onOpenSpace: () -> Unit,
     val onSpecBadgesClick: () -> Unit = {},
     val onOpenAiSummary: () -> Unit = {},
+    val toggleMemberFollow: (Long) -> Unit = {},
 )
 class VideoDescriptionStateHolder {
     var expanded by mutableStateOf(false)
@@ -81,34 +82,43 @@ fun VideoMetadataSection(
         return
     }
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.padding(vertical = 12.dp),
     ) {
+        val jointSubmission = hasJointSubmission(content.detail?.staff)
         Column(
             // 元信息文字密集，滚动到标签栏玻璃下面时复用整块合成结果；
             // 互动栏必须在离屏层之外，否则会裁掉点赞长按向上扩散的水波纹。
             modifier = Modifier.reuseMediaCardLayer(maxPixels = 1_500_000f),
         ) {
-            VideoMetadataTitle(content)
-            Spacer(Modifier.height(6.dp))
-            VideoMetadataStatistics(content, slots)
-            if (content.specBadges.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                VideoMetadataTitle(content, slots)
+                Spacer(Modifier.height(6.dp))
+                VideoMetadataStatistics(content, slots)
+                if (content.specBadges.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    VideoSpecBadgeRow(badges = content.specBadges, onClick = actions.onSpecBadgesClick)
+                }
+                val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
+                val descProgress = rememberManualProgress(
+                    if (description.expanded) 1f else 0f,
+                    durationMs = 420f,
+                )
+                Spacer(Modifier.height(4.dp))
+                VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
+                VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
             }
-            val descText = content.detail?.desc?.takeIf { it.isNotBlank() }
-            val descProgress = rememberManualProgress(
-                if (description.expanded) 1f else 0f,
-                durationMs = 420f,
-            )
-            Spacer(Modifier.height(4.dp))
-            VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
-            VideoContentDeclaration(content.detail)
-            VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
             Spacer(Modifier.height(12.dp))
-            VideoMetadataAuthor(content, interaction, actions, appearance, slots)
-            VideoJointStaff(content.detail, slots)
+            if (jointSubmission) {
+                VideoMetadataMembers(content, interaction, actions, appearance, slots)
+            } else {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    VideoMetadataAuthor(content, interaction, actions, appearance, slots)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
-        VideoMetadataInteractions(interaction, actions, appearance, slots)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            VideoMetadataInteractions(interaction, actions, appearance, slots)
+        }
     }
 }

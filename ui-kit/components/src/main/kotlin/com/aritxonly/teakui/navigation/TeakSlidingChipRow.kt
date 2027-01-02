@@ -5,10 +5,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.aritxonly.teakui.motion.TeakParticleBurstState
+import com.aritxonly.teakui.motion.teakParticleAnchor
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,28 +41,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teakui.chrome.TeakMotion
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** 独立胶囊标签：每个标签仍是一枚分开的胶囊，[TeakSlidingChipRow] 只负责让选中底色在它们之间滑动。 */
@@ -97,6 +94,9 @@ fun TeakSlidingChipRow(
     elasticTravel: Boolean = false,
     contentStartPadding: Dp = 0.dp,
     chipBackgroundColor: Color? = null,
+    onLongClick: ((TeakChip) -> Unit)? = null,
+    particles: TeakParticleBurstState? = null,
+    badge: (@Composable BoxScope.(TeakChip) -> Unit)? = null,
 ) {
     if (chips.isEmpty()) return
     val colors = MiuixTheme.colorScheme
@@ -153,10 +153,12 @@ fun TeakSlidingChipRow(
         }
         Box(
             modifier = Modifier
-                .padding(vertical = verticalPadding)
+                .padding(vertical = if (badge == null) verticalPadding else 0.dp)
                 .offset(x = -bleed)
                 .requiredWidth(viewport + bleed * 2)
-                .horizontalScroll(scrollState),
+                .horizontalScroll(scrollState)
+                // 右上勾选框会越过胶囊边缘，把留白放进滚动视口，避免被裁切。
+                .padding(vertical = if (badge != null) verticalPadding else 0.dp),
         ) {
             Row(
                 modifier = Modifier.height(height).then(dragModifier),
@@ -176,6 +178,11 @@ fun TeakSlidingChipRow(
                         indicatorBounds = indicator,
                         deformation = elastic?.let { motion -> { motion.deformation(chip.key) } },
                         onClick = { onSelect(chip) },
+                        hooks = TeakChipEditHooks(
+                            onLongClick = onLongClick?.let { action -> { action(chip) } },
+                            particles = particles,
+                            badge = badge,
+                        ),
                     )
                     // 间距自己加而不是用 spacedBy：Row 里还有开头的 Spacer，spacedBy 会把它也算一段，
                     // 整排胶囊就会比量出来的坐标右移一个 spacing。
@@ -186,7 +193,11 @@ fun TeakSlidingChipRow(
     }
 }
 
-private data class ChipIndicatorBounds(val left: Float, val width: Float)
+private data class TeakChipEditHooks(
+    val onLongClick: (() -> Unit)? = null,
+    val particles: TeakParticleBurstState? = null,
+    val badge: (@Composable BoxScope.(TeakChip) -> Unit)? = null,
+)
 
 @Composable
 private fun rememberElasticChipMotion(stops: List<TeakChipStop>, selectedKey: Any?, dpPx: Float): TeakElasticChipMotion {
@@ -199,49 +210,6 @@ private fun rememberElasticChipMotion(stops: List<TeakChipStop>, selectedKey: An
         motion.sync(stops, selectedKey, dpPx, enabled)
     }
     return motion
-}
-
-@Composable
-private fun rememberSlidingChipIndicator(target: TeakChipStop?): () -> ChipIndicatorBounds {
-    val indicatorLeft = remember { Animatable(target?.left ?: 0f) }
-    val indicatorWidth = remember { Animatable(target?.width ?: 0f) }
-    val travelSpeed = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(target, TeakMotion.enabled) {
-        if (target == null) return@LaunchedEffect
-        if (!TeakMotion.enabled) {
-            indicatorLeft.snapTo(target.left)
-            indicatorWidth.snapTo(target.width)
-            travelSpeed.floatValue = 0f
-            return@LaunchedEffect
-        }
-        val distance = abs(target.left - indicatorLeft.value)
-        val damping = (0.78f + distance / 1200f * 0.10f).coerceIn(0.78f, 0.88f)
-        var previous = indicatorLeft.value
-        var previousAt = System.nanoTime()
-        coroutineScope {
-            launch {
-                indicatorLeft.animateTo(target.left, spring(dampingRatio = damping, stiffness = 320f)) {
-                    val now = System.nanoTime()
-                    val dt = ((now - previousAt) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
-                    travelSpeed.floatValue =
-                        travelSpeed.floatValue * 0.45f + ((value - previous) / dt) * 0.55f
-                    previous = value
-                    previousAt = now
-                }
-                travelSpeed.floatValue = 0f
-            }
-            launch {
-                indicatorWidth.animateTo(target.width, spring(dampingRatio = 0.78f, stiffness = 420f))
-            }
-        }
-    }
-    return remember {
-        {
-            val speed = travelSpeed.floatValue.coerceIn(-4000f, 4000f)
-            val stretch = (abs(speed) / 1000f * 24f).coerceIn(0f, 36f)
-            ChipIndicatorBounds(indicatorLeft.value - stretch / 2f, (indicatorWidth.value + stretch).coerceAtLeast(4f))
-        }
-    }
 }
 
 /**
@@ -266,6 +234,7 @@ private fun TeakChipLabel(
     indicatorBounds: () -> ChipIndicatorBounds,
     deformation: (() -> TeakChipDeformation)?,
     onClick: () -> Unit,
+    hooks: TeakChipEditHooks,
 ) {
     val colors = MiuixTheme.colorScheme
     val spec = when {
@@ -318,7 +287,8 @@ private fun TeakChipLabel(
             // 宽高按量出来的像素写死，而不是 px→dp→px 绕一圈：每枚差一像素，
             // 一排放下来就会整体错位，粉色块和胶囊对不上。
             .chipSize(widthPx, heightPx)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .teakParticleAnchor(hooks.particles, chip.key, if (selected) indicator else background)
+            .combinedClickable(interactionSource = null, indication = null, onLongClick = hooks.onLongClick, onClick = onClick)
             .graphicsLayer {
                 val shape = deformation?.invoke()
                 if (shape != null) {
@@ -364,31 +334,6 @@ private fun TeakChipLabel(
             style = style,
             maxLines = 1,
         )
-    }
-}
-
-private fun Modifier.chipSize(widthPx: Int, heightPx: Int): Modifier = layout { measurable, _ ->
-    val constraints = Constraints(
-        minWidth = widthPx, maxWidth = widthPx,
-        minHeight = heightPx, maxHeight = heightPx,
-    )
-    val placeable = measurable.measure(constraints)
-    layout(widthPx, heightPx) { placeable.place(0, 0) }
-}
-
-/**
- * 连续圆角胶囊路径：和 Miuix 用的 `com.kyant.shapes.Capsule` 同一套形状（Continuous），
- * 不是普通圆角。调用方只在尺寸变化时构建一次。
- */
-private fun continuousCapsulePath(
-    size: Size,
-    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-    density: androidx.compose.ui.unit.Density,
-): Path = Path().apply {
-    val capsule = com.kyant.shapes.Capsule(com.kyant.shapes.RoundedCornerStyle.Continuous)
-    when (val outline = capsule.createOutline(size, layoutDirection, density)) {
-        is Outline.Generic -> addPath(outline.path)
-        is Outline.Rounded -> addRoundRect(outline.roundRect)
-        else -> addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+        hooks.badge?.invoke(this, chip)
     }
 }

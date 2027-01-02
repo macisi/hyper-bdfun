@@ -78,6 +78,7 @@ internal open class CacheTransferFake(val storage: CacheFilesFake) : VideoCacheT
     override suspend fun cover(url: String, target: String): String { calls += "COVER:$url"; storage.sizes[target] = 1; return target }
 }
 internal fun cacheQueue(storage: CacheFilesFake, transfer: CacheTransferFake,
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), start: () -> Unit = {}) =
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), start: () -> Unit = {},
+    refresh: suspend (CachedVideo) -> PlayInfo = { error("意外刷新下载地址") }) =
     DownloadQueueStateHolder(storage, transfer, scope, Dispatchers.Unconfined, start, { transfer.clock },
-        persistDispatcher = Dispatchers.Unconfined)
+        persistDispatcher = Dispatchers.Unconfined, refreshSource = refresh)

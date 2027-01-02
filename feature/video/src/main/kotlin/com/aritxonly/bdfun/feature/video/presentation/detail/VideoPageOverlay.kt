@@ -99,7 +99,7 @@ private fun androidx.compose.foundation.layout.BoxScope.VideoActivityReplyLayer(
         // 编辑中：铺一层全屏点击层，点空白处直接退出（同时杜绝点击穿透到播放器）。
         // 只在评论页真正落位后挂，避免刚滑一半就抢走 pager 的手势。
         if (commentSettled.value) {
-            CommentEditorScrim(VideoPageBus.replyEditing, VideoPageBus.replyAuxiliary) { VideoPageBus.dismissReply++ }
+            CommentEditorScrim(VideoPageBus.replyEditing, VideoPageBus.replyAuxiliary, VideoPageBus.replyBackProgress) { VideoPageBus.dismissReply++ }
         }
         // 局部底色渐变遮罩：阻止评论正文在圆角回复框外缘及底部透底。
         val pageBg = LocalTeakContentColors.current.background

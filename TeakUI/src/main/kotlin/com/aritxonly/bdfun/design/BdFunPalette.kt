@@ -8,15 +8,17 @@ import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
-/** bdFun 唯一品牌色板数据：提供「素墨」与克制自然的官方「哔哩粉」，表面严格保持 HyperOS 4 纯净中性 4 阶。 */
+/** bdFun 唯一品牌色板数据：提供 HyperOS 4 原生「澎湃蓝」与克制自然的官方「哔哩粉」，表面严格保持 HyperOS 4 纯净中性 4 阶。 */
 object BdFunPalette {
-    const val StyleInk = 0
+    const val StyleHyperBlue = 0
     const val StyleBiliPink = 1
 
-    val InkLight = Color(0xFF141414)
-    val InkLightDeep = Color(0xFF2E2E2E)
-    val InkDark = Color(0xFFF5F5F5)
-    val InkDarkDeep = Color(0xFFDCDCDC)
+    val DarkInk = Color(0xFF141414)
+
+    val HyperBlueLight = Color(0xFF4A80F7)
+    val HyperBlueLightDeep = Color(0xFF346CE6)
+    val HyperBlueDark = Color(0xFF5786F7)
+    val HyperBlueDarkDeep = Color(0xFF4072E8)
 
     val BiliPink = Color(0xFFFB7299)
     val BiliPinkDeep = Color(0xFFE05A82)
@@ -28,31 +30,31 @@ object BdFunPalette {
     fun brand(style: Int, dark: Boolean = false): Color = when {
         isBiliPink(style) && dark -> BiliPinkDark
         isBiliPink(style) -> BiliPink
-        dark -> InkDark
-        else -> InkLight
+        dark -> HyperBlueDark
+        else -> HyperBlueLight
     }
 
     fun brandDeep(style: Int, dark: Boolean = false): Color = when {
         isBiliPink(style) && dark -> BiliPinkDarkDeep
         isBiliPink(style) -> BiliPinkDeep
-        dark -> InkDarkDeep
-        else -> InkLightDeep
+        dark -> HyperBlueDarkDeep
+        else -> HyperBlueLightDeep
     }
 
     fun pageBackground(dark: Boolean): Color = if (dark) Color(0xFF000000) else Color(0xFFF3F3F3)
 }
 
 /** 浅色主题 Miuix 色板：补全所有主色/禁用/滑块/容器槽位，杜绝未覆写槽位泄漏默认蓝。 */
-fun hyperLightColors(style: Int = BdFunPalette.StyleInk): Colors {
+fun hyperLightColors(style: Int = BdFunPalette.StyleHyperBlue): Colors {
     val pink = BdFunPalette.isBiliPink(style)
-    val primary = if (pink) BdFunPalette.BiliPink else BdFunPalette.InkLight
-    val primaryDeep = if (pink) BdFunPalette.BiliPinkDeep else BdFunPalette.InkLightDeep
-    val disabledPrimary = if (pink) Color(0xFFE9C9D3) else Color(0xFFD4D4D4)
-    val disabledPrimaryButton = if (pink) Color(0xFFE9C9D3) else Color(0xFFD6D6D6)
-    val disabledOnPrimary = if (pink) Color(0xFF9C5D70) else Color.White
-    val disabledSlider = if (pink) Color(0xFFE9C9D3) else Color(0xFFCCCCCC)
-    val primaryContainer = if (pink) Color(0xFFFCE8EE) else Color(0xFFE6E6E6)
-    val onPrimaryContainer = if (pink) Color(0xFFC83E67) else BdFunPalette.InkLight
+    val primary = if (pink) BdFunPalette.BiliPink else BdFunPalette.HyperBlueLight
+    val primaryDeep = if (pink) BdFunPalette.BiliPinkDeep else BdFunPalette.HyperBlueLightDeep
+    val disabledPrimary = if (pink) Color(0xFFE9C9D3) else Color(0xFFC7DAFD)
+    val disabledPrimaryButton = if (pink) Color(0xFFE9C9D3) else Color(0xFFC7DAFD)
+    val disabledOnPrimary = if (pink) Color(0xFF9C5D70) else Color(0xFFF5F8FF)
+    val disabledSlider = if (pink) Color(0xFFE9C9D3) else Color(0xFFBBD2FB)
+    val primaryContainer = if (pink) Color(0xFFFCE8EE) else Color(0xFFEAF1FE)
+    val onPrimaryContainer = if (pink) Color(0xFFC83E67) else Color(0xFF2B63DC)
     return miuixLightColorScheme(
         primary = primary,
         onPrimary = Color.White,
@@ -68,7 +70,7 @@ fun hyperLightColors(style: Int = BdFunPalette.StyleInk): Colors {
         secondary = Color(0xFFE5E5E5),
         onSecondary = Color.White,
         secondaryVariant = Color(0xFFE8E8E8),
-        onSecondaryVariant = BdFunPalette.InkLight,
+        onSecondaryVariant = BdFunPalette.DarkInk,
         disabledSecondary = Color(0xFFEFEFEF),
         disabledOnSecondary = Color(0xFFA8A8A8),
         disabledSecondaryVariant = Color(0xFFEFEFEF),
@@ -92,24 +94,24 @@ fun hyperLightColors(style: Int = BdFunPalette.StyleInk): Colors {
         onSurfaceContainerHighest = Color(0xFF141414),
         outline = Color(0xFFE5E5E5),
         dividerLine = Color(0xFFEAEAEA),
-        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDeep else Color(0xFF8C8C8C),
+        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDeep else Color(0xFF7AA3FA),
         sliderKeyPointForeground = primary,
         sliderBackground = Color(0xFFEAEAEA),
     )
 }
 
-/** 深色主题 Miuix 色板：补全所有主色/禁用/滑块/容器槽位，素墨深色主色反转为柔白配黑字。 */
-fun hyperDarkColors(style: Int = BdFunPalette.StyleInk): Colors {
+/** 深色主题 Miuix 色板：补全所有主色/禁用/滑块/容器槽位，确保澎湃蓝与哔哩粉对比度和容器层级统一。 */
+fun hyperDarkColors(style: Int = BdFunPalette.StyleHyperBlue): Colors {
     val pink = BdFunPalette.isBiliPink(style)
-    val primary = if (pink) BdFunPalette.BiliPinkDark else BdFunPalette.InkDark
-    val onPrimary = if (pink) Color.White else BdFunPalette.InkLight
-    val primaryDeep = if (pink) BdFunPalette.BiliPinkDarkDeep else BdFunPalette.InkDarkDeep
-    val disabledPrimary = if (pink) Color(0xFF3E2930) else Color(0xFF454545)
-    val disabledPrimaryButton = if (pink) Color(0xFF3E2930) else Color(0xFF3E3E3E)
-    val disabledOnPrimary = if (pink) Color(0xFFB38B97) else Color(0xFF8E8E8E)
-    val disabledSlider = if (pink) Color(0xFF5A3541) else Color(0xFF4A4A4A)
-    val primaryContainer = if (pink) Color(0xFF3B232B) else Color(0xFF363636)
-    val onPrimaryContainer = if (pink) Color(0xFFF7A8BF) else BdFunPalette.InkDark
+    val primary = if (pink) BdFunPalette.BiliPinkDark else BdFunPalette.HyperBlueDark
+    val onPrimary = Color.White
+    val primaryDeep = if (pink) BdFunPalette.BiliPinkDarkDeep else BdFunPalette.HyperBlueDarkDeep
+    val disabledPrimary = if (pink) Color(0xFF3E2930) else Color(0xFF263759)
+    val disabledPrimaryButton = if (pink) Color(0xFF3E2930) else Color(0xFF263759)
+    val disabledOnPrimary = if (pink) Color(0xFFB38B97) else Color(0xFF7C94C4)
+    val disabledSlider = if (pink) Color(0xFF5A3541) else Color(0xFF334B78)
+    val primaryContainer = if (pink) Color(0xFF3B232B) else Color(0xFF1F2D4A)
+    val onPrimaryContainer = if (pink) Color(0xFFF7A8BF) else Color(0xFF9EBCFC)
     return miuixDarkColorScheme(
         primary = primary,
         onPrimary = onPrimary,
@@ -123,9 +125,9 @@ fun hyperDarkColors(style: Int = BdFunPalette.StyleInk): Colors {
         primaryContainer = primaryContainer,
         onPrimaryContainer = onPrimaryContainer,
         secondary = Color(0xFF3A3A3C),
-        onSecondary = BdFunPalette.InkDark,
+        onSecondary = Color(0xFFF5F5F5),
         secondaryVariant = Color(0xFF363636),
-        onSecondaryVariant = BdFunPalette.InkDark,
+        onSecondaryVariant = Color(0xFFF5F5F5),
         disabledSecondary = Color(0xFF2C2C2E),
         disabledOnSecondary = Color(0xFF6E6E73),
         disabledSecondaryVariant = Color(0xFF2C2C2E),
@@ -149,14 +151,14 @@ fun hyperDarkColors(style: Int = BdFunPalette.StyleInk): Colors {
         onSurfaceContainerHighest = Color(0xFFF5F5F5),
         outline = Color(0xFF3D3D3D),
         dividerLine = Color(0xFF303030),
-        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDarkDeep else Color(0xFF707070),
+        sliderKeyPoint = if (pink) BdFunPalette.BiliPinkDarkDeep else BdFunPalette.HyperBlueDarkDeep,
         sliderKeyPointForeground = primary,
         sliderBackground = Color(0xFF2C2C2E),
     )
 }
 
 /** Material 控件与 Miuix 共用中性表面和主题主色，避免独立页面沿用旧色板。 */
-fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleInk): androidx.compose.material3.ColorScheme {
+fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleHyperBlue): androidx.compose.material3.ColorScheme {
     val colors = if (dark) hyperDarkColors(style) else hyperLightColors(style)
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
@@ -178,6 +180,6 @@ fun appMaterialColors(dark: Boolean, style: Int = BdFunPalette.StyleInk): androi
     )
 }
 
-/** 计算落在强调色背景上的前景色（白字或深墨字），确保暗色素墨主题对比度。 */
+/** 计算落在强调色背景上的前景色（白字或深墨字），确保高亮度强调色对比度。 */
 fun contrastOnAccent(accent: Color): Color =
-    if (accent.luminance() > 0.5f) BdFunPalette.InkLight else Color.White
+    if (accent.luminance() > 0.5f) BdFunPalette.DarkInk else Color.White

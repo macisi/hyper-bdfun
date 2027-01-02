@@ -71,6 +71,19 @@ class DataManagerTimelineTest {
     }
 
     @Test
+    fun `seek can discard pending immediate items from the old position`() {
+        val data = DataManager(DanmakuConfig()) { 0L }
+        val old = text(100)
+        val target = text(500)
+        data.setData(listOf(old, target))
+        data.onPlay(100)
+        data.addFakeData(text(100))
+        data.clearPendingImmediate()
+        data.seekTo(500)
+        assertEquals(listOf(target), data.queryDanmaku().toList())
+    }
+
+    @Test
     fun `future append is consumed once and masked history can be trimmed`() {
         var clock = 0L
         val data = DataManager(DanmakuConfig()) { clock }

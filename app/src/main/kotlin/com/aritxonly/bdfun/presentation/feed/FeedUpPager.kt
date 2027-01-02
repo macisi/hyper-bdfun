@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -41,6 +42,7 @@ private const val FeedUpMultiColumnBreakpoint = 600
 /** UP 页里「内容 + pager」的一组依赖，打包后悬浮页与两栏页都不用铺十几个参数。 */
 internal class FeedUpFeedContext(
     val state: FeedState,
+    val upListState: LazyStaggeredGridState,
     val navigation: FeedUpPagerHandle,
     val authors: List<FeedAuthor>,
     val actions: FeedActions,
@@ -74,6 +76,7 @@ private fun feedUpGrid(
 @Composable
 internal fun FeedUpPagerLayout(
     state: FeedState,
+    upListState: LazyStaggeredGridState,
     ring: FeedAvatarRingState,
     statusTop: Dp,
     /** 当前分类（all / video / pgc）：UP 页的卡片也要跟着分段过滤。 */
@@ -122,7 +125,7 @@ internal fun FeedUpPagerLayout(
                 upAuthors = authors,
             )
             UpPager(
-                navigation = handle, state = state, actions = actions, media = media,
+                navigation = handle, state = state, upListState = upListState, actions = actions, media = media,
                 liveMids = grid.liveMids, columns = grid.columns, contentPadding = contentPadding,
                 tabKey = tabKey, loggedIn = loggedIn, modifier = Modifier.weight(1f),
             )
@@ -131,15 +134,9 @@ internal fun FeedUpPagerLayout(
         FeedUpFloatingPage(
             ring = ring,
             feed = FeedUpFeedContext(
-                state = state,
-                navigation = handle,
-                authors = authors,
-                actions = actions,
-                media = media,
-                liveMids = grid.liveMids,
-                columns = grid.columns,
-                tabKey = tabKey,
-                loggedIn = loggedIn,
+                state = state, upListState = upListState, navigation = handle, authors = authors,
+                actions = actions, media = media, liveMids = grid.liveMids, columns = grid.columns,
+                tabKey = tabKey, loggedIn = loggedIn,
             ),
             statusTop = statusTop,
             onExitUp = onExitUp,
@@ -227,6 +224,7 @@ private fun rememberFeedUpPagerHandle(
 internal fun UpPager(
     navigation: FeedUpPagerHandle,
     state: FeedState,
+    upListState: LazyStaggeredGridState,
     actions: FeedActions,
     media: FeedMedia,
     liveMids: Set<Long>,
@@ -250,11 +248,8 @@ internal fun UpPager(
         val rawItems = if (live) state.items else state.previewItems(mid).orEmpty()
         // 分段是「视频」时这一页只留视频动态，是「番剧」时只留 PGC 卡片。
         val items = remember(tabKey, rawItems) { feedItemsForTab(tabKey, items = rawItems) }
-        val gridState = if (live) {
-            state.listState
-        } else {
-            remember(mid) { LazyStaggeredGridState() }
-        }
+        val previewGridState = rememberLazyStaggeredGridState()
+        val gridState = if (live) upListState else previewGridState
         if (!live) {
             LaunchedEffect(mid, loggedIn) { state.prefetchUp(mid, loggedIn) }
         }

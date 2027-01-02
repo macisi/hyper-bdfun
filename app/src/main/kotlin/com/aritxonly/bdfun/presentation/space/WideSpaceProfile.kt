@@ -57,7 +57,7 @@ internal fun WideSpaceProfile(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FollowCapsule(isSelf = isSelf, followed = followed, busy = busy, modifier = Modifier.weight(1f), onClick = actions.onFollow)
+                FollowCapsule(mid = content.mid, isSelf = isSelf, followed = followed, busy = busy, modifier = Modifier.weight(1f), onClick = actions.onFollow)
                 if (!isSelf) MessageCircleButton {
                     context.startActivity(createRouteIntent(context,
                         com.aritxonly.bdfun.core.navigation.Route.PrivateChat(mid, name = profile?.name.orEmpty(),

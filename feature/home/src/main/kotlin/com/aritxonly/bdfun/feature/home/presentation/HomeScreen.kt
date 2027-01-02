@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ fun HomeScreen(
     autoPlay: HomeLargeCardAutoPlay = HomeLargeCardAutoPlay(),
     host: HomePresentationHost,
     interactive: Boolean = true,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val scope = rememberCoroutineScope()
     val ui = remember { HomePresentationStateHolder() }
@@ -42,10 +45,10 @@ fun HomeScreen(
     val statusBarTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val largeCards = cardStyle == 1
     HomeInstanceEffect(host)
-    HomeFeedEffects(state, largeCards)
+    HomeFeedEffects(state, gridState, largeCards)
     val focused = interactive && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    HomeExposureEffect(state, focused && ui.actionVideo == null)
-    HomeLargeCardAutoPlayEffect(state, ui, enabled = largeCards && autoPlay.enabled && focused)
+    HomeExposureEffect(state, gridState, focused && ui.actionVideo == null)
+    HomeLargeCardAutoPlayEffect(state, gridState, ui, enabled = largeCards && autoPlay.enabled && focused)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         if (ui.pressPoint != androidx.compose.ui.geometry.Offset.Zero) {
             com.aritxonly.teakui.navigation.TeakMorphPointAnchor(ui.pointMenuState, ui.pressPoint)
@@ -65,7 +68,7 @@ fun HomeScreen(
                 onRefreshActiveChange = { pullIndicatorActive = it },
             ) {
                 HomeVideoGrid(
-                    state, largeCards, autoPlay,
+                    state, gridState, largeCards, autoPlay,
                     maxWidth, maxHeight, statusBarTop,
                     ui, scope, onOpenVideo, host,
                 )
@@ -74,7 +77,7 @@ fun HomeScreen(
                 banner = state.banner?.takeUnless { pullIndicatorActive && it.kind !is HomeFeedBannerKind.PendingFresh },
                 onApplyPendingFresh = {
                     state.applyPendingFresh()
-                    scope.launch { state.gridState.animateScrollToItem(0) }
+                    scope.launch { gridState.animateScrollToItem(0) }
                 },
                 onDismiss = state::clearBanner,
                 modifier = Modifier

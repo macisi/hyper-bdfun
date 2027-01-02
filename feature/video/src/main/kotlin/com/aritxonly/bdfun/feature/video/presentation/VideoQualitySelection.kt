@@ -22,6 +22,7 @@ fun videoQualitySelection(
     media: VideoMediaInput,
     confirmedId: Int?,
     viewerVip: Boolean,
+    actualQualityLabel: String? = null,
 ): VideoQualitySelection {
     val info = media.info
     val selectedId = if (media.autoQuality) 0 else media.requestedQualityId
@@ -34,8 +35,14 @@ fun videoQualitySelection(
         options += PlaybackQualityOption(selectedId, selectedLabel)
     }
     val current = currentLabel?.let { "当前 $it" }
+    val autoLabel = if (selectedId == 0 && !actualQualityLabel.isNullOrBlank()) {
+        "自动（$actualQualityLabel）"
+    } else {
+        "自动"
+    }
+    val autoDesc = if (selectedId == 0 && !actualQualityLabel.isNullOrBlank()) null else current.takeIf { selectedId == 0 }
     val rows = buildList {
-        add(VideoQualitySelectionRow(0, "自动", current.takeIf { selectedId == 0 }))
+        add(VideoQualitySelectionRow(0, autoLabel, autoDesc))
         options.sortedByDescending { it.id }.forEach { option ->
             val selected = option.id == selectedId
             val unavailable = selected && requested == null && !option.vipLocked

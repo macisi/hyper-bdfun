@@ -11,6 +11,7 @@ import com.aritxonly.bdfun.core.model.feed.FeedAttachments
 import com.aritxonly.bdfun.core.model.video.VideoItemExtras
 
 import com.aritxonly.bdfun.core.model.pgc.PgcRankChannel
+import com.aritxonly.bdfun.core.model.settings.MineSection
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.core.model.video.*
 import com.aritxonly.bdfun.core.model.feed.*
@@ -54,6 +55,7 @@ class RouteJsonCodec {
                 put("oid", route.oid); put("title", route.title); put("channel", route.channel.wireName)
             }
             is Route.MessageDetail -> { put("type", "message-detail"); put("kind", route.kind) }
+            is Route.MineList -> { put("type", "mine-list"); put("section", route.section.key); put("mid", route.mid) }
             is Route.Terms -> { put("type", "terms"); put("replay", route.replay) }
             is Route.Update -> {
                 put("type", "update"); put("forced", route.forced); put("forceMessage", route.forceMessage)
@@ -87,6 +89,9 @@ class RouteJsonCodec {
                 PgcRankChannel.fromWireName(value.optString("channel")),
             )
             "message-detail" -> Route.MessageDetail(value.optString("kind"))
+            "mine-list" -> MineSection.entries.find { it.key == value.optString("section") }?.let {
+                Route.MineList(it, value.getLong("mid"))
+            }
             "terms" -> Route.Terms(value.optBoolean("replay"))
             "update" -> Route.Update(value.optBoolean("forced"), value.optString("forceMessage"))
             else -> null

@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,13 +44,13 @@ internal fun LivePage(
     state: LivePageStateHolder,
     loggedIn: Boolean,
     topBarHeight: Dp = HomeTopBarHeight,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val statusBarTop = rememberStatusBarTop()
-    val gridState = state.gridState
     val density = LocalDensity.current
-    LivePageEffects(state)
+    LivePageEffects(state, gridState)
     // 切分区时只有下面的卡片滑进来，关注行和分区标签留在原地。
     val contentSwitch = rememberContentSwitch(state.selectedKey, state.contentDirection)
 
@@ -102,18 +104,18 @@ internal fun LivePage(
 }
 
 @Composable
-private fun LivePageEffects(state: LivePageStateHolder) {
+private fun LivePageEffects(state: LivePageStateHolder, gridState: LazyGridState) {
     LaunchedEffect(state) { state.ensureLoaded() }
     NativeRefreshToTopEffect(
         request = state.refreshRequest,
         isBusy = { state.refreshing || state.loading },
-        scrollToTop = { state.gridState.animateScrollToItem(0) },
+        scrollToTop = { gridState.animateScrollToItem(0) },
         refresh = { state.refresh() },
     )
     // 滚到底部预取下一页：与推荐页同一套（drop(1) 忽略首次布局，按卡片数比较）
-    LaunchedEffect(state) {
+    LaunchedEffect(state, gridState) {
         snapshotFlow {
-            val info = state.gridState.layoutInfo
+            val info = gridState.layoutInfo
             (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
         }
             .drop(1)

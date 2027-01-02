@@ -25,6 +25,12 @@ internal fun VideoDetailSheets(input: VideoDetailSheetInput) {
     LaunchedEffect(ui.fullscreen.value) {
         if (ui.fullscreen.value) ui.aiSummarySheet.value = false
     }
+    // 首次打开弹层前不创建输入框和收藏夹列表；用过后保留组合，让退场动画正常结束。
+    var mounted by remember { mutableStateOf(false) }
+    if (!mounted) {
+        if (!ui.coinSheet.value && !ui.favSheet.value && !ui.aiSummarySheet.value) return
+        androidx.compose.runtime.SideEffect { mounted = true }
+    }
 
     CoinPayOverlay(
         visible = ui.coinSheet.value,

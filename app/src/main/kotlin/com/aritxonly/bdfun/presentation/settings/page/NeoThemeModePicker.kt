@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.bdfun.design.HyperCornerShape
@@ -43,20 +44,24 @@ internal fun NeoThemeModePicker(mode: Int, onSelectMode: (Int) -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            NeoThemePreviewTile(
+            NeoSettingsPreviewTile(
                 label = "浅色模式",
-                darkPreview = false,
                 selected = !effectiveDark,
                 onClick = { onSelectMode(1) },
+                previewHeight = 132.dp,
                 modifier = Modifier.weight(1f),
-            )
-            NeoThemePreviewTile(
+            ) {
+                NeoThemePreviewArtwork(darkPreview = false)
+            }
+            NeoSettingsPreviewTile(
                 label = "深色模式",
-                darkPreview = true,
                 selected = effectiveDark,
                 onClick = { onSelectMode(2) },
+                previewHeight = 132.dp,
                 modifier = Modifier.weight(1f),
-            )
+            ) {
+                NeoThemePreviewArtwork(darkPreview = true)
+            }
         }
         TeakSettingsSwitchRow(
             title = "跟随系统",
@@ -69,12 +74,13 @@ internal fun NeoThemeModePicker(mode: Int, onSelectMode: (Int) -> Unit) {
 }
 
 @Composable
-private fun NeoThemePreviewTile(
+internal fun NeoSettingsPreviewTile(
     label: String,
-    darkPreview: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    previewHeight: Dp,
     modifier: Modifier = Modifier,
+    artwork: @Composable () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val outerShape = HyperCornerShape(18.dp)
@@ -87,12 +93,12 @@ private fun NeoThemePreviewTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(132.dp)
+                .height(previewHeight)
                 .then(borderModifier)
                 .padding(4.dp)
                 .clip(innerShape),
         ) {
-            NeoThemePreviewArtwork(darkPreview)
+            artwork()
         }
         Spacer(Modifier.height(8.dp))
         Text(

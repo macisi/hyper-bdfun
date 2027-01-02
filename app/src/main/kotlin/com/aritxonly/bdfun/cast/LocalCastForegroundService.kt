@@ -57,7 +57,7 @@ class LocalCastForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("正在投屏至 $deviceName")
             .setContentText("$title · 点击返回")
             .setContentIntent(contentIntent)
