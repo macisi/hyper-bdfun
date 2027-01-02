@@ -25,6 +25,8 @@ class VideoDetailUiStateHolder(
     val coinSheet = mutableStateOf(false)
     val favSheet = mutableStateOf(false)
     val aiSummarySheet = mutableStateOf(false)
+    /** 非空时在播放器下方打开「发现音乐」半屏弹层，初始选中该 music_id。 */
+    val bgmSheetMusicId = mutableStateOf<String?>(null)
     val halfMoreOpen = mutableStateOf(false)
     val statsBridge = VideoPlayerStatsBridge()
 }

@@ -19,12 +19,12 @@ private data class InteractionCacheKey(
 
 /** 跨持有者元数据协调器：按详情/分 P/账号变更驱动标签、UP 主关系、在看数、字幕、收藏预取与缓存回写。 */
 internal class SessionMetadataCoordinator(private val session: VideoDetailSession) {
-    var skipPortraitTagsBvid: String? = null
+    var skipPortraitTagsKey: Pair<String, Long>? = null
     var skipPortraitAuthorMid: Long? = null
     var skipPortraitPageKey: Pair<Long, Long>? = null
 
     private var metaTimerJob: Job? = null
-    private var lastTagsBvid: String? = null
+    private var lastTagsKey: Pair<String, Long>? = null
     private var lastAuthorKey: List<Any?>? = null
     private var lastTimerBvid: String? = null
     private var lastSeasonKey: List<Any?>? = null
@@ -52,7 +52,7 @@ internal class SessionMetadataCoordinator(private val session: VideoDetailSessio
 
     private fun coordinateDetailMetadata(read: VideoDetailReadState, currentCid: Long) {
         val d = read.detail
-        coordinateAuthorAndTags(d)
+        coordinateAuthorAndTags(d, currentCid)
         val deps = session.deps
         val loggedIn = deps.isLoggedIn()
         val localCollection = read.localItems.isNotEmpty()
@@ -90,15 +90,17 @@ internal class SessionMetadataCoordinator(private val session: VideoDetailSessio
         }
     }
 
-    private fun coordinateAuthorAndTags(d: VideoDetail?) {
+    private fun coordinateAuthorAndTags(d: VideoDetail?, currentCid: Long) {
         val bvid = d?.bvid.orEmpty()
         if (d != null) session.interactionHolder.bind(d)
-        if (bvid.isNotBlank() && bvid != lastTagsBvid) {
-            lastTagsBvid = bvid
-            if (skipPortraitTagsBvid == bvid) {
-                skipPortraitTagsBvid = null
+        val cid = currentCid.takeIf { it > 0L } ?: d?.cid ?: 0L
+        val tagsKey = bvid to cid
+        if (bvid.startsWith("BV", ignoreCase = true) && tagsKey != lastTagsKey) {
+            lastTagsKey = tagsKey
+            if (skipPortraitTagsKey == tagsKey) {
+                skipPortraitTagsKey = null
             } else {
-                session.sessionScope.launch { session.metadataHolder.loadTags(bvid) }
+                session.sessionScope.launch { session.metadataHolder.loadTags(bvid, cid) }
             }
         }
         val timerKey = bvid.ifBlank { null }

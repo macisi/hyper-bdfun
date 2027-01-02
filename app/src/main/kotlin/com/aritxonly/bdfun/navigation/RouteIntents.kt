@@ -14,6 +14,7 @@ import com.aritxonly.bdfun.PrivateChatActivity
 import com.aritxonly.bdfun.RelationActivity
 import com.aritxonly.bdfun.SpaceActivity
 import com.aritxonly.bdfun.TermsActivity
+import com.aritxonly.bdfun.TopicActivity
 import com.aritxonly.bdfun.UpdateActivity
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.navigation.Route
@@ -29,6 +30,7 @@ internal fun createRouteIntent(context: Context, route: Route): Intent {
         is Route.Video -> VideoActivity::class.java
         is Route.Space -> SpaceActivity::class.java
         is Route.Feed -> FeedDetailActivity::class.java
+        is Route.Topic -> TopicActivity::class.java
         is Route.PrivateChat -> PrivateChatActivity::class.java
         is Route.LiveRoom -> LiveRoomActivity::class.java
         is Route.PgcFollow -> PgcFollowActivity::class.java

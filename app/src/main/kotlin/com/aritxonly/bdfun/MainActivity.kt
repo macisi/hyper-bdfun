@@ -246,11 +246,31 @@ class MainActivity : BdFunActivity() {
             return
         }
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        if (tryOpenTopicLink(text, fromClipboard = true)) return
         incomingLinks.clipboard(text)?.let(::openLink)
     }
 
     private fun openLink(text: String) {
+        if (tryOpenTopicLink(text, fromClipboard = false)) return
         incomingLinks.begin(text)?.let(::openLink)
+    }
+
+    private fun tryOpenTopicLink(text: String, fromClipboard: Boolean): Boolean {
+        if (text.isBlank()) return false
+        if (fromClipboard) {
+            if (text == lastTopicClipboard) return false
+            lastTopicClipboard = text
+        }
+        val target = com.aritxonly.bdfun.core.domain.parseTopicLink(text) ?: return false
+        if (text == lastHandledTopicLink) return true
+        lastHandledTopicLink = text
+        startActivity(
+            createRouteIntent(
+                this@MainActivity,
+                com.aritxonly.bdfun.core.navigation.Route.Topic(target.topicId, target.topicName),
+            ),
+        )
+        return true
     }
 
     private fun openLink(request: com.aritxonly.bdfun.core.application.PendingVideoLink) {
@@ -264,6 +284,9 @@ class MainActivity : BdFunActivity() {
         if (::incomingLinks.isInitialized) incomingLinks.close()
         super.onDestroy()
     }
+
+    private var lastHandledTopicLink: String = ""
+    private var lastTopicClipboard: String = ""
 
     private companion object {
         private const val EXTRA_RETARGETED_TO_ROOT = "com.aritxonly.bdfun.RETARGETED_TO_ROOT"

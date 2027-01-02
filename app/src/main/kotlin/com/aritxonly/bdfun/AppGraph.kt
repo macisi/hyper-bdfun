@@ -65,6 +65,8 @@ object AppGraph {
         checkNotNull(container) { "AppGraph 尚未初始化" }.createInlinePlayback(context, bvid, muted)
     internal fun dynamicDetailStateHolder(initial: com.aritxonly.bdfun.data.FeedItem) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.dynamicDetailStateHolder(initial)
+    internal fun topicStateHolder(topicId: Long, initialName: String) =
+        checkNotNull(container) { "AppGraph 尚未初始化" }.topicStateHolder(topicId, initialName)
     internal fun friendShareSender() = checkNotNull(container).friendShareSender()
     internal fun privateChatStateHolder(session: com.aritxonly.bdfun.data.MessageSession) =
         checkNotNull(container) { "AppGraph 尚未初始化" }.privateChatStateHolder(session)

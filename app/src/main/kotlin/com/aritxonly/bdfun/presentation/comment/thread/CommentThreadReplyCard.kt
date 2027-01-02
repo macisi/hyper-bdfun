@@ -31,7 +31,7 @@ internal fun CommentThreadReplyCard(
             actions = CommentRowActions(
                 onLike = { callbacks.onLike(reply) },
                 onDislike = { runtime.toggleDislike(reply) },
-                onReply = { replyToThread(page, threadRoot.rpid, reply) },
+                onReply = { replyToThread(runtime, threadRoot.rpid, reply) },
                 onLongPress = { bounds, state ->
                     runtime.menu.open(menuTarget, state, Offset(bounds.left, bounds.top))
                 },
@@ -39,14 +39,14 @@ internal fun CommentThreadReplyCard(
                     runtime.menu.open(menuTarget, state, null)
                 },
                 onOpenReplies = {},
-                onReplyToReply = { target -> replyToThread(page, threadRoot.rpid, target) },
+                onReplyToReply = { target -> replyToThread(runtime, threadRoot.rpid, target) },
                 onLongPressReply = { target, bounds, state ->
                     runtime.menu.open(target, state, Offset(bounds.left, bounds.top))
                 },
                 onPreviewLike = { callbacks.onLike(it) },
-                onSeek = page.seekAction?.let { action ->
+                onSeek = if (runtime.bindHostComposer) page.seekAction?.let { action ->
                     { seconds: Int -> action(seconds * 1000L) }
-                },
+                } else null,
             ),
         )
     }

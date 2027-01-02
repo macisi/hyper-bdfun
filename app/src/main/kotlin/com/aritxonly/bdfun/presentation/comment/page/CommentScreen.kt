@@ -28,10 +28,11 @@ internal fun CommentScreen(
     layout: CommentScreenLayout = CommentScreenLayout(), header: CommentScreenHeader? = null,
     showCommentCount: Boolean = true,
     commentSectionIndex: Int = 0, scrollToSectionRequest: Int = 0,
+    bindHostComposer: Boolean = true,
 ) {
-    val runtime = rememberCommentPageRuntime(request)
+    val runtime = rememberCommentPageRuntime(request, bindHostComposer = bindHostComposer)
     val sessionState by key(runtime.session) { runtime.session.state.collectAsStateWithLifecycle() }
-    CommentPageEffects(runtime, layout, commentSectionIndex)
+    CommentPageEffects(runtime, layout, commentSectionIndex, bindHostComposer = bindHostComposer)
     val sectionOffset = with(androidx.compose.ui.platform.LocalDensity.current) {
         if (layout.immersiveStatusBar) -(com.aritxonly.teakui.chrome.TeakChromeDefaults.TopBarHeight - 8.dp).roundToPx() else 0
     }
@@ -59,7 +60,7 @@ internal fun CommentScreen(
             }
             CommentMenu(runtime.menu, LocalVideoPageState.current.dependencies.comments.session.value?.mid ?: 0L)
             CommentPageThread(runtime, layout, fullscreenProgress)
-            if (!LocalVideoPageState.current.commentThreadVisible) {
+            if (!runtime.bindHostComposer || !LocalVideoPageState.current.commentThreadVisible) {
                 com.aritxonly.teakui.motion.TeakParticleBurstLayer(particles)
             }
         }
@@ -77,8 +78,8 @@ private fun CommentPageList(
     val state = sessionState.main
     val ui = runtime.ui
     var showRefresh by remember { mutableStateOf(false) }
-    // 播放器页面才提供 seek 端口；动态详情等没有播放器时不标时间点。
-    val seek = LocalVideoPageState.current.seekAction
+    // 播放器页面才提供 seek 端口；动态详情/内嵌音乐评论没有播放器关联时不标时间点。
+    val seek = if (runtime.bindHostComposer) LocalVideoPageState.current.seekAction else null
     CommentListView(
         state = CommentListViewState(state.items, state.total, state.loading, state.loadingMore, state.end,
             state.error?.messageOr("评论加载失败"), state.query.sortHot, ui.highlightRpid, LocalVideoPageState.current.dependencies.comments.likes.dislikedMap,

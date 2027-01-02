@@ -155,14 +155,15 @@ class VideoDetailSession internal constructor(
                     preparedCid = part
                     selectionHolder.restoreCid(part, item.cid)
                     val d = requireNotNull(detailHolder.state.value.detail)
-                    metadataCoordinator.skipPortraitTagsBvid = d.bvid.takeIf { it.isNotBlank() }
+                    val isRealBvid = d.bvid.startsWith("BV", ignoreCase = true)
+                    metadataCoordinator.skipPortraitTagsKey = d.bvid.takeIf { isRealBvid }?.let { it to part }
                     metadataCoordinator.skipPortraitAuthorMid = d.ownerMid.takeIf { it > 0L }
                     metadataCoordinator.skipPortraitPageKey = d.aid to part
                     interactionHolder.bind(d)
                     val token = interactionHolder.relationToken()
                     val staffToken = interactionHolder.staffRelationToken()
                     launch { metadataHolder.loadOnline(d.aid, part) }
-                    launch { metadataHolder.loadTags(d.bvid) }
+                    if (isRealBvid) launch { metadataHolder.loadTags(d.bvid, part) }
                     launch { metadataHolder.loadSubtitles(d.aid, part) }
                     if (d.ownerMid > 0) {
                         launch {

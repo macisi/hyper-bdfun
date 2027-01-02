@@ -124,6 +124,7 @@ class RouteJsonCodecTest {
             Route.PgcFollow(initialTab = 1),
             Route.Relation(mid = 88L, fans = true),
             Route.BangumiRankBoard(rankId = 10L, oid = "500", title = "热门榜", channel = PgcRankChannel.Bangumi),
+            Route.Topic(topicId = 1353747L, topicName = "来可灵开番了"),
             Route.MessageDetail(kind = "at"),
             Route.MineList(section = MineSection.Subscriptions, mid = 88L),
             Route.Terms(replay = true),

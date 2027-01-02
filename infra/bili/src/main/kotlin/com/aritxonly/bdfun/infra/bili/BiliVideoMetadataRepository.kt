@@ -14,7 +14,7 @@ internal class BiliVideoMetadataRepository(private val api: BiliApiContext) : Vi
     override suspend fun followers(mid: Long) = biliOutcome { api.relationStat(mid).second }
     override suspend fun videoCount(mid: Long) = biliOutcome { api.upVideoCount(mid) }
     override suspend fun online(aid: Long, cid: Long) = biliOutcome { api.onlineTotal(aid, cid) }
-    override suspend fun tags(bvid: String) = biliOutcome { api.videoTags(bvid) }
+    override suspend fun tags(bvid: String, cid: Long) = biliOutcome { api.videoTags(bvid, cid) }
     override suspend fun chapters(aid: Long, cid: Long) = biliOutcome { api.chapters(aid, cid) }
     override suspend fun aiSummary(bvid: String, cid: Long, upMid: Long) = biliOutcome { api.aiSummary(bvid, cid, upMid) }
     override suspend fun subtitles(aid: Long, cid: Long) = biliOutcome { api.subtitles(aid, cid) }

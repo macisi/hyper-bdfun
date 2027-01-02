@@ -109,6 +109,8 @@ internal class AppContainer(
     }
     val videoRepository: VideoRepository = portraitPreloader.repository()
     val videoMetadataRepository: VideoMetadataRepository get() = bili.videoMetadata
+    val bgmRepository: BgmRepository get() = bili.bgm
+    val topicRepository: TopicRepository get() = bili.topic
     private val liveDanmakuCache by lazy { LiveDanmakuRulesCache(videoMetadataRepository) }
     fun liveDanmakuRules() = liveDanmakuCache.current(sessionController.identity)
     val videoActionsRepository: VideoActionsRepository get() = bili.videoActions
@@ -354,18 +356,19 @@ internal class AppContainer(
         videoEntryRepository, videoRepository, videoPlaybackRepository, videoMetadataRepository,
         videoActionsRepository, playbackTrackingRepository, bili.sponsor) }
     val danmakuSegmentFeed by sessionResets.lazy({ com.aritxonly.bdfun.core.application.DanmakuSegmentFeed(bili::danmakuSegment) }, { it.clear() })
+    fun topicStateHolder(topicId: Long, initialName: String) = sessionController.identity.let { identity ->
+        createTopicStateHolder(topicId, initialName, bili.topic, bili.feedPage, bili::isLoggedIn) {
+            !closed && sessionController.identity == identity
+        }
+    }
     val videoPageDependencies by lazy {
-        com.aritxonly.bdfun.ui.VideoPageDependencies(videoStateFactory,
-            com.aritxonly.bdfun.ui.PortraitDependencies(portraitPreloader), playbackProgress,
-            com.aritxonly.bdfun.ui.VideoStorageDependencies(
-                { checkNotNull(videoCache) { "视频下载存储尚未初始化" } }, { checkNotNull(sentHistory) { "发送记录存储尚未初始化" } }),
-            backgroundPlayback, playbackQueue, localVideoCollection, ::createPlaybackController, LogCollector::record,
+        createVideoPageDependencies(this, danmakuSegmentFeed, bili.bgm, {
             com.aritxonly.bdfun.ui.CommentDependencies(
                 com.aritxonly.bdfun.feature.comment.application.CommentStateFactory(
                     commentContentRepository, bili.commentImage, commentLikesStore, ::commentAiBlockConfig),
-                session, commentLikes, commentLikesStore.generationState, { keyword -> bili.search.mentionUsers(keyword) }, { keyword -> bili.search.users(keyword) },
-                { oid, type -> (commentContentRepository.page(CommentQuery(oid, type, 0L), 1) as? com.aritxonly.bdfun.core.common.Outcome.Success)?.value?.items.orEmpty() }),
-            danmakuSegmentFeed, com.aritxonly.bdfun.ui.VideoListenHooks({ listenMusic.clearListenListSelection() }, { listenMusic.requestNextEntryAudioOnly() }))
+                session, commentLikes, commentLikesStore.generationState, { bili.search.mentionUsers(it) }, { bili.search.users(it) },
+                { oid, type -> (commentContentRepository.page(CommentQuery(oid, type, 0L), 1) as? com.aritxonly.bdfun.core.common.Outcome.Success)?.value?.items.orEmpty() })
+        }, LogCollector::record)
     }
     fun close() { closed = true; closeables.forEach { it() }; closeables.clear(); homeSlot.close(); dynamicFeedSlots.close(); videoReadCache.close(); settings.close(); presentationScope.cancel() }
     fun refreshRemoteSettings() { presentationScope.launch { remoteSettings.refresh() } }

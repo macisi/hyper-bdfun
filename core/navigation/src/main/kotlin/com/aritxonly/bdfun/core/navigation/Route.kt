@@ -22,6 +22,7 @@ sealed interface Route {
         /** 动态评论定位：消息中心点「评论被点赞/回复」时要滚到对应楼并闪灰。 */
         val commentRoot: Long = 0, val commentTarget: Long = 0,
     ) : Route
+    data class Topic(val topicId: Long, val topicName: String = "") : Route
     data class PrivateChat(
         val talkerId: Long, val sessionType: Int = 1, val name: String = "", val avatar: String = "",
         val unread: Int = 0, val maxSeqno: Long = 0, val sessionId: String = "",

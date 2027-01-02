@@ -16,7 +16,12 @@ import com.aritxonly.teakui.chrome.TeakChromeDefaults
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun CommentPageEffects(runtime: CommentPageRuntime, layout: CommentScreenLayout, commentSectionIndex: Int) {
+internal fun CommentPageEffects(
+    runtime: CommentPageRuntime,
+    layout: CommentScreenLayout,
+    commentSectionIndex: Int,
+    bindHostComposer: Boolean = true,
+) {
     LaunchedEffect(runtime.session) { runtime.session.start() }
     LaunchedEffect(runtime.session, layout.playerFullscreen) {
         runtime.session.onFullscreenChanged(layout.playerFullscreen)
@@ -28,8 +33,10 @@ internal fun CommentPageEffects(runtime: CommentPageRuntime, layout: CommentScre
         if (layout.immersiveStatusBar) -(TeakChromeDefaults.TopBarHeight - 8.dp).roundToPx() else 0
     }
     CommentSessionEffectsCollector(runtime, commentSectionIndex, sectionScrollOffset)
-    CommentSenderEffect(runtime)
-    if (!layout.playerFullscreen) CommentFocusEffect(runtime)
+    if (bindHostComposer) {
+        CommentSenderEffect(runtime)
+        if (!layout.playerFullscreen) CommentFocusEffect(runtime)
+    }
 }
 
 @Composable

@@ -25,6 +25,7 @@ class VideoDetailSheetInput(
     val content: VideoScreenContent,
     val session: VideoDetailSession,
     val actions: VideoDetailViewActions,
+    val onBrowseRelated: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit = {},
 )
 
 class VideoDetailScreenSlots(

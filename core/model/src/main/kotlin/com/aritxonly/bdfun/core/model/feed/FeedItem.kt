@@ -37,13 +37,18 @@ data class FeedItem(
     val pgcSeasonId get() = attachments.pgcSeasonId
     val pgcEpId get() = attachments.pgcEpId
     val moduleTag get() = attachments.moduleTag
+    val topic get() = attachments.topic
+    val topicLinks get() = richText.topicLinks
     val liveRecommendation get() = attachments.liveRecommendation
     val ipLocation get() = author.ipLocation
 }
 
+data class FeedTopicRef(val id: Long = 0L, val name: String = "")
+
 data class FeedRichText(
     val mentions: Map<String, Long> = emptyMap(),
     val emotes: Map<String, String> = emptyMap(),
+    val topicLinks: Map<String, Long> = emptyMap(),
 )
 
 data class FeedItemAuthor(
@@ -82,5 +87,6 @@ data class FeedAttachments(
     val pgcSeasonId: Long = 0L,
     val pgcEpId: Long = 0L,
     val moduleTag: String = "",
+    val topic: FeedTopicRef? = null,
     val liveRecommendation: FeedLiveRecommendation? = null,
 )

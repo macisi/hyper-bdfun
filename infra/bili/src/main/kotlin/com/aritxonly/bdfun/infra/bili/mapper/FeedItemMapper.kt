@@ -1,5 +1,6 @@
 package com.aritxonly.bdfun.infra.bili.mapper
 
+import com.aritxonly.bdfun.core.domain.extractTopicIdFromUrl
 import com.aritxonly.bdfun.core.model.feed.FeedItemAuthor
 import com.aritxonly.bdfun.core.model.feed.FeedCounts
 import com.aritxonly.bdfun.core.model.feed.FeedAuthor
@@ -86,12 +87,33 @@ internal fun parseFeedItem(item: JSONObject, allowOrig: Boolean = true): FeedIte
             pgcSeasonId = pgcId(pgc, "season_id", "seasonId", "season"),
             pgcEpId = pgcId(pgc, "epid", "ep_id", "epId", "ep"),
             moduleTag = modules.optJSONObject("module_tag")?.s("text").orEmpty(),
+            topic = parseFeedTopic(dynamic?.optJSONObject("topic")),
             liveRecommendation = liveRecommendation,
         ),
     )
 }
 
-private fun feedRichText(text: JSONObject?): FeedRichText = FeedRichText(feedMentions(text), feedEmotes(text))
+private fun parseFeedTopic(topic: JSONObject?): FeedTopicRef? {
+    if (topic == null) return null
+    val name = topic.s("name").trim()
+    val directId = topic.optLong("id", 0L).takeIf { it > 0L } ?: topic.optLong("topic_id", 0L)
+    val id = directId.takeIf { it > 0L } ?: extractTopicIdFromUrl(topic.s("jump_url"))
+    return if (id > 0L && name.isNotEmpty()) FeedTopicRef(id = id, name = name) else null
+}
+
+private fun feedRichText(text: JSONObject?): FeedRichText =
+    FeedRichText(feedMentions(text), feedEmotes(text), feedTopicLinks(text))
+
+private fun feedTopicLinks(text: JSONObject?): Map<String, Long> = buildMap {
+    text?.optJSONArray("rich_text_nodes")?.objects()?.forEach { node ->
+        if (node.s("type") == "RICH_TEXT_NODE_TYPE_TOPIC") {
+            val raw = node.s("orig_text").ifBlank { node.s("text") }.trim().trim('#').trim()
+            val directId = node.l("rid").takeIf { it > 0L }
+            val id = directId ?: extractTopicIdFromUrl(node.s("jump_url"))
+            if (raw.isNotEmpty() && id > 0L) put(raw, id)
+        }
+    }
+}
 
 private fun feedEmotes(text: JSONObject?): Map<String, String> = buildMap {
     text?.optJSONArray("rich_text_nodes")?.objects()?.forEach { node ->

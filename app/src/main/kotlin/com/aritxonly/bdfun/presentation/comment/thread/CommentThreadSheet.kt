@@ -120,14 +120,14 @@ internal fun CommentThreadSheet(
     LaunchedEffect(Unit) { mount.mounted = true }
     val motion = fullscreenProgress ?: rememberCommentThreadProgress(thread.visible && mount.mounted, animationsEnabled)
     val progress = motion.value
-    // 让玻璃采样层保持到楼中楼完全移出可见区域。
+    // 让玻璃采样层保持到楼中楼完全移出可见区域（内嵌弹层不修改宿主页面可见标记）。
     SideEffect {
-        page.commentThreadVisible = thread.visible || progress > 0.005f
+        if (runtime.bindHostComposer) page.commentThreadVisible = thread.visible || progress > 0.005f
         overlayHost?.backdropProgress = progress
     }
-    DisposableEffect(page, overlayHost) {
+    DisposableEffect(page, overlayHost, runtime.bindHostComposer) {
         onDispose {
-            page.commentThreadVisible = false
+            if (runtime.bindHostComposer) page.commentThreadVisible = false
             overlayHost?.backdropProgress = 0f
         }
     }

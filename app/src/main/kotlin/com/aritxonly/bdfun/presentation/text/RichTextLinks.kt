@@ -99,9 +99,26 @@ internal fun AnnotatedString.Builder.appendRichTimestamp(runtime: RichTextRender
 
 internal fun AnnotatedString.Builder.appendRichHashtag(runtime: RichTextRenderContext, hit: RichTextHit) {
     val raw = runtime.content.text.substring(hit.start, hit.end)
-    pushStyle(SpanStyle(color = runtime.linkColor, fontWeight = FontWeight.Medium))
-    append(raw)
-    pop()
+    val topicName = hit.hashtag?.trim().orEmpty()
+    val topicId = runtime.content.topicLinks[topicName] ?: 0L
+    val onTopicClick = runtime.actions.onTopicClick
+    if (topicId > 0L && onTopicClick != null) {
+        withLink(
+            androidx.compose.ui.text.LinkAnnotation.Clickable(
+                tag = "topic-${hit.start}",
+                styles = androidx.compose.ui.text.TextLinkStyles(
+                    style = SpanStyle(color = runtime.linkColor, fontWeight = FontWeight.Medium),
+                ),
+                linkInteractionListener = { onTopicClick(topicId, topicName) },
+            ),
+        ) {
+            append(raw)
+        }
+    } else {
+        pushStyle(SpanStyle(color = runtime.linkColor, fontWeight = FontWeight.Medium))
+        append(raw)
+        pop()
+    }
 }
 
 internal fun AnnotatedString.Builder.appendRichMention(runtime: RichTextRenderContext, inline: MutableMap<String, InlineTextContent>, hit: RichTextHit) {

@@ -164,7 +164,7 @@ internal class FakeMetadataRepository : VideoMetadataRepository {
         return Outcome.Success(12L to "12")
     }
 
-    override suspend fun tags(bvid: String): Outcome<List<VideoTag>> {
+    override suspend fun tags(bvid: String, cid: Long): Outcome<List<VideoTag>> {
         tagsCalls++
         return Outcome.Success(listOf(VideoTag(1L, "标签")))
     }

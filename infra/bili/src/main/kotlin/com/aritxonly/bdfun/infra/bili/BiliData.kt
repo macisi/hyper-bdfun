@@ -76,6 +76,8 @@ class BiliData private constructor(
     val messageManagement: MessageManagementRepository by lazy { BiliMessageManagementRepository(api) }
     val messageBadge: MessageBadgeRepository by lazy { BiliMessageBadgeRepository(api) }
     val messageFeed: MessageFeedRepository by lazy { BiliMessageFeedRepository(api) }
+    val bgm: BgmRepository by lazy { BiliBgmRepository(api) }
+    val topic: TopicRepository by lazy { BiliTopicRepository(api) }
 
     companion object {
         internal fun create(

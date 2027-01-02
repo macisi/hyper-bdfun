@@ -30,7 +30,8 @@ internal fun parseFeedContent(major: FeedMajor, desc: String): FeedContent {
         .ifBlank { medialist?.s("title").orEmpty() }
         .ifBlank { courses?.s("title").orEmpty() }
         .ifBlank { music?.s("title").orEmpty() }
-    val text = desc
+    val images = feedImages(major)
+    val rawText = desc
         .ifBlank { opusSummary }
         .ifBlank { article?.s("desc").orEmpty() }
         .ifBlank { common?.s("desc").orEmpty() }
@@ -38,8 +39,15 @@ internal fun parseFeedContent(major: FeedMajor, desc: String): FeedContent {
         .ifBlank { pgc?.s("desc").orEmpty() }
         .ifBlank { medialist?.s("desc").orEmpty() }
         .ifBlank { music?.s("desc").orEmpty() }
-    return FeedContent(title, text, feedImages(major))
+    val text = if (images.isNotEmpty()) stripLeadingPicturePlaceholder(rawText) else rawText
+    return FeedContent(title, text, images)
 }
+
+private val leadingPicturePlaceholder = Regex("""^(?:\s*\[图片]\s*\n?)+""")
+
+/** 图文 opus 的 summary.text 常以 `[图片]\n` 开头，已有真实图片网格时去掉重复占位词。 */
+private fun stripLeadingPicturePlaceholder(raw: String): String =
+    leadingPicturePlaceholder.replace(raw, "").trimStart()
 
 /** 保留图片顺序与原图地址，另取宽高供列表选缩略图。 */
 private fun feedImages(major: FeedMajor): Map<String, Double?> = buildMap {

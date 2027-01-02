@@ -2,8 +2,11 @@ package com.aritxonly.bdfun.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import com.aritxonly.bdfun.core.domain.isBgmTag
+import com.aritxonly.bdfun.core.domain.resolvedTopicId
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.navigateToSpace
+import com.aritxonly.bdfun.navigateToTopic
 
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.VideoScreenPager(
@@ -24,7 +27,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.VideoScreenPager(
             },
             onSpecBadgesClick = { pageUi.statsBridge.statsVisible.value = !pageUi.statsBridge.statsVisible.value },
             onOpenAiSummary = { pageUi.aiSummarySheet.value = true },
-            toggleMemberFollow = actions::toggleMemberFollow),
+            toggleMemberFollow = actions::toggleMemberFollow,
+            onTagClick = { tag -> handleDiscoveryTagClick(context, page, pageUi, tag) }),
         onPage = actions::switchPage,
         onRelated = onRelated,
         onToggleSeasonFavorite = actions::toggleSeasonFavorite,

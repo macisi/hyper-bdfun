@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import com.aritxonly.bdfun.assist.VideoAssistSnapshot
 
@@ -17,18 +18,29 @@ internal fun VideoDetailSheets(input: VideoDetailSheetInput) {
     val actions = input.actions
     val page = LocalVideoPageState.current
     val session = page.dependencies.comments.session
+    val portraitMode = LocalPortraitMode.current
+    val portraitActive = portraitMode?.active == true
     val sheetMaxHeight = rememberVideoSheetMaxHeight(
         playerBottomPx = if (ui.fullscreen.value) 0f else page.playerBottomPx,
         fullscreen = ui.fullscreen.value,
     )
+    // 竖屏信息流里 ui.fullscreen.value 本身为 true，发现音乐弹层需与 0.61f 详情面板对齐以免遮挡视频。
+    val bgmMaxHeight = if (portraitActive) {
+        LocalWindowInfo.current.containerDpSize.height * 0.61f
+    } else sheetMaxHeight
     SyncVideoAssistSnapshot(page = page, content = content)
-    LaunchedEffect(ui.fullscreen.value) {
-        if (ui.fullscreen.value) ui.aiSummarySheet.value = false
+    LaunchedEffect(ui.fullscreen.value, portraitActive, portraitMode?.detailTab) {
+        if (ui.fullscreen.value && !portraitActive) {
+            ui.aiSummarySheet.value = false
+            ui.bgmSheetMusicId.value = null
+        } else if (portraitActive && portraitMode?.detailTab == null) {
+            ui.bgmSheetMusicId.value = null
+        }
     }
     // 首次打开弹层前不创建输入框和收藏夹列表；用过后保留组合，让退场动画正常结束。
     var mounted by remember { mutableStateOf(false) }
     if (!mounted) {
-        if (!ui.coinSheet.value && !ui.favSheet.value && !ui.aiSummarySheet.value) return
+        if (!ui.coinSheet.value && !ui.favSheet.value && !ui.aiSummarySheet.value && ui.bgmSheetMusicId.value == null) return
         androidx.compose.runtime.SideEffect { mounted = true }
     }
 
@@ -42,6 +54,7 @@ internal fun VideoDetailSheets(input: VideoDetailSheetInput) {
     )
     VideoFavoriteSheetHost(ui = ui, interaction = interaction, actions = actions, maxBodyHeight = sheetMaxHeight)
     VideoAiSummarySheetHost(input = input, page = page, maxBodyHeight = sheetMaxHeight)
+    MusicDiscoverySheetHost(input = input, page = page, portraitActive = portraitActive, maxBodyHeight = bgmMaxHeight)
 }
 
 @Composable

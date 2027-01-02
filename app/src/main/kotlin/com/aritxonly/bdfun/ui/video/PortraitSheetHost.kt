@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aritxonly.bdfun.core.domain.isBgmTag
+import com.aritxonly.bdfun.core.domain.resolvedTopicId
+import com.aritxonly.bdfun.navigateToTopic
 import com.aritxonly.bdfun.presentation.common.PageClickSpec
 import kotlinx.coroutines.launch
 import com.aritxonly.teakui.chrome.TeakGrabberBar
@@ -45,6 +48,7 @@ private val HeaderHeight = 74.dp
 @Composable
 internal fun PortraitSheetHost(
     content: VideoScreenContent, presentation: VideoScreenPresentation,
+    ui: VideoDetailUiStateHolder,
     body: @Composable () -> Unit,
 ) {
     val mode = LocalPortraitMode.current
@@ -85,7 +89,7 @@ internal fun PortraitSheetHost(
                 }
                 .clip(TopContinuousCornerShape(22.dp))
                 .background(background)) {
-                PortraitSheetContent(content, presentation, mode, pager, listBackdrop)
+                PortraitSheetContent(content, presentation, mode, ui, pager, listBackdrop)
             }
             if (pager.currentPage != 0 || pager.currentPageOffsetFraction > 0f) CompositionLocalProvider(LocalTeakBackdrop provides listBackdrop) {
                 Box(Modifier.matchParentSize().graphicsLayer {
@@ -102,7 +106,7 @@ internal fun PortraitSheetHost(
 @Composable
 private fun PortraitSheetContent(
     content: VideoScreenContent, presentation: VideoScreenPresentation,
-    mode: PortraitMode, pager: androidx.compose.foundation.pager.PagerState,
+    mode: PortraitMode, ui: VideoDetailUiStateHolder, pager: androidx.compose.foundation.pager.PagerState,
     backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
 ) {
     val scope = rememberCoroutineScope()
@@ -118,7 +122,7 @@ private fun PortraitSheetContent(
             CompositionLocalProvider(LocalTeakPageScrollState provides if (page == 0) descriptionScroll else commentsScroll) {
             if (page == 0) {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                PortraitDescription(content) {
+                PortraitDescription(content, ui) {
                     com.aritxonly.bdfun.navigateToVideo(context, it, openedFromPlayer = true)
                 }
             } else if (detail != null) {
@@ -169,14 +173,24 @@ private fun PortraitSheetHeader(mode: PortraitMode, replyCount: Long, selected: 
 }
 
 @Composable
-private fun PortraitDescription(content: VideoScreenContent, open: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit) {
+private fun PortraitDescription(
+    content: VideoScreenContent,
+    ui: VideoDetailUiStateHolder,
+    open: (com.aritxonly.bdfun.core.model.video.VideoItem) -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val page = LocalVideoPageState.current
     val listState = rememberLazyGridState()
     TrackTeakPageScroll(listState)
     LazyVerticalGrid(columns = GridCells.Fixed(2), state = listState, modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = HeaderHeight + 6.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { PortraitMetadata(content, rememberVideoMetadataAssembly().slots) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            PortraitMetadata(content, rememberVideoMetadataAssembly().slots) { tag ->
+                handleDiscoveryTagClick(context, page, ui, tag)
+            }
+        }
         if (content.read.related.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("相关视频", Modifier.padding(6.dp), color = colors.onBackground, fontSize = 16.sp)

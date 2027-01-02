@@ -116,6 +116,18 @@ class VideoDetailSessionTest {
         portrait.close()
     }
 
+    @Test fun portraitPreloadSkipsTagsForSyntheticNonBvId() = runBlocking {
+        val env = SessionTestEnv().apply {
+            val detail = testDetail("PGC123", 12L, 121L)
+            videos.detailsByBvid = { Outcome.Success(detail) }
+            playback.playInfoHandler = { Outcome.Success(PlayInfo(listOf(testQuality(64)), "a", null, 60_000L, listOf(64))) }
+        }
+        val portrait = env.factory.portraitSession(testVideoItem("PGC123", 12L, 121L), this)
+        portrait.preloadPortrait(64, "avc", "base", loggedIn = false) {}
+        assertEquals(0, env.metadata.tagsCalls)
+        portrait.close()
+    }
+
     @Test fun lateAuthorRelationCannotOverwriteLiveFollowToggle() = runBlocking {
         val relationGate = CompletableDeferred<Unit>()
         val relationStarted = CompletableDeferred<Unit>()

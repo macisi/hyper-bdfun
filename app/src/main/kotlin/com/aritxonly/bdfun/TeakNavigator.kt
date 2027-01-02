@@ -87,6 +87,12 @@ fun navigateToFeed(
     ))
 }
 
+fun navigateToTopic(context: Context, topicId: Long, topicName: String = "") {
+    if (topicId <= 0L) return
+    context.teakTapHaptic()
+    context.startActivity(createRouteIntent(context, Route.Topic(topicId, topicName)))
+}
+
 /** 列表项没带画面尺寸时，用后台预取缓存补上，详情页首帧就能按真实横竖屏排布。 */
 internal fun VideoItem.withKnownVideoDimension(): VideoItem {
     if (videoWidth > 0 && videoHeight > 0) return this

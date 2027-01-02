@@ -16,6 +16,7 @@ internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifie
     decorations: EmoteTextDecorations = EmoteTextDecorations(), onMentionClick: ((Long) -> Unit)? = null,
     /** 评论里的 `13:10` 这类时间点：仅播放器页面提供，点了跳转到对应进度。 */
     onSeek: ((Int) -> Unit)? = null,
+    onTopicClick: ((Long, String) -> Unit)? = null,
     onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {}) {
     val dependencies = LocalRichTextDependencies.current
     // 动态和独立评论页也会直接渲染正文，不应依赖先打开播放器或表情面板。
@@ -38,12 +39,12 @@ internal fun EmoteText(content: EmoteTextContent, style: EmoteTextStyle, modifie
     }
     val inline = remember(map, text, style.fontSize) { mutableMapOf<String, InlineTextContent>() }
     val runtime = RichTextRenderContext(content, style, decorations,
-        RichTextActions({ dependencies.openVideo(context, it) }, { openInAppWebPage(context, it) }, onMentionClick, onSeek),
+        RichTextActions({ dependencies.openVideo(context, it) }, { openInAppWebPage(context, it) }, onMentionClick, onSeek, onTopicClick),
         linkColor, biliTitles, analysis)
     val annotated = remember(map, text, decorations.endGap, content.prefix, style.prefixColor, style.prefixWeight,
         decorations.prefixBadge != null, decorations.prefixColon, decorations.onPrefixClick != null, style.fontSize, decorations.trailingContent != null,
         analysis.mentionList, style.mentionColor, style.replyTargetMentionColor, style.vipMentionColor,
-        content.vipMentions, onMentionClick != null, analysis.hasUrl, analysis.hasHashtag, linkColor, biliTitles, onSeek != null) {
+        content.vipMentions, content.topicLinks, onMentionClick != null, onTopicClick != null, analysis.hasUrl, analysis.hasHashtag, linkColor, biliTitles, onSeek != null) {
         buildRichText(runtime, inline)
     }
     AnnotatedEmoteText(annotated, inline, style, modifier, decorations.overflow, onTextLayout)

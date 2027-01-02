@@ -45,6 +45,9 @@ class RouteJsonCodec {
                 put("type", "dynamic"); put("id", route.id); put("snapshot", route.snapshot?.let(::dynamic))
                 put("commentRoot", route.commentRoot); put("commentTarget", route.commentTarget)
             }
+            is Route.Topic -> {
+                put("type", "topic"); put("topicId", route.topicId); put("topicName", route.topicName)
+            }
             is Route.LiveRoom -> {
                 put("type", "live-room"); put("roomId", route.roomId); put("restoreAudioOnly", route.restoreAudioOnly)
             }
@@ -80,6 +83,7 @@ class RouteJsonCodec {
                 value.optLong("epId"), value.optLong("seasonId"))
             "dynamic" -> Route.Feed(value.getString("id"), value.optJSONObject("snapshot")?.let(::readFeed),
                 value.optLong("commentRoot"), value.optLong("commentTarget"))
+            "topic" -> Route.Topic(value.getLong("topicId"), value.optString("topicName"))
             "live-room" -> Route.LiveRoom(value.optLong("roomId"), value.optBoolean("restoreAudioOnly"))
             "pgc-follow" -> Route.PgcFollow(value.optInt("initialTab"))
             "relation" -> Route.Relation(value.getLong("mid"), value.optBoolean("fans"))
@@ -150,6 +154,7 @@ class RouteJsonCodec {
         put("text", d.text); put("images", JSONArray(d.images)); put("video", d.video?.let(::video))
         if (d.mentions.isNotEmpty()) put("mentions", JSONObject(d.mentions))
         if (d.emotes.isNotEmpty()) put("emotes", JSONObject(d.emotes))
+        if (d.topicLinks.isNotEmpty()) put("topicLinks", JSONObject(d.topicLinks))
         put("like", d.like); put("comment", d.comment); put("forward", d.forward); put("liked", d.liked)
         put("favorited", d.counts.favorited); d.counts.favoriteCount?.let { put("favoriteCount", it) }
         put("commentOid", d.commentOid); put("commentType", d.commentType); put("title", d.title)
@@ -157,6 +162,7 @@ class RouteJsonCodec {
         put("isCharge", d.isCharge)
         put("pgcCover", d.pgcCover); put("pgcTitle", d.pgcTitle); put("pgcLabel", d.pgcLabel)
         put("moduleTag", d.moduleTag); put("ipLocation", d.ipLocation)
+        d.topic?.let { put("topic", JSONObject().put("id", it.id).put("name", it.name)) }
         put("liveRecommendation", d.liveRecommendation?.let {
             JSONObject().put("roomId", it.roomId).put("title", it.title).put("cover", it.cover)
                 .put("live", it.live).put("areaName", it.areaName).put("watched", it.watched)
@@ -181,6 +187,9 @@ class RouteJsonCodec {
             emotes = d.optJSONObject("emotes")?.let { emotes ->
                 emotes.keys().asSequence().associateWith { emotes.optString(it) }
             }.orEmpty(),
+            topicLinks = d.optJSONObject("topicLinks")?.let { topics ->
+                topics.keys().asSequence().associateWith(topics::optLong)
+            }.orEmpty(),
         ),
         images = d.getJSONArray("images").let { a -> List(a.length()) { a.getString(it) } },
         video = d.optJSONObject("video")?.let(::readVideo),
@@ -203,6 +212,11 @@ class RouteJsonCodec {
             pgcTitle = d.optString("pgcTitle"),
             pgcLabel = d.optString("pgcLabel"),
             moduleTag = d.optString("moduleTag"),
+            topic = d.optJSONObject("topic")?.let {
+                val id = it.optLong("id", 0L)
+                val name = it.optString("name")
+                if (id > 0L && name.isNotBlank()) FeedTopicRef(id, name) else null
+            },
             liveRecommendation = d.optJSONObject("liveRecommendation")?.let {
             FeedLiveRecommendation(it.getLong("roomId"), it.getString("title"), it.getString("cover"),
                 it.getBoolean("live"), it.getString("areaName"), it.getString("watched"))

@@ -104,13 +104,14 @@ internal suspend fun BiliApiContext.onlineTotal(aid: Long, cid: Long): Pair<Long
         }.getOrDefault(0L to "")
     }
 
-/** 视频标签：话题/BGM/普通标签，接口与 PiliPlus 的 videoTags 相同。 */
-internal suspend fun BiliApiContext.videoTags(bvid: String): List<VideoTag> = withContext(Dispatchers.IO) {
+/** 视频标签：话题/BGM/普通标签，传 cid 才能拿到 B 站返回的 `bgm` 与 `jump_url`。 */
+internal suspend fun BiliApiContext.videoTags(bvid: String, cid: Long = 0L): List<VideoTag> = withContext(Dispatchers.IO) {
     cancellableCatching {
-        val root = rawRequest(
-            "/x/web-interface/view/detail/tag",
-            mapOf("bvid" to bvid),
-        )
+        val params = buildMap {
+            put("bvid", bvid)
+            if (cid > 0L) put("cid", cid.toString())
+        }
+        val root = rawRequest("/x/web-interface/view/detail/tag", params)
         mapVideoTags(root.optJSONArray("data"))
     }.getOrDefault(emptyList())
 }

@@ -77,11 +77,11 @@ internal class VideoMetadataStateHolder(private val repository: VideoMetadataRep
         if (version == onlineRevision) mutableState.update { it.copy(onlineCount = online.first, onlineText = online.second) }
     }
 
-    /** 视频标签只在换稿件时拉一次；失败保留空列表，不能挡住正文。 */
-    suspend fun loadTags(bvid: String) {
+    /** 视频标签只在换稿件或分 P 变化时拉取；传入 cid 才能拿到 B 站返回的 `bgm` 与 `jump_url`。 */
+    suspend fun loadTags(bvid: String, cid: Long = 0L) {
         if (bvid.isBlank()) return
         val version = ++tagsRevision
-        val tags = repository.tags(bvid).valueOr(emptyList())
+        val tags = repository.tags(bvid, cid).valueOr(emptyList())
         if (version == tagsRevision) mutableState.update { it.copy(tags = tags) }
     }
 

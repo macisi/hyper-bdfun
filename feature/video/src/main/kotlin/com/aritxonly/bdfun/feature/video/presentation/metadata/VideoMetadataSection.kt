@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aritxonly.bdfun.core.domain.isBgmTag
+import com.aritxonly.bdfun.core.domain.isTopicTag
 import com.aritxonly.bdfun.core.model.video.VideoDetail
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.reuseMediaCardLayer
@@ -33,6 +35,7 @@ class VideoMetadataActions(
     val onSpecBadgesClick: () -> Unit = {},
     val onOpenAiSummary: () -> Unit = {},
     val toggleMemberFollow: (Long) -> Unit = {},
+    val onTagClick: (com.aritxonly.bdfun.core.model.video.VideoTag) -> Unit = {},
 )
 class VideoDescriptionStateHolder {
     var expanded by mutableStateOf(false)
@@ -85,6 +88,7 @@ fun VideoMetadataSection(
         modifier = Modifier.padding(vertical = 12.dp),
     ) {
         val jointSubmission = hasJointSubmission(content.detail?.staff)
+        val (discoveryTags, regularTags) = content.tags.partition { it.isBgmTag() || it.isTopicTag() }
         Column(
             // 元信息文字密集，滚动到标签栏玻璃下面时复用整块合成结果；
             // 互动栏必须在离屏层之外，否则会裁掉点赞长按向上扩散的水波纹。
@@ -105,7 +109,7 @@ fun VideoMetadataSection(
                 )
                 Spacer(Modifier.height(4.dp))
                 VideoMetadataIdentifier(content, description, descProgress, slots, actions.onOpenAiSummary)
-                VideoMetadataDescription(descText, description, slots, content.tags, content.detail?.descriptionMentions.orEmpty())
+                VideoMetadataDescription(descText, description, slots, regularTags, content.detail?.descriptionMentions.orEmpty())
             }
             Spacer(Modifier.height(12.dp))
             if (jointSubmission) {
@@ -119,6 +123,10 @@ fun VideoMetadataSection(
         Spacer(Modifier.height(12.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
             VideoMetadataInteractions(interaction, actions, appearance, slots)
+            if (discoveryTags.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                VideoDiscoveryTagStrip(discoveryTags, onTagClick = actions.onTagClick)
+            }
         }
     }
 }

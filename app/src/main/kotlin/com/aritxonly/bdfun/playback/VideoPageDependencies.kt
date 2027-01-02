@@ -1,8 +1,10 @@
 package com.aritxonly.bdfun.ui
 
 import android.content.Context
+import com.aritxonly.bdfun.core.application.DanmakuSegmentFeed
 import com.aritxonly.bdfun.core.application.DownloadQueueStateHolder
 import com.aritxonly.bdfun.core.application.PlaybackQueueStateHolder
+import com.aritxonly.bdfun.core.domain.BgmRepository
 import com.aritxonly.bdfun.core.domain.PlaybackProgressRepository
 import com.aritxonly.bdfun.core.domain.SentHistoryRepository
 import com.aritxonly.bdfun.feature.video.application.VideoStateFactory
@@ -25,6 +27,13 @@ internal class VideoListenHooks(
     val requestNextEntryAudioOnly: () -> Unit = {},
 )
 
+/** 聚合扩展能力，确保 [VideoPageDependencies] 构造参数始终在尺寸门禁（<= 12）以内。 */
+internal class VideoExtrasDependencies(
+    val danmakuFeed: DanmakuSegmentFeed,
+    val listenHooks: VideoListenHooks = VideoListenHooks(),
+    val bgm: BgmRepository,
+)
+
 /** 原生接缝由app组装，页面只使用当前显式依赖；延迟读取保持原初始化时机。 */
 internal class VideoPageDependencies(
     val controllers: VideoStateFactory,
@@ -37,10 +46,11 @@ internal class VideoPageDependencies(
     val createPlayback: (Context, Int) -> VideoPlaybackPlatform,
     val log: (String, String) -> Unit,
     val comments: CommentDependencies,
-    /** 分段弹幕窗口：播放推进时按需补齐当前段前后。 */
-    val danmakuFeed: com.aritxonly.bdfun.core.application.DanmakuSegmentFeed,
-    val listenHooks: VideoListenHooks = VideoListenHooks(),
+    private val extras: VideoExtrasDependencies,
 ) {
     val downloads get() = storage.downloads
     val sentHistory get() = storage.sentHistory
+    val danmakuFeed get() = extras.danmakuFeed
+    val listenHooks get() = extras.listenHooks
+    val bgm get() = extras.bgm
 }

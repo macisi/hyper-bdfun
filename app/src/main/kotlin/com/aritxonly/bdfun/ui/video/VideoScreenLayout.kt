@@ -25,7 +25,7 @@ internal fun VideoScreenLayout(
     actions: VideoDetailViewActions, scope: CoroutineScope,
 ) {
     val background = LocalVideoPageState.current.dependencies.background
-    PortraitSheetHost(content, presentation) {
+    PortraitSheetHost(content, presentation, holders.ui) {
         VideoDetailLayout(presentation, inlineLayout, holders.ui, content.read.loading,
             VideoDetailLayoutSlots(
                 pager = {

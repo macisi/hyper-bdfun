@@ -28,7 +28,7 @@ internal fun CommentThreadParentCard(
         actions = CommentRowActions(
             onLike = { callbacks.onLike(comment) },
             onDislike = { runtime.toggleDislike(comment) },
-            onReply = { replyToThread(page, threadRoot.rpid, comment) },
+            onReply = { replyToThread(runtime, threadRoot.rpid, comment) },
             onLongPress = { bounds, state ->
                 runtime.menu.open(comment, state, Offset(bounds.left, bounds.top))
             },
@@ -36,21 +36,22 @@ internal fun CommentThreadParentCard(
                 runtime.menu.open(comment, state, null)
             },
             onOpenReplies = {},
-            onReplyToReply = { reply -> replyToThread(page, threadRoot.rpid, reply) },
+            onReplyToReply = { reply -> replyToThread(runtime, threadRoot.rpid, reply) },
             onLongPressReply = { reply, bounds, state ->
                 runtime.menu.open(reply, state, Offset(bounds.left, bounds.top))
             },
             onPreviewLike = { callbacks.onLike(it) },
-            onSeek = page.seekAction?.let { action ->
+            onSeek = if (runtime.bindHostComposer) page.seekAction?.let { action ->
                 { seconds: Int -> action(seconds * 1000L) }
-            },
+            } else null,
         ),
     )
     }
 }
 
 /** 楼中楼的回复统一回到主评论区那个输入框：根固定为楼中楼根评论，父为被回复者。 */
-internal fun replyToThread(page: VideoPagePresentationState, rootRpid: Long, target: CommentItem) {
-    page.replyTarget.set(target.uname, target.mid, rootRpid, target.rpid, target.message)
-    page.requestReplyFocus++
+internal fun replyToThread(runtime: CommentPageRuntime, rootRpid: Long, target: CommentItem) {
+    if (!runtime.guardHostReplyComposer()) return
+    runtime.page.replyTarget.set(target.uname, target.mid, rootRpid, target.rpid, target.message)
+    runtime.page.requestReplyFocus++
 }

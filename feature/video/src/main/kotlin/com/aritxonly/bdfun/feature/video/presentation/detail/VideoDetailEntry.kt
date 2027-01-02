@@ -134,5 +134,5 @@ private fun VideoDetailSessionHost(
             scope,
         ),
     )
-    ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.session, actions))
+    ports.slots.sheets(VideoDetailSheetInput(holders.ui, content, holders.session, actions, events.onBrowseRelated))
 }

@@ -22,6 +22,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun shouldForwardReplyToHost(sessionActive: Boolean, bindHostComposer: Boolean): Boolean =
+    sessionActive && bindHostComposer
+
 internal class CommentPageRuntime(
     val request: CommentScreenRequest,
     val session: CommentSession,
@@ -31,6 +34,7 @@ internal class CommentPageRuntime(
     val listState: LazyListState,
     val scope: CoroutineScope,
     val context: Context,
+    val bindHostComposer: Boolean = true,
 ) {
     /** 定位/发送成功后闪一下灰：与设置页按压同款，900ms 后清掉高亮。 */
     fun flashComment(rpid: Long) {
@@ -44,9 +48,16 @@ internal class CommentPageRuntime(
 
     fun startReply(target: CommentItem) {
         if (!session.isActive) return
+        if (!guardHostReplyComposer()) return
         val root = if (target.root > 0) target.root else target.rpid
         page.replyTarget.set(target.uname, target.mid, root, target.rpid, target.message)
         page.requestReplyFocus++
+    }
+
+    fun guardHostReplyComposer(): Boolean {
+        if (shouldForwardReplyToHost(session.isActive, bindHostComposer)) return true
+        if (session.isActive && !bindHostComposer) context.showToast("暂不支持在此弹层回复")
+        return false
     }
 
     fun toggleLike(target: CommentItem) = session.toggleLike(target)
@@ -55,7 +66,7 @@ internal class CommentPageRuntime(
 }
 
 @Composable
-internal fun rememberCommentPageRuntime(request: CommentScreenRequest): CommentPageRuntime {
+internal fun rememberCommentPageRuntime(request: CommentScreenRequest, bindHostComposer: Boolean = true): CommentPageRuntime {
     val ui = remember { CommentPagePresentationStateHolder() }
     val page = LocalVideoPageState.current
     val parent = rememberCoroutineScope()
@@ -94,16 +105,19 @@ internal fun rememberCommentPageRuntime(request: CommentScreenRequest): CommentP
     DisposableEffect(session) {
         onDispose { session.close(); scope.cancel() }
     }
-    val menu = remember(session, context, scope, request.bvid, page) {
+    val menu = remember(session, context, scope, request.bvid, page, bindHostComposer) {
         CommentMenuStateHolder(context, scope, session, request.bvid) { target ->
-            if (!session.isActive) return@CommentMenuStateHolder
+            if (!shouldForwardReplyToHost(session.isActive, bindHostComposer)) {
+                if (session.isActive && !bindHostComposer) context.showToast("暂不支持在此弹层回复")
+                return@CommentMenuStateHolder
+            }
             val root = if (target.root > 0) target.root else target.rpid
             page.replyTarget.set(target.uname, target.mid, root, target.rpid, target.message)
             page.requestReplyFocus++
         }
     }
     val listState = rememberLazyListState()
-    return remember(request, session, ui, page, menu, listState, scope, context) {
-        CommentPageRuntime(request, session, ui, page, menu, listState, scope, context)
+    return remember(request, session, ui, page, menu, listState, scope, context, bindHostComposer) {
+        CommentPageRuntime(request, session, ui, page, menu, listState, scope, context, bindHostComposer)
     }
 }

@@ -12,6 +12,7 @@ import com.aritxonly.bdfun.PrivateChatActivity
 import com.aritxonly.bdfun.RelationActivity
 import com.aritxonly.bdfun.SpaceActivity
 import com.aritxonly.bdfun.TermsActivity
+import com.aritxonly.bdfun.TopicActivity
 import com.aritxonly.bdfun.UpdateActivity
 import com.aritxonly.bdfun.VideoActivity
 import com.aritxonly.bdfun.core.model.video.VideoDimension
@@ -40,6 +41,7 @@ class RouteIntentsTest {
             Route.Video(bvid = "BV1xx") to VideoActivity::class.java,
             Route.Space(mid = 42L) to SpaceActivity::class.java,
             Route.Feed(id = "dyn-1") to FeedDetailActivity::class.java,
+            Route.Topic(topicId = 1353747L, topicName = "来可灵开番了") to TopicActivity::class.java,
             Route.PrivateChat(talkerId = 99L, name = "UP") to PrivateChatActivity::class.java,
             Route.LiveRoom(roomId = 777L, restoreAudioOnly = true) to LiveRoomActivity::class.java,
             Route.PgcFollow(initialTab = 1) to PgcFollowActivity::class.java,
