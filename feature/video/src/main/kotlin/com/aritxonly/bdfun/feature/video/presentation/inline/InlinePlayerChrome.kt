@@ -176,11 +176,13 @@ private fun BoxScope.InlineChromeTransport(state: InlineChromeState, actions: In
             maxLines = 1,
         )
         Spacer(Modifier.width(7.dp))
-        if (state.portraitVideo) LocalPortraitMode.current?.takeIf { it.showEntry }?.let { mode ->
+        val windowCoordinator = LocalPlaybackWindowCoordinator.current
+        LocalPortraitMode.current?.takeIf { it.showEntry }?.let { mode ->
             PortraitModeButton(toDetail = false) {
                 mode.detailTab = null
                 mode.active = true
-                actions.onFullscreen()
+                if (windowCoordinator != null) windowCoordinator.enterStoryMode()
+                else actions.onFullscreen()
             }
             Spacer(Modifier.width(5.dp))
         }

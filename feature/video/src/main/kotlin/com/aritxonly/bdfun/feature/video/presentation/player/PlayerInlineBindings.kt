@@ -73,7 +73,6 @@ internal fun PlayerInlineControls(
         ) {
             InlineCompactChrome(
                 state = InlineChromeState(
-                    portraitVideo = observed.portraitVideo.value,
                     playing = playing,
                     positionMs = if (controlsVisible) {
                         if (seekPreviewMs >= 0L) seekPreviewMs else positionMs

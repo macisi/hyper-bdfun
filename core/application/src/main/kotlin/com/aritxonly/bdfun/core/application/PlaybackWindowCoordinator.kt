@@ -124,6 +124,17 @@ class PlaybackWindowCoordinator(
         reconcile()
     }
 
+    /** 从任意比例视频详情页原子切入竖屏信息流，避免置 `fullscreen` 时因 `storyMode` 未同步而短暂请求横屏。 */
+    fun enterStoryMode() {
+        if (destroyed) return
+        val current = scene as? WindowScene.Video ?: return
+        pendingRotation = null
+        fullscreenLocked = false
+        scene = current.copy(storyMode = true)
+        videoFullscreen = true
+        reconcile()
+    }
+
     fun setFullscreenLocked(locked: Boolean) {
         if (destroyed || scene !is WindowScene.Video) return
         val effective = locked && videoFullscreen

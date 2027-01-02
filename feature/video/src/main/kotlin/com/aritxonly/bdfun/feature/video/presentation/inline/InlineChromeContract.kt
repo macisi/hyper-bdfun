@@ -8,7 +8,6 @@ data class InlineChromeState(
     val scrubbing: Boolean,
     val seekLook: Float,
     val immersiveStatusBar: Boolean,
-    val portraitVideo: Boolean = false,
     val chapters: List<com.aritxonly.bdfun.core.model.video.VideoChapter> = emptyList(),
     val sponsorSegments: List<com.aritxonly.bdfun.core.model.video.SponsorSegment> = emptyList(),
     val heatmap: List<Float> = emptyList(),

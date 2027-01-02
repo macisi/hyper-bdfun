@@ -154,6 +154,22 @@ class PlaybackWindowCoordinatorTest {
         assertFalse(normal.state.value.fullscreen)
         normal.updateScene(WindowScene.Video(storyMode = true))
         assertTrue(normal.state.value.fullscreen)
+
+        // 横屏视频直接原子进入竖屏信息流，必须保持竖屏且不得先闪一帧横屏
+        val landscapeWindow = FakePlaybackWindowPort()
+        val landscapeVideo = PlaybackWindowCoordinator(
+            WindowScene.Video(portraitVideo = false, storyMode = false),
+            phoneEnv(),
+            landscapeWindow,
+        )
+        landscapeVideo.onCreate()
+        landscapeVideo.onResume()
+        landscapeWindow.clearHistory()
+        landscapeVideo.enterStoryMode()
+        assertTrue(landscapeVideo.state.value.fullscreen)
+        assertTrue(landscapeVideo.state.value.portraitFullscreen)
+        assertTrue(landscapeWindow.orientations.isEmpty())
+        assertEquals(ScreenOrientation.Portrait, landscapeVideo.state.value.appliedOrientation)
     }
 
     @Test fun fullscreenLockBlocksSensorClearsOnExitAndKeepsQuadrant() {
