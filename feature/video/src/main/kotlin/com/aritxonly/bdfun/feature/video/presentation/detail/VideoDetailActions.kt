@@ -43,7 +43,7 @@ class VideoDetailViewActions(
     private val session: VideoDetailSession,
     private val video: VideoItem,
     private val ui: VideoDetailUiStateHolder,
-    private val openedFromVideoPage: Boolean,
+    private val returningToPlayer: Boolean,
     private val onBack: () -> Unit,
     private val log: ((String, String) -> Unit)? = null,
 ) {
@@ -85,7 +85,7 @@ class VideoDetailViewActions(
     fun leaveVideo() {
         log?.invoke(
             "VIDEO_EXIT",
-            "uiLeaveVideo bvid=${video.bvid} openedFromVideoPage=$openedFromVideoPage " +
+            "uiLeaveVideo bvid=${video.bvid} returningToPlayer=$returningToPlayer " +
                 "continueOnExit=${host.settings.continueAfterVideoExit}",
         )
         onBack()
@@ -110,13 +110,13 @@ fun rememberVideoDetailActions(
 ): VideoDetailViewActions {
     val latestOnBack by rememberUpdatedState(onBack)
     val log = LocalVideoExitLogger.current
-    return remember(request.video.bvid, request.openedFromVideoPage, holders.session, host, log) {
+    return remember(request.video.bvid, request.returningToPlayer, holders.session, host, log) {
         VideoDetailViewActions(
             host = host,
             session = holders.session,
             video = request.video,
             ui = holders.ui,
-            openedFromVideoPage = request.openedFromVideoPage,
+            returningToPlayer = request.returningToPlayer,
             onBack = { latestOnBack() },
             log = log,
         )

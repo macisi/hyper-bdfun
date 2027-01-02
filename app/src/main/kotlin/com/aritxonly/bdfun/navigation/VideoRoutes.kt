@@ -21,7 +21,7 @@ internal fun episodeIdFromBvid(bvid: String): Long =
  */
 internal fun videoRoute(
     video: VideoItem,
-    fromVideoPage: Boolean = false,
+    openedFromPlayer: Boolean = false,
     commentRoot: Long = video.extras.commentRootRpid,
     commentTarget: Long = video.extras.commentTargetRpid,
     seekMs: Long? = null,
@@ -31,7 +31,7 @@ internal fun videoRoute(
     bvid = video.bvid,
     aid = video.aid,
     snapshot = video,
-    fromVideoPage = fromVideoPage,
+    openedFromPlayer = openedFromPlayer,
     commentRoot = commentRoot,
     commentTarget = commentTarget,
     seekMs = seekMs ?: if (video.extras.startPositionIsExplicit) {
@@ -52,7 +52,7 @@ internal fun videoRoute(
     bvid: String,
     aid: Long = 0L,
     snapshot: VideoItem? = null,
-    fromVideoPage: Boolean = false,
+    openedFromPlayer: Boolean = false,
     commentRoot: Long = 0L,
     commentTarget: Long = 0L,
     seekMs: Long = 0L,
@@ -60,7 +60,7 @@ internal fun videoRoute(
     bvid = bvid,
     aid = aid,
     snapshot = snapshot,
-    fromVideoPage = fromVideoPage,
+    openedFromPlayer = openedFromPlayer,
     commentRoot = commentRoot,
     commentTarget = commentTarget,
     seekMs = seekMs,

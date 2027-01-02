@@ -18,14 +18,14 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.design.rememberHyperScrollFeedback
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
 import com.aritxonly.bdfun.feature.video.application.PortraitFeedStateHolder
-import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
+import com.aritxonly.bdfun.feature.video.application.VideoBrowsingSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun PortraitVideoPager(
-    video: VideoItem, browsing: VideoBrowsingStateHolder, pip: Boolean, cellular: () -> Boolean,
+    video: VideoItem, browsing: VideoBrowsingSession, pip: Boolean, cellular: () -> Boolean,
     settings: SettingsBindings, isLoggedIn: () -> Boolean,
     directFeed: PortraitFeedStateHolder?, onExit: () -> Unit, content: @Composable () -> Unit,
 ) {

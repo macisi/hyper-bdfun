@@ -1,28 +1,9 @@
 package com.aritxonly.bdfun.ui
 
-import com.aritxonly.bdfun.playback.resolveReturningToVideoPage
 import org.junit.Assert.*
 import org.junit.Test
 
 class VideoExitOwnershipTest {
-    @Test fun returningToRootClearsStaleFromVideoPageUnlessRootWasOpenedFromVideo() {
-        assertFalse(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = false))
-        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = false, rootFromVideoPage = true))
-        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 2, hasTransitionParent = false, rootFromVideoPage = false))
-        assertTrue(resolveReturnedFromVideoPageExtra(snapshotBackStackSize = 1, hasTransitionParent = true, rootFromVideoPage = false))
-
-        assertFalse(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 1, intentFromVideoPage = false))
-        assertTrue(resolveReturningToVideoPage(hasTransitionParent = true, backStackSize = 1, intentFromVideoPage = false))
-        assertTrue(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 2, intentFromVideoPage = false))
-        assertTrue(resolveReturningToVideoPage(hasTransitionParent = false, backStackSize = 1, intentFromVideoPage = true))
-
-        // Regression: systemReturn discards transitionParent via finishBrowsingReplacement(),
-        // so returning to root (backStackSize == 1) must clear fromVideoPage even if the child had a parent.
-        assertFalse(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 1, rootFromVideoPage = false))
-        assertTrue(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 1, rootFromVideoPage = true))
-        assertTrue(resolveSystemReturnFromVideoPageExtra(snapshotBackStackSize = 2, rootFromVideoPage = false))
-    }
-
     private val pauses = com.aritxonly.bdfun.core.application.PlaybackPauseRegistry()
     @Test fun aResumingVideoPausesTheOtherPageBeforeItPlays() {
         val first = Any()

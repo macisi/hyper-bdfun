@@ -85,7 +85,7 @@ class RouteIntentsTest {
             bvid = snapshot.bvid,
             aid = snapshot.aid,
             snapshot = snapshot,
-            fromVideoPage = true,
+            openedFromPlayer = true,
             commentRoot = 101L,
             commentTarget = 102L,
             seekMs = 3000L,
@@ -96,7 +96,8 @@ class RouteIntentsTest {
         val intent = createRouteIntent(context, route)
 
         assertEquals(VideoActivity::class.java.name, intent.component?.className)
-        assertTrue(intent.getBooleanExtra("fromVideoPage", false))
+        assertFalse(intent.hasExtra("fromVideoPage"))
+        assertFalse(intent.hasExtra("rootFromVideoPage"))
         assertFalse(intent.hasExtra("bvid"))
         assertFalse(intent.hasExtra("aid"))
         assertEquals(route, readRouteIntent(intent))

@@ -10,18 +10,6 @@ import com.aritxonly.bdfun.navigation.createRouteIntent
 import com.aritxonly.bdfun.navigation.readRouteIntent
 import com.aritxonly.bdfun.ui.BackgroundPlayback
 
-internal fun resolveReturningToVideoPage(
-    hasTransitionParent: Boolean,
-    backStackSize: Int,
-    intentFromVideoPage: Boolean,
-): Boolean = hasTransitionParent || backStackSize > 1 || intentFromVideoPage
-
-internal fun VideoActivity.isReturningToVideoPage(): Boolean = resolveReturningToVideoPage(
-    hasTransitionParent = browsing.transitionParent?.get()?.takeUnless { it.isFinishing || it.isDestroyed } != null,
-    backStackSize = browsing.stateHolder.state.value.backStack.size,
-    intentFromVideoPage = intent?.getBooleanExtra("fromVideoPage", false) == true,
-)
-
 internal fun VideoActivity.registerVideoExitBackFallback(onUnhandledBack: () -> Unit) {
     onBackPressedDispatcher.addCallback(
         this,
@@ -40,14 +28,14 @@ internal fun VideoActivity.logVideoExitState(event: String) {
     LogCollector.record(
         "VIDEO_EXIT",
         "$event bvid=${routeBvid ?: intent?.getStringExtra("bvid")} " +
-            "fromVideoPage=${intent?.getBooleanExtra("fromVideoPage", false) == true} " +
+            "returningToPlayer=${browsing.session.isReturningToPlayer} " +
             "finishing=$isFinishing changingConfig=$isChangingConfigurations " +
             "inPip=$isInPictureInPictureMode multiWindow=$isInMultiWindowMode " +
             "continueOnExit=${AppGraph.settings.continueAfterVideoExit} " +
             "bgPlay=${AppGraph.settings.backgroundPlay} " +
             "exitControl=${AppGraph.settings.exitVideoControl} " +
-            "backStackSize=${browsing.stateHolder.state.value.backStack.size} " +
-            "hasTransitionParent=${browsing.transitionParent?.get() != null} " +
+            "backStackSize=${browsing.session.state.value.backStack.size} " +
+            "hasRetainedParent=${browsing.session.hasRetainedParent} " +
             "handOffRequested=${BackgroundPlayback.shouldHandOff()}",
     )
 }
@@ -62,7 +50,7 @@ internal fun VideoActivity.handleVideoNewIntent(
     ) {
         return
     }
-    val prevVideo = browsing.stateHolder.state.value.current?.video
+    val prevVideo = browsing.session.currentVideo
     val prevBvid = prevVideo?.bvid?.takeIf { it.isNotBlank() } ?: currentIntent?.getStringExtra("bvid")
     val intentRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(
         newIntent,

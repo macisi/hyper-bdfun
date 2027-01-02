@@ -14,6 +14,10 @@ _Avoid_: Video container, player host, playback screen
 关闭当前播放页后会直接回到栈内前一个 Player Page 的场景，此时退页不得交棒或缩入小窗。
 _Avoid_: Nested video, fromVideoPage, openedFromVideoPage
 
+**Video Browsing Stack**:
+在单个 **Player Page** 会话内通过相关推荐或历史卡片连续切换视频形成的返回链（区别于嵌套打开的新 **Player Page**）；只要栈内仍有上一条视频，返回即属于 **Returning To Player**。
+_Avoid_: Related history, nested activity chain
+
 **Leave All Pages**:
 直接清回首页并离开整个播放页栈的退出意图；覆盖 **Returning To Player**，除非本次退出成功进入系统小窗。
 _Avoid_: Open home reset, force home exit

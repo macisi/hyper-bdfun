@@ -17,16 +17,16 @@ import androidx.compose.ui.unit.dp
 import com.aritxonly.bdfun.PortraitFeedActivity
 import com.aritxonly.bdfun.TeakOneTake
 import com.aritxonly.bdfun.feature.video.application.PortraitFeedStateHolder
-import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
+import com.aritxonly.bdfun.feature.video.application.VideoBrowsingSession
 
 @Composable
-internal fun rememberDirectPortraitFeed(browsing: VideoBrowsingStateHolder, settings: SettingsBindings): PortraitFeedStateHolder? {
+internal fun rememberDirectPortraitFeed(browsing: VideoBrowsingSession, settings: SettingsBindings): PortraitFeedStateHolder? {
     // 屏蔽竖屏模式：不创建信息流、不接预加载器，直接当作没有竖屏入口。
     if (settings.portraitModeDisabled) return null
     if (TeakOneTake.findActivity(LocalContext.current) !is PortraitFeedActivity) return null
     val source = LocalVideoPageState.current.dependencies.portrait.preloader.feed
     val feed = remember(browsing) {
-        PortraitFeedStateHolder(source).apply { browsing.state.value.current?.video?.let(::start) }
+        PortraitFeedStateHolder(source).apply { browsing.currentVideo?.let(::start) }
     }
     val items by feed.items.collectAsStateWithLifecycle()
     if (items.isEmpty()) {

@@ -48,12 +48,12 @@ class VideoRoutesTest {
     fun `video route preserves explicit seek and ordinary video`() {
         val route = videoRoute(
             video("BV1xx", startPositionMs = 12000L, startPositionIsExplicit = true),
-            fromVideoPage = true,
+            openedFromPlayer = true,
         )
 
         assertEquals(12000L, route.seekMs)
         assertEquals(0L, route.epId)
-        assertTrue(route.fromVideoPage)
+        assertTrue(route.openedFromPlayer)
     }
 
     @Test

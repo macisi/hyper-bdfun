@@ -60,6 +60,7 @@ RULE_MESSAGES = {
     'no_scattered_window_hdr_write': '禁止在 WindowDisplayAdapters 之外直接修改窗口 HDR 色彩模式或 Headroom，请统一走 WindowDisplayCoordinator',
     'no_scattered_surface_frame_rate': '禁止在 WindowDisplayAdapters 之外直接调用 Surface.setFrameRate/clearFrameRate，请统一走 VideoSurfaceFrameRatePort',
     'no_singleton_compose_scroll_state': '禁止直接构造 LazyListState/LazyGridState/LazyStaggeredGridState()（避免进程单例持有 Compose 滚动状态），请改用 Compose 树内的 rememberLazy*State()',
+    'no_runtime_from_video_page_extra': '禁止生产代码读写顶层 fromVideoPage/rootFromVideoPage Intent extra；Returning To Player 统一由 VideoBrowsingSession 与 Route.Video.openedFromPlayer 裁决',
 }
 
 
@@ -177,6 +178,12 @@ def scan_counts(root):
             rel,
             len(re.findall(r'(?<!remember)\bLazy(?:Grid|List|StaggeredGrid)State\s*\(', code)),
         )
+        if rel != 'infra/storage/src/main/kotlin/com/aritxonly/bdfun/infra/storage/RouteJsonCodec.kt':
+            record(
+                'no_runtime_from_video_page_extra',
+                rel,
+                len(re.findall(r'"(?:rootFromVideoPage|fromVideoPage)"', no_comments)),
+            )
         record('no_platform_media_session', rel, len(re.findall(r'\bandroid\.media\.session\.MediaSession\b', no_comments)))
         if rel.startswith('feature/video/src/main/'):
             record('no_surface_view_graphics_layer_record', rel, len(re.findall(r'\brememberGraphicsLayer\s*\(', code)))

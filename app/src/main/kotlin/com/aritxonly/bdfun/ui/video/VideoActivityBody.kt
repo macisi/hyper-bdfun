@@ -58,7 +58,7 @@ internal fun VideoActivityBody(
             request = com.aritxonly.bdfun.ui.VideoScreenRequest(
                 video = loadedVideo,
                 defaultQuality = defaultQuality,
-                openedFromVideoPage = navigation.hasPreviousVideo,
+                returningToPlayer = navigation.hasPreviousVideo,
                 initialCommentRoot = commentRequest.first,
                 initialCommentTarget = commentRequest.second,
                 initialSeekMs = commentRequest.third,

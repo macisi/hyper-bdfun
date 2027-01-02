@@ -84,6 +84,12 @@ class RouteJsonCodecTest {
         val route = Route.Video(video.bvid, video.aid, video, true, 21, 22, 23)
         assertEquals(route, RouteJsonCodec().decode(codec.encode(route)))
     }
+    @Test fun videoDecodeSupportsNewAndLegacyOpenedFromPlayerKeys() {
+        val newDecoded = codec.decode("""{"version":1,"type":"video","bvid":"BV1","openedFromPlayer":true}""") as Route.Video
+        val legacyDecoded = codec.decode("""{"version":1,"type":"video","bvid":"BV1","fromVideoPage":true}""") as Route.Video
+        assertTrue(newDecoded.openedFromPlayer)
+        assertTrue(legacyDecoded.openedFromPlayer)
+    }
     @Test fun nestedForwardAndAllFeedMetadataSurviveRoundTrip() {
         val forwarded = dynamic.copy(id = "forward", attachments = dynamic.attachments.copy(orig = dynamic))
         val route = Route.Feed(forwarded.id, forwarded)

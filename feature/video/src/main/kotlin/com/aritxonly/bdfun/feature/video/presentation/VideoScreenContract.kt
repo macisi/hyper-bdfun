@@ -7,7 +7,7 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 data class VideoScreenRequest(
     val video: VideoItem,
     val defaultQuality: Int = 80,
-    val openedFromVideoPage: Boolean = false,
+    val returningToPlayer: Boolean = false,
     val initialCommentRoot: Long = 0L,
     val initialCommentTarget: Long = 0L,
     val initialSeekMs: Long = 0L,

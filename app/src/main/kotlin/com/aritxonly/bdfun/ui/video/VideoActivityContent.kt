@@ -10,30 +10,30 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aritxonly.bdfun.AndroidVideoBrowsingTransitionAdapter
 import com.aritxonly.bdfun.TeakOneTake
 import com.aritxonly.bdfun.VideoActivity
-import com.aritxonly.bdfun.discardTransitionParents
 import com.aritxonly.bdfun.core.model.video.VideoItem
 import com.aritxonly.bdfun.core.navigation.Route
 import com.aritxonly.bdfun.feature.settings.presentation.SettingsBindings
+import com.aritxonly.bdfun.feature.video.application.VideoBrowsingSession
 import com.aritxonly.bdfun.feature.video.application.VideoBrowsingState
-import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun VideoActivityContent(
     isLoggedIn: () -> Boolean, settings: SettingsBindings,
     route: Route.Video?, requestedBvid: String?, requestedAid: Long,
-    pipMode: Boolean, host: VideoActivityHostActions, browsing: VideoBrowsingStateHolder,
+    pipMode: Boolean, host: VideoActivityHostActions, browsing: VideoBrowsingSession,
+    rootOpenedFromPlayer: Boolean = false,
+    rootSeasonId: Long = 0L,
     multiWindowMode: Boolean = false,
 ) {
     val page = LocalVideoPageState.current
@@ -41,40 +41,22 @@ internal fun VideoActivityContent(
     val initialVideo = if (directFeed != null) {
         directFeed.items.value.firstOrNull() ?: return
     } else rememberVideoActivityEntry(route?.snapshot, requestedBvid, requestedAid, host, page.dependencies.controllers) ?: return
-    LaunchedEffect(initialVideo) { browsing.start(initialVideo) }
+    LaunchedEffect(initialVideo, rootOpenedFromPlayer, rootSeasonId) {
+        browsing.start(initialVideo, rootOpenedFromPlayer, rootSeasonId)
+    }
     val session by browsing.state.collectAsStateWithLifecycle()
     val video = session.current?.video ?: initialVideo
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = TeakOneTake.findActivity(context) as? VideoActivity
     val detailList = rememberBrowsingDetailList(video, session.restoredAnchor)
-    var returning by remember { mutableStateOf(false) }
-    val back = {
-        val next = browsing.snapshotAfterBack()
-        logVideoBackAction(page.dependencies.log, "navigation.onBack", video.bvid, next == null, returning, session.backStack.size, host.openedFromVideoPage(), activity?.browsing?.transitionParent?.get() != null)
-        if (!returning) {
-            if (next == null) {
-                activity?.discardTransitionParents()
-                host.onBack()
-            } else {
-                returning = true
-                navigateBackInVideoSession(activity, next, page.dependencies.log) {
-                    page.pauseAll(allowResume = false)
-                    browsing.restore(next)
-                    returning = false
-                }
-            }
-        }
-        Unit
-    }
-    val onRemoveVisit: (String) -> Unit = { key -> removeVisitAndClearStaleOrigin(activity, browsing, key) }
-    DisposableEffect(activity, back) { activity?.activeBackHandler = back; onDispose { if (activity?.activeBackHandler === back) activity?.activeBackHandler = null } }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val pauseAndOpen: (VideoItem, Boolean) -> Boolean = { item, force -> browsing.open(item, force).also { if (it) page.pauseAll(allowResume = false) } }
-    val relatedTransition = rememberRelatedVideoTransition(activity, browsing, detailList) { next -> page.pauseAll(allowResume = false); browsing.restore(next) }
-    val navigation = VideoBrowsingPageActions(
-        onBack = back, onOpenRelated = pauseAndOpen,
-        hasPreviousVideo = session.backStack.size > 1 || host.openedFromVideoPage(),
-        isCellular = host.isCellular, onRemoveVisit = onRemoveVisit, playRelatedTransition = relatedTransition,
+    val stackRadiusPx = with(density) { (if (settings.homeCardStyle == 1) 14.dp else 16.dp).toPx() }
+    val (navigation, onStackSelect) = rememberVideoBrowsingNavigation(
+        activity = activity,
+        browsing = browsing,
+        detailList = detailList,
+        stackRadiusPx = stackRadiusPx,
+        host = host,
     )
     val ui = remember { VideoActivityPageStateHolder(page.autoNextRequest) }
     val reclaimingDetached = remember(video.bvid) {
@@ -95,33 +77,62 @@ internal fun VideoActivityContent(
     val scene = VideoActivityScene(video, commentRequest, resolveVideoEpisodeId(initialRoute?.epId ?: 0L, video), initialRoute?.seasonId ?: 0L)
     PortraitVideoPager(video, browsing, pipMode, host.isCellular, settings, isLoggedIn, directFeed, host.onBack) {
         CompositionLocalProvider(LocalVideoDetailListState provides detailList) {
-            VideoBrowsingScene(isLoggedIn, settings, scene, pipMode, host, ui, navigation, session, multiWindowMode) { item, bounds, dismiss ->
-                val next = browsing.snapshotAfterOpen(item, forceAutoPlay = true)
-                when {
-                    next == null -> dismiss()
-                    activity == null -> {
-                        dismiss()
-                        navigation.onOpenRelated(item, true)
-                    }
-                    else -> {
-                        val radius = with(density) { (if (settings.homeCardStyle == 1) 14.dp else 16.dp).toPx() }
-                        TeakOneTake.openBrowsingVideo(activity, bounds, radius, next) {
-                            dismiss()
-                            navigation.onOpenRelated(item, true)
-                        }
-                    }
-                }
-            }
+            VideoBrowsingScene(isLoggedIn, settings, scene, pipMode, host, ui, navigation, session, multiWindowMode, onStackSelect)
         }
     }
 }
 
-private fun removeVisitAndClearStaleOrigin(activity: VideoActivity?, browsing: VideoBrowsingStateHolder, key: String) {
-    browsing.remove(key)
-    val hasParent = activity?.browsing?.transitionParent?.get()?.takeUnless { it.isFinishing || it.isDestroyed } != null
-    if (!hasParent && browsing.state.value.backStack.size <= 1 && activity?.intent?.getBooleanExtra("rootFromVideoPage", false) != true) {
-        activity?.intent?.removeExtra("fromVideoPage")
+@Composable
+private fun rememberVideoBrowsingNavigation(
+    activity: VideoActivity?,
+    browsing: VideoBrowsingSession,
+    detailList: androidx.compose.foundation.lazy.LazyListState,
+    stackRadiusPx: Float,
+    host: VideoActivityHostActions,
+): Pair<VideoBrowsingPageActions, (VideoItem, Rect?, () -> Unit) -> Unit> {
+    val page = LocalVideoPageState.current
+    val latestHostOnBack by rememberUpdatedState(host.onBack)
+    val latestPage by rememberUpdatedState(page)
+    val makePort: (() -> Rect?, () -> Float) -> AndroidVideoBrowsingTransitionAdapter = remember(activity) {
+        { bounds, radius ->
+            AndroidVideoBrowsingTransitionAdapter(
+                activity = activity,
+                anchorBounds = bounds,
+                radiusPx = radius,
+                onPauseForInPlace = { latestPage.pauseAll(allowResume = false) },
+                onPauseBeforeTransition = { latestPage.pauseAll(allowResume = true) },
+                onExitRootPage = { latestHostOnBack() },
+            )
+        }
     }
+    val back: () -> Unit = remember(activity, browsing, makePort) {
+        { browsing.navigateBack(makePort({ null }, { 0f }), latestPage.dependencies.log) }
+    }
+    DisposableEffect(activity, back) {
+        val hostActivity = activity ?: return@DisposableEffect onDispose {}
+        hostActivity.activeBackHandler = back
+        onDispose { if (hostActivity.activeBackHandler === back) hostActivity.activeBackHandler = null }
+    }
+    val navigation = VideoBrowsingPageActions(
+        onBack = back,
+        onOpenRelated = { item, force ->
+            browsing.open(item, force).also { if (it) latestPage.pauseAll(allowResume = false) }
+        },
+        hasPreviousVideo = browsing.isReturningToPlayer,
+        isCellular = host.isCellular,
+        onRemoveVisit = { key -> browsing.removeVisit(key) },
+        playRelatedTransition = { item, bounds, radius, fromPlaybackEnd ->
+            val from = browsing.currentKey
+            val anchor = if (activity != null && from != null && bounds != null) {
+                captureVideoReturnAnchor(activity, from, bounds, detailList)
+            } else null
+            browsing.openRelatedWithTransition(item, anchor, fromPlaybackEnd, makePort({ bounds }, { radius }))
+        },
+    )
+    val onStackSelect: (VideoItem, Rect?, () -> Unit) -> Unit = { item, bounds, dismiss ->
+        browsing.selectFromStack(item, makePort({ bounds }, { stackRadiusPx }), dismiss)
+    }
+    return navigation to onStackSelect
 }
 
 private data class VideoBrowsingSceneChrome(
@@ -330,47 +341,5 @@ private fun BindBrowsingPageChange(
         ui.commentCount.value = 0L
         ui.danmakuInputOpen.value = false
         pager.scrollToPage(defaultPage)
-    }
-}
-
-@Composable
-private fun rememberRelatedVideoTransition(
-    activity: VideoActivity?, browsing: VideoBrowsingStateHolder,
-    detailList: androidx.compose.foundation.lazy.LazyListState,
-    onOpen: (VideoBrowsingState) -> Unit,
-): (VideoItem, Rect?, Float, Boolean) -> Unit {
-    var opening by remember { mutableStateOf(false) }
-    // 厂商相关推荐转场会保留父 Activity，返回父页时组合不会重建，
-    // 这里必须在重新可见时解锁，否则父页的相关推荐再也点不动。
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) opening = false
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    val page = LocalVideoPageState.current
-    return action@{ item, bounds, radius, fromPlaybackEnd ->
-        if (opening) return@action
-        val from = browsing.state.value.current?.key
-        val anchor = if (activity != null && from != null && bounds != null) {
-            captureVideoReturnAnchor(activity, from, bounds, detailList)
-        } else null
-        val next = browsing.snapshotAfterOpen(item, forceAutoPlay = fromPlaybackEnd, returnAnchor = anchor) ?: return@action
-        if (activity == null) {
-            onOpen(next)
-        } else {
-            opening = true
-            page.pauseAll(allowResume = true)
-            TeakOneTake.openBrowsingVideo(
-                activity, bounds, radius, next, useNativeReturn = true,
-                // 播完推荐叠在黑色播放器上，普通相关推荐则叠在详情页底色上。
-                foregroundColor = if (fromPlaybackEnd) android.graphics.Color.BLACK else activity.oneTakeWindowBackgroundColor(),
-            ) {
-                opening = false
-                if (!activity.isFinishing) onOpen(next)
-            }
-        }
     }
 }

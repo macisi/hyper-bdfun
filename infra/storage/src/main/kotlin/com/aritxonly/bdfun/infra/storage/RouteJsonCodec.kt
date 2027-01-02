@@ -37,7 +37,7 @@ class RouteJsonCodec {
             is Route.Video -> {
                 put("type", "video"); put("bvid", route.bvid); put("aid", route.aid)
                 put("snapshot", route.snapshot?.let(::video))
-                put("fromVideoPage", route.fromVideoPage); put("commentRoot", route.commentRoot)
+                put("openedFromPlayer", route.openedFromPlayer); put("commentRoot", route.commentRoot)
                 put("commentTarget", route.commentTarget); put("seekMs", route.seekMs)
                 put("epId", route.epId); put("seasonId", route.seasonId)
             }
@@ -74,7 +74,8 @@ class RouteJsonCodec {
                 value.optString("name"), value.optString("avatar"), value.optInt("unread"), value.optLong("maxSeqno"),
                 value.optString("sessionId"))
             "video" -> Route.Video(value.optString("bvid"), value.optLong("aid"),
-                value.optJSONObject("snapshot")?.let(::readVideo), value.optBoolean("fromVideoPage"),
+                value.optJSONObject("snapshot")?.let(::readVideo),
+                if (value.has("openedFromPlayer")) value.optBoolean("openedFromPlayer") else value.optBoolean("fromVideoPage"),
                 value.optLong("commentRoot"), value.optLong("commentTarget"), value.optLong("seekMs"),
                 value.optLong("epId"), value.optLong("seasonId"))
             "dynamic" -> Route.Feed(value.getString("id"), value.optJSONObject("snapshot")?.let(::readFeed),

@@ -95,7 +95,7 @@ private class VideoPageHostAdapter(
     override val isFinishing: Boolean get() = activity.isFinishing
     override val isChangingConfigurations: Boolean get() = activity.isChangingConfigurations
     override val isDestroyed: Boolean get() = activity.isDestroyed
-    override fun isReturningToPlayer(): Boolean = activity.isReturningToVideoPage()
+    override fun isReturningToPlayer(): Boolean = activity.browsing.session.isReturningToPlayer
 
     override fun isSystemAutoEnterPipEnabled(): Boolean {
         val params = activity.pipHost.latestParams ?: buildFallbackVideoPipParams(activity)

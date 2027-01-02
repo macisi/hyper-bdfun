@@ -6,7 +6,6 @@ import com.aritxonly.bdfun.navigateToVideo
 import com.aritxonly.bdfun.playback.createVideoPageLifecycle
 import com.aritxonly.bdfun.playback.createVideoWindowCoordinator
 import com.aritxonly.bdfun.playback.handleVideoNewIntent
-import com.aritxonly.bdfun.playback.isReturningToVideoPage
 import com.aritxonly.bdfun.playback.logVideoExitState
 import com.aritxonly.bdfun.playback.registerVideoExitBackFallback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +37,7 @@ open class VideoActivity : VendorTransitionActivity() {
 
     override fun onResume() {
         super.onResume()
+        browsing.session.onHostResumed()
         pageLifecycle.onResume()
     }
 
@@ -90,7 +90,7 @@ open class VideoActivity : VendorTransitionActivity() {
     override fun onHandoffActivityDataRequested(
         requestInfo: android.app.HandoffActivityDataRequestInfo,
     ): android.app.HandoffActivityData? {
-        val current = browsing.stateHolder.state.value.current?.video
+        val current = browsing.session.currentVideo
         val payload = com.aritxonly.bdfun.core.domain.VideoHandoffPayload(
             bvid = VideoPageBus.currentBvid.ifBlank { current?.bvid.orEmpty() },
             aid = VideoPageBus.aid.takeIf { it > 0L } ?: current?.aid ?: 0L,
@@ -108,15 +108,18 @@ open class VideoActivity : VendorTransitionActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val currentBvid = VideoPageBus.currentBvid.ifBlank { browsing.stateHolder.state.value.current?.video?.bvid.orEmpty() }
-        val currentAid = VideoPageBus.aid.takeIf { it > 0L } ?: browsing.stateHolder.state.value.current?.video?.aid ?: 0L
+        val currentState = browsing.session.state.value
+        val currentVideo = browsing.session.currentVideo
+        val currentBvid = VideoPageBus.currentBvid.ifBlank { currentVideo?.bvid.orEmpty() }
+        val currentAid = VideoPageBus.aid.takeIf { it > 0L } ?: currentVideo?.aid ?: 0L
         if (currentBvid.isNotBlank()) outState.putString(KEY_SAVED_BVID, currentBvid)
         if (currentAid > 0L) outState.putLong(KEY_SAVED_AID, currentAid)
+        outState.putBoolean(KEY_SAVED_ROOT_OPENED_FROM_PLAYER, currentState.rootOpenedFromPlayer)
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
-        if (isFinishing) discardTransitionParents()
+        browsing.session.onHostDestroyed(isFinishing)
         // 会话内切片保留视频缓存，退出页面时关闭当前缓存句柄。
         pageState.readCache.close(if (isFinishing) VideoPageBus.currentBvid else null)
         super.onDestroy()
@@ -150,9 +153,7 @@ open class VideoActivity : VendorTransitionActivity() {
         registerVideoExitBackFallback { activeBackHandler?.invoke() ?: exitVideoPage() }
         multiWindowMode = isInMultiWindowMode
         VideoBrowsingHandoff.consume(intent)?.let {
-            browsing.stateHolder.restore(it.snapshot)
-            browsing.transitionParent = it.transitionParent
-            browsing.transitionChildKey = it.snapshot.current?.key
+            browsing.session.restoreFromHandoff(it.snapshot, it.toRetainedParent(this))
         }
         val intentRoute = com.aritxonly.bdfun.handoff.resolveVideoHandoffRoute(intent, readRouteIntent(intent) as? com.aritxonly.bdfun.core.navigation.Route.Video)
         val capsuleTarget = com.aritxonly.bdfun.ui.BackgroundPlaybackService.resolveLiveCapsuleRoute(intent, intentRoute)
@@ -167,7 +168,11 @@ open class VideoActivity : VendorTransitionActivity() {
             return
         }
         val rawRoute = (capsuleTarget as com.aritxonly.bdfun.ui.LiveCapsuleTarget.Video).route
-        val (route, requestedBvid, requestedAid) = resolveInitialVideoTarget(rawRoute, savedInstanceState)
+        val rootOpenedFromPlayer = savedInstanceState?.getBoolean(
+            KEY_SAVED_ROOT_OPENED_FROM_PLAYER,
+            rawRoute?.openedFromPlayer == true,
+        ) ?: (rawRoute?.openedFromPlayer == true)
+        val (route, requestedBvid, requestedAid) = resolveInitialVideoTarget(rawRoute, savedInstanceState, rootOpenedFromPlayer)
         // 同一视频从后台唱片点回时保留存活播放器交由 VideoPlayerEntry 无损回收；其它视频仍先停旧声。
         if (!com.aritxonly.bdfun.ui.BackgroundPlayback.matchesDetachedVideo(requestedBvid.orEmpty())) com.aritxonly.bdfun.ui.BackgroundPlayback.stopDetached()
         // 同理：旧视频页若还在画中画小窗里，新视频页打开时把它关掉。
@@ -209,9 +214,10 @@ open class VideoActivity : VendorTransitionActivity() {
                     onBack = ::exitVideoPage,
                     finish = ::finish,
                     openVideo = { navigateToVideo(this@VideoActivity, it) },
-                    openedFromVideoPage = { isReturningToVideoPage() },
+                    isReturningToPlayer = { browsing.session.isReturningToPlayer },
                     isCellular = { AppGraph.networkSource.isCellular() },
-                ), browsing.stateHolder, multiWindowMode = multiWindowMode)
+                ), browsing.session, rootOpenedFromPlayer = rootOpenedFromPlayer,
+                rootSeasonId = route?.seasonId ?: 0L, multiWindowMode = multiWindowMode)
             }
             }
             }
@@ -232,8 +238,9 @@ open class VideoActivity : VendorTransitionActivity() {
     private fun resolveInitialVideoTarget(
         rawRoute: com.aritxonly.bdfun.core.navigation.Route.Video?,
         savedInstanceState: Bundle?,
+        rootOpenedFromPlayer: Boolean,
     ): Triple<com.aritxonly.bdfun.core.navigation.Route.Video?, String?, Long> {
-        val handoffVideo = browsing.stateHolder.state.value.current?.video
+        val handoffVideo = browsing.session.currentVideo
         val savedBvid = savedInstanceState?.getString(KEY_SAVED_BVID)?.takeIf { it.isNotBlank() }
         val savedAid = savedInstanceState?.getLong(KEY_SAVED_AID, 0L) ?: 0L
         val requestedBvid = handoffVideo?.bvid?.takeIf { it.isNotBlank() }
@@ -249,7 +256,7 @@ open class VideoActivity : VendorTransitionActivity() {
             com.aritxonly.bdfun.core.navigation.Route.Video(
                 bvid = savedBvid,
                 aid = requestedAid,
-                fromVideoPage = rawRoute?.fromVideoPage == true,
+                openedFromPlayer = rootOpenedFromPlayer,
             )
         } else {
             rawRoute
@@ -260,5 +267,6 @@ open class VideoActivity : VendorTransitionActivity() {
     private companion object {
         const val KEY_SAVED_BVID = "saved_video_bvid"
         const val KEY_SAVED_AID = "saved_video_aid"
+        const val KEY_SAVED_ROOT_OPENED_FROM_PLAYER = "saved_root_opened_from_player"
     }
 }

@@ -39,12 +39,7 @@ internal fun createRouteIntent(context: Context, route: Route): Intent {
         is Route.Terms -> TermsActivity::class.java
         is Route.Update -> UpdateActivity::class.java
     }
-    return Intent(context, target).writeRoute(route).apply {
-        // fromVideoPage 在一镜到底与浏览栈返回期间会被运行时原地改写，保留为顶层运行态标志。
-        if (route is Route.Video) {
-            putExtra("fromVideoPage", route.fromVideoPage)
-        }
-    }
+    return Intent(context, target).writeRoute(route)
 }
 
 internal fun Intent.writeRoute(route: Route): Intent =

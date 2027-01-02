@@ -301,6 +301,20 @@ fun Dlg(busy: Boolean, onDismiss: () -> Unit) {
         })
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
+    def test_runtime_from_video_page_extra_rejected(self):
+        bad_rel = 'app/src/main/kotlin/com/aritxonly/bdfun/BadBrowsing.kt'
+        for literal in ('"fromVideoPage"', '"rootFromVideoPage"'):
+            bad = self.run_check({bad_rel: f'fun f() = intent.getBooleanExtra({literal}, false)\n'})
+            self.assertNotEqual(bad.returncode, 0, literal)
+            self.assertIn('no_runtime_from_video_page_extra', bad.stdout)
+
+        ok_comment = self.run_check({bad_rel: '// "fromVideoPage" "rootFromVideoPage"\nfun f() = false\n'})
+        self.assertEqual(ok_comment.returncode, 0, ok_comment.stdout + ok_comment.stderr)
+
+        codec_rel = 'infra/storage/src/main/kotlin/com/aritxonly/bdfun/infra/storage/RouteJsonCodec.kt'
+        ok_codec = self.run_check({codec_rel: 'fun f(v: JSONObject) = v.optBoolean("fromVideoPage")\n'})
+        self.assertEqual(ok_codec.returncode, 0, ok_codec.stdout + ok_codec.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

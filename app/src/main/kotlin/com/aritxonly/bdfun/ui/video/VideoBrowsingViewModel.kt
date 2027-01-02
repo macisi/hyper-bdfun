@@ -2,15 +2,13 @@ package com.aritxonly.bdfun.ui
 
 import androidx.lifecycle.ViewModel
 import com.aritxonly.bdfun.core.model.video.VideoItem
-import com.aritxonly.bdfun.feature.video.application.VideoBrowsingStateHolder
+import com.aritxonly.bdfun.feature.video.application.VideoBrowsingSession
 
 internal class VideoBrowsingViewModel : ViewModel() {
-    val stateHolder = VideoBrowsingStateHolder()
-    var transitionParent: java.lang.ref.WeakReference<com.aritxonly.bdfun.VideoActivity>? = null
-    var transitionChildKey: String? = null
+    val session = VideoBrowsingSession()
 
     override fun onCleared() {
-        stateHolder.clear()
+        session.clear()
     }
 }
 

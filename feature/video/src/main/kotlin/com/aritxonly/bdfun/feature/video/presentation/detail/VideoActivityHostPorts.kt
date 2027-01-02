@@ -6,7 +6,7 @@ import com.aritxonly.bdfun.core.model.video.VideoItem
 class VideoActivityHostActions(
     val onBack: () -> Unit, val finish: () -> Unit,
     val openVideo: (VideoItem) -> Unit,
-    val openedFromVideoPage: () -> Boolean,
+    val isReturningToPlayer: () -> Boolean,
     /** 当前是否蜂窝网络：默认清晰度按网络类型二选一，由 Activity 层注入系统读取。 */
     val isCellular: () -> Boolean = { false },
 )

@@ -94,10 +94,10 @@ internal fun VideoItem.withKnownVideoDimension(): VideoItem {
     return copy(extras = extras.copy(videoDimension = VideoDimension(dimension.width, dimension.height)))
 }
 
-fun navigateToVideo(context: Context, video: VideoItem, fromVideoPage: Boolean = false) {
+fun navigateToVideo(context: Context, video: VideoItem, openedFromPlayer: Boolean = false) {
     context.teakTapHaptic()
     val snapshot = video.withKnownVideoDimension()
-    context.startActivity(createRouteIntent(context, videoRoute(snapshot, fromVideoPage)))
+    context.startActivity(createRouteIntent(context, videoRoute(snapshot, openedFromPlayer)))
 }
 
 /** 只有 BV 号时直接开播放页，由 VideoActivity 自己拉详情。 */

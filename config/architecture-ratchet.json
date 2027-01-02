@@ -18,5 +18,6 @@
   "no_scattered_window_vrr_write": {},
   "no_scattered_window_hdr_write": {},
   "no_scattered_surface_frame_rate": {},
-  "no_singleton_compose_scroll_state": {}
+  "no_singleton_compose_scroll_state": {},
+  "no_runtime_from_video_page_extra": {}
 }

@@ -49,7 +49,7 @@ object TeakOneTake {
             closePictureInPicturePages = true,
             intentFor = { activity ->
                 val snapshot = video.withKnownVideoDimension()
-                createRouteIntent(activity, videoRoute(snapshot, fromVideoPage = activity is VideoActivity))
+                createRouteIntent(activity, videoRoute(snapshot, openedFromPlayer = activity is VideoActivity))
             },
         )
     }
@@ -81,25 +81,11 @@ object TeakOneTake {
                 null
             },
         ) { source ->
-            val rootFromVideo = source.intent?.let {
-                if (it.hasExtra("rootFromVideoPage")) it.getBooleanExtra("rootFromVideoPage", false)
-                else it.getBooleanExtra("fromVideoPage", false)
-            } == true
             com.aritxonly.bdfun.data.LogCollector.record(
                 "VIDEO_EXIT",
-                "openBrowsingVideo bvid=${snapshot.current?.video?.bvid} backStackSize=${snapshot.backStack.size} useNativeReturn=$useNativeReturn hasAnchor=${snapshot.current?.returnAnchor != null} rootFromVideo=$rootFromVideo",
+                "openBrowsingVideo bvid=${snapshot.current?.video?.bvid} backStackSize=${snapshot.backStack.size} useNativeReturn=$useNativeReturn hasAnchor=${snapshot.current?.returnAnchor != null} rootOpenedFromPlayer=${snapshot.rootOpenedFromPlayer}",
             )
-            val currentVideo = snapshot.current?.video
-            val baseIntent = if (currentVideo != null) {
-                createRouteIntent(source, videoRoute(currentVideo.withKnownVideoDimension(), fromVideoPage = true))
-            } else {
-                Intent(source, VideoActivity::class.java)
-            }
-            baseIntent.apply {
-                putExtra("rootFromVideoPage", rootFromVideo)
-                putExtra("fromVideoPage", true)
-                VideoBrowsingHandoff.attach(this, snapshot)
-            }
+            VideoBrowsingHandoff.createIntent(source, snapshot)
         }
     }
 

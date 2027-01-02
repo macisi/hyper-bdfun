@@ -119,7 +119,7 @@ private fun PortraitSheetContent(
             if (page == 0) {
                 val context = androidx.compose.ui.platform.LocalContext.current
                 PortraitDescription(content) {
-                    com.aritxonly.bdfun.navigateToVideo(context, it, fromVideoPage = true)
+                    com.aritxonly.bdfun.navigateToVideo(context, it, openedFromPlayer = true)
                 }
             } else if (detail != null) {
                 VideoScreenComments(VideoCommentPane(detail, 0, 0, HeaderHeight, true,
