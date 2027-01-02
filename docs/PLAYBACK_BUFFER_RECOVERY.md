@@ -19,7 +19,7 @@
 
 ## 验证
 
-纯 JVM 回归覆盖缓冲耗尽错误位置、暂停换画质、倍速、重复恢复、主动回拖到 0、新视频/分 P、首次加载与未标记后台条目。执行 core:application:test、app:testDebugUnitTest、danmaku-engine:test、app:assembleDebug。
+纯 JVM 回归覆盖缓冲耗尽错误位置、暂停换画质、倍速、重复恢复、主动回拖到 0、新视频/分 P、首次加载与未标记后台条目。执行 `:core:application:test`、`:app:testDebugUnitTest`、`:danmaku-engine:testDebugUnitTest`、`:app:assembleDebug`。
 
 待设备手动检查：播放至非零位置→限速/断网直至缓冲耗尽→恢复网络；切清晰度→切分 P→全屏旋转→画中画→后台播放→退出→重新进入恢复进度。检查暂停状态和倍速；模拟 CDN 出错后原始/兼容地址回退。本机当前无 adb 设备，不能将静态与 JVM 验证视为上述实机检查已通过。
 
